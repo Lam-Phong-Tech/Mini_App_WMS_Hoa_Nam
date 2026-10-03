@@ -1,0 +1,49 @@
+/* UAT_Dev_v8 TC_UI_09 — the approved Home "Bê tông và xây dựng"
+ * collection uses two clear filter fields and a separate reset row.  This is
+ * deliberately scoped to the route-only Home collection so the normal public
+ * catalogue retains its compact filter tokens. */
+.catalogue-screen--home-category .catalogue-active-filters {
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.catalogue-screen--home-category .availability-filter {
+  /* The source has a compact hand-off from availability states to the two
+   * applied fields.  Keep the section title rhythm unchanged and tighten
+   * only this transition. */
+  margin-bottom: -12px;
+}
+
+.catalogue-screen--home-category .catalogue-active-filters > button:not(.catalogue-active-filters__clear) {
+  min-height: 44px;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--hn-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  border-color: var(--hn-border);
+  border-radius: 10px;
+  background: var(--hn-surface);
+}
+
+.catalogue-screen--home-category .catalogue-active-filters__clear {
+  width: 100%;
+  min-height: 32px;
+  justify-content: flex-start;
+  padding: 0 12px;
+  color: var(--hn-primary) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+
+@media (max-width: 380px) {
+  .catalogue-screen--home-category .catalogue-active-filters {
+    gap: 8px;
+  }
+
+  .catalogue-screen--home-category .catalogue-active-filters > button:not(.catalogue-active-filters__clear) {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+}

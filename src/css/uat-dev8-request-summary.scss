@@ -1,0 +1,141 @@
+/* UAT_Dev_v8 — Selection uses the two-scroll layout in the approved sample:
+ * the app page remains the outer scroll owner while the product list has a
+ * bounded inner scrollbar. The request roster is a separate card directly
+ * below that list, never an overlay that hides product choices. */
+.hn-page--selection .selection-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  border: 1px solid var(--hn-border);
+  border-radius: 16px;
+  background: var(--hn-surface);
+  color: var(--hn-text-secondary);
+  text-align: center;
+}
+.hn-page--selection .selection-empty h2 {
+  margin: 0;
+  color: var(--hn-text-primary);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.hn-page--selection .selection-empty button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--hn-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .hn-page--selection .selection-screen { gap: 20px; }
+  .hn-page--selection .selection-screen__intro h1 { font-size: 25px; line-height: 1.25; }
+  .hn-page--selection .selection-screen__intro p { font-size: 16px; line-height: 1.55; }
+  .hn-page--selection .selection-toolbar h2 { font-size: 19px; }
+  .hn-page--selection .selection-toolbar button {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 400;
+    border-color: var(--hn-border);
+    background: var(--hn-surface);
+  }
+  .hn-page--selection .selection-toolbar button.is-active {
+    color: var(--hn-primary);
+    border-color: var(--hn-primary);
+    background: var(--hn-primary-a10);
+  }
+  .hn-page--selection .hn-content {
+    /* The request card is the last piece of the page.  Reserving a full
+       navigation height below it creates a second, empty panel on Android.
+       Keep only the device safe-area gutter; the outer page remains the
+       scroll owner and the product list retains its own bounded scroll. */
+    padding-bottom: var(--hn-safe-bottom);
+    scroll-padding-bottom: calc(84px + var(--hn-safe-bottom));
+  }
+
+  .hn-page--selection .selection-screen__products {
+    padding-bottom: 0;
+  }
+
+  .hn-page--selection .selection-list {
+    display: grid;
+    grid-auto-rows: auto;
+    height: auto;
+    max-height: 420px;
+    align-content: start;
+    gap: 12px;
+    margin: 0;
+    padding: 0 5px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+
+  .hn-page--selection .selection-list .selection-product {
+    min-height: 130px;
+    height: auto;
+    overflow: visible;
+    grid-template-columns: 84px minmax(0, 1fr) 22px;
+    gap: 14px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .hn-page--selection .selection-product .public-image { width: 84px; height: 84px; min-height: 0; }
+  .hn-page--selection .selection-product strong { font-size: 14px; line-height: 1.5; }
+  .hn-page--selection .selection-product small { font-size: 15px; line-height: 1.45; }
+  .hn-page--selection .selection-product.is-selected small { color: var(--hn-primary); }
+  .hn-page--selection .selection-product em,
+  .hn-page--selection .selection-product em.is-preorder {
+    min-height: 28px;
+    padding: 4.8px 7.2px;
+    font-size: 13px;
+    line-height: 16.9px;
+    color: var(--hn-text-primary);
+    border-color: var(--hn-border);
+    border-radius: 7px;
+  }
+  .hn-page--selection .selection-product em svg { flex: 0 0 14px; width: 14px; height: 14px; color: var(--hn-success); }
+  .hn-page--selection .selection-product em.is-preorder svg { color: var(--hn-warning); }
+  .hn-page--selection .selection-product input { width: 22px; height: 22px; }
+
+  .hn-page--selection .selection-list::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .hn-page--selection .selection-list::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(23, 42, 61, 0.42);
+  }
+
+  .hn-page--selection .selection-summary {
+    position: static;
+    z-index: auto;
+    width: 100%;
+    max-height: none;
+    gap: 14px;
+    margin: 6px 0 0;
+    padding: 20px;
+    overflow: visible;
+    border-radius: 16px;
+    box-shadow: none;
+  }
+
+  .hn-page--selection .selection-summary ul {
+    max-height: none;
+    overflow: visible;
+  }
+  .hn-page--selection .selection-summary__heading h2 { font-size: 19px; line-height: 1.4; }
+  .hn-page--selection .selection-summary__heading output { width: 29px; height: 29px; flex-basis: 29px; font-size: 15px; }
+  .hn-page--selection .selection-summary > p { font-size: 14px; line-height: 1.6; }
+  .hn-page--selection .selection-summary .selection-summary__empty { padding: 14px 16px; border-radius: 10px; background: var(--hn-primary-a06); }
+  .hn-page--selection .selection-summary > button { min-height: 46px; font-size: 15px; border-radius: 8px; }
+  .hn-page--selection .selection-summary > button:disabled { color: #aeb7c2; border-color: var(--hn-border); background: #f7f9fa; box-shadow: none; opacity: 1; }
+  .hn-page--selection .selection-summary .selection-summary__hint { font-size: 13px; }
+  .hn-page--selection .selection-summary li strong { font-size: 14px; }
+  .hn-page--selection .selection-summary li small { font-size: 14px; white-space: normal; }
+}

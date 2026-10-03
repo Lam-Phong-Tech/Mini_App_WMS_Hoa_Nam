@@ -7,6 +7,7 @@ import {
   getCanonicalDomains,
   getAvailabilityLabel,
   getNextRenderedProductCount,
+  getProductDisplayName,
   getPublicProducts,
   getSearchMatchRank,
   getVisibleDetailSections,
@@ -18,6 +19,7 @@ import {
   isVirtualProductGridEligible,
   mergeUniqueProducts,
   normalizeSearchText,
+  productQueryCacheKey,
   parseProductQuery,
   resetProductFilters,
   serializeProductQuery,
@@ -90,11 +92,23 @@ describe("catalogue contract presentation", () => {
   });
 
   it("serializes filters, resets them, and keeps a supported sort", () => {
-    const query = parseProductQuery("?q=%20test%20&domain=POWER_TOOLS&category=TEST_CATEGORY&feature=A&feature=B&spec.voltage=20V&sort=name_asc");
+    const query = parseProductQuery("?q=%20test%20&domain=POWER_TOOLS&category=TEST_CATEGORY&home_category=CONCRETE&feature=A&feature=B&spec.voltage=20V&sort=name_asc");
     expect(query.q).toBe("test");
+    expect(query.home_category).toBe("CONCRETE");
     expect(countActiveFilters(query)).toBe(4);
     expect(serializeProductQuery(resetProductFilters(query))).toBe("?q=test&domain=POWER_TOOLS");
     expect(serializeProductQuery(query)).toContain("sort=name_asc");
+    expect(serializeProductQuery(query)).toContain("home_category=CONCRETE");
+  });
+
+  it("uses separate cache identities after query, filter, or sort changes", () => {
+    const keys = [
+      productQueryCacheKey({ q: "khoan", domain: "POWER_TOOLS", sort: "featured" }),
+      productQueryCacheKey({ q: "may cat", domain: "POWER_TOOLS", sort: "featured" }),
+      productQueryCacheKey({ q: "khoan", domain: "HAND_TOOLS", sort: "featured" }),
+      productQueryCacheKey({ q: "khoan", domain: "POWER_TOOLS", sort: "name_asc" }),
+    ];
+    expect(new Set(keys).size).toBe(4);
   });
 
   it("merges cursor pages without duplicate or unavailable products", () => {
@@ -148,6 +162,14 @@ describe("catalogue contract presentation", () => {
     expect(isPublicMediaUrl("not-a-public-url")).toBe(false);
     expect(MOBILE_TOUCH_TARGET_PX).toBeGreaterThanOrEqual(44);
     expect(shouldRefreshFromPull(10, 82, true)).toBe(true);
+  });
+
+  it("removes a repeated public item-code suffix from customer-facing titles", () => {
+    expect(getProductDisplayName(product("title", {
+      name: "Khoan búa dùng pin không chổi than - DCZC02-26 (EM/FK/H2K/Z)",
+      model: "DongCheng sê-ri DCZC",
+      primary_code: "DCZC02-26",
+    }))).toBe("Khoan búa dùng pin không chổi than");
   });
 
   it("maps a stale deep link to the safe Product Unavailable state", () => {

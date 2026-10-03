@@ -1,0 +1,244 @@
+/* UAT_Dev_v8 TC_UI_11 — approved Help and FAQ screen.  The reference keeps
+ * this route independent from the legacy information-card and quote styles. */
+.hn-page--help .hn-content {
+  gap: 0;
+  padding-top: 24px;
+}
+
+.help-screen {
+  display: grid;
+  gap: 24px;
+}
+
+.help-screen__intro {
+  display: grid;
+  gap: 0;
+}
+
+.help-screen__back {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  margin: -6px 0 0;
+  padding: 8px 0;
+  color: var(--hn-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+
+.help-screen__intro h1 {
+  margin: 28px 0 0;
+  color: var(--hn-text-primary);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.help-screen__intro > p {
+  margin: 12px 0 0;
+  color: var(--hn-text-secondary);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.help-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-steps li {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  color: var(--hn-text-secondary);
+  font-size: 17px;
+  border: 1px solid var(--hn-border);
+  border-radius: 14px;
+  background: var(--hn-primary-a06);
+}
+
+.help-steps span {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  color: var(--hn-primary);
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 10px;
+  background: var(--hn-surface);
+}
+
+.help-steps strong {
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+.faq-list {
+  display: grid;
+  gap: 12px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.faq-list details {
+  overflow: hidden;
+  border: 1px solid var(--hn-border);
+  border-radius: 16px;
+  background: var(--hn-surface);
+}
+
+.faq-list details:last-child {
+  border: 1px solid var(--hn-border);
+}
+
+.faq-list summary {
+  min-height: 64px;
+  padding: 16px;
+  color: var(--hn-primary);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.faq-list summary > span {
+  min-width: 0;
+}
+
+.faq-list summary svg {
+  flex: 0 0 auto;
+  color: var(--hn-primary);
+  transition: transform 160ms ease;
+}
+
+.faq-list details[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.faq-list p {
+  padding: 0 16px 20px;
+  color: var(--hn-text-muted);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.help-support {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 0 14px;
+  padding: 20px;
+  border: 1px solid var(--hn-border);
+  border-radius: 18px;
+  background: var(--hn-primary-a06);
+}
+
+.help-support__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  color: var(--hn-primary);
+}
+
+.help-support__copy h2 {
+  margin: 0;
+  color: var(--hn-text-primary);
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+.help-support__copy p {
+  margin: 6px 0 0;
+  color: var(--hn-text-secondary);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.help-support__actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.help-support__select,
+.help-support__hotline {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help-support__select {
+  padding: 10px 16px;
+  color: var(--hn-surface);
+  border: 1px solid var(--hn-primary);
+  border-radius: 10px;
+  background: var(--hn-gradient-primary);
+  box-shadow: var(--hn-card-shadow);
+}
+
+.help-support__hotline {
+  padding: 10px 0;
+  color: var(--hn-primary);
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 380px) {
+  .help-screen {
+    gap: 20px;
+  }
+
+  .help-screen__intro h1 {
+    margin-top: 24px;
+    font-size: 26px;
+  }
+
+  .help-screen__intro > p,
+  .help-steps li,
+  .faq-list summary {
+    font-size: 15px;
+  }
+
+  .faq-list p,
+  .help-support__copy p {
+    font-size: 15px;
+  }
+
+  .help-support {
+    padding: 16px;
+  }
+
+  .help-support__actions {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .help-support__hotline {
+    min-height: 40px;
+  }
+}

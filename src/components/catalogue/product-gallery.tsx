@@ -27,6 +27,9 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, o
   const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
   const [zoom, setZoom] = useState(100);
   const activeMedia = media[Math.min(activeIndex, Math.max(media.length - 1, 0))] ?? null;
+  const gallerySubtitle = [visibleText(product.primary_code) ?? visibleText(product.model), product.name]
+    .filter((value): value is string => Boolean(value))
+    .join(" · ");
 
   useEffect(() => {
     setActiveIndex(0);
@@ -47,8 +50,15 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, o
   const previous = () => setActiveIndex((current) => (current - 1 + media.length) % media.length);
   const next = () => setActiveIndex((current) => (current + 1) % media.length);
 
-  return (
+  const gallery = (
     <section className={`product-gallery ${galleryMode ? "product-gallery--full" : ""}`} aria-label="Media sản phẩm">
+      {galleryMode ? <header className="product-gallery__full-heading">
+        <div>
+          <h1>Ảnh sản phẩm</h1>
+          <p>{gallerySubtitle}</p>
+        </div>
+        {onClose ? <button type="button" aria-label="Đóng ảnh sản phẩm" onClick={onClose}><UiIcon name="x" size={24} /></button> : null}
+      </header> : null}
       <div
         className="product-gallery__main"
         style={galleryMode ? ({ "--product-gallery-zoom": zoom / 100 } as CSSProperties) : undefined}
@@ -63,7 +73,7 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, o
         }}
       >
         {activeMedia?.type === "IMAGE" ? (
-          <PublicImage media={activeMedia} alt={product.name} eager />
+          <PublicImage media={activeMedia} alt={product.name} eager trimWhitespace={!galleryMode} />
         ) : (
           <button type="button" className="media-document" onClick={() => activeMedia && openMedia(activeMedia)}>
             <UiIcon name={activeMedia?.type === "VIDEO" ? "play" : "fileText"} size={34} />
@@ -82,12 +92,11 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, o
       {galleryMode ? (
         <div className="product-gallery__full-controls">
           <div className="product-gallery__zoom-controls" aria-label="Thu phóng ảnh">
-            <button type="button" onClick={() => setZoom((current) => Math.max(100, current - 25))} disabled={zoom <= 100}>Thu nhỏ</button>
-            <button type="button" onClick={() => setZoom(100)}>Vừa khung</button>
-            <button type="button" onClick={() => setZoom((current) => Math.min(300, current + 25))} disabled={zoom >= 300}>Phóng to</button>
+            <button type="button" aria-label="Thu nhỏ" onClick={() => setZoom((current) => Math.max(100, current - 25))} disabled={zoom <= 100}><UiIcon name="zoomOut" size={22} /></button>
             <output aria-live="polite">{zoom}%</output>
+            <button type="button" aria-label="Phóng to" onClick={() => setZoom((current) => Math.min(300, current + 25))} disabled={zoom >= 300}><UiIcon name="zoomIn" size={22} /></button>
+            <button type="button" className="product-gallery__fit" onClick={() => setZoom(100)}>Vừa màn hình</button>
           </div>
-          {onClose ? <button className="product-gallery__close" type="button" onClick={onClose}>Đóng</button> : null}
           <div className="product-gallery__thumbs">
             {media.map((item, index) => (
               <button key={item.media_id} type="button" onClick={() => setActiveIndex(index)} className={index === activeIndex ? "is-active" : ""}>
@@ -99,4 +108,11 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, o
       ) : null}
     </section>
   );
+
+  return galleryMode ? (
+    <div className="product-gallery-modal" role="dialog" aria-modal="true" aria-label="Ảnh sản phẩm">
+      <div className="product-gallery-modal__backdrop" aria-hidden="true" />
+      {gallery}
+    </div>
+  ) : gallery;
 };

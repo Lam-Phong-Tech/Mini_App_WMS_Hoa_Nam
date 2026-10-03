@@ -1,13 +1,16 @@
-import { useEffect } from "react";
-import { Button, useLocation, useNavigate, useParams, useSnackbar } from "zmp-ui";
+import { useEffect, useState } from "react";
+import { Button, useLocation, useNavigate, useParams } from "zmp-ui";
 
 import {
   createProductReturnPath,
+  getVisibleVariants,
   getSafeReturnPath,
   isEligiblePublicProduct,
 } from "@/catalogue/catalogue-utils";
+import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { CatalogueFailure, CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ContactActions } from "@/components/catalogue/contact-actions";
+import { ProductGallery } from "@/components/catalogue/product-gallery";
 import { ProductDetailTemplate } from "@/components/catalogue/product-detail-template";
 import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
@@ -16,6 +19,7 @@ import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useCompare } from "@/state/compare-context";
+import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
 
 const detailRoute = getFoundationRoute("product-detail");
@@ -25,12 +29,13 @@ const ProductDetailPage = () => {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { openSnackbar } = useSnackbar();
   const { api, config, phase, systemState, refresh } = useAppContext();
   const { recordViewed, savedIds, toggleSaved } = useProductLibrary();
   const { items: compared, toggle: toggleCompare } = useCompare();
+  const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const detail = useProductDetail(api, slug);
   const related = useRelatedProducts(api, detail.product?.slug);
+  const [galleryVariantId, setGalleryVariantId] = useState<string | null>(null);
 
   // Keep hook order stable while the detail query moves between loading and
   // ready. Recording is a no-op until a current, eligible product exists.
@@ -67,23 +72,15 @@ const ProductDetailPage = () => {
   const product = detail.product;
   const productReturnPath = createProductReturnPath(location.pathname, location.search);
   const safeBackPath = getSafeReturnPath(location.search) ?? "/products";
-  const toGalleryPath = (variantId?: string) => {
-    // Gallery is one level below Detail. Preserve the complete Detail URL so
-    // Escape/Back returns to Detail first; its own `from` still restores the
-    // original filtered list and its query/scroll memory.
-    const parameters = new URLSearchParams({ from: productReturnPath });
-    if (variantId) parameters.set("variant_id", variantId);
-    return `/products/${encodeURIComponent(product.slug)}/gallery?${parameters.toString()}`;
-  };
-  const toQuotePath = (variantId?: string) => {
-    const parameters = new URLSearchParams({ from: productReturnPath });
-    if (variantId) parameters.set("variant_id", variantId);
-    return `/products/${encodeURIComponent(product.slug)}/quote?${parameters.toString()}`;
+  const requestConsultation = (variantId?: string) => {
+    setSelectedItems([{ product_id: product.product_id, variant_id: variantId ?? null, quantity: null }]);
+    rememberSelectedProducts([createProductSelectionSnapshot(product)]);
+    navigate("/selection", { animate: false });
   };
   const onToggleCompare = () => {
-    const outcome = toggleCompare(product);
-    if (outcome === "limit") openSnackbar({ text: "Chỉ so sánh tối đa 3 sản phẩm.", type: "warning", icon: true });
-    if (outcome === "category") openSnackbar({ text: "Chỉ so sánh sản phẩm cùng nhóm và danh mục.", type: "warning", icon: true });
+    // Cards and detail share the same light notice in AppShell. Do not create
+    // an additional bottom snackbar for this entry point.
+    toggleCompare(product);
   };
 
   return (
@@ -93,14 +90,21 @@ const ProductDetailPage = () => {
         config={config}
         relatedProducts={related.products}
         onBack={() => navigate(safeBackPath, { animate: false })}
-        onOpenGallery={(variantId) => navigate(toGalleryPath(variantId), { animate: false })}
+        onOpenGallery={(variantId) => setGalleryVariantId(variantId ?? "")}
         onOpenProduct={(relatedSlug) => navigate(`/products/${relatedSlug}?from=${encodeURIComponent(productReturnPath)}`, { animate: false })}
-        onRequestConsultation={(variantId) => navigate(toQuotePath(variantId), { animate: false })}
+        onRequestConsultation={requestConsultation}
+        onRequestSpecification={() => navigate("/contact", { animate: false })}
         isSaved={savedIds.includes(product.product_id.toLowerCase())}
         onToggleSaved={() => toggleSaved(product.product_id)}
         isCompared={compared.some((item) => item.product_id === product.product_id)}
         onToggleCompare={onToggleCompare}
       />
+      {galleryVariantId !== null ? <ProductGallery
+        product={product}
+        variant={getVisibleVariants(product.variants).find((variant) => variant.variant_id === galleryVariantId) ?? null}
+        galleryMode
+        onClose={() => setGalleryVariantId(null)}
+      /> : null}
       {related.failure ? <CatalogueFailure failure={related.failure} onRetry={() => void detail.reload()} /> : null}
     </AppShell>
   );

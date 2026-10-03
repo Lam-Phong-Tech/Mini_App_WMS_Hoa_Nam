@@ -1,0 +1,212 @@
+/* UAT_Dev_v8 TC_UI_23 — product media opens as the approved modal above the
+ * existing detail view.  Keep it isolated from ordinary inline galleries. */
+.product-gallery-modal {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(18px, env(safe-area-inset-top, 0px)) 18px max(18px, env(safe-area-inset-bottom, 0px));
+}
+
+.product-gallery-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(229, 239, 243, 0.34);
+  backdrop-filter: blur(9px);
+}
+
+.product-gallery-modal .product-gallery--full {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: min(100%, 560px);
+  min-height: 0;
+  max-height: min(100%, 760px);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hn-border);
+  border-radius: 20px;
+  background: var(--hn-surface);
+  box-shadow: 0 24px 56px rgba(16, 38, 56, 0.2);
+}
+
+.product-gallery-modal .product-gallery__full-heading {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: start;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 1px solid var(--hn-border);
+}
+
+.product-gallery-modal .product-gallery__full-heading h1,
+.product-gallery-modal .product-gallery__full-heading p {
+  margin: 0;
+}
+
+.product-gallery-modal .product-gallery__full-heading h1 {
+  color: var(--hn-text-primary);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.24;
+}
+
+.product-gallery-modal .product-gallery__full-heading p {
+  margin-top: 7px;
+  overflow: hidden;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  line-height: 1.42;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-gallery-modal .product-gallery__full-heading > button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  padding: 0;
+  color: var(--hn-primary);
+  cursor: pointer;
+  border: 1px solid var(--hn-border);
+  border-radius: 12px;
+  background: var(--hn-surface);
+}
+
+.product-gallery-modal .product-gallery__main {
+  display: grid;
+  min-height: clamp(280px, 52dvh, 500px);
+  place-items: center;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--hn-surface);
+}
+
+.product-gallery-modal .product-gallery__main .public-image {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--hn-surface);
+}
+
+.product-gallery-modal .product-gallery__main .public-image__source {
+  object-fit: contain;
+  transform: scale(var(--product-gallery-zoom, 1));
+  transform-origin: center;
+  transition: transform 160ms ease;
+}
+
+.product-gallery-modal .product-gallery__controls,
+.product-gallery-modal .product-gallery__thumbs {
+  display: none;
+}
+
+.product-gallery-modal .product-gallery__full-controls {
+  display: block;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--hn-border);
+}
+
+.product-gallery-modal .product-gallery__zoom-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.product-gallery-modal .product-gallery__zoom-controls button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  padding: 0;
+  color: var(--hn-primary);
+  cursor: pointer;
+  border: 1px solid var(--hn-border);
+  border-radius: 12px;
+  background: var(--hn-surface);
+}
+
+.product-gallery-modal .product-gallery__zoom-controls button:disabled {
+  color: #b7c2c8;
+  cursor: not-allowed;
+  background: #f7f9fa;
+}
+
+.product-gallery-modal .product-gallery__zoom-controls output {
+  min-width: 52px;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  text-align: center;
+}
+
+.product-gallery-modal .product-gallery__zoom-controls .product-gallery__fit {
+  display: inline-flex;
+  width: auto;
+  min-width: 0;
+  height: 48px;
+  flex: 0 1 auto;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--hn-primary);
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  background: transparent;
+}
+
+/* Related cards are two independent actions.  Do not insert a divider that
+ * makes Lưu and So sánh read as a segmented control. */
+.hn-theme .product-detail-template .detail-template__related .product-card__actions > button {
+  border-radius: 8px;
+}
+
+.detail-template__related .product-card__actions > button + button {
+  border-left: 0;
+}
+
+@media (max-width: 700px) {
+  .product-gallery-modal {
+    padding: max(16px, env(safe-area-inset-top, 0px)) 18px max(16px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .product-gallery-modal .product-gallery--full {
+    width: min(100%, 390px);
+    max-height: calc(100dvh - 32px);
+    border-radius: 18px;
+  }
+
+  .product-gallery-modal .product-gallery__full-heading {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 12px;
+    padding: 18px;
+  }
+
+  .product-gallery-modal .product-gallery__full-heading h1 {
+    font-size: 23px;
+  }
+
+  .product-gallery-modal .product-gallery__full-heading > button,
+  .product-gallery-modal .product-gallery__zoom-controls button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .product-gallery-modal .product-gallery__main {
+    min-height: min(51dvh, 430px);
+    padding: 12px;
+  }
+
+  .product-gallery-modal .product-gallery__full-controls {
+    padding: 12px 16px 16px;
+  }
+
+  .product-gallery-modal .product-gallery__zoom-controls {
+    gap: 9px;
+  }
+}

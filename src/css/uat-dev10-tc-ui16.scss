@@ -1,0 +1,118 @@
+/* UAT_Dev_v10 TC_UI_16 — validation and privacy disclosure use the approved
+ * red field state and in-app information sheet. */
+.hn-page--quote-request .quote-form input[aria-invalid="true"],
+.hn-page--quote-request .quote-form textarea[aria-invalid="true"] {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 1px #ef4444 !important;
+}
+
+.hn-page--quote-request .quote-privacy-notice .privacy-link {
+  display: inline-block;
+  width: fit-content;
+  margin: 4px 0 0;
+  padding: 0;
+  color: var(--hn-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  border: 0;
+  background: transparent;
+}
+
+.quote-privacy-modal {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.quote-privacy-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgba(29, 41, 57, 0.2);
+  backdrop-filter: blur(6px);
+}
+
+.quote-privacy-modal__card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 356px);
+  overflow: hidden;
+  border: 1px solid var(--hn-border);
+  border-radius: 20px;
+  background: var(--hn-surface);
+  box-shadow: 0 16px 42px rgba(29, 41, 57, 0.2);
+}
+
+.quote-privacy-modal__card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 14px;
+  border-bottom: 1px solid var(--hn-border);
+}
+
+.quote-privacy-modal__card h2,
+.quote-privacy-modal__card p {
+  margin: 0;
+}
+
+.quote-privacy-modal__card h2 {
+  color: var(--hn-text-primary);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.quote-privacy-modal__card header p {
+  margin-top: 5px;
+  color: var(--hn-text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.quote-privacy-modal__card header > button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  padding: 0;
+  color: var(--hn-primary);
+  border: 1px solid var(--hn-border);
+  border-radius: 8px;
+  background: var(--hn-surface);
+}
+
+.quote-privacy-modal__body {
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px;
+  color: var(--hn-text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.quote-privacy-modal__confirm {
+  display: block;
+  width: calc(100% - 32px);
+  min-height: 44px;
+  margin: 0 16px 16px;
+  padding: 9px 14px;
+  color: var(--hn-surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--hn-primary);
+  border-radius: 8px;
+  background: var(--hn-gradient-primary);
+}

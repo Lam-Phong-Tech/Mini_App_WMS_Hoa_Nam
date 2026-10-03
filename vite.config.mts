@@ -20,14 +20,24 @@ export default ({ mode }: { mode: string }) => {
     base: "",
     plugins: [zaloMiniApp(), react()],
     build: {
-      assetsInlineLimit: 0,
+      // The native host rewrites stylesheet asset paths. Embed only the
+      // approved font bytes so text does not depend on a separate font URL;
+      // keep all other assets external exactly as before.
+      assetsInlineLimit: (filePath) => /\/src\/assets\/fonts\/[^/]+\.(?:ttf|woff2)$/i.test(filePath.replace(/\\/g, "/")),
     },
     server: {
+      // Zalo Device hosts application modules from its own WebView document.
+      // A Vite HMR client and React refresh preamble race in that host leaves
+      // the native screen on "Đang tải Mini App" indefinitely. Device testing
+      // restarts the server for a clean load, so keep HMR off there and allow
+      // the Zalo host to read the module graph.
+      hmr: false,
+      cors: true,
       // Local QA stores Chrome profiles and captured evidence beneath .tmp.
       // They are not source files; watching a locked browser Cookie database
       // aborts Vite before the Mini App can be tested.
       watch: {
-        ignored: ["**/.tmp/**"],
+        ignored: ["**/.tmp/**", "**/docs/uiux-migration/evidence/**"],
       },
       // ZMP's outer frame listens on :3000, while the Mini App iframe is served
       // from :2999. Proxy non-mock DEV traffic so the iframe never depends on a

@@ -33,7 +33,7 @@ describe("DEV public API adapter", () => {
     expect(isApiSuccess(categories) && categories.data).toHaveLength(15);
     expect(isApiSuccess(products) && products.data).toHaveLength(12);
     expect(isApiSuccess(products) && products.data.every((product) => (
-      product.primary_code === null && product.cover_media?.url.startsWith("/dev-wireframe-media/")
+      product.primary_code === null && product.cover_media?.url === "/hero-drill-cutout.png"
     ))).toBe(true);
     expect(isApiSuccess(facets) && facets.data[0]?.options).toHaveLength(15);
   });
@@ -57,10 +57,10 @@ describe("DEV public API adapter", () => {
     expect(isApiSuccess(exactModelSearch) && exactModelSearch.data.map((product) => product.model)).toEqual([
       "DCPL2045",
     ]);
-    expect(isApiSuccess(firstPage) && firstPage.meta.next_cursor).toBe("dev-preview-offset-2");
+    expect(isApiSuccess(firstPage) && firstPage.page_info?.next_cursor).toBe("dev-preview-offset-2");
 
-    if (!isApiSuccess(firstPage) || !firstPage.meta.next_cursor) throw new Error("Expected a DEV preview cursor");
-    const secondPage = await adapter.getProducts({ cursor: firstPage.meta.next_cursor, limit: 2 });
+    if (!isApiSuccess(firstPage) || !firstPage.page_info?.next_cursor) throw new Error("Expected a DEV preview cursor");
+    const secondPage = await adapter.getProducts({ cursor: firstPage.page_info.next_cursor, limit: 2 });
     expect(isApiSuccess(secondPage) && secondPage.data.map((product) => product.product_id)).not.toContain(
       firstPage.data[0]?.product_id,
     );

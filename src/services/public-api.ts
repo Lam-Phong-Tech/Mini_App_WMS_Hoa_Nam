@@ -11,6 +11,7 @@ import {
   ProductCardDto,
   ProductDetailDto,
   ProductIdLookupDto,
+  ProductPageInfo,
   ProductQuery,
   PublicConfigDto,
   QuoteAcceptedDto,
@@ -51,8 +52,8 @@ const devPreviewCategory = (code: string, display_name: string, domain: DomainCo
 });
 
 const devPreviewCategories: CategoryDto[] = [
-  devPreviewCategory("DEV_DRILL_FASTEN", "Khoan & siết", "POWER_TOOLS", 1),
-  devPreviewCategory("DEV_CONCRETE", "Bê tông & xây nề", "POWER_TOOLS", 2),
+  devPreviewCategory("DEV_DRILL_FASTEN", "Khoan và siết/vặn", "POWER_TOOLS", 1),
+  devPreviewCategory("DEV_CONCRETE", "Bê tông và xây dựng", "POWER_TOOLS", 2),
   devPreviewCategory("DEV_GRINDING", "Mài & đánh bóng", "POWER_TOOLS", 3),
   devPreviewCategory("DEV_CUTTING", "Cưa & cắt", "POWER_TOOLS", 4),
   devPreviewCategory("DEV_MEASURING", "Đo lường & chiếu sáng", "POWER_TOOLS", 5),
@@ -81,7 +82,7 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
   const category = devPreviewCategories.find((item) => item.code === categoryCode);
   if (!category) throw new Error(`Unknown DEV preview category: ${categoryCode}`);
   return {
-    product_id: `dev-ui-preview-product-${String(index).padStart(2, "0")}`,
+    product_id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
     slug: `dev-preview-${content.model.toLocaleLowerCase()}`,
     name: content.name,
     model: content.model,
@@ -93,7 +94,9 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
     cover_media: {
       media_id: `dev-wireframe-${content.mediaFile}`,
       type: "IMAGE",
-      url: `/dev-wireframe-media/${content.mediaFile}`,
+      // The DEV browser preview needs a locally served product asset. Runtime
+      // production data continues to supply each approved public media URL.
+      url: "/hero-drill-cutout.png",
       alt: `${content.name} — ảnh mẫu wireframe DEV`,
       sort_order: 0,
     },
@@ -137,6 +140,7 @@ const devPreviewFixture: DevFixture = {
     support_hours: null,
     privacy_policy_url: null,
     privacy_version: null,
+    quote_request: { max_items: 20, max_quantity: null },
     maintenance: {
       enabled: false,
       message: null,
@@ -158,7 +162,12 @@ const devPreviewFixture: DevFixture = {
       {
         kind: "CATEGORY_HIGHLIGHTS",
         title: "Danh mục nổi bật",
-        items: devPreviewCategories.slice(0, 4),
+        items: [
+          devPreviewCategories.find((category) => category.code === "DEV_CLAMPING")!,
+          devPreviewCategories.find((category) => category.code === "DEV_CONCRETE")!,
+          devPreviewCategories.find((category) => category.code === "DEV_HAND_CUTTING")!,
+          devPreviewCategories.find((category) => category.code === "DEV_DRILL_FASTEN")!,
+        ],
       },
       {
         kind: "FEATURED_PRODUCTS",
@@ -324,11 +333,7 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
     return {
       ...envelope,
       data: page.items,
-      meta: {
-        ...envelope.meta,
-        next_cursor: page.next_cursor,
-        ...(page.limit ? { limit: page.limit } : {}),
-      },
+      page_info: page.page_info,
     };
   }
 
@@ -358,11 +363,7 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
     return {
       ...envelope,
       data: page.items,
-      meta: {
-        ...envelope.meta,
-        next_cursor: page.next_cursor,
-        ...(page.limit ? { limit: page.limit } : {}),
-      },
+      page_info: page.page_info,
     };
   }
 
@@ -476,10 +477,13 @@ const getDevProductPage = (
   const pageLimit = getDevPageLimit(limit);
   const data = products.slice(offset, offset + pageLimit);
   const nextOffset = offset + data.length;
-  return asSuccess(data, {
-    next_cursor: nextOffset < products.length ? `dev-preview-offset-${nextOffset}` : null,
+  const pageInfo: ProductPageInfo = {
+    total: products.length,
     limit: pageLimit,
-  });
+    next_cursor: nextOffset < products.length ? `dev-preview-offset-${nextOffset}` : null,
+    has_more: nextOffset < products.length,
+  };
+  return { ...asSuccess(data), page_info: pageInfo };
 };
 
 export class DevMockPublicApiAdapter implements PublicApiAdapter {
@@ -495,7 +499,10 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
     const categories = domain
       ? devPreviewFixture.categories.filter((category) => category.domain === domain)
       : devPreviewFixture.categories;
-    return Promise.resolve(asSuccess(categories));
+    return Promise.resolve(asSuccess(categories.map((category) => ({
+      ...category,
+      product_count: devPreviewFixture.products.filter((product) => product.category.code === category.code).length,
+    }))));
   }
 
   getProducts(query?: ProductQuery): Promise<ApiEnvelope<ProductCardDto[]>> {

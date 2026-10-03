@@ -1,0 +1,56 @@
+/* One reference treatment for every product status, independent of the page.
+ * Keep availability filter buttons outside this rule: their active state is
+ * an interactive control, not a product-status badge. Explicit context
+ * selectors supersede the old card, detail and request-specific variants. */
+.hn-theme .product-card .availability-chip,
+.hn-page--search .search-suggestion-results__list .availability-chip,
+.hn-theme .product-detail-template .detail-template__badges .availability-chip,
+.hn-theme .product-detail-template .detail-template__related .product-card .availability-chip,
+.hn-theme .product-detail-template .detail-template__classification .detail-template__availability,
+.hn-theme .compare-card .compare-stock,
+.hn-page--selection .selection-product em,
+.hn-page--selection .selection-product em.is-preorder,
+.hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy em,
+.hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy em.is-preorder {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4.8px 7.2px;
+  color: var(--hn-text-primary);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid var(--hn-border);
+  border-radius: 6.4px;
+  background: var(--hn-surface);
+  box-shadow: none;
+
+  &::before {
+    display: none;
+    content: none;
+  }
+
+  > svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    color: #28c76f;
+    stroke-width: 2;
+  }
+
+  &.availability-chip--preorder > svg,
+  &.is-preorder > svg {
+    color: #ff9f43;
+  }
+}
+
+.hn-theme .product-detail-template .detail-template__classification dd.is-preorder .detail-template__availability > svg {
+  color: #ff9f43;
+}

@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const productList = readFileSync(new URL("../pages/product-list.tsx", import.meta.url), "utf8");
+const sheet = readFileSync(new URL("../components/catalogue/filter-sheet.tsx", import.meta.url), "utf8");
+const style = readFileSync(new URL("./uat-dev8-tc-ui21.scss", import.meta.url), "utf8");
+
+describe("UAT_Dev_v8 TC_UI_21 catalogue filtering", () => {
+  it("includes stock availability in the toolbar count without adding a duplicate active chip", () => {
+    expect(productList).toContain('Number(availability !== "ALL")');
+    expect(productList).toContain('Number((query.sort ?? "featured") !== "featured")');
+    expect(productList).not.toContain('availability === "Sẵn hàng"');
+  });
+
+  it("renders the approved filter title, close action, outline reset, and apply CTA", () => {
+    expect(sheet).toContain('aria-label="Đóng bộ lọc"');
+    expect(sheet).toContain('className="filter-sheet__clear"');
+    expect(sheet).toContain('className="filter-sheet__apply"');
+    expect(sheet).toContain('<h2>Lọc và sắp xếp</h2>');
+  });
+
+  it("uses the large rounded sheet geometry and framed reset action", () => {
+    expect(style).toMatch(/\.catalogue-filter-sheet \.zaui-sheet-content\s*\{[\s\S]*?border-radius: 24px 24px 0 0;/);
+    expect(style).toMatch(/\.filter-sheet__heading > button\s*\{[\s\S]*?width: 48px;/);
+    expect(style).toMatch(/\.filter-sheet__clear\s*\{[\s\S]*?border: 1px solid var\(--hn-primary\);/);
+    expect(style).toMatch(/\.filter-sheet__apply\s*\{[\s\S]*?background: var\(--hn-gradient-primary\);/);
+  });
+});

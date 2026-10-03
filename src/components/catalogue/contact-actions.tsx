@@ -56,11 +56,11 @@ export const ContactActions = ({
         >
           <span className="contact-link__button">
             <UiIcon name="phone" size={17} />
-            {hotline.display}
+            {!compact && hotline.display}
           </span>
         </a>
-      ) : showUnavailable ? <button className="contact-action-placeholder contact-action-placeholder--hotline" type="button" disabled><UiIcon name="phone" size={17} />Gọi hotline</button> : null}
-      {targets.oaUrl ? <a className="contact-link contact-link--oa" href={targets.oaUrl} aria-label="Mở Chat Zalo OA"><span className="contact-link__button"><UiIcon name="message" size={17} />Chat Zalo OA</span></a> : <button className="contact-action-placeholder contact-action-placeholder--oa" type="button" onClick={notifyOaUnavailable}><UiIcon name="message" size={17} />Chat Zalo OA</button>}
+      ) : showUnavailable ? <button className="contact-action-placeholder contact-action-placeholder--hotline" type="button" aria-label="Gọi hotline" disabled><UiIcon name="phone" size={17} />{!compact && "Gọi hotline"}</button> : null}
+      {targets.oaUrl ? <a className="contact-link contact-link--oa" href={targets.oaUrl} aria-label="Mở Chat Zalo OA"><span className="contact-link__button"><UiIcon name="message" size={17} />{!compact && "Chat Zalo OA"}</span></a> : <button className="contact-action-placeholder contact-action-placeholder--oa" type="button" aria-label="Chat Zalo OA" onClick={notifyOaUnavailable}><UiIcon name="message" size={17} />{!compact && "Chat Zalo OA"}</button>}
     </div>
   );
 };

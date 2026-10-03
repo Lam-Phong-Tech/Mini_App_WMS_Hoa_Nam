@@ -24,6 +24,19 @@ describe("runtime settings", () => {
     });
   });
 
+  it("uses the configured public origin in Zalo Device mode instead of the h5.zdn.vn relative path", () => {
+    expect(
+      createRuntimeSettings({
+        DEV: true,
+        VITE_USE_DEV_MOCK: "false",
+        VITE_PUBLIC_API_BASE_URL: "https://public.example/",
+      }, { localDeviceMode: true }),
+    ).toMatchObject({
+      useDevMock: false,
+      apiBaseUrl: "https://public.example",
+    });
+  });
+
   it("keeps the configured public API origin in a deployed build", () => {
     expect(
       createRuntimeSettings({

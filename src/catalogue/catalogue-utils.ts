@@ -63,6 +63,24 @@ export const isPreorderAvailability = (availability: PublicAvailability): boolea
 export const getAvailabilityLabel = (availability: PublicAvailability): "Sẵn hàng" | "Đặt trước" =>
   isPreorderAvailability(availability) ? "Đặt trước" : "Sẵn hàng";
 
+/** The public API may append the model and variant group to a marketing name
+ * (for example, `Tên sản phẩm - DCZC02-26 (EM/FK/H2K/Z)`).  The model is
+ * rendered in its own UI field, so repeating that suffix turns a two-line
+ * title into three lines and diverges from the approved product cards. */
+export const getProductDisplayName = (
+  product: Pick<ProductCardDto, "name" | "model" | "primary_code">,
+): string | null => {
+  const name = visibleText(product.name);
+  const model = visibleText(product.model);
+  const primaryCode = visibleText(product.primary_code);
+  if (!name) return null;
+
+  const suffix = primaryCode ?? model;
+  if (!suffix) return name;
+  const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return name.replace(new RegExp(`\\s*-\\s*${escapedSuffix}(?:\\s*\\([^)]*\\))?\\s*$`, "iu"), "").trim() || name;
+};
+
 export const getPublicProducts = (
   products: ProductCardDto[] | undefined,
 ): ProductCardDto[] => (products ?? []).filter(isEligiblePublicProduct);
@@ -230,6 +248,7 @@ export const normalizeProductQuery = (query: ProductQuery): ProductQuery => {
     ...(q ? { q } : {}),
     ...(query.domain && DOMAIN_CODES.includes(query.domain) ? { domain: query.domain } : {}),
     ...(visibleText(query.category) ? { category: visibleText(query.category) ?? undefined } : {}),
+    ...(query.home_category === "CONCRETE" ? { home_category: "CONCRETE" as const } : {}),
     ...(powerSource ? { power_source: powerSource } : {}),
     ...(feature ? { feature } : {}),
     ...(Object.keys(spec).length ? { spec } : {}),
@@ -253,6 +272,7 @@ export const parseProductQuery = (search: string): ProductQuery => {
     q: params.get("q") ?? undefined,
     domain: DOMAIN_CODES.includes(domain as DomainCode) ? (domain as DomainCode) : undefined,
     category: params.get("category") ?? undefined,
+    home_category: params.get("home_category") === "CONCRETE" ? "CONCRETE" : undefined,
     power_source: params.get("power_source") as ProductQuery["power_source"],
     feature: params.getAll("feature"),
     spec,
@@ -266,6 +286,7 @@ export const serializeProductQuery = (query: ProductQuery): string => {
   if (normalized.q) params.set("q", normalized.q);
   if (normalized.domain) params.set("domain", normalized.domain);
   if (normalized.category) params.set("category", normalized.category);
+  if (normalized.home_category) params.set("home_category", normalized.home_category);
   if (normalized.power_source) params.set("power_source", normalized.power_source);
   normalized.feature?.forEach((value) => params.append("feature", value));
   Object.entries(normalized.spec ?? {}).forEach(([code, value]) => {

@@ -1,0 +1,687 @@
+/* UAT_Dev_v8 TC_UI_15 — approved multi-product request and quote flow.
+ * The data, max-item guard, consent, idempotency, and submission ownership
+ * remain in their existing contexts; this layer only restores the reference
+ * mobile hierarchy. */
+.hn-page--selection .hn-content,
+.hn-page--quote-request .hn-content {
+  gap: 0;
+  padding-top: 24px;
+}
+
+.selection-screen {
+  display: grid;
+  gap: 24px;
+}
+
+.selection-screen__intro {
+  display: grid;
+}
+
+.selection-screen__back {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
+  margin: -6px 0 0;
+  padding: 8px 0;
+  color: var(--hn-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+
+.selection-screen__intro h1 {
+  margin: 28px 0 0;
+  color: var(--hn-text-primary);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.selection-screen__intro p {
+  margin: 12px 0 0;
+  color: var(--hn-text-secondary);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.selection-search {
+  min-height: 56px;
+  gap: 12px;
+  padding: 0 16px;
+  border-color: var(--hn-border);
+  border-radius: 12px;
+  background: var(--hn-surface);
+}
+
+.selection-search svg {
+  flex: 0 0 auto;
+  color: var(--hn-primary);
+}
+
+.selection-search input {
+  min-height: 54px;
+  color: var(--hn-text-primary);
+  font-size: 16px;
+}
+
+.selection-search input::placeholder {
+  color: var(--hn-text-muted);
+}
+
+.selection-screen__products {
+  display: grid;
+  gap: 18px;
+}
+
+.selection-toolbar {
+  min-height: 54px;
+  align-items: center;
+}
+
+.selection-toolbar h2 {
+  margin: 0;
+  color: var(--hn-text-primary);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.selection-toolbar button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  gap: 9px;
+  padding: 10px 16px;
+  color: var(--hn-primary);
+  font-size: 16px;
+  font-weight: 600;
+  border-color: var(--hn-primary);
+  border-radius: 12px;
+  background: var(--hn-primary-a06);
+  white-space: nowrap;
+}
+
+.selection-toolbar button.is-active {
+  color: var(--hn-surface);
+  border-color: var(--hn-primary);
+  background: var(--hn-gradient-primary);
+}
+
+.selection-toolbar button > span {
+  white-space: nowrap;
+}
+
+.selection-list {
+  gap: 12px;
+}
+
+.selection-product {
+  min-height: 116px;
+  grid-template-columns: 74px minmax(0, 1fr) 28px;
+  gap: 14px;
+  padding: 14px;
+  border-color: var(--hn-border);
+  border-radius: 16px;
+  background: var(--hn-surface);
+}
+
+.selection-product.is-selected {
+  border-color: var(--hn-primary);
+  background: var(--hn-primary-a10);
+  box-shadow: inset 4px 0 0 var(--hn-primary);
+}
+
+.selection-product .public-image {
+  width: 74px;
+  height: 74px;
+  min-height: 74px;
+  border-radius: 10px;
+  background: var(--hn-surface);
+}
+
+.selection-product > span {
+  gap: 5px;
+}
+
+.selection-product strong {
+  color: var(--hn-primary);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.selection-product small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  line-height: 1.35;
+  text-overflow: clip;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.selection-product em {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  color: #087a45;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  border: 1px solid #c7edda;
+  border-radius: 8px;
+  background: var(--hn-surface);
+}
+
+.selection-product em.is-preorder {
+  color: #9a5a00;
+  border-color: #ffd38b;
+}
+
+.selection-product input {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--hn-primary);
+}
+
+.selection-summary {
+  position: static;
+  display: grid;
+  gap: 14px;
+  margin: 6px 0 0;
+  padding: 20px;
+  border: 1px solid var(--hn-border);
+  border-radius: 16px;
+  background: var(--hn-surface);
+  box-shadow: none;
+}
+
+.selection-summary__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.selection-summary__heading h2 {
+  margin: 0;
+  color: var(--hn-text-primary);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.selection-summary__heading output {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  color: var(--hn-primary);
+  font-size: 18px;
+  font-weight: 700;
+  border-radius: 10px;
+  background: var(--hn-primary-a06);
+}
+
+.selection-summary > p {
+  margin: 0;
+  color: var(--hn-text-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.selection-summary ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--hn-border);
+  list-style: none;
+}
+
+.selection-summary li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hn-border);
+}
+
+.selection-summary li > span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.selection-summary li strong {
+  color: var(--hn-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.selection-summary li small {
+  overflow: hidden;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selection-summary li > button {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  color: var(--hn-primary);
+  border: 1px solid var(--hn-border);
+  border-radius: 10px;
+  background: var(--hn-surface);
+}
+
+.selection-summary > button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--hn-surface);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--hn-primary);
+  border-radius: 10px;
+  background: var(--hn-gradient-primary);
+  box-shadow: var(--hn-card-shadow);
+}
+
+.selection-summary__hint {
+  justify-self: center;
+  color: var(--hn-text-muted) !important;
+}
+
+/* Quote step: its data and validation continue to use the existing form; only
+ * the visual order, field geometry, and privacy disclosure change. */
+.hn-page--quote-request .quote-screen {
+  width: 100%;
+  margin: 0;
+}
+
+.hn-page--quote-request .quote-screen__back {
+  min-height: 40px;
+  margin: -6px 0 0;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hn-page--quote-request .quote-screen__heading {
+  margin: 28px 0 24px;
+}
+
+.hn-page--quote-request .quote-screen__heading h1 {
+  margin-top: 8px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.hn-page--quote-request .quote-screen__heading p {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.hn-page--quote-request .quote-screen__layout {
+  gap: 18px;
+}
+
+.hn-page--quote-request .quote-screen :is(.quote-context, .quote-form) {
+  padding: 20px;
+  border-radius: 16px;
+}
+
+.hn-page--quote-request .quote-screen .quote-context {
+  display: block;
+}
+
+.hn-page--quote-request .quote-context h2,
+.hn-page--quote-request .quote-form__heading h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.hn-page--quote-request .quote-context__count,
+.hn-page--quote-request .quote-context .quote-edit-selection,
+.hn-page--quote-request .quote-context .privacy-link,
+.hn-page--quote-request .quote-context .quote-selected-items li > button {
+  display: none;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-items {
+  gap: 0;
+  margin-top: 18px;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-items li {
+  gap: 14px;
+  padding-bottom: 16px;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-item__image {
+  width: 76px;
+  height: 76px;
+  flex-basis: 76px;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-item__copy {
+  gap: 5px;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-item__copy strong {
+  color: var(--hn-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-item__copy em {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  color: #087a45;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  border: 1px solid #c7edda;
+  border-radius: 8px;
+  background: var(--hn-surface);
+}
+
+.hn-page--quote-request .quote-context .quote-selected-item__copy em.is-preorder {
+  color: #9a5a00;
+  border-color: #ffd38b;
+}
+
+.hn-page--quote-request .quote-context .quote-selected-item__copy small {
+  color: var(--hn-text-primary);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hn-page--quote-request .quote-form__heading p {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.hn-page--quote-request .quote-form > label {
+  margin-top: 18px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.hn-page--quote-request .quote-form :is(input:not([type="checkbox"]), textarea) {
+  min-height: 54px;
+  margin-top: 8px;
+  padding: 13px 16px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+
+.hn-page--quote-request .quote-form textarea {
+  min-height: 144px;
+}
+
+.quote-form__optional {
+  color: var(--hn-text-muted);
+  font-weight: 400;
+}
+
+.hn-page--quote-request .quote-form__product-picker {
+  margin: 20px 0;
+}
+
+.hn-page--quote-request .quote-form__product-picker > div {
+  margin: 0 0 12px;
+}
+
+.hn-page--quote-request .quote-form__selected-summary {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--hn-border);
+  list-style: none;
+}
+
+.hn-page--quote-request .quote-form__selected-summary li {
+  min-width: 0;
+  color: var(--hn-text-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.hn-page--quote-request .quote-form__selected-summary strong {
+  color: var(--hn-primary);
+  font-weight: 700;
+}
+
+.hn-page--quote-request .quote-form__product-picker h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.hn-page--quote-request .quote-form__product-picker output {
+  font-size: 16px;
+}
+
+.hn-page--quote-request .quote-form :is(.quote-form__product-picker > button, .quote-submit) {
+  min-height: 50px;
+  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 10px;
+}
+
+.hn-page--quote-request .quote-form .quote-submit {
+  width: 100%;
+  color: var(--hn-surface);
+  border-color: var(--hn-primary);
+  background: var(--hn-gradient-primary);
+  box-shadow: var(--hn-card-shadow);
+}
+
+.hn-page--quote-request .quote-form .quote-submit:disabled {
+  color: var(--hn-surface);
+  border-color: var(--hn-primary);
+  background: var(--hn-gradient-primary);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+/* Direct header quote (no selected products) retains the compact consent
+ * form approved for TC_UI_16.  A selected multi-product quote keeps the
+ * more detailed TC_UI_15 disclosure above. */
+.hn-page--quote-request .quote-screen--empty :is(.quote-context, .quote-form) {
+  padding: 14px;
+  border-radius: 14px;
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-form > label {
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-form :is(input:not([type="checkbox"]), textarea) {
+  min-height: 46px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-form textarea {
+  min-height: 110px;
+}
+
+.quote-phone-hint {
+  display: block;
+  margin-top: 7px;
+  padding-left: 8px;
+  color: var(--hn-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  border-left: 3px solid var(--hn-danger);
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-empty-legacy-consent {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  margin-top: 14px;
+  color: var(--hn-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-empty-legacy-consent input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  opacity: 1;
+  position: static;
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-form .privacy-version {
+  display: block;
+  margin: 10px 0;
+  font-size: 12px;
+}
+
+.hn-page--quote-request .quote-screen--empty .quote-form .quote-submit:disabled {
+  width: fit-content;
+  min-height: 42px;
+  padding: 9px 14px;
+  color: var(--hn-text-muted);
+  border-color: var(--hn-border);
+  background: var(--hn-support-a08);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.hn-page--quote-request .quote-privacy-notice {
+  display: grid;
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.hn-page--quote-request .quote-privacy-notice .consent-field {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.hn-page--quote-request .quote-privacy-notice .consent-field input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.hn-page--quote-request .quote-privacy-notice .consent-field svg {
+  margin-top: 1px;
+  color: var(--hn-text-muted);
+}
+
+.hn-page--quote-request .quote-privacy-notice .consent-field.is-consented svg {
+  color: var(--hn-primary);
+}
+
+.hn-page--quote-request .quote-privacy-notice .privacy-link {
+  width: fit-content;
+  margin-left: 34px;
+  color: var(--hn-primary);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hn-page--quote-request .quote-form .privacy-version {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .selection-screen {
+    gap: 20px;
+  }
+
+  .selection-screen__intro h1,
+  .hn-page--quote-request .quote-screen__heading h1 {
+    font-size: 26px;
+  }
+
+  .selection-toolbar h2,
+  .selection-summary__heading h2,
+  .hn-page--quote-request .quote-context h2,
+  .hn-page--quote-request .quote-form__heading h2 {
+    font-size: 22px;
+  }
+
+  .selection-product {
+    grid-template-columns: 64px minmax(0, 1fr) 24px;
+    gap: 11px;
+    padding: 12px;
+  }
+
+  .selection-product .public-image {
+    width: 64px;
+    height: 64px;
+    min-height: 64px;
+  }
+
+  .selection-product strong,
+  .selection-product small,
+  .selection-product em {
+    font-size: 14px;
+  }
+
+  .selection-toolbar button {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 15px;
+  }
+}

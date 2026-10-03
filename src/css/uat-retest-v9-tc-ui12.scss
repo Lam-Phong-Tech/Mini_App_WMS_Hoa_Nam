@@ -1,0 +1,55 @@
+/* UAT_Retest_v9 TC_UI_12 — clearing recently viewed products is a centered
+ * confirmation dialog. It intentionally remains above the blurred library
+ * page rather than behaving like a bottom sheet. */
+.library-clear-dialog {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px 16px calc(20px + var(--hn-safe-bottom));
+}
+
+.library-clear-dialog__backdrop {
+  background: rgb(12 34 55 / 32%);
+  backdrop-filter: blur(6px);
+}
+
+.library-clear-dialog__card {
+  width: min(100%, 520px);
+  max-width: 520px;
+  margin: 0;
+  padding: 28px;
+  border-radius: 24px;
+  box-shadow: 0 20px 48px rgb(12 34 55 / 24%);
+}
+
+.library-clear-dialog__card h2 {
+  padding-right: 58px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.library-clear-dialog__card p {
+  font-size: 16px;
+}
+
+.library-clear-dialog__card > div {
+  grid-template-columns: minmax(0, .65fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.library-clear-dialog__card > div > button {
+  min-height: 50px;
+}
+
+@media (max-width: 380px) {
+  .library-clear-dialog {
+    padding-inline: 12px;
+  }
+
+  .library-clear-dialog__card {
+    padding: 24px;
+  }
+}

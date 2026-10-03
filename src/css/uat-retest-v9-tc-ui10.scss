@@ -1,0 +1,135 @@
+/* UAT_Retest_v9 TC_UI_10 — saved products retain the approved device-local
+ * notice and provide a direct request action for the whole saved list. */
+.hn-page--saved .library-storage-note--saved {
+  margin: 0 0 16px;
+  padding: 16px;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+  border: 0;
+  border-radius: 14px;
+  background: var(--hn-primary-a06);
+}
+
+.hn-page--saved .library-heading--saved {
+  display: block;
+}
+
+.hn-page--saved .library-heading--saved h1 {
+  margin-top: 0;
+}
+
+.hn-page--saved .library-empty-count {
+  margin: 0 0 18px;
+  color: var(--hn-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.hn-page--saved .library-empty--saved {
+  display: grid;
+  min-height: 224px;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  color: var(--hn-text-secondary);
+  text-align: center;
+  border: 1px solid var(--hn-border);
+  border-radius: 16px;
+  background: var(--hn-surface);
+}
+
+.hn-page--saved .library-empty--saved > svg {
+  color: var(--hn-text-secondary);
+}
+
+.hn-page--saved .library-empty--saved h2,
+.hn-page--saved .library-empty--saved p {
+  margin: 0;
+}
+
+.hn-page--saved .library-empty--saved h2 {
+  color: var(--hn-text-primary);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.hn-page--saved .library-empty--saved p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.hn-page--saved .library-empty--saved button {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 11px 18px;
+  color: var(--hn-surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--hn-primary);
+  border-radius: 8px;
+  background: var(--hn-gradient-primary);
+  box-shadow: var(--hn-card-shadow);
+}
+
+.hn-page--saved .library-saved-request {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.hn-page--saved .library-saved-request output {
+  min-width: 0;
+  color: var(--hn-text-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.hn-page--saved .library-saved-request button {
+  display: inline-flex;
+  min-height: 50px;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--hn-surface);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--hn-primary);
+  border-radius: 10px;
+  background: var(--hn-gradient-primary);
+  box-shadow: var(--hn-card-shadow);
+}
+
+.hn-page--saved .library-progress {
+  margin: 18px 0 0;
+  color: var(--hn-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 380px) {
+  .hn-page--saved .library-saved-request {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .hn-page--saved .library-saved-request button {
+    width: 100%;
+  }
+}

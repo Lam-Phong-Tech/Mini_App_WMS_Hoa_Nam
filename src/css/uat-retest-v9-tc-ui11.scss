@@ -1,0 +1,41 @@
+/* UAT_Retest_v9 TC_UI_11 — FAQ state colours and the approved Help support
+ * card. Closed questions use normal reading colour; only the open question
+ * becomes Hoa Nam blue. */
+.hn-page--help .faq-list details:not([open]) summary {
+  color: var(--hn-text-primary);
+}
+
+.hn-page--help .faq-list details[open] summary {
+  color: var(--hn-primary);
+}
+
+.hn-page--help .faq-list summary svg {
+  color: var(--hn-primary);
+}
+
+/* The support icon has its own row; the heading/description group follows
+ * beneath it rather than competing alongside the icon. */
+.hn-page--help .help-support {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.hn-page--help .help-support__icon {
+  width: 38px;
+  height: 38px;
+}
+
+.hn-page--help .help-support__copy {
+  display: grid;
+  gap: 6px;
+}
+
+.hn-page--help .help-support__copy h2,
+.hn-page--help .help-support__copy p {
+  margin: 0;
+}
+
+.hn-page--help .help-support__actions {
+  grid-column: auto;
+  margin-top: 8px;
+}

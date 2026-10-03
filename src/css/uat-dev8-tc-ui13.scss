@@ -1,0 +1,26 @@
+/* UAT_Dev_v8 TC_UI_13 — compact search-result frame.  The result subtitle is
+ * the public model/code and intentionally uses the quiet secondary tone from
+ * the approved mobile reference, while the active stock state stays teal. */
+.hn-page--search .search-suggestion-results__copy small {
+  color: var(--hn-text-muted);
+}
+
+.hn-page--search .search-suggestion-results__list {
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+@media (max-width: 700px) {
+  .hn-page--search .search-suggestion-results__list > button {
+    min-height: 104px;
+    grid-template-columns: 68px minmax(0, 1fr);
+    column-gap: 13px;
+    padding: 13px;
+  }
+
+  .hn-page--search .search-suggestion-results__image {
+    width: 68px;
+    height: 68px;
+    min-height: 68px;
+  }
+}

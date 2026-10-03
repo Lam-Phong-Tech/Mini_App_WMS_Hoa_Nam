@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { getAvailabilityLabel, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
+import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { ContactActions } from "@/components/catalogue/contact-actions";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
 import { ProductCard } from "@/components/catalogue/product-card";
@@ -25,6 +25,7 @@ interface ProductDetailTemplateProps {
   onOpenGallery: (variantId?: string) => void;
   onOpenProduct: (slug: string) => void;
   onRequestConsultation: (variantId?: string) => void;
+  onRequestSpecification: () => void;
   isSaved: boolean;
   onToggleSaved: () => void;
   isCompared: boolean;
@@ -53,6 +54,7 @@ export const ProductDetailTemplate = ({
   onOpenGallery,
   onOpenProduct,
   onRequestConsultation,
+  onRequestSpecification,
   isSaved,
   onToggleSaved,
   isCompared,
@@ -61,11 +63,8 @@ export const ProductDetailTemplate = ({
   const variants = useMemo(() => getVisibleVariants(product.variants), [product.variants]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const selectedVariant = variants.find((variant) => variant.variant_id === selectedVariantId) ?? variants[0] ?? null;
-  const relatedLimitInitial = 6;
-  const [relatedLimit, setRelatedLimit] = useState(relatedLimitInitial);
   useEffect(() => {
     setSelectedVariantId((current) => variants.some((variant) => variant.variant_id === current) ? current : variants[0]?.variant_id ?? null);
-    setRelatedLimit(relatedLimitInitial);
   }, [product.product_id, variants]);
   const features = product.features
     ?.map((feature) => ({ code: feature.code, label: visibleText(feature.label) }))
@@ -84,14 +83,20 @@ export const ProductDetailTemplate = ({
   const packageContents = visibleText(product.package_contents);
   const category = visibleText(product.category.display_name);
   const primaryCode = visibleText(product.primary_code);
-  const displayAvailability = selectedVariant?.availability ?? product.availability;
+  // The catalogue status is the public customer promise. A PREORDER product
+  // must remain PREORDER on Detail even when a backend variant carries a
+  // stale/default IN_STOCK value; otherwise entering from the `Đặt trước`
+  // filter silently changes both the badge and CTA to `Sẵn hàng`.
+  const displayAvailability = isPreorderAvailability(product.availability)
+    ? product.availability
+    : selectedVariant?.availability ?? product.availability;
   const isPreorder = isPreorderAvailability(displayAvailability);
   const availabilityLabel = getAvailabilityLabel(displayAvailability);
   const requestLabel = isPreorder ? "Đặt trước" : "Yêu cầu tư vấn";
   const hasGalleryMedia = getProductMedia(product, selectedVariant).length > 0;
   const visibleBundleItems = product.bundle_items?.filter((item) => visibleText(item.label)) ?? [];
   const visibleCompatibility = product.compatibility?.filter((item) => visibleText(item.label)) ?? [];
-  const visibleRelated = relatedProducts.slice(0, relatedLimit);
+  const visibleRelated = relatedProducts;
   const relatedAreSameCategory = relatedProducts.length > 0 && relatedProducts.every((item) => item.category.code === product.category.code);
   const descriptionHighlights = description
     ?.split(/\r?\n+/)
@@ -116,30 +121,32 @@ export const ProductDetailTemplate = ({
         <UiIcon name="chevronLeft" size={19} strokeWidth={2.1} />
         Quay lại sản phẩm
       </button>
+      <div className="detail-template__layout">
       <section className="detail-template__gallery" aria-label="Hình ảnh sản phẩm">
         <ProductGallery product={product} variant={selectedVariant} />
         {hasGalleryMedia ? <button className="detail-template__zoom" type="button" onClick={() => onOpenGallery(selectedVariant?.variant_id)}>
-          <UiIcon name="search" size={17} strokeWidth={2.2} />
-          Xem ảnh
+          <UiIcon name="zoomIn" size={17} strokeWidth={2} />
+          Xem ảnh lớn
         </button> : null}
       </section>
 
+      <div className="detail-template__summary">
       <section className="detail-template__identity">
         <div className="detail-template__badges">
-          <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}>{availabilityLabel}</span>
+          <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} />{availabilityLabel}</span>
           <span className="detail-template__domain">{DOMAIN_LABELS[product.domain]}</span>
         </div>
         {primaryCode ? <p className="detail-template__code">{primaryCode}</p> : null}
-        <h1>{visibleText(product.name)}</h1>
-        {category ? <p className="detail-template__model">{category}</p> : null}
+        <h1>{getProductDisplayName(product)}</h1>
         <div className="detail-template__identity-actions">
           <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
-            <UiIcon name="bookmark" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
+            <UiIcon name="heart" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
           </button>
           <button type="button" className={`detail-template__save ${isCompared ? "is-saved" : ""}`} aria-label={isCompared ? "Bỏ khỏi so sánh" : "So sánh sản phẩm"} aria-pressed={isCompared} onClick={onToggleCompare}>
-            <UiIcon name="layers" size={19} /><span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
+            <UiIcon name="gitCompare" size={19} /><span>{isCompared ? "Đã chọn" : "So sánh"}</span>
           </button>
         </div>
+        {category ? <p className="detail-template__model">{category}</p> : null}
         {variants.length > 1 ? (
           <div className="detail-template__variants" aria-label="Chọn phiên bản">
             <span>Phiên bản</span>
@@ -200,13 +207,22 @@ export const ProductDetailTemplate = ({
             </ul>
           </div>
         ) : null}
-        <p className="detail-template__consult-copy">Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng.</p>
+        <div className="detail-template__consult-card">
+          <span className="detail-template__consult-icon"><UiIcon name="message" size={20} /></span>
+          <p className="detail-template__consult-copy">Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng.</p>
+        </div>
       </section>
 
+      </div>
+      </div>
+
+      <div className="detail-template__information-grid">
       <section className="detail-template__information" aria-label="Thông tin sản phẩm">
         <h2>Thông tin sản phẩm</h2>
         <dl className="detail-template__classification">
-          {productFacts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd className={fact.state}>{fact.value}</dd></div>)}
+          {productFacts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd className={fact.state}>
+            {fact.state ? <span className="detail-template__availability"><UiIcon name={fact.state === "is-preorder" ? "clock" : "checkCircle"} size={16} />{fact.value}</span> : fact.value}
+          </dd></div>)}
         </dl>
       </section>
 
@@ -219,8 +235,10 @@ export const ProductDetailTemplate = ({
           </div>
         ))}
         <p className="detail-template__spec-note">Liên hệ để được tư vấn thông số phù hợp với công việc của bạn.</p>
-        <button type="button" className="detail-template__spec-help" onClick={() => onRequestConsultation(selectedVariant?.variant_id)}>Tư vấn thông số</button>
+        <button type="button" className="detail-template__spec-help" onClick={onRequestSpecification}>Tư vấn thông số <UiIcon name="arrowRight" size={18} /></button>
       </section>
+
+      </div>
 
       {relatedProducts.length ? (
         <section className="detail-template__related" aria-label="Sản phẩm liên quan">
@@ -231,11 +249,15 @@ export const ProductDetailTemplate = ({
               <ProductCard key={related.product_id} product={related} onOpen={() => onOpenProduct(related.slug)} />
             ))}
           </div>
-          {relatedLimit < relatedProducts.length ? <button className="detail-template__more-related" type="button" onClick={() => setRelatedLimit((current) => Math.min(relatedProducts.length, current + 2))}>Xem thêm sản phẩm liên quan</button> : null}
+          <p className="detail-template__related-progress">Đã hiển thị {visibleRelated.length} / {relatedProducts.length} sản phẩm</p>
         </section>
       ) : null}
 
       <section className="detail-template__conversion" aria-label="Yêu cầu sản phẩm">
+        <div className="detail-template__conversion-summary">
+          <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
+          <span>{getProductDisplayName(product)}</span>
+        </div>
         <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>
         <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
       </section>

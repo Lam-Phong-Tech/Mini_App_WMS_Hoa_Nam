@@ -52,8 +52,12 @@ export const BOTTOM_NAVIGATION = [
 
 export const getBottomNavigationKey = (pathname: string): string => {
   if (pathname === "/home" || pathname === "/") return "home";
-  if (pathname.startsWith("/contact") || pathname.startsWith("/system")) return "contact";
-  return "categories";
+  // A quote below Product Detail is a contact task, even though its URL is
+  // nested under /products.  Resolve it before the general catalogue branch
+  // so the contact tab remains selected throughout the request form.
+  if (pathname.startsWith("/contact") || pathname.startsWith("/quote") || pathname.startsWith("/system") || /^\/products\/[^/]+\/quote(?:\/|$)/.test(pathname)) return "contact";
+  if (pathname === "/categories" || pathname.startsWith("/products") || pathname.startsWith("/filters")) return "categories";
+  return "";
 };
 
 export const getFoundationRoute = (

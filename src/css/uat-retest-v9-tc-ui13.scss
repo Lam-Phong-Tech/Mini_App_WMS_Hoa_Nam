@@ -1,0 +1,81 @@
+/* UAT_Retest_v9 TC_UI_13 — stock status has one compact rectangular badge
+ * system across search and catalogue results. Its icon and label share the
+ * same baseline and never turn into a pill with uneven vertical alignment. */
+.hn-page--search .search-suggestion-results__list .availability-chip,
+.hn-page--products .product-card .availability-chip,
+.hn-page--categories .product-card .availability-chip,
+.hn-page--saved .product-card .availability-chip,
+.hn-page--recent .product-card .availability-chip {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 26px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 7px;
+  color: #087a45;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid #c7edda;
+  border-radius: 7px;
+  background: var(--hn-surface);
+  box-shadow: none;
+}
+
+.hn-page--search .search-suggestion-results__list .availability-chip > svg,
+.hn-page--products .product-card .availability-chip > svg,
+.hn-page--categories .product-card .availability-chip > svg,
+.hn-page--saved .product-card .availability-chip > svg,
+.hn-page--recent .product-card .availability-chip > svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: #09a95b;
+}
+
+.hn-page--search .search-suggestion-results__list .availability-chip--preorder,
+.hn-page--products .product-card .availability-chip--preorder,
+.hn-page--categories .product-card .availability-chip--preorder,
+.hn-page--saved .product-card .availability-chip--preorder,
+.hn-page--recent .product-card .availability-chip--preorder {
+  color: #9a5a00;
+  border-color: #ffd38b;
+  background: #fffaf0;
+}
+
+.hn-page--search .search-suggestion-results__list .availability-chip--preorder > svg,
+.hn-page--products .product-card .availability-chip--preorder > svg,
+.hn-page--categories .product-card .availability-chip--preorder > svg,
+.hn-page--saved .product-card .availability-chip--preorder > svg,
+.hn-page--recent .product-card .availability-chip--preorder > svg {
+  color: #ef941d;
+}
+
+/* Status filter controls keep the same balanced icon/text relationship.
+ * Active state uses the Hoa Nam gradient seen in the approved search sample. */
+.hn-page--search .availability-filter__options > button,
+.hn-page--products .availability-filter__options > button {
+  min-height: 40px;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 8px;
+}
+
+.hn-page--search .availability-filter__options > button svg,
+.hn-page--products .availability-filter__options > button svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.hn-page--search .availability-filter__options > button.is-active,
+.hn-page--products .availability-filter__options > button.is-active {
+  color: var(--hn-surface);
+  background: var(--hn-gradient-primary);
+}

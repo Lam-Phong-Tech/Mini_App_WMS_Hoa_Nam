@@ -1,0 +1,210 @@
+/* UAT_Dev_v8 TC_UI_21 — filter sheet matches the approved mobile panel:
+ * large left-aligned title, explicit close control, roomy select fields, and
+ * separate outline/reset plus gradient/apply actions. */
+.catalogue-filter-sheet .zaui-sheet-content {
+  min-height: 0;
+  max-height: min(82vh, 690px);
+  border-radius: 24px 24px 0 0;
+  touch-action: pan-y;
+}
+
+.catalogue-filter-sheet .zaui-sheet-content-header {
+  display: none;
+}
+
+.catalogue-filter-sheet .zaui-sheet-content-main {
+  padding: 0;
+  overflow: visible;
+}
+
+.catalogue-filter-sheet .filter-sheet__content {
+  display: grid;
+  gap: 26px;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.filter-sheet__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 20px 22px;
+  border-bottom: 1px solid var(--hn-border);
+}
+
+.filter-sheet__heading h2 {
+  margin: 0;
+  color: var(--hn-text-primary);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.filter-sheet__heading p {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  color: var(--hn-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.filter-sheet__heading > button {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  padding: 0;
+  color: var(--hn-primary);
+  cursor: pointer;
+  border: 1px solid var(--hn-border);
+  border-radius: 12px;
+  background: var(--hn-surface);
+}
+
+.catalogue-filter-sheet .filter-group,
+.catalogue-filter-sheet .filter-select-field {
+  margin: 0 20px;
+}
+
+.catalogue-filter-sheet .filter-group {
+  display: grid;
+  gap: 14px;
+}
+
+.catalogue-filter-sheet .filter-group h3,
+.catalogue-filter-sheet .filter-select-field > span {
+  margin: 0;
+  color: var(--hn-text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.catalogue-filter-sheet .filter-group > .availability-filter {
+  gap: 0;
+}
+
+.catalogue-filter-sheet .availability-filter__options {
+  gap: 10px;
+}
+
+.catalogue-filter-sheet .availability-filter__options > button {
+  min-height: 52px;
+  padding: 10px 16px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+
+.catalogue-filter-sheet .filter-select-field {
+  gap: 10px;
+  font-size: inherit;
+}
+
+.catalogue-filter-sheet .filter-select-field select {
+  min-height: 56px;
+  padding: 0 44px 0 16px;
+  color: var(--hn-primary);
+  font-size: 16px;
+  font-weight: 500;
+  border-radius: 12px;
+}
+
+.catalogue-filter-sheet .filter-sheet__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 2fr);
+  gap: 16px;
+  position: static;
+  bottom: auto;
+  margin-top: -2px;
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hn-border);
+  background: var(--hn-surface);
+}
+
+.filter-sheet__clear,
+.filter-sheet__apply {
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+.filter-sheet__clear {
+  color: var(--hn-primary);
+  border: 1px solid var(--hn-primary);
+  background: var(--hn-surface);
+}
+
+.filter-sheet__apply {
+  color: var(--hn-surface);
+  border: 1px solid var(--hn-primary);
+  background: var(--hn-gradient-primary);
+  box-shadow: var(--hn-card-shadow);
+}
+
+.filter-sheet__apply:disabled {
+  color: var(--hn-text-muted);
+  cursor: wait;
+  border-color: var(--hn-border);
+  background: var(--hn-support-a08);
+  box-shadow: none;
+}
+
+@media (max-width: 380px) {
+  .catalogue-filter-sheet .filter-sheet__content {
+    gap: 20px;
+  }
+
+  .filter-sheet__heading {
+    padding: 12px 16px 18px;
+  }
+
+  .filter-sheet__heading h2 {
+    font-size: 25px;
+  }
+
+  .filter-sheet__heading p {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  .catalogue-filter-sheet .filter-group,
+  .catalogue-filter-sheet .filter-select-field {
+    margin-right: 16px;
+    margin-left: 16px;
+  }
+
+  .catalogue-filter-sheet .filter-group h3,
+  .catalogue-filter-sheet .filter-select-field > span {
+    font-size: 16px;
+  }
+
+  .catalogue-filter-sheet .availability-filter__options > button,
+  .filter-sheet__clear,
+  .filter-sheet__apply {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .catalogue-filter-sheet .filter-select-field select {
+    min-height: 50px;
+    font-size: 15px;
+  }
+
+  .catalogue-filter-sheet .filter-sheet__footer {
+    gap: 10px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}

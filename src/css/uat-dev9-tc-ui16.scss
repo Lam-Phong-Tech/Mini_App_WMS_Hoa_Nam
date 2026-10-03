@@ -1,0 +1,195 @@
+/* UAT_Dev_v9 TC_UI_16 — the header plane opens a ready-to-complete contact
+ * request. These rules intentionally apply to both an empty direct request
+ * and a selected-product request so their hierarchy does not change. */
+.hn-page--quote-request .hn-content {
+  padding-top: 16px;
+}
+
+.hn-page--quote-request .quote-screen__back {
+  min-height: 44px;
+  margin: -4px 0 0;
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hn-page--quote-request .quote-screen__heading {
+  margin: 12px 0 20px;
+}
+
+.hn-page--quote-request .quote-screen__heading h1 {
+  margin-top: 7.2px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.hn-page--quote-request .quote-screen__heading p {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.hn-page--quote-request .quote-screen__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .hn-page--quote-request .quote-screen .quote-context {
+    display: block;
+    order: 0;
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .hn-page--quote-request .quote-context h2 {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-items {
+    margin-top: 18px;
+    gap: 12px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-items li {
+    gap: 12px;
+    padding-bottom: 12px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__image {
+    width: 84px;
+    height: 84px;
+    flex-basis: 84px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy {
+    gap: 6px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy strong {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.55;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy small {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .hn-page--quote-request .quote-screen .quote-form {
+    order: 1;
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .hn-page--quote-request .quote-screen--empty .quote-form > label,
+  .hn-page--quote-request .quote-form > label {
+    margin-top: 18px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .hn-page--quote-request .quote-screen--empty .quote-form :is(input:not([type="checkbox"]), textarea),
+  .hn-page--quote-request .quote-form :is(input:not([type="checkbox"]), textarea) {
+    min-height: 54px;
+    margin-top: 8px;
+    padding: 13px 16px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  .hn-page--quote-request .quote-screen--empty .quote-form textarea,
+  .hn-page--quote-request .quote-form textarea {
+    min-height: 144px;
+  }
+
+  .hn-page--quote-request .quote-form__product-picker {
+    margin: 20px 0;
+  }
+
+  .hn-page--quote-request .quote-form__selected-summary {
+    gap: 6px;
+    margin: 0 0 14px;
+    padding: 0 0 14px;
+    border-bottom: 1px solid var(--hn-border);
+  }
+
+  .hn-page--quote-request .quote-form__product-picker > button {
+    min-height: 50px;
+    margin: 0;
+    padding: 12px 16px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 10px;
+  }
+
+  .hn-page--quote-request .quote-form__product-picker .field-error {
+    margin-top: 12px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy em,
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy em.is-preorder {
+    min-height: 28px;
+    gap: 4px;
+    padding: 4.8px 7.2px;
+    color: var(--hn-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16.9px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy em svg {
+    color: var(--hn-success);
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-context .quote-selected-item__copy em.is-preorder svg {
+    color: var(--hn-warning);
+  }
+
+  .hn-page--quote-request .quote-privacy-notice {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .hn-page--quote-request .quote-privacy-notice > svg {
+    margin-top: 2px;
+    color: var(--hn-text-muted);
+  }
+
+  .hn-page--quote-request .quote-privacy-notice p {
+    margin: 0;
+    color: var(--hn-text-secondary);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.55;
+  }
+
+  .hn-page--quote-request .quote-privacy-notice .privacy-link {
+    display: inline-block;
+    margin-top: 4px;
+    color: var(--hn-primary);
+    font-size: 15px;
+    line-height: 1.5;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .hn-page--quote-request .quote-screen:not(.quote-screen--empty) .quote-form .quote-submit,
+  .hn-page--quote-request .quote-screen--empty .quote-form .quote-submit {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 24px;
+    padding: 12px 16px;
+    color: var(--hn-surface);
+    border-color: var(--hn-primary);
+    border-radius: 10px;
+    background: var(--hn-gradient-primary);
+    box-shadow: var(--hn-card-shadow);
+    opacity: 1;
+}

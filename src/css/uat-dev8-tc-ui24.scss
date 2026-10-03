@@ -1,0 +1,100 @@
+/* UAT_Dev_v8 TC_UI_24 — the fixed detail action bar has a compact, balanced
+ * contact cluster.  Reserve a small fixed rail for call/chat and give the
+ * request CTA every remaining pixel. */
+.hn-theme .product-detail-template .detail-template__conversion {
+  display: grid;
+  grid-template-columns: 95.2px minmax(0, 1fr);
+  align-items: center;
+  gap: 7.2px;
+  padding: 8px 12px calc(8px + var(--hn-safe-bottom));
+}
+
+.hn-theme .product-detail-template .detail-template__conversion-summary {
+  display: none;
+}
+
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions,
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions.contact-actions--compact,
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions.contact-actions:not(.contact-actions--compact) {
+  display: grid;
+  width: 95.2px;
+  min-width: 95.2px;
+  grid-template-columns: repeat(2, 44px);
+  grid-column: 1;
+  gap: 7.2px;
+  margin: 0;
+  padding: 0;
+}
+
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-link,
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-link__button,
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-action-placeholder {
+  display: inline-flex;
+  width: 44px;
+  min-width: 44px;
+  height: 48px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  /* Icon-only controls must not inherit the label gap from full contact links. */
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+}
+
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-link__button,
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-action-placeholder {
+  color: var(--hn-primary) !important;
+  border: 1px solid var(--hn-border) !important;
+  border-radius: 8px;
+  background: var(--hn-surface) !important;
+  box-shadow: none;
+}
+
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.hn-theme .product-detail-template .detail-template__conversion .detail-template__request {
+  grid-column: 2;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 8px;
+}
+
+@media (max-width: 359px) {
+  .hn-theme .product-detail-template .detail-template__conversion {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  .hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions,
+  .hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions.contact-actions--compact,
+  .hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions.contact-actions:not(.contact-actions--compact) {
+    width: 88px;
+    min-width: 88px;
+    grid-template-columns: repeat(2, 40px);
+    gap: 6px;
+  }
+
+  .hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-link,
+  .hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-link__button,
+  .hn-theme .product-detail-template .detail-template__conversion .detail-template__contact-actions .contact-action-placeholder {
+    width: 40px;
+    min-width: 40px;
+  }
+}
