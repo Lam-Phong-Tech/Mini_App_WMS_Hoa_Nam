@@ -22,6 +22,7 @@ workflows:
           set -euo pipefail
           cd "$CM_BUILD_DIR/$APP_DIR/ios"
           pod install
+          cp Podfile.lock "$CM_BUILD_DIR/Podfile.resolved.lock"
       - name: Build unsigned iOS simulator application
         script: |
           set -euo pipefail
