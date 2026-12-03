@@ -1,0 +1,55 @@
+workflows:
+  ios-simulator-validation:
+    name: Hoa Nam iOS — manual simulator validation
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      node: 24.3.0
+      xcode: 27.2
+      cocoapods: default
+      vars:
+        APP_DIR: apps/wms-mobile
+        ENTRY_FILE: index.ios.js
+    # No triggering section: this workflow runs only when explicitly started.
+    scripts:
+      - name: Install exact JavaScript dependencies
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$APP_DIR"
+          npm ci --no-audit --no-fund
+      - name: Resolve iOS native dependencies
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$APP_DIR/ios"
+          pod install
+      - name: Build unsigned iOS simulator application
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$APP_DIR"
+          xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$CM_BUILD_DIR/ios-build" \
+            -jobs 2 CODE_SIGNING_ALLOWED=NO build \
+            | tee "$CM_BUILD_DIR/ios-build.log"
+      - name: Collect validation artifact and resolved dependency lock
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          ditto -c -k --keepParent ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app WmsMobile-simulator.zip
+          cp "$APP_DIR/ios/Podfile.lock" Podfile.resolved.lock
+          shasum -a 256 WmsMobile-simulator.zip > WmsMobile-simulator.sha256
+      - name: Boot a fresh simulator without signing in
+        script: |
+          set -euo pipefail
+          python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py"
+    artifacts:
+      - WmsMobile-simulator.zip
+      - WmsMobile-simulator.sha256
+      - Podfile.resolved.lock
+      - ios-build.log
+      - ios-login-smoke.png
+      - ios-simulator-smoke.json
+      - /tmp/xcodebuild_logs/*.log
+    # Signing/publishing is added only after the actual App Store app record and
+    # Codemagic Apple integration are verified. No TestFlight success is claimed here.

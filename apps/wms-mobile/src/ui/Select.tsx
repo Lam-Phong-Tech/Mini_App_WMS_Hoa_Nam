@@ -22,11 +22,13 @@
 
 import React, { useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
@@ -39,17 +41,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
+    width: '100%',
+    minWidth: 0,
   },
   controlText: {
+    flex: 1,
     flexShrink: 1,
+    minWidth: 0,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  optionText: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
   optionList: {
-    maxHeight: 320,
+    maxHeight: 360,
   },
 });
 
@@ -60,6 +71,8 @@ export interface SelectOption {
 
 export interface SelectProps {
   label?: string;
+  /** Chuỗi hỗ trợ dưới ô chọn. */
+  helperText?: string;
   /** Chuỗi lỗi. Có giá trị = ô ở trạng thái lỗi, viền đỏ như ảnh 27. */
   errorText?: string;
   placeholder?: string;
@@ -71,11 +84,15 @@ export interface SelectProps {
   disabled?: boolean;
   /** Tiêu đề hộp chọn. Mặc định lấy theo `label`. */
   sheetTitle?: string;
+  fieldHeight?: number;
+  labelStyle?: StyleProp<TextStyle>;
+  fieldStyle?: StyleProp<ViewStyle>;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function Select({
   label,
+  helperText,
   errorText,
   placeholder = 'Chọn…',
   disabledPlaceholder,
@@ -84,6 +101,9 @@ export function Select({
   onChange,
   disabled = false,
   sheetTitle,
+  fieldHeight,
+  labelStyle,
+  fieldStyle,
   containerStyle,
 }: SelectProps): React.ReactElement {
   const theme = useTheme();
@@ -91,20 +111,35 @@ export function Select({
   const hasError = errorText !== undefined && errorText.length > 0;
   const selected = options.find(option => option.value === value);
 
-  const shownText = disabled
-    ? (disabledPlaceholder ?? placeholder)
-    : (selected?.label ?? placeholder);
+  const shownText =
+    selected?.label ?? (disabled ? disabledPlaceholder ?? placeholder : placeholder);
 
-  const borderColor = hasError
-    ? theme.field.borderError
-    : open
-      ? theme.field.borderFocus
-      : theme.field.border;
+  const borderColor = disabled
+    ? theme.field.disabledBorder
+    : hasError
+      ? theme.field.borderError
+      : open
+        ? theme.field.borderFocus
+        : theme.field.border;
+  const webSelectData =
+    Platform.OS === 'web'
+      ? {
+          dataSet: {
+            hnSelect: 'field',
+            hnInvalid: String(hasError),
+            hnDisabled: String(disabled),
+          },
+        }
+      : {};
 
   return (
-    <View style={[{ gap: theme.spacing.xs }, containerStyle]}>
+    <View style={[{ gap: 6 }, containerStyle]}>
       {label === undefined ? null : (
-        <Text variant="caption" tone="muted">
+        <Text
+          variant="caption"
+          tone="muted"
+          style={[{ fontSize: theme.field.labelSize }, labelStyle]}
+        >
           {label}
         </Text>
       )}
@@ -115,17 +150,21 @@ export function Select({
         accessibilityLabel={(label ?? 'Lựa chọn') + ': ' + shownText}
         disabled={disabled}
         onPress={() => setOpen(true)}
+        {...webSelectData}
         style={[
           styles.control,
           {
-            minHeight: theme.field.height,
+            minHeight: fieldHeight ?? theme.field.height,
             paddingHorizontal: theme.field.paddingX,
+            paddingVertical: 10,
+            gap: theme.spacing.sm,
             borderRadius: theme.field.radius,
             borderColor,
             backgroundColor: disabled
               ? theme.field.disabledBackground
               : theme.field.background,
           },
+          fieldStyle,
         ]}
       >
         <Text
@@ -133,9 +172,10 @@ export function Select({
           style={[
             styles.controlText,
             {
-              color:
-                selected === undefined || disabled
-                  ? theme.colors.textMuted
+              color: disabled
+                ? theme.field.disabledText
+                : selected === undefined
+                  ? theme.field.placeholder
                   : theme.colors.textStrong,
             },
           ]}
@@ -148,17 +188,33 @@ export function Select({
       </Pressable>
 
       {hasError ? (
-        <Text variant="caption" style={{ color: theme.colors.danger }}>
+        <Text
+          variant="caption"
+          tone="danger"
+          style={{ fontSize: theme.field.helperSize }}
+        >
           {errorText}
         </Text>
-      ) : null}
+      ) : helperText === undefined ? null : (
+        <Text
+          variant="caption"
+          tone="muted"
+          style={{ fontSize: theme.field.helperSize, color: theme.field.helperColor }}
+        >
+          {helperText}
+        </Text>
+      )}
 
       <Sheet
         visible={open}
         onDismiss={() => setOpen(false)}
         title={sheetTitle ?? label ?? 'Chọn'}
       >
-        <ScrollView style={styles.optionList}>
+        <ScrollView
+          style={styles.optionList}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+        >
           {options.map(option => {
             const active = option.value === value;
             return (
@@ -175,17 +231,21 @@ export function Select({
                   {
                     minHeight: theme.touchTarget.comfortable,
                     paddingVertical: theme.spacing.md,
+                    paddingHorizontal: theme.spacing.xs,
                     gap: theme.spacing.md,
                   },
                 ]}
               >
                 <Text
                   variant="body"
-                  style={{
-                    color: active
-                      ? theme.colors.primaryStrong
-                      : theme.colors.textStrong,
-                  }}
+                  style={[
+                    styles.optionText,
+                    {
+                      color: active
+                        ? theme.colors.primaryStrong
+                        : theme.colors.textStrong,
+                    },
+                  ]}
                 >
                   {option.label}
                 </Text>

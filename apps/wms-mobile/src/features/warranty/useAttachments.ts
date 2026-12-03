@@ -32,14 +32,30 @@
  * `uploading`; ở tầng dưới không có gì đỡ.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { toAppError, messageForUser, type AppError } from '../../errors/AppError';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppError, toAppError, messageForUser } from '../../errors/AppError';
 import { fetchWarrantyAttachments } from '../../services/wms/queries';
 import {
   uploadWarrantyAttachment,
   type AttachmentFile,
+  hashAttachmentFile,
+  uploadOwnerAttachment,
+  reconcileOwnerAttachment,
 } from '../../services/wms/warrantyWrite';
+import {
+  captureSessionScope,
+  isSessionScopeCurrent,
+  subscribeSession,
+} from '../../auth/session';
+import {
+  readUploadJournal,
+  writeUploadJournal,
+  uploadJournalKey,
+  type PendingUpload,
+} from './p18UploadJournal';
+import { createP03RequestId } from '../../services/wms/p03Drafts';
 import { ATTACHMENT_LIMITS } from './warrantyPolicy';
+import { inferWarrantyAttachmentMimeFromName } from '../documents/p12/attachmentUploadPolicy';
 import {
   captureAttachment,
   pickFromLibrary,
@@ -50,20 +66,28 @@ interface RawAttachment {
   readonly id?: string;
   readonly file_name?: string;
   readonly mime_type?: string;
+  readonly content_type?: string;
   readonly attachment_type?: string;
 }
 
 export interface AttachmentsState {
   /** Đã có trên WMS. **Không xoá được** — xem chú thích đầu tệp. */
   readonly uploaded: readonly RawAttachment[];
-  /** Đã chọn, chưa gửi. Bỏ được. */
+  /** Tệp chờ xử lý; chỉ tệp chưa gửi mới bỏ được. UNKNOWN phải đối chiếu. */
   readonly pending: readonly PickedAttachment[];
   readonly loading: boolean;
   readonly uploading: boolean;
+  readonly reconciling?: boolean;
   /** Đang gửi tệp thứ mấy trên tổng bao nhiêu. */
   readonly progress?: { readonly done: number; readonly total: number };
   readonly error?: string;
   readonly notice?: string;
+  readonly unknown?: readonly {
+    uri: string;
+    name: string;
+    key: string;
+    sha256: string;
+  }[];
 }
 
 function countByKind(
@@ -73,7 +97,13 @@ function countByKind(
   let images = 0;
   let videos = 0;
   for (const item of uploaded) {
-    if (ATTACHMENT_LIMITS.videoTypes.includes(item.mime_type ?? '')) {
+    const rawMime = (item.content_type ?? item.mime_type ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const effectiveMime =
+      rawMime || inferWarrantyAttachmentMimeFromName(item.file_name ?? '');
+    if (ATTACHMENT_LIMITS.videoTypes.includes(effectiveMime)) {
       videos += 1;
     } else {
       images += 1;
@@ -90,10 +120,12 @@ function countByKind(
 }
 
 export interface UseAttachmentsDeps {
+  readonly enabled?: boolean;
   readonly load?: typeof fetchWarrantyAttachments;
   readonly upload?: typeof uploadWarrantyAttachment;
   readonly pick?: typeof pickFromLibrary;
   readonly capture?: typeof captureAttachment;
+  readonly onUploaded?: () => void;
 }
 
 export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
@@ -101,6 +133,8 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
   const send = deps.upload ?? uploadWarrantyAttachment;
   const pickLibrary = deps.pick ?? pickFromLibrary;
   const pickCamera = deps.capture ?? captureAttachment;
+  const onUploadedRef = useRef(deps.onUploaded);
+  onUploadedRef.current = deps.onUploaded;
 
   const [state, setState] = useState<AttachmentsState>({
     uploaded: [],
@@ -108,33 +142,109 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
     loading: true,
     uploading: false,
   });
+  const uploadKeys = useRef(new Map<string, string>());
+  const uploadHashes = useRef(new Map<string, string>());
+  const uploadLatch = useRef(false);
+  const journalError = useRef<string | undefined>(undefined);
+  const mounted = useRef(true),
+    epoch = useRef(0),
+    readSequence = useRef(0),
+    pendingProof = useRef<PendingUpload[]>([]);
+  const [, scopeRevision] = useState(0);
+  const binding = uploadJournalKey(caseId) ?? 'unverified:' + caseId;
+  const currentBinding = useRef(binding),
+    visibleBinding = useRef(binding);
+  currentBinding.current = binding;
+  const accepts = useCallback(
+    (captured: ReturnType<typeof captureSessionScope>, ticket: number) =>
+      mounted.current &&
+      visibleBinding.current === currentBinding.current &&
+      epoch.current === ticket &&
+      isSessionScopeCurrent(captured),
+    [],
+  );
+  useEffect(() => subscribeSession(() => scopeRevision(n => n + 1)), []);
+  useEffect(() => {
+    const epochRef = epoch;
+    mounted.current = true;
+    visibleBinding.current = binding;
+    epoch.current++;
+    uploadLatch.current = false;
+    uploadKeys.current.clear();
+    uploadHashes.current.clear();
+    let saved: PendingUpload[] = [],
+      error: string | undefined;
+    try {
+      saved = readUploadJournal(uploadJournalKey(caseId));
+    } catch {
+      error = 'Chưa đọc được journal upload. Giữ dữ liệu; không upload mới.';
+    }
+    pendingProof.current = saved;
+    journalError.current = error;
+    setState({
+      uploaded: [],
+      pending: saved.map(row => ({
+        file: {
+          uri: row.uri,
+          name: row.name,
+          type: 'application/octet-stream',
+        },
+        bytes: 0,
+        isVideo: false,
+      })),
+      loading: true,
+      uploading: false,
+      unknown: saved,
+      error,
+    });
+    if (error) uploadLatch.current = true;
+    return () => {
+      mounted.current = false;
+      epochRef.current++;
+    };
+  }, [binding, caseId]);
 
   const counts = countByKind(state.uploaded, state.pending);
 
-  const refresh = useCallback(() => {
-    setState(current => ({ ...current, loading: true, error: undefined }));
-    loadList(caseId)
-      .then(page =>
-        setState(current => ({
-          ...current,
-          uploaded: page.items as readonly RawAttachment[],
-          loading: false,
-        })),
-      )
-      .catch(cause =>
-        setState(current => ({
-          ...current,
-          loading: false,
-          // 🔴 KHÔNG nuốt thành danh sách rỗng — "0 ảnh" trông y hệt hồ sơ chưa
-          // có ảnh nào, và người xử lý sẽ chụp lại từ đầu.
-          error:
-            'Không tải được danh sách file: ' +
-            messageForUser(toAppError(cause)),
-        })),
-      );
-  }, [caseId, loadList]);
+  const refresh = useCallback(
+    (options?: { preserveError?: boolean }) => {
+      if (deps.enabled === false) return;
+      const captured = captureSessionScope(),
+        ticket = epoch.current,
+        read = ++readSequence.current;
+      setState(current => ({
+        ...current,
+        loading: true,
+        error: options?.preserveError ? current.error : undefined,
+      }));
+      loadList(caseId)
+        .then(page => {
+          if (!accepts(captured, ticket) || read !== readSequence.current) return;
+          setState(current => ({
+            ...current,
+            uploaded: page.items as readonly RawAttachment[],
+            loading: false,
+          }));
+        })
+        .catch(cause => {
+          if (!accepts(captured, ticket) || read !== readSequence.current) return;
+          setState(current => ({
+            ...current,
+            loading: false,
+            // 🔴 KHÔNG nuốt thành danh sách rỗng — "0 ảnh" trông y hệt hồ sơ chưa
+            // có ảnh nào, và người xử lý sẽ chụp lại từ đầu.
+            error:
+              'Không tải được danh sách file: ' +
+              messageForUser(toAppError(cause)),
+          }));
+        });
+    },
+    [caseId, loadList, deps.enabled, accepts],
+  );
 
-  useEffect(refresh, [refresh]);
+  useEffect(() => {
+    refresh();
+  }, [refresh, binding]);
 
   const handleOutcome = useCallback(
     (outcome: Awaited<ReturnType<typeof pickFromLibrary>>) => {
@@ -163,27 +273,86 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
   );
 
   const addFromLibrary = useCallback(() => {
-    pickLibrary(counts).then(handleOutcome).catch(() => undefined);
-  }, [counts, handleOutcome, pickLibrary]);
+    if (
+      visibleBinding.current !== currentBinding.current ||
+      uploadLatch.current ||
+      pendingProof.current.length
+    )
+      return;
+    const captured = captureSessionScope(),
+      ticket = epoch.current;
+    pickLibrary(counts)
+      .then(outcome => {
+        if (accepts(captured, ticket)) handleOutcome(outcome);
+      })
+      .catch(() => undefined);
+  }, [counts, handleOutcome, pickLibrary, accepts]);
 
   const addFromCamera = useCallback(() => {
-    pickCamera(counts).then(handleOutcome).catch(() => undefined);
-  }, [counts, handleOutcome, pickCamera]);
+    if (
+      visibleBinding.current !== currentBinding.current ||
+      uploadLatch.current ||
+      pendingProof.current.length
+    )
+      return;
+    const captured = captureSessionScope(),
+      ticket = epoch.current;
+    pickCamera(counts)
+      .then(outcome => {
+        if (accepts(captured, ticket)) handleOutcome(outcome);
+      })
+      .catch(() => undefined);
+  }, [counts, handleOutcome, pickCamera, accepts]);
 
   /** Bỏ một tệp **chưa gửi**. Tệp đã gửi thì không có đường bỏ — K chưa duyệt. */
   const removePending = useCallback((uri: string) => {
-    setState(current => ({
-      ...current,
-      pending: current.pending.filter(item => item.file.uri !== uri),
-      notice: undefined,
-    }));
-  }, []);
+    if (visibleBinding.current !== currentBinding.current) return;
+    if (
+      uploadLatch.current ||
+      state.uploading ||
+      pendingProof.current.some(row => row.uri === uri) ||
+      state.unknown?.some(row => row.uri === uri)
+    ) return;
+    const nextProof = pendingProof.current.filter(row => row.uri !== uri);
+    pendingProof.current = nextProof;
+    const scope = captureSessionScope();
+    try {
+      writeUploadJournal(uploadJournalKey(caseId, scope), nextProof);
+    } catch {
+      // ignore
+    }
+    if (nextProof.length === 0) {
+      uploadLatch.current = false;
+    }
+    setState(current => {
+      const nextUnknown = (current.unknown ?? []).filter(item => item.uri !== uri);
+      return {
+        ...current,
+        pending: current.pending.filter(item => item.file.uri !== uri),
+        unknown: nextUnknown,
+        notice: undefined,
+        error: nextUnknown.length === 0 ? undefined : current.error,
+      };
+    });
+  }, [caseId, state.uploading, state.unknown]);
 
   const uploadAll = useCallback(
     async (attachmentType: string) => {
-      if (state.uploading || state.pending.length === 0) {
+      if (
+        visibleBinding.current !== currentBinding.current ||
+        deps.enabled === false ||
+        uploadLatch.current ||
+        state.uploading ||
+        state.pending.length === 0 ||
+        pendingProof.current.length ||
+        state.unknown?.length
+      ) {
         return;
       }
+      uploadLatch.current = true;
+      const captured = captureSessionScope(),
+        ticket = epoch.current,
+        journalKey = uploadJournalKey(caseId, captured);
       const queue = state.pending;
       setState(current => ({
         ...current,
@@ -195,15 +364,109 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
 
       const failed: string[] = [];
       const sent: string[] = [];
+      const rejected: string[] = [];
 
       // TUẦN TỰ — xem chú thích đầu tệp.
+      const unknown: {
+        uri: string;
+        name: string;
+        key: string;
+        sha256: string;
+      }[] = [];
       for (const item of queue) {
+        if (!accepts(captured, ticket)) break;
+        let dispatched = false;
         try {
-          await send(caseId, item.file as AttachmentFile, attachmentType);
+          if (deps.upload)
+            await send(caseId, item.file as AttachmentFile, attachmentType);
+          else {
+            const scope = captured;
+            if (!scope.warehouseId)
+              throw new AppError({
+                kind: 'blocked_by_gate',
+                code: 'P18_WAREHOUSE_REQUIRED',
+                message: 'Chưa xác minh kho upload.',
+              });
+            const key =
+              uploadKeys.current.get(item.file.uri) ?? createP03RequestId();
+            uploadKeys.current.set(item.file.uri, key);
+            const sha =
+              uploadHashes.current.get(item.file.uri) ??
+              (await hashAttachmentFile(item.file as AttachmentFile));
+            uploadHashes.current.set(item.file.uri, sha);
+            if (!accepts(captured, ticket)) break;
+            await uploadOwnerAttachment(
+              'warranty',
+              caseId,
+              item.file as AttachmentFile,
+              {
+                warehouseId: scope.warehouseId,
+                idempotencyKey: key,
+                attachmentType,
+                expectedScope: captured,
+                expectedSha256: sha,
+                beforeDispatch: () => {
+                  if (!accepts(captured, ticket))
+                    throw new AppError({
+                      kind: 'cancelled',
+                      code: 'P18_SCOPE_CHANGED',
+                      message: 'Phiên upload đã thay đổi.',
+                    });
+                  const proof = {
+                    uri: item.file.uri,
+                    name: item.file.name,
+                    key,
+                    sha256: sha,
+                  };
+                  writeUploadJournal(journalKey, [
+                    ...pendingProof.current,
+                    proof,
+                  ]);
+                  pendingProof.current.push(proof);
+                  dispatched = true;
+                },
+              },
+            );
+          }
+          if (!accepts(captured, ticket)) return;
+          if (!deps.upload) {
+            pendingProof.current = pendingProof.current.filter(
+              row => row.uri !== item.file.uri,
+            );
+            writeUploadJournal(journalKey, pendingProof.current);
+          }
           sent.push(item.file.uri);
         } catch (cause) {
-          failed.push(item.file.name + ': ' + messageForUser(toAppError(cause)));
+          const error = toAppError(cause);
+          const key = uploadKeys.current.get(item.file.uri),
+            sha = uploadHashes.current.get(item.file.uri);
+          // Once dispatched, even an unreadable response or HTTP error cannot
+          // prove non-commit. Only the service's verified terminal receipt can.
+          const verifiedRejected = error.kind === 'http' &&
+            error.code === 'P18_UPLOAD_REJECTED_VERIFIED';
+          if (!deps.upload && dispatched && key && sha && !verifiedRejected) {
+            unknown.push({
+              uri: item.file.uri,
+              name: item.file.name,
+              key,
+              sha256: sha,
+            });
+          } else if (accepts(captured, ticket)) {
+            if (!deps.upload) {
+              pendingProof.current = pendingProof.current.filter(
+                row => row.uri !== item.file.uri,
+              );
+              writeUploadJournal(journalKey, pendingProof.current);
+            }
+            if (verifiedRejected) {
+              rejected.push(item.file.uri);
+            }
+          }
+          failed.push(
+            item.file.name + ': ' + messageForUser(toAppError(cause)),
+          );
         }
+        if (!accepts(captured, ticket)) break;
         setState(current => ({
           ...current,
           progress: {
@@ -211,19 +474,27 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
             total: queue.length,
           },
         }));
+        if (unknown.length) break;
       }
 
+      if (!accepts(captured, ticket)) return;
       setState(current => ({
         ...current,
         uploading: false,
         progress: undefined,
         // Chỉ bỏ khỏi hàng chờ những tệp ĐÃ gửi được. Tệp hỏng ở lại để thử
         // lại — bỏ hết sẽ khiến người dùng phải chọn lại từ đầu.
-        pending: current.pending.filter(item => !sent.includes(item.file.uri)),
+        pending: current.pending.filter(
+          item =>
+            !sent.includes(item.file.uri) && !rejected.includes(item.file.uri),
+        ),
+        unknown,
         error:
           failed.length === 0
             ? undefined
-            : 'Có ' + String(failed.length) + ' tệp chưa gửi được: ' +
+            : 'Có ' +
+              String(failed.length) +
+              ' tệp chưa gửi được: ' +
               failed.join(' · '),
         notice:
           sent.length === 0
@@ -231,9 +502,115 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
             : 'Đã tải lên ' + String(sent.length) + ' tệp.',
       }));
 
-      refresh();
+      uploadLatch.current = false;
+      refresh({ preserveError: failed.length > 0 });
+      if (sent.length > 0) onUploadedRef.current?.();
     },
-    [caseId, refresh, send, state.pending, state.uploading],
+    [
+      caseId,
+      refresh,
+      send,
+      state.pending,
+      state.uploading,
+      state.unknown,
+      deps.upload,
+      deps.enabled,
+      accepts,
+    ],
+  );
+
+  const reconcile = useCallback(
+    async (uri: string) => {
+      if (
+        visibleBinding.current !== currentBinding.current ||
+        uploadLatch.current ||
+        deps.enabled === false
+      )
+        return;
+      const item = state.unknown?.find(value => value.uri === uri);
+      if (!item) return;
+      const scope = captureSessionScope();
+      const ticket = epoch.current;
+      if (!scope.warehouseId) {
+        const err = new AppError({
+          kind: 'blocked_by_gate',
+          message: 'Chưa xác minh kho upload.',
+        });
+        setState(current => ({ ...current, error: messageForUser(err) }));
+        throw err;
+      }
+      uploadLatch.current = true;
+      setState(current => ({
+        ...current,
+        reconciling: true,
+        error: undefined,
+        notice: undefined,
+      }));
+      const clearOrphanedUnknown = (notice: string) => {
+        pendingProof.current = pendingProof.current.filter(
+          value => value.key !== item.key,
+        );
+        writeUploadJournal(
+          uploadJournalKey(caseId, scope),
+          pendingProof.current,
+        );
+        setState(current => ({
+          ...current,
+          unknown: (current.unknown ?? []).filter(value => value.uri !== uri),
+          pending: current.pending.filter(value => value.file.uri !== uri),
+          notice,
+        }));
+      };
+      try {
+        const result = await reconcileOwnerAttachment(
+          'warranty',
+          caseId,
+          item.key,
+          scope.warehouseId,
+          item.sha256,
+        );
+        if (!accepts(scope, ticket)) return;
+        if (result.outcome === 'SUCCEEDED' || result.outcome === 'REJECTED') {
+          const rejectedReason =
+            typeof (result.receipt as { message?: unknown } | null)?.message ===
+              'string' &&
+            String(
+              (result.receipt as { message?: unknown } | null)?.message,
+            ).trim()
+              ? String((result.receipt as { message?: unknown }).message).trim()
+              : 'Máy chủ đã từ chối tệp; không gửi lại tự động.';
+          clearOrphanedUnknown(
+            result.outcome === 'SUCCEEDED'
+              ? 'Đã đối chiếu upload thành công.'
+              : rejectedReason,
+          );
+          refresh();
+          if (result.outcome === 'SUCCEEDED') onUploadedRef.current?.();
+        } else {
+          setState(current => ({
+            ...current,
+            notice:
+              'Máy chủ đang xử lý hoặc chưa chốt kết quả tải lên. Thử đối chiếu lại sau.',
+          }));
+        }
+        return result;
+      } catch (cause) {
+        if (accepts(scope, ticket)) {
+          const err = toAppError(cause);
+          setState(current => ({
+            ...current,
+            error: messageForUser(err),
+          }));
+        }
+        throw cause;
+      } finally {
+        if (accepts(scope, ticket)) {
+          uploadLatch.current = false;
+          setState(current => ({ ...current, reconciling: false }));
+        }
+      }
+    },
+    [caseId, refresh, state.unknown, deps.enabled, accepts],
   );
 
   const dismissMessages = useCallback(() => {
@@ -241,7 +618,16 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
   }, []);
 
   return {
-    ...state,
+    ...(visibleBinding.current === binding
+      ? state
+      : {
+          uploaded: [],
+          pending: [],
+          unknown: [],
+          loading: true,
+          uploading: false,
+        }),
+    error: journalError.current ?? state.error,
     counts,
     addFromLibrary,
     addFromCamera,
@@ -249,6 +635,7 @@ export function useAttachments(caseId: string, deps: UseAttachmentsDeps = {}) {
     uploadAll,
     refresh,
     dismissMessages,
+    reconcile,
   };
 }
 

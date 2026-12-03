@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Hoa Nam Scanner</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string></string>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Dùng camera để quét mã sản phẩm và chụp ảnh nghiệp vụ kho.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Chọn ảnh đại diện hoặc ảnh đính kèm nghiệp vụ kho.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Arimo.ttf</string>
+		<string>Arimo_bold.ttf</string>
+		<string>Arimo_bold_italic.ttf</string>
+		<string>Arimo_italic.ttf</string>
+		<string>inter_bold.ttf</string>
+		<string>inter_bold_italic.ttf</string>
+		<string>inter_medium.ttf</string>
+		<string>inter_medium_italic.ttf</string>
+		<string>inter_regular.ttf</string>
+		<string>inter_regular_italic.ttf</string>
+		<string>inter_semibold.ttf</string>
+		<string>inter_semibold_italic.ttf</string>
+	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dùng micro khi bạn quay video đính kèm bảo hành.</string>
+</dict>
+</plist>

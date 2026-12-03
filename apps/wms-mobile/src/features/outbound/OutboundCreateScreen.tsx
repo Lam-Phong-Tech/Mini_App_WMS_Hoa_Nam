@@ -1,3 +1,4 @@
+import {HN_UI} from '../../theme/uiKitV3';
 /**
  * Xuất kho — bước 1: thông tin phiếu.
  *
@@ -28,6 +29,7 @@ import { Banner } from '../../ui/Banner';
 import { Select } from '../../ui/Select';
 import { AppIcon } from '../../ui/AppIcon';
 import { useTheme } from '../../theme/ThemeProvider';
+import { generateP05DocumentNo } from '../../services/wms/p05Numbering';
 import {
   MESSAGE_FORM_INVALID_BODY,
   MESSAGE_FORM_INVALID_TITLE,
@@ -60,7 +62,6 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontSize: 11,
-    letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   readonlyField: {
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   readonlyCopy: { flex: 1 },
-  headerStep: { color: '#ffffff', fontWeight: '600' },
+  headerStep: { color: HN_UI.onBrand, fontWeight: '600' },
 });
 
 export interface OutboundCreateScreenProps {
@@ -188,6 +189,38 @@ export function OutboundCreateScreen({
               <Text variant="body" tone="strong">
                 {selectedWarehouse?.name ?? 'Đang lấy kho xuất…'}
               </Text>
+            </View>
+            <AppIcon name="shield-check" color={theme.colors.textMuted} size={16} />
+          </View>
+        </View>
+
+        <View style={{ gap: theme.spacing.xs }}>
+          <Text variant="caption" tone="muted">Mã phiếu xuất</Text>
+          <View
+            style={[
+              styles.readonlyField,
+              {
+                minHeight: theme.field.height,
+                paddingHorizontal: theme.field.paddingX,
+                gap: theme.spacing.sm,
+                borderRadius: theme.field.radius,
+                borderColor: theme.field.border,
+                backgroundColor: theme.field.disabledBackground,
+              },
+            ]}
+          >
+            <AppIcon name="document" color={theme.colors.primary} size={18} />
+            <View style={styles.readonlyCopy}>
+              {(() => {
+                const raw =
+                  form.name?.match(/^(PX-\d+[A-Z0-9-]*)/i)?.[1]?.toUpperCase() ??
+                  generateP05DocumentNo();
+                return (
+                  <Text variant="body" tone="strong">
+                    {raw}
+                  </Text>
+                );
+              })()}
             </View>
             <AppIcon name="shield-check" color={theme.colors.textMuted} size={16} />
           </View>

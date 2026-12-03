@@ -9,7 +9,7 @@ import React, { Suspense, lazy } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { AppShell } from '../app/AppShell';
+import { AppShell as MainApp } from '../app/AppShell';
 import { tokens } from '../theme/tokens';
 import type { RootStackParamList } from './types';
 import { Text } from '../ui/Text';
@@ -68,7 +68,7 @@ export function RootNavigator(): React.ReactElement {
   return (
     <NavigationContainer>
       <Stack.Navigator
-        initialRouteName="Shell"
+        initialRouteName="App"
         screenOptions={{
           headerStyle: { backgroundColor: tokens.colors.surface },
           headerTintColor: tokens.colors.textStrong,
@@ -76,9 +76,9 @@ export function RootNavigator(): React.ReactElement {
         }}
       >
         <Stack.Screen
-          name="Shell"
-          component={AppShell}
-          options={{ headerShown: false }}
+          name="App"
+          component={MainApp}
+          options={{ headerShown: false, title: 'Quản lý kho Hoa Nam' }}
         />
         <Stack.Screen
           name="Diagnostics"

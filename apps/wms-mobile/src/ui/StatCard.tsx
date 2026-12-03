@@ -43,7 +43,6 @@ const styles = StyleSheet.create({
   labelUpper: {
     textTransform: 'uppercase',
     fontSize: 11,
-    letterSpacing: 0.5,
   },
   iconBox: {
     width: 32,

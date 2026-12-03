@@ -54,6 +54,7 @@ import {
 import {
   cancelDraft,
   getActiveDraft,
+  getDraftById,
   removeDraft,
   saveDraft,
 } from '../../sync/draftStore';
@@ -69,6 +70,8 @@ export interface OutboundFlowProps {
   dataLayer?: Pick<ReturnType<typeof getDataLayer>, 'outbox' | 'syncEngine'>;
   /** Tiêm để test không cần mạng. */
   resolveCode?: typeof resolveOutboundCode;
+  resumeDraftId?: string;
+  startNewDraft?: boolean;
 }
 
 interface RecordOutcome {
@@ -115,15 +118,29 @@ export function OutboundFlow({
   onViewDocument,
   dataLayer,
   resolveCode = resolveOutboundCode,
+  resumeDraftId,
+  startNewDraft,
 }: OutboundFlowProps): React.ReactElement {
-  const [resumeCandidate] = useState(() => getActiveDraft<OutboundDraft>('outbound'));
+  const [resumeCandidate] = useState(() => {
+    if (startNewDraft) return undefined;
+    if (resumeDraftId) {
+      return (
+        getDraftById<OutboundDraft>(resumeDraftId) ??
+        getActiveDraft<OutboundDraft>('outbound')
+      );
+    }
+    return getActiveDraft<OutboundDraft>('outbound');
+  });
   const draftIdRef = useRef(
-    resumeCandidate?.id ?? 'draft-outbound-' + String(Date.now()),
+    resumeCandidate?.id ??
+      (resumeDraftId || 'draft-outbound-' + String(Date.now())),
   );
   const [draft, setDraft] = useState<OutboundDraft>(
     () => resumeCandidate?.payload ?? initialOutboundDraft,
   );
-  const [resumeOpen, setResumeOpen] = useState(resumeCandidate !== undefined);
+  const [resumeOpen, setResumeOpen] = useState(
+    !startNewDraft && !resumeDraftId && resumeCandidate !== undefined,
+  );
   const [exitOpen, setExitOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   // Chặn ngay trong event loop; chỉ dùng state `recording` thì hai lần chạm

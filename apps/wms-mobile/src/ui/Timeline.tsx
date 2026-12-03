@@ -20,7 +20,6 @@ const styles = StyleSheet.create({
   },
   code: {
     fontWeight: '700',
-    letterSpacing: 0.5,
   },
 });
 
