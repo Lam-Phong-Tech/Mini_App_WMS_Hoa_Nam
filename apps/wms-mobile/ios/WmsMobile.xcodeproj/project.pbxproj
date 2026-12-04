@@ -35,6 +35,8 @@
 		56E956FE7DF1B52537C061F3 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CEE90DB3C90577D3CB8249; };
 		AA971F27E6C248DF9EE7B201 /* WmsPush.m in Sources */ = {isa = PBXBuildFile; fileRef = AA971F27E6C248DF9EE7B202; };
 		AA971F27E6C248DF9EE7B203 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AA971F27E6C248DF9EE7B204; };
+		AA971F27E6C248DF9EE7B211 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = AA971F27E6C248DF9EE7B212; };
+		AA971F27E6C248DF9EE7B213 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA971F27E6C248DF9EE7B214; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -80,6 +82,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				0C80B921A6F3F58F76C31292 /* libPods-WmsMobile.a in Frameworks */,
+				AA971F27E6C248DF9EE7B211 /* FirebaseMessaging in Frameworks */,
+				AA971F27E6C248DF9EE7B213 /* FirebaseCore in Frameworks */,
 				90FBD41167CF526505A95908,
 				CB031AB08E0CA28A40BBD67E,
 				AB5550FB8BE7DC6B813C5C09,
@@ -194,6 +198,7 @@
 			dependencies = (
 			);
 			name = WmsMobile;
+			packageProductDependencies = (AA971F27E6C248DF9EE7B212, AA971F27E6C248DF9EE7B214);
 			productName = WmsMobile;
 			productReference = 13B07F961A680F5B00A75B9A /* WmsMobile.app */;
 			productType = "com.apple.product-type.application";
@@ -223,6 +228,7 @@
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
+			packageReferences = (AA971F27E6C248DF9EE7B210);
 			targets = (
 				13B07F861A680F5B00A75B9A /* WmsMobile */,
 			);
@@ -345,6 +351,17 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		AA971F27E6C248DF9EE7B210 /* Firebase Apple SDK */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {kind = exactVersion; version = 13.2.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+		AA971F27E6C248DF9EE7B212 /* FirebaseMessaging */ = {isa = XCSwiftPackageProductDependency; package = AA971F27E6C248DF9EE7B210; productName = FirebaseMessaging; };
+		AA971F27E6C248DF9EE7B214 /* FirebaseCore */ = {isa = XCSwiftPackageProductDependency; package = AA971F27E6C248DF9EE7B210; productName = FirebaseCore; };
+/* End XCSwiftPackageProductDependency section */
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
