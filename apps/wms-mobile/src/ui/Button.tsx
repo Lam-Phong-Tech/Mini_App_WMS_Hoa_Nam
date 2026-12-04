@@ -13,6 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
   type TextStyle,
+  type ViewProps,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
@@ -32,6 +33,8 @@ const styles = StyleSheet.create({
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 export interface ButtonProps {
+  testID?: string;
+  onLayout?: ViewProps['onLayout'];
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
@@ -56,6 +59,8 @@ export interface ButtonProps {
 }
 
 export function Button({
+  testID,
+  onLayout,
   label,
   onPress,
   variant = 'primary',
@@ -108,6 +113,8 @@ export function Button({
 
   return (
     <Pressable
+      testID={testID}
+      onLayout={onLayout}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
@@ -135,7 +142,7 @@ export function Button({
         {
           minHeight:Math.max(minimumHeight,typeof suppliedMinimum==='number'?suppliedMinimum:0),
           opacity:1,
-          backgroundColor:!disabled&&!loading&&pressed?UI_KIT_COLORS[`action.${variant}.pressed`]:(styleBg !== undefined ? String(styleBg) : backgroundPaint),
+          backgroundColor:visualDisabled?UI_KIT_COLORS['action.disabled.bg']:!disabled&&!loading&&pressed?UI_KIT_COLORS[`action.${variant}.pressed`]:(styleBg !== undefined ? String(styleBg) : backgroundPaint),
           ...(styleBorderWidth !== undefined ? { borderWidth: styleBorderWidth } : {}),
           ...(styleBorderColor !== undefined ? { borderColor: styleBorderColor } : {}),
           ...(visualDisabled?{borderColor:UI_KIT_COLORS['action.disabled.border']}:{}),

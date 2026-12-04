@@ -1,0 +1,92 @@
+"""Owned cloud iOS simulator: native geometry and real image decoder evidence.
+No warehouse login, stock command, push send or user data is used."""
+from pathlib import Path
+import base64
+import hashlib
+import json
+import os
+import plistlib
+import re
+import subprocess
+import time
+
+root=Path(os.environ['CM_BUILD_DIR']).resolve()
+app=root/'ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app'
+state=json.loads((root/'ios-simulator-device.json').read_text())
+uid=state['udid'];bundle='vn.info.lptech.wmshoanam'
+proof={'schema':'hn-ios-ui-regression-v1','status':'RUNNING','warehouseRequests':0,
+       'physicalCameraTested':False,'physicalPushTested':False,'stages':{}}
+
+def run(*args,timeout=60):
+    return subprocess.check_output(args,text=True,stderr=subprocess.PIPE,timeout=timeout).strip()
+
+def save():
+    (root/'ios-ui-regression-result.json').write_text(json.dumps(proof,indent=2),encoding='utf8')
+
+try:
+    assert re.fullmatch(r'[0-9A-Fa-f-]{36}',uid)
+    assert state['build']==os.environ.get('BUILD_NUMBER','manual')
+    inventory=json.loads(run('xcrun','simctl','list','devices','-j'))['devices']
+    matches=[d for devices in inventory.values() for d in devices if d['udid']==uid]
+    assert len(matches)==1 and matches[0]['name']==state['name'] and matches[0].get('isAvailable') is True
+    assert app.resolve().is_relative_to(root) and app.is_dir()
+    info=plistlib.loads((app/'Info.plist').read_bytes())
+    assert info['CFBundleIdentifier']==bundle
+    run('xcrun','simctl','bootstatus',uid,'-b',timeout=300)
+    valid=subprocess.run(['codesign','--verify','--deep','--strict',str(app)],capture_output=True)
+    if valid.returncode:
+        for path in sorted(list(app.rglob('*.framework'))+list(app.rglob('*.dylib')),key=lambda p:len(p.parts),reverse=True):
+            assert path.resolve().is_relative_to(app.resolve())
+            run('codesign','--force','--sign','-','--timestamp=none',str(path))
+        run('codesign','--force','--sign','-','--timestamp=none',str(app))
+    run('codesign','--verify','--deep','--strict',str(app))
+    run('xcrun','simctl','install',uid,str(app),timeout=180)
+    container=Path(run('xcrun','simctl','get_app_container',uid,bundle,'data')).resolve()
+    cache=container/'Library/Caches'
+    # Only artifacts from this fresh, owned simulator app are admitted.
+    assert container.name and 'CoreSimulator' in str(container)
+    run('xcrun','simctl','launch',uid,bundle)
+    deadline=time.monotonic()+150
+    for stage in ['controls','dialog-wide','dialog-narrow','vision']:
+        source=cache/f'ios-ui-{stage}.json'
+        while not source.exists():
+            if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)
+            time.sleep(0.25)
+        data=json.loads(source.read_text())
+        assert data['schema']=='hn-ios-ui-regression-v1' and data['stage']==stage and data['warehouseRequests']==0
+        m=data['metrics'];checks={}
+        if stage=='controls':
+            delta=abs(m['column']['y']+m['value']['y']+m['line']['y']+m['line']['height']/2-m['field']['height']/2)
+            checks={'fieldHeight48':abs(m['field']['height']-48)<=1,'glyphCenterWithin4Points':delta<=4,
+                    'disabledActionTouchHeight':m['disabled']['height']>=48}
+            data['glyphCenterDeltaPoints']=round(delta,3)
+        elif stage.startswith('dialog-'):
+            a,b=m['cancel'],m['confirm']
+            checks={'sameButtonHeight':abs(a['height']-b['height'])<=1,
+                    'sameButtonWidth':abs(a['width']-b['width'])<=1,
+                    'touchTargetsAtLeast48':min(a['height'],b['height'])>=48,
+                    'nonzeroLabelsSpace':min(a['width'],b['width'])>=100}
+        else:
+            checks={'realPixelQrDecoded':m['optical'].get('matched') is True,
+                    'qrFormatReported':m['optical'].get('format')=='QR_CODE'}
+        target=root/f'ios-ui-{stage}.json';target.write_text(json.dumps(data,indent=2),encoding='utf8')
+        png=root/f'ios-ui-{stage}.png'
+        run('xcrun','simctl','io',uid,'screenshot',str(png))
+        proof['stages'][stage]={'checks':checks,'window':data['window'],'pngSha256':hashlib.sha256(png.read_bytes()).hexdigest()}
+        save()
+        encoded=base64.b64encode(png.read_bytes()).decode()
+        print('HN_UI_SCREENSHOT_BEGIN '+stage+' '+proof['stages'][stage]['pngSha256'],flush=True)
+        for i,start in enumerate(range(0,len(encoded),12000)):
+            print('HN_UI_SCREENSHOT_CHUNK '+stage+' '+str(i).zfill(4)+' '+encoded[start:start+12000],flush=True)
+        print('HN_UI_SCREENSHOT_END '+stage,flush=True)
+        print('Native UI checks '+stage+': '+json.dumps(checks),flush=True)
+        assert all(checks.values()),'Native evidence acceptance failed: '+stage
+    proof['status']='PASS_NATIVE_GEOMETRY_AND_IMAGE_DECODER'
+except Exception as error:
+    proof.update(status='FAIL',errorType=type(error).__name__,message=str(error)[:500])
+    save()
+    raise
+finally:
+    subprocess.run(['xcrun','simctl','terminate',uid,bundle],capture_output=True,timeout=20)
+save()
+print('Native iOS regression evidence PASS; physical camera/push and authenticated warehouse flows remain separate gates',flush=True)

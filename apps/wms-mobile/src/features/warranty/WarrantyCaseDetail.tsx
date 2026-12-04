@@ -1709,7 +1709,7 @@ function CanonicalDetail({
         retained.positions[tab] = y;
       }}
       footer={
-        <View style={p09.row}>
+        <View style={p09.actionRow}>
           <P09Action
             label={
               current.status === 'COMPLETED'
@@ -2070,7 +2070,7 @@ function CanonicalDetail({
                   ? 'Nhập kết quả kiểm tra và ghi chú xử lý trước khi xác nhận.'
                   : 'Chọn trạng thái và nhập ghi chú cập nhật.'}
               </NativeText>
-              <View style={p09.row}>
+              <View style={p09.actionRow}>
                 <P09Action
                   label="Hủy"
                   variant="secondary"
@@ -2177,7 +2177,7 @@ function CanonicalDetail({
           dismissOnBackdrop
           onDismiss={clearVideoPreview}
           footer={
-            <View style={p09.row}>
+            <View style={p09.actionRow}>
               <P09Action
                 label="Tải video"
                 variant="secondary"

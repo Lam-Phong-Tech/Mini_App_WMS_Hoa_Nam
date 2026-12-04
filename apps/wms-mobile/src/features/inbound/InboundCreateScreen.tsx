@@ -19,6 +19,7 @@ import {
 } from './p04Directory';
 import { P04TypeSelect } from './P04TypeSelect';
 import { P04SupplierSelect } from './P04SupplierSelect';
+import {P04LockedField} from './P04LockedField';
 import type { P04SelectViewport } from './P04SelectOverlay';
 import type { P04ViewState } from './p04View';
 import { KeyboardViewportContext } from '../../ui/Page';
@@ -123,39 +124,8 @@ export function InboundCreateScreen({
     value: string,
     icon: 'home' | 'document' | 'box',
   ) {
-    return (
-      <View
-        testID={label === 'Mã phiếu nhập' ? 'P04.document.number' : undefined}
-        style={[p04.field, { gap: 0 }]}
-      >
-        <Text style={p04.label}>
-          {label} <Text style={p04.required}>*</Text>
-        </Text>
-        <View style={[p04.control, p04.locked, { height: 48, alignItems: 'center' }]}>
-          <AppIcon name={icon} color={HN_UI.textLink} size={20} />
-          <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-            <Text
-              selectable
-              style={[
-                p04.value,
-                {
-                  textAlignVertical: 'center',
-                  includeFontPadding: false,
-                  paddingVertical: 0,
-                },
-              ]}
-            >
-              {value}
-            </Text>
-          </View>
-          <AppIcon
-            name="lock"
-            color={HN_UI.textSecondary}
-            size={16}
-          />
-        </View>
-      </View>
-    );
+    return <P04LockedField label={label} value={value} icon={icon}
+      testID={label === 'Mã phiếu nhập' ? 'P04.document.number' : 'P04.warehouse'}/>;
   }
   return (
     <P04Frame

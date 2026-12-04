@@ -43,6 +43,12 @@ export async function pickQrImage(): Promise<LocalQrImage | undefined> {
       selectionLimit: 1,
       includeBase64: false,
       includeExtra: false,
+      // iPhone originals can be HEIC/48MP. Export a compatible local image
+      // within the native decoder's pixel limit, preserving QR detail.
+      assetRepresentationMode: 'compatible',
+      maxWidth: 4096,
+      maxHeight: 4096,
+      quality: 1,
     });
   } catch {
     throw new Error('Không mở được bộ chọn ảnh.');

@@ -31,12 +31,27 @@ workflows:
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR/$APP_DIR"
-          xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
+          ENTRY_FILE=qa/ios/entry.js xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$CM_BUILD_DIR/ios-build" \
-            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build \
+            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            'HN_QA_DEFINITIONS=HN_IOS_UI_REGRESSION=1' build \
             | tee "$CM_BUILD_DIR/ios-build.log"
+      - name: Verify native iOS geometry and real pixel QR decoding
+        script: |
+          set -euo pipefail
+          python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-ui-regression.py"
+      - name: Restore production simulator application
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$APP_DIR"
+          ENTRY_FILE=index.ios.js xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$CM_BUILD_DIR/ios-build" \
+            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            HN_QA_DEFINITIONS= build | tee "$CM_BUILD_DIR/ios-production-simulator.log"
       - name: Collect validation artifact and resolved dependency lock
         script: |
           set -euo pipefail
@@ -57,6 +72,10 @@ workflows:
       - ios-simulator-smoke.json
       - ios-simulator-device.json
       - ios-startup-diagnostic.json
+      - ios-ui-regression-result.json
+      - ios-ui-*.json
+      - ios-ui-*.png
+      - ios-production-simulator.log
       - /tmp/xcodebuild_logs/*.log
 
   ios-testflight-manual:
@@ -101,16 +120,31 @@ workflows:
           cd "$CM_BUILD_DIR/$APP_DIR/ios"
           pod install
           cp Podfile.lock "$CM_BUILD_DIR/Podfile.resolved.lock"
-      - name: Build native simulator application before release
+      - name: Build native simulator regression application
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR/$APP_DIR"
-          xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
+          ENTRY_FILE=qa/ios/entry.js xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$CM_BUILD_DIR/ios-build" \
-            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build \
+            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            'HN_QA_DEFINITIONS=HN_IOS_UI_REGRESSION=1' build \
             | tee "$CM_BUILD_DIR/ios-build.log"
+      - name: Verify native iOS geometry and real pixel QR decoding
+        script: |
+          set -euo pipefail
+          python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-ui-regression.py"
+      - name: Restore production entry and exclude simulator-only QA code
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$APP_DIR"
+          ENTRY_FILE=index.ios.js xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$CM_BUILD_DIR/ios-build" \
+            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            HN_QA_DEFINITIONS= build | tee "$CM_BUILD_DIR/ios-production-simulator.log"
       - name: Verify fresh simulator launch and native bridges before signing
         script: |
           set -euo pipefail
@@ -149,6 +183,10 @@ workflows:
       - ios-profile-manifest.json
       - ios-profile-write-intent.json
       - ios-startup-diagnostic.json
+      - ios-ui-regression-result.json
+      - ios-ui-*.json
+      - ios-ui-*.png
+      - ios-production-simulator.log
       - ios-simulator-device.json
       - ios-login-smoke.png
       - ios-simulator-smoke.json

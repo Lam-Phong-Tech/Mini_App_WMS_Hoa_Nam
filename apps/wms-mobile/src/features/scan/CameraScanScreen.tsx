@@ -16,7 +16,7 @@ import {HN_UI} from '../../theme/uiKitV3';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { Camera, CameraType } from 'react-native-camera-kit';
+import { ScannerCamera as Camera, CameraType } from '../../scanner/ScannerCamera';
 
 import { Page } from '../../ui/Page';
 import { Box } from '../../ui/Box';

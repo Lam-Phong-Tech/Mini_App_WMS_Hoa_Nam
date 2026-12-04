@@ -1,0 +1,89 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {NativeModules,View,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {ThemeProvider} from '../../src/theme/ThemeProvider';
+import {ScannerNativeText as Text} from '../../src/ui/ScannerNativeText';
+import {ScannerTextInput} from '../../src/ui/ScannerTextInput';
+import {Button} from '../../src/ui/Button';
+import {P04LockedField} from '../../src/features/inbound/P04LockedField';
+import {P09Action,P09Dialog,p09} from '../../src/features/warranty/P09Presentation';
+import {HN_UI,UI_KIT_COLORS} from '../../src/theme/uiKitV3';
+import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
+
+const stages=['controls','dialog-wide','dialog-narrow','vision'] as const;
+const evidence=NativeModules.WmsIOSRegressionEvidence as {
+  write(stage:string,metrics:object):Promise<boolean>;
+  prepareQrFixture():Promise<string>;
+};
+type Metrics=Record<string,any>;
+
+function EvidenceScreen(){
+  const window=useWindowDimensions();
+  const [step,setStep]=useState(0),[metrics,setMetrics]=useState<Metrics>({});
+  const stage=stages[step];
+  const current=useRef(stage);current.current=stage;
+  const written=useRef(new Set<string>());
+  const record=(key:string,value:any)=>setMetrics(previous=>({...previous,[key]:value}));
+  const layout=(key:string)=>(event:LayoutChangeEvent)=>record(key,event.nativeEvent.layout);
+
+  useEffect(()=>{
+    if(stage!=='vision')return;
+    let live=true;
+    (async()=>{
+      try{
+        const uri=await evidence.prepareQrFixture();
+        const decoded=await decodeQrImage({uri,type:'image/png'});
+        if(live)record('optical',{matched:decoded.code==='HN-IOS-QA-OPTICAL-20261204',format:decoded.format});
+      }catch(error){if(live)record('optical',{matched:false,errorType:error instanceof Error?'NATIVE_OPTICAL_ERROR':'UNKNOWN'});}
+    })();
+    return()=>{live=false;};
+  },[stage]);
+
+  useEffect(()=>{
+    const ready=stage==='controls'
+      ? ['field','column','value','line','disabled'].every(k=>metrics[k])
+      : stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
+    if(!ready||written.current.has(stage))return;
+    const timer=setTimeout(async()=>{
+      if(current.current!==stage)return;
+      written.current.add(stage);
+      await evidence.write(stage,{schema:'hn-ios-ui-regression-v1',stage,window:{width:window.width,height:window.height,fontScale:window.fontScale},metrics,warehouseRequests:0});
+      // Leave the real native screen visible while simctl captures the PNG.
+      if(step<stages.length-1)setTimeout(()=>{setMetrics({});setStep(step+1);},6500);
+    },1400);
+    return()=>clearTimeout(timer);
+  },[stage,metrics,step,window]);
+
+  return <SafeAreaView style={{flex:1,backgroundColor:HN_UI.surface}}>
+    <View style={{padding:14,gap:16}}>
+      <Text style={{fontSize:18,lineHeight:24,fontWeight:'700',color:HN_UI.textPrimary}}>Kiểm thử bố cục iOS</Text>
+      <Text style={{fontSize:13,lineHeight:19,color:HN_UI.textSecondary}}>QA native · {stage} · không đăng nhập, không gửi nghiệp vụ</Text>
+      {stage==='controls'?<>
+        <P04LockedField label="Kiểm tra căn giữa" value="Thông tin kiểm thử iOS" icon="home" onLayout={layout('field')}
+          valueContainerOnLayout={layout('column')} valueTextProps={{onLayout:layout('value'),onTextLayout:event=>{
+            const line=event.nativeEvent.lines[0];if(line)record('line',{y:line.y,height:line.height,width:line.width});
+          }}}/>
+        <ScannerTextInput placeholder="Nhập ghi chú (nếu có)" multiline style={{minHeight:74,borderWidth:1,borderColor:HN_UI.borderControl,borderRadius:8,padding:10,fontSize:14,lineHeight:20,color:HN_UI.textPrimary}}/>
+        <Button label="Kiểm tra phiếu" disabled style={{backgroundColor:HN_UI.primary}} onPress={()=>{}} onLayout={layout('disabled')}/>
+        <Text style={{fontSize:13,color:UI_KIT_COLORS['action.disabled.fg']}}>Nút trên phải dùng nền disabled sáng và chữ đủ tương phản.</Text>
+      </>:null}
+      {stage==='vision'?<Text style={{fontSize:16,lineHeight:24,color:metrics.optical?.matched?HN_UI.success:HN_UI.textPrimary}}>
+        {metrics.optical?.matched?'Vision đã đọc đúng QR từ ảnh pixel thật.':'Đang kiểm tra giải mã ảnh trên iOS…'}
+      </Text>:null}
+    </View>
+    {(stage==='dialog-wide'||stage==='dialog-narrow')?<P09Dialog visible
+      title="Xác nhận tiếp nhận · Bước 2/2" message="Kiểm thử hiển thị, không tạo hồ sơ."
+      panelMaxWidth={stage==='dialog-narrow'?335:450} onDismiss={()=>{}}
+      footer={<View style={p09.actionRow}>
+        <P09Action label="Hủy" variant="secondary" style={p09.fill} onPress={()=>{}} onLayout={layout('cancel')}/>
+        <P09Action label="Tạo hồ sơ bảo hành" style={p09.fill} onPress={()=>{}} onLayout={layout('confirm')}/>
+      </View>}>
+      <Text style={p09.text}>Chỉ đo bố cục nút và chữ trên native iOS.</Text>
+    </P09Dialog>:null}
+  </SafeAreaView>;
+}
+
+export function IOSVisualRegression(){
+  if(!evidence)throw new Error('HN_IOS_QA_ONLY native module missing');
+  return <SafeAreaProvider><ThemeProvider><EvidenceScreen/></ThemeProvider></SafeAreaProvider>;
+}

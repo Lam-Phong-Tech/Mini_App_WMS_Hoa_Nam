@@ -136,7 +136,7 @@ export function P18HandoverScreen({
           <Text style={styles.hint} accessibilityLiveRegion="polite">
             {helper}
           </Text>
-          <View style={p09.row}>
+          <View style={p09.actionRow}>
             <P09Action
               label="Về hồ sơ"
               variant="secondary"

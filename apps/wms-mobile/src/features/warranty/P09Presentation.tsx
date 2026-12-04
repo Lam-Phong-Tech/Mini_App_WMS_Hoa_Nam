@@ -43,11 +43,13 @@ const FrameBounds = createContext<
   { left: number; top: number; width: number; height: number } | undefined
 >(undefined);
 export const P09FrameBounds = FrameBounds;
+const DialogActionContext = createContext(false);
 export function P09Dialog(props: DialogProps) {
   const bounds = useContext(FrameBounds);
   return (
     <Dialog
       {...props}
+      footer={props.footer === undefined ? undefined : <DialogActionContext.Provider value>{props.footer}</DialogActionContext.Provider>}
       bounds={props.bounds ?? bounds}
       panelMaxWidth={
         props.panelMaxWidth ?? (props.placement === 'bottom' ? undefined : 450)
@@ -106,6 +108,7 @@ export const p09 = StyleSheet.create({
     backgroundColor: UI_KIT_COLORS['surface.default'],
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  actionRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   between: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -355,12 +358,14 @@ export function P09Tile({
 }
 export function P09Action(props: ButtonProps) {
   const theme = useTheme();
+  const dialogAction = useContext(DialogActionContext);
   return (
     <Button
       {...props}
+      size={props.size ?? (dialogAction ? 'compact' : 'default')}
       style={[
         {
-          minHeight: props.variant === 'primary' || !props.variant ? 54 : 48,
+          minHeight: dialogAction ? 48 : props.variant === 'primary' || !props.variant ? 54 : 48,
           borderRadius: 8,
           backgroundColor:
             props.variant === 'secondary'

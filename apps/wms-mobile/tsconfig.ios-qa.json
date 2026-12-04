@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.ios.json",
+  "files": ["qa/ios/entry.js", "src/types/assets.d.ts"]
+}

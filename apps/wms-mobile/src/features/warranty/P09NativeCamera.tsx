@@ -1,7 +1,7 @@
 // Existing P03 camera/permission/guard stack, embedded in the locked P09 card.
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet } from 'react-native';
-import { Camera, CameraType } from 'react-native-camera-kit';
+import { ScannerCamera as Camera, CameraType } from '../../scanner/ScannerCamera';
 import { useCameraPermission } from '../../scanner/useCameraPermission';
 import {
   isCameraUsable,

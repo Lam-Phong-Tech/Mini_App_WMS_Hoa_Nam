@@ -514,7 +514,7 @@ export function WarrantyListScreen({
           onDismiss={closePicker}
           dismissOnBackdrop={false}
           footer={
-            <View style={p09.row}>
+            <View style={p09.actionRow}>
               <P09Action
                 label="Hủy"
                 variant="secondary"

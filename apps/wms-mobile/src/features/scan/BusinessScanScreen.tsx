@@ -46,7 +46,7 @@ import React, {
 } from 'react';
 import { AppState, Modal, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, CameraType } from 'react-native-camera-kit';
+import { ScannerCamera as Camera, CameraType } from '../../scanner/ScannerCamera';
 
 import { Text } from '../../ui/Text';
 import { AppIcon } from '../../ui/AppIcon';

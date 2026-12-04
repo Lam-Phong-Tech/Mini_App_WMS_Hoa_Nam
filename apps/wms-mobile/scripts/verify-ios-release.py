@@ -32,6 +32,9 @@ def identity(info):
     assert configurations[0]['UISceneDelegateClassName']=='WmsMobile.SceneDelegate'
 
 identity(plistlib.loads((app / 'Info.plist').read_bytes()))
+assert b'WmsIOSRegressionEvidence' not in (app/'WmsMobile').read_bytes(), 'QA native module must not ship'
+production_bundle=(app/'main.jsbundle').read_bytes()
+assert all(marker not in production_bundle for marker in [b'HN_IOS_QA_ONLY',b'HN-IOS-QA-OPTICAL-20261204',b'IOSVisualRegression']), 'QA entry must not ship'
 profile = plistlib.loads(subprocess.check_output([
     'security', 'cms', '-D', '-i', str(app / 'embedded.mobileprovision')
 ]))

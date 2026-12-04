@@ -3,7 +3,7 @@ import {ScannerNativeText as Text} from '../../../ui/ScannerNativeText';
 import React, { useEffect, useRef, useState } from 'react';
 import {AppState, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, CameraType } from 'react-native-camera-kit';
+import { ScannerCamera as Camera, CameraType } from '../../../scanner/ScannerCamera';
 import { useCameraPermission } from '../../../scanner/useCameraPermission';
 import { allowedCameraKitFormats } from '../../../scanner/cameraFormats';
 import {

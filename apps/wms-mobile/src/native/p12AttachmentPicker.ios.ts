@@ -1,5 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
+import {launchImageLibrary} from 'react-native-image-picker';
 import type { DocumentSelection } from '../features/documents/p12/attachmentUploadPolicy';
+import {normalizeWarrantyAttachmentFileName} from '../features/documents/p12/attachmentUploadPolicy';
 
 interface PickerBridge {
   pickAttachment(
@@ -13,6 +15,24 @@ export async function pickP12Attachment(
   signal?: AbortSignal,
 ): Promise<DocumentSelection | undefined> {
   if (signal?.aborted) return undefined;
+  if (!mimes.length || mimes.length>20 || mimes.some(m=>typeof m!=='string'))
+    throw new Error('Loại tài liệu chưa hợp lệ.');
+  // Avatar/image-only requests belong in the iPhone photo library. A document
+  // picker cannot export an HEIC photo as a JPEG admitted by the upload API.
+  if (Platform.OS === 'ios' && mimes.length > 0 && mimes.every(m=>m.startsWith('image/')) && mimes.includes('image/jpeg')) {
+    const response = await launchImageLibrary({mediaType:'photo',selectionLimit:1,
+      includeBase64:false,includeExtra:false,assetRepresentationMode:'compatible',
+      maxWidth:2048,maxHeight:2048,quality:0.9});
+    if (signal?.aborted || response.didCancel) return undefined;
+    if (response.errorCode) throw new Error('Không mở được thư viện ảnh trên iPhone.');
+    const asset=response.assets?.[0];
+    if (!asset) return undefined;
+    const mime=asset.type?.toLowerCase().split(';')[0]??'';
+    if (!asset.uri || !/^file:\/\/\/[^?#\r\n]+$/i.test(asset.uri) || !mimes.includes(mime) ||
+      !Number.isSafeInteger(asset.fileSize) || !asset.fileSize || asset.fileSize>20*1024*1024)
+      throw new Error('Ảnh được chọn chưa có định dạng hoặc kích thước hợp lệ.');
+    return {file:{uri:asset.uri,name:normalizeWarrantyAttachmentFileName(asset.fileName||'image.jpg',mime),type:mime},bytes:asset.fileSize};
+  }
   const bridge = NativeModules.P12Documents as PickerBridge | undefined;
   if (Platform.OS !== 'ios' || !bridge?.pickAttachment)
     throw new Error(

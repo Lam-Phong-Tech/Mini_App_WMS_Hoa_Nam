@@ -3,6 +3,46 @@
 #import <Security/Security.h>
 #import <React/RCTBridgeModule.h>
 
+#if HN_IOS_UI_REGRESSION
+@import CoreImage;
+// This module is compiled only in the owned simulator evidence build. It is
+// absent from the production archive and never reads warehouse/account data.
+@interface WmsIOSRegressionEvidence : NSObject <RCTBridgeModule>
+@end
+@implementation WmsIOSRegressionEvidence
+RCT_EXPORT_MODULE(WmsIOSRegressionEvidence)
++ (BOOL)requiresMainQueueSetup {return NO;}
+RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)metrics resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
+    reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;
+  }
+  NSData *data=[NSJSONSerialization dataWithJSONObject:metrics options:0 error:nil];
+  if(data.length>65536){reject(@"QA_LIMIT",@"Evidence limit",nil);return;}
+  NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+  [NSFileManager.defaultManager createDirectoryAtURL:cache withIntermediateDirectories:YES attributes:nil error:nil];
+  BOOL ok=[data writeToURL:[cache URLByAppendingPathComponent:[NSString stringWithFormat:@"ios-ui-%@.json",stage]] options:NSDataWritingAtomic error:nil];
+  if(!ok){reject(@"QA_WRITE",@"Evidence write failed",nil);return;}resolve(@YES);
+}
+RCT_REMAP_METHOD(prepareQrFixture, prepareQrFixture:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSData *payload=[@"HN-IOS-QA-OPTICAL-20261204" dataUsingEncoding:NSUTF8StringEncoding];
+  CIFilter *filter=[CIFilter filterWithName:@"CIQRCodeGenerator"];
+  [filter setValue:payload forKey:@"inputMessage"];[filter setValue:@"M" forKey:@"inputCorrectionLevel"];
+  CIImage *image=[filter.outputImage imageByApplyingTransform:CGAffineTransformMakeScale(12,12)];
+  CGRect extent=CGRectInset(image.extent,-48,-48);
+  CIImage *white=[[CIImage imageWithColor:[CIColor colorWithRed:1 green:1 blue:1]] imageByCroppingToRect:extent];
+  image=[image imageByCompositingOverImage:white];
+  CIContext *context=[CIContext contextWithOptions:@{kCIContextUseSoftwareRenderer:@YES}];
+  CGImageRef cg=[context createCGImage:image fromRect:extent];
+  if(!cg){reject(@"QA_QR_IMAGE",@"Cannot create optical fixture",nil);return;}
+  NSData *data=UIImagePNGRepresentation([UIImage imageWithCGImage:cg]);CGImageRelease(cg);
+  NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+  NSURL *url=[cache URLByAppendingPathComponent:@"ios-ui-qr-proof.png"];
+  if(![data writeToURL:url options:NSDataWritingAtomic error:nil]){reject(@"QA_QR_WRITE",@"Cannot prepare optical fixture",nil);return;}
+  resolve(url.absoluteString);
+}
+@end
+#endif
+
 static NSString * const HNKeychainService = @"vn.info.lptech.wmshoanam.session";
 
 @interface WmsSecureSession : NSObject <RCTBridgeModule>

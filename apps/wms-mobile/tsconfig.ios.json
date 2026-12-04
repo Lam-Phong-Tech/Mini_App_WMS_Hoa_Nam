@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".ios", ".native", ""],
+    "lib": ["esnext", "dom"],
+    "allowJs": true,
+    "noEmit": true
+  },
+  "files": ["index.ios.js", "src/types/assets.d.ts"],
+  "include": [],
+  "exclude": ["node_modules", "ios/Pods", "__tests__"]
+}

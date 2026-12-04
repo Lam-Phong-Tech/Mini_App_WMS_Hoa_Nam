@@ -44,6 +44,7 @@ const Input=forwardRef<NativeInputRef,ScannerTextInputProps>(function ScannerTex
   const occupied=props.value!==undefined?props.value.length>0:uncontrolledHasText;
   return <>
     <NativeTextInput {...props} {...webProps} allowFontScaling={false} maxFontSizeMultiplier={1} ref={ref}
+      placeholderTextColor={props.placeholderTextColor ?? (Platform.OS==='ios'?theme.field.placeholder:undefined)}
       placeholder={choice?.text??props.placeholder}
       accessibilityHint={props.accessibilityHint??(candidates?props.placeholder:undefined)}
       onLayout={candidates?event=>{const n=event.nativeEvent.layout;setLayout(previous=>previous.x===n.x&&previous.y===n.y&&previous.width===n.width?previous:{x:n.x,y:n.y,width:n.width});props.onLayout?.(event);}:props.onLayout}

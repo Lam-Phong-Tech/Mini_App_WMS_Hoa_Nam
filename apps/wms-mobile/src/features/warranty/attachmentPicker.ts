@@ -36,6 +36,7 @@ import {
   type Asset,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
+import {Platform} from 'react-native';
 import {
   ATTACHMENT_LIMITS,
   validateAttachment,
@@ -203,6 +204,7 @@ export async function pickFromLibrary(
       // KHÔNG lấy base64: một video 300MB thành chuỗi base64 sẽ ăn hết bộ nhớ
       // rồi app chết ngay trước khi tải được gì.
       includeBase64: false,
+      ...(Platform.OS === 'ios' ? {assetRepresentationMode: 'compatible' as const, maxWidth: 4096, maxHeight: 4096} : {}),
     });
     return toOutcome(response, counts);
   } catch (cause) {
@@ -227,6 +229,7 @@ export async function captureAttachment(
       // Không lưu vào thư viện ảnh của máy: ảnh hiện trạng hàng hoá là dữ liệu
       // nghiệp vụ, không phải ảnh cá nhân của thủ kho.
       saveToPhotos: false,
+      ...(Platform.OS === 'ios' ? {assetRepresentationMode: 'compatible' as const, maxWidth: 4096, maxHeight: 4096} : {}),
     });
     return toOutcome(response, counts);
   } catch (cause) {
