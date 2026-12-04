@@ -5,7 +5,7 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       node: 24.3.0
-      xcode: 27.2
+      xcode: 26.6
       cocoapods: default
       vars:
         APP_DIR: apps/wms-mobile
@@ -96,7 +96,7 @@ workflows:
       app_store_connect: HoaNam-TestFlight
     environment:
       node: 24.3.0
-      xcode: 27.2
+      xcode: 26.6
       cocoapods: default
       ios_signing:
         provisioning_profiles:
