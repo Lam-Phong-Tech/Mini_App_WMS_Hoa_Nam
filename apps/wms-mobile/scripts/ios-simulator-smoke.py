@@ -169,6 +169,9 @@ try:
         assert marker and all(marker['modules'].values()), 'Native bridges missing; do not publish'
         assert set(marker['modules'])=={'WmsSecureSession','P14RecoveryEntropy','P12Documents','P18Preview','WmsNfc','WmsMediaPermissions','HNImageQrScanner'}
         assert marker['bundleId']=='vn.info.lptech.wmshoanam' and marker['version']=='1.0.132'
+        if (root/os.environ['APP_DIR']/'ios/WmsMobile/GoogleService-Info.plist').is_file():
+            assert (app/'GoogleService-Info.plist').is_file(), 'Firebase configuration missing from built application resources'
+            assert marker.get('pushConfigured') is True, 'Native Firebase configuration did not initialize; do not publish'
         pid = re.search(r':\s*([0-9]+)\s*$',launch)
         assert pid, 'App launch PID missing'
         os.kill(int(pid.group(1)),0)  # Probe only; sends no signal to the owned app.

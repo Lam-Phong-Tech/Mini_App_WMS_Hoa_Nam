@@ -1,8 +1,10 @@
 """Select a new build number from the authorized Apple app. Never expose API credentials."""
 import json, os, re, subprocess, plistlib
 from pathlib import Path
+from ios_firebase_resources import verify_firebase_resource
 root=Path(os.environ['CM_BUILD_DIR'])
 app=root/os.environ['APP_DIR']
+verify_firebase_resource((app/'ios/WmsMobile.xcodeproj/project.pbxproj').read_text())
 info=plistlib.loads((app/'ios/WmsMobile/Info.plist').read_bytes())
 assert info['FirebaseMessagingInstallationIdEnabled'] is False, 'Server contract requires FCM token mode, not FID routing'
 config=plistlib.loads((app/'ios/WmsMobile/GoogleService-Info.plist').read_bytes())

@@ -61,6 +61,8 @@ with zipfile.ZipFile(ipa) as exported:
     infos = [n for n in exported.namelist() if re.fullmatch(r'Payload/[^/]+\.app/Info\.plist', n)]
     assert len(infos) == 1, 'Unexpected IPA application count'
     identity(plistlib.loads(exported.read(infos[0])))
+    exported_config=exported.read(infos[0].removesuffix('Info.plist')+'GoogleService-Info.plist')
+    assert exported_config==(app/'GoogleService-Info.plist').read_bytes(), 'Exported Firebase configuration differs from the verified archive'
     assert all(not n.startswith(('/', '\\')) and '..' not in Path(n).parts
                and '\\' not in n for n in exported.namelist()), 'Unsafe export path'
 with tempfile.TemporaryDirectory(prefix='hoanam-ipa-verify-', dir=root) as temp:
@@ -85,6 +87,7 @@ manifest = {
     'archiveSignatureVerified': True, 'appStoreProfileVerified': True,
     'exportedIdentityVerified': True, 'exportedSignatureVerified': True,
     'sceneLifecycleConfigured': True,
+    'firebaseResourceVerifiedInArchiveAndExport': True,
     'testFlightDeliveryClaimed': False,
     'limitations': ['Physical NFC not configured', 'Physical iPhone FCM receipt/display/tap pending',
                     'Real iPhone UAT not yet performed']
