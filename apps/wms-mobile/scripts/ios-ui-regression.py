@@ -47,7 +47,7 @@ try:
     assert container.name and 'CoreSimulator' in str(container)
     run('xcrun','simctl','launch',uid,bundle)
     deadline=time.monotonic()+150
-    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','vision']:
+    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','auth-keyboard','vision']:
         source=cache/f'ios-ui-{stage}.json'
         while not source.exists():
             if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)
@@ -63,7 +63,8 @@ try:
         if stage=='controls':
             delta=abs(m['column']['y']+m['value']['y']+m['line']['y']+m['line']['height']/2-m['field']['height']/2)
             checks={'fieldHeight48':abs(m['field']['height']-48)<=1,'glyphCenterWithin4Points':delta<=4,
-                    'disabledActionTouchHeight':m['disabled']['height']>=48}
+                    'disabledActionTouchHeight':m['disabled']['height']>=48,
+                    'forgotLinkOwnsOnlyTextWidth':m['forgotLabel']['width']<m['forgotRow']['width']-80}
             data['glyphCenterDeltaPoints']=round(delta,3)
         elif stage.startswith('dialog-'):
             a,b=m['cancel'],m['confirm']
@@ -71,6 +72,11 @@ try:
                     'sameButtonWidth':abs(a['width']-b['width'])<=1,
                     'touchTargetsAtLeast48':min(a['height'],b['height'])>=48,
                     'nonzeroLabelsSpace':min(a['width'],b['width'])>=100}
+        elif stage=='auth-keyboard':
+            cycles=m['authKeyboard']['cycles']
+            checks={'fourFocusCycles':len(cycles)==4,'noAuthSubmission':m['authKeyboard']['authSubmissions']==0,
+                    'focusedAfterEveryFirstRequest':all(c.get('focused') is True for c in cycles),
+                    'keyboardStayedVisible':all(c.get('keyboardVisible') is True and c.get('keyboardHeight',0)>0 for c in cycles)}
         elif stage=='push-policy':
             expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected','bridgePreferenceBooleans','bridgeStoreBindingBoolean','bridgeOffBoolean','bridgeOffClearsBinding','bridgeStalePreferenceRejected','bridgeLogoutBoolean'}
             assert set(m['pushPolicy'])==expected

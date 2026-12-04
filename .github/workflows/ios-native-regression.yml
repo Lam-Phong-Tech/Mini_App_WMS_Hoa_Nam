@@ -52,16 +52,16 @@ jobs:
         run: |
           set -euo pipefail
           cd "$APP_DIR"
-          excluded=()
+          excluded=''
           if [ ! -f ios/WmsMobile/GoogleService-Info.plist ]; then
-            excluded=('EXCLUDED_SOURCE_FILE_NAMES=GoogleService-Info.plist')
+            excluded='GoogleService-Info.plist'
           fi
           xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$CM_BUILD_DIR/ios-build" \
             -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
-            'HN_QA_DEFINITIONS=HN_IOS_UI_REGRESSION=1' "${excluded[@]}" build \
+            'HN_QA_DEFINITIONS=HN_IOS_UI_REGRESSION=1' "EXCLUDED_SOURCE_FILE_NAMES=${excluded}" build \
             > "$CM_BUILD_DIR/ios-build.log" 2>&1 || { tail -n 160 "$CM_BUILD_DIR/ios-build.log"; exit 1; }
       - name: Verify actual native geometry, optical image decoding and push policy
         run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-ui-regression.py"

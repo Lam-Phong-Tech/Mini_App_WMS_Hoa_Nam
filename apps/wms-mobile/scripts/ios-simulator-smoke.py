@@ -125,6 +125,8 @@ try:
         state = {'build':build,'udid':uid,'name':owned_name,'deviceType':device['identifier'],
                  'deviceTypeReported':reported,'runtime':runtime_id,'runtimeSource':'CORE_SIMULATOR_CREATED_DEVICE'}
         state_file.write_text(json.dumps(state,indent=2),encoding='utf8')
+        # Owned ephemeral cloud worker only; no user's phone preferences change.
+        run('defaults','write','com.apple.iphonesimulator','ConnectHardwareKeyboard','-bool','false')
         run('xcrun','simctl','boot',uid)
         proof.update(status='PREPARED',simulatorUDID=uid,deviceType=device['identifier'],runtime=runtime_id)
         print('Compatible fresh simulator started: '+json.dumps(state),flush=True)

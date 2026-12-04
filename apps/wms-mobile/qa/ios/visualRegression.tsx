@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {NativeModules,View,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
+import {NativeModules,View,Keyboard,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {ThemeProvider} from '../../src/theme/ThemeProvider';
 import {ScannerNativeText as Text} from '../../src/ui/ScannerNativeText';
@@ -8,9 +8,11 @@ import {Button} from '../../src/ui/Button';
 import {P04LockedField} from '../../src/features/inbound/P04LockedField';
 import {P09Action,P09Dialog,p09} from '../../src/features/warranty/P09Presentation';
 import {HN_UI,UI_KIT_COLORS} from '../../src/theme/uiKitV3';
+import {LoginScreen} from '../../src/features/auth/LoginScreen';
+import {ForgotPasswordLink} from '../../src/features/auth/ForgotPasswordLink';
 import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
 
-const stages=['controls','dialog-wide','dialog-narrow','push-policy','vision'] as const;
+const stages=['controls','dialog-wide','dialog-narrow','push-policy','auth-keyboard','vision'] as const;
 const evidence=NativeModules.WmsIOSRegressionEvidence as {
   write(stage:string,metrics:object):Promise<boolean>;
   prepareQrFixture():Promise<string>;
@@ -22,12 +24,31 @@ function EvidenceScreen(){
   const window=useWindowDimensions();
   const [step,setStep]=useState(0),[metrics,setMetrics]=useState<Metrics>({});
   const stage=stages[step];
+  const passwordRef=useRef<React.ComponentRef<typeof ScannerTextInput>>(null);
   const current=useRef(stage);current.current=stage;
   const written=useRef(new Set<string>());
   const record=(key:string,value:any)=>setMetrics(previous=>({...previous,[key]:value}));
   const layout=(key:string)=>(event:LayoutChangeEvent)=>record(key,event.nativeEvent.layout);
 
   useEffect(()=>{
+    if(stage==='auth-keyboard'){
+      let live=true;
+      void (async()=>{
+        const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+        await wait(600);
+        const cycles=[];
+        for(let i=0;i<4;i++){
+          if(!live)return;
+          passwordRef.current?.focus();
+          await wait(1200);
+          if(!live)return;
+          cycles.push({focused:passwordRef.current?.isFocused()===true,keyboardVisible:Keyboard.isVisible(),keyboardHeight:Keyboard.metrics()?.height??0});
+          if(i<3){passwordRef.current?.blur();await wait(600);}
+        }
+        record('authKeyboard',{cycles,authSubmissions:0});
+      })();
+      return()=>{live=false;passwordRef.current?.blur();};
+    }
     if(stage==='push-policy'){
       void (async()=>{
         const checks=await evidence.notificationPolicy();
@@ -68,8 +89,8 @@ function EvidenceScreen(){
 
   useEffect(()=>{
     const ready=stage==='controls'
-      ? ['field','column','value','line','disabled'].every(k=>metrics[k])
-      : stage==='push-policy'?!!metrics.pushPolicy:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
+      ? ['field','column','value','line','disabled','forgotRow','forgotLabel'].every(k=>metrics[k])
+      : stage==='auth-keyboard'?!!metrics.authKeyboard:stage==='push-policy'?!!metrics.pushPolicy:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
     if(!ready||written.current.has(stage))return;
     const timer=setTimeout(async()=>{
       if(current.current!==stage)return;
@@ -81,6 +102,7 @@ function EvidenceScreen(){
     return()=>clearTimeout(timer);
   },[stage,metrics,step,window]);
 
+  if(stage==='auth-keyboard')return <LoginScreen passwordInputRef={passwordRef}/>;
   return <SafeAreaView style={{flex:1,backgroundColor:HN_UI.surface}}>
     <View style={{padding:14,gap:16}}>
       <Text style={{fontSize:18,lineHeight:24,fontWeight:'700',color:HN_UI.textPrimary}}>Kiểm thử bố cục iOS</Text>
@@ -91,6 +113,7 @@ function EvidenceScreen(){
             const line=event.nativeEvent.lines[0];if(line)record('line',{y:line.y,height:line.height,width:line.width});
           }}}/>
         <ScannerTextInput placeholder="Nhập ghi chú (nếu có)" multiline style={{minHeight:74,borderWidth:1,borderColor:HN_UI.borderControl,borderRadius:8,padding:10,fontSize:14,lineHeight:20,color:HN_UI.textPrimary}}/>
+        <ForgotPasswordLink onPress={()=>{}} onRowLayout={layout('forgotRow')} onLabelLayout={layout('forgotLabel')}/>
         <Button label="Kiểm tra phiếu" disabled style={{backgroundColor:HN_UI.primary}} onPress={()=>{}} onLayout={layout('disabled')}/>
         <Text style={{fontSize:13,color:UI_KIT_COLORS['action.disabled.fg']}}>Nút trên phải dùng nền disabled sáng và chữ đủ tương phản.</Text>
       </>:null}

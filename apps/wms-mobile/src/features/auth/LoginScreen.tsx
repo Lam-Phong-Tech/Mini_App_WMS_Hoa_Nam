@@ -40,6 +40,7 @@ import { Text } from '../../ui/Text';
 import { SCANNER_ARIAL_FAMILY } from '../../theme/scannerTypography';
 import {SCANNER_COLORS} from '../../ui/ScannerPalette';
 import { Input } from '../../ui/Input';
+import {ForgotPasswordLink} from './ForgotPasswordLink';
 import { Button } from '../../ui/Button';
 import { Banner } from '../../ui/Banner';
 import { Dialog } from '../../ui/Dialog';
@@ -184,11 +185,6 @@ const styles = StyleSheet.create({
   revealButton: {
     padding: 5,
   },
-  forgotLink: {
-    alignSelf: 'flex-end',
-    fontWeight: '700',
-  },
-  forgotButton: { minHeight: 44, justifyContent: 'center' },
   unavailable: {
     alignSelf: 'flex-end',
     maxWidth: '100%',
@@ -286,6 +282,8 @@ export interface LoginScreenProps {
   resendStepUpFn?: typeof resendStepUp;
   /** Mở luồng forgot-password → verify-otp → reset-password. */
   onForgotPassword?: () => void;
+  /** Optional native focus owner for UI verification, never authentication data. */
+  passwordInputRef?: React.RefObject<React.ComponentRef<typeof import('react-native').TextInput> | null>;
 }
 
 export function LoginScreen({
@@ -297,6 +295,7 @@ export function LoginScreen({
   verifyStepUpFn = verifyStepUp,
   resendStepUpFn = resendStepUp,
   onForgotPassword,
+  passwordInputRef: providedPasswordRef,
 }: LoginScreenProps): React.ReactElement {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { width } = useWindowDimensions();
@@ -307,8 +306,9 @@ export function LoginScreen({
   const { top: safeTop } = useSafeAreaInsets();
   const emailRef =
     useRef<React.ComponentRef<typeof import('react-native').TextInput>>(null);
-  const passwordRef =
+  const localPasswordRef =
     useRef<React.ComponentRef<typeof import('react-native').TextInput>>(null);
+  const passwordRef = providedPasswordRef ?? localPasswordRef;
   const mfaRef =
     useRef<React.ComponentRef<typeof import('react-native').TextInput>>(null);
   const live = useRef(true);
@@ -578,10 +578,9 @@ export function LoginScreen({
    * nằm trên Gboard, kể cả khi form dài hơn màn Samsung/PDA.
    */
   const revealFocusedField = useCallback((target: number) => {
-    // On WebKit/iOS the browser owns keyboard scrolling. Calling the native
-    // responder there adds a second scroll/zoom adjustment; the input remains
-    // visible without changing the page scale once its font is >= 16px.
-    if (Platform.OS === 'web') return;
+    // Android adjustResize needs this explicit reveal. Native iOS ScrollView
+    // owns keyboard insets; a second responder scroll races secure-field focus.
+    if (Platform.OS !== 'android') return;
     requestAnimationFrame(() => {
       scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(
         target,
@@ -631,14 +630,16 @@ export function LoginScreen({
       />
       <SafeAreaView edges={['top', 'bottom']} style={styles.shade}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          enabled={Platform.OS !== 'ios'}
+          behavior="height"
           style={styles.keyboard}
         >
           <ScrollView
             ref={scrollRef}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+            keyboardDismissMode={Platform.OS === 'ios' ? 'none' : 'on-drag'}
           >
             <View testID="P01.login.composition" style={styles.composition}>
               <View
@@ -843,6 +844,7 @@ export function LoginScreen({
                   // Bàn phím hiện nút "Tiếp" thay vì "Xong" — D-10 của app cũ là thiếu
                   // đúng thuộc tính này.
                   returnKeyType="next"
+                  {...(Platform.OS === 'ios' ? {submitBehavior:'submit' as const} : {})}
                   onSubmitEditing={() => passwordRef.current?.focus()}
                   onFocus={event =>
                     revealFocusedField(event.nativeEvent.target)
@@ -882,10 +884,11 @@ export function LoginScreen({
                   // Android có thể đặt lại con trỏ khi đổi `secureTextEntry`. Lưu và
                   // truyền lại selection hiện hành để thao tác Hiện/Ẩn không làm người
                   // dùng đang sửa mật khẩu bị nhảy vị trí gõ.
-                  selection={passwordSelection}
-                  onSelectionChange={event =>
-                    setPasswordSelection(event.nativeEvent.selection)
-                  }
+                  {...(Platform.OS === 'ios' ? {} : {
+                    selection: passwordSelection,
+                    onSelectionChange: (event: Parameters<NonNullable<import('react-native').TextInputProps['onSelectionChange']>>[0]) =>
+                      setPasswordSelection(event.nativeEvent.selection),
+                  })}
                   autoCapitalize="none"
                   autoCorrect={false}
                   textContentType="password"
@@ -920,27 +923,7 @@ export function LoginScreen({
                   }
                 />
 
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Quên mật khẩu"
-                  onPress={onForgotPassword ?? (() => undefined)}
-                  disabled={formLocked}
-                  style={[styles.forgotButton, { marginTop: 2 * scale }]}
-                >
-                  <Text
-                    variant="caption"
-                    style={[
-                      styles.forgotLink,
-                      {
-                        color: HN_UI.textLink,
-                        fontSize: 14 * scale,
-                        lineHeight: 20 * scale,
-                      },
-                    ]}
-                  >
-                    Quên mật khẩu?
-                  </Text>
-                </Pressable>
+                <ForgotPasswordLink onPress={onForgotPassword} disabled={formLocked} scale={scale}/>
 
                 <Button
                   label={

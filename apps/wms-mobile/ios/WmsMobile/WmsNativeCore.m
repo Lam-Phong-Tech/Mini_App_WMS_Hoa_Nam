@@ -14,7 +14,7 @@
 RCT_EXPORT_MODULE(WmsIOSRegressionEvidence)
 + (BOOL)requiresMainQueueSetup {return NO;}
 RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)metrics resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"auth-keyboard"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
     reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;
   }
   NSData *data=[NSJSONSerialization dataWithJSONObject:metrics options:0 error:nil];
