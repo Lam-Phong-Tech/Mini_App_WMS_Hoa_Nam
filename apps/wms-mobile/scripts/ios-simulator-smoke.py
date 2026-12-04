@@ -9,6 +9,7 @@ import time
 import unicodedata
 import base64
 import hashlib
+from ios_startup_screen import startup_screen
 
 root = Path(os.environ['CM_BUILD_DIR'])
 app = root/'ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app'
@@ -183,11 +184,12 @@ try:
         except (subprocess.TimeoutExpired,json.JSONDecodeError):
             ocr = {'available':False,'reason':'VM_OCR_UNAVAILABLE'}
         if ocr.get('available') is True:
-            normalized = unicodedata.normalize('NFKD',' '.join(ocr['texts']).lower().replace('đ','d')).encode('ascii','ignore').decode()
-            proof['loginScreenTextChecks'] = {'email':'email' in normalized,'password':'mat khau' in normalized,'login':'dang nhap' in normalized}
+            screen=startup_screen(ocr['texts'],marker.get('pushConfigured'))
+            proof.update(screen)
             print('Fresh login UI checks: '+json.dumps(proof['loginScreenTextChecks']),flush=True)
-            assert all(proof['loginScreenTextChecks'].values()), 'Login UI missing; do not publish'
-            proof['uiValidationStatus'] = 'PASS_AUTOMATED_OCR'
+            print('Initial notification consent checks: '+json.dumps(proof['notificationConsentChecks']),flush=True)
+            assert screen['state']!='UNRECOGNIZED', 'Login or exact initial notification consent UI missing; do not publish'
+            proof['uiValidationStatus'] = 'PASS_AUTOMATED_OCR' if screen['state']=='LOGIN_VISIBLE' else 'PASS_EXPECTED_INITIAL_NOTIFICATION_CONSENT'
         else:
             proof['uiValidationStatus'] = 'MANUAL_VISUAL_REVIEW_REQUIRED'
             proof['ocrAvailable'] = False
