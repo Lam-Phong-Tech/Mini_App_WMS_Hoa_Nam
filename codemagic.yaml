@@ -100,7 +100,7 @@ workflows:
       cocoapods: default
       ios_signing:
         provisioning_profiles:
-          - profile: hoanam-ios-appstore
+          - profile: hoanam-ios-appstore-apns
             environment_variable: HOANAM_PROFILE_PATH
         certificates:
           - hoanam-ios-distribution
