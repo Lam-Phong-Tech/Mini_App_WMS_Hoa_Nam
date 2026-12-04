@@ -5,6 +5,8 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ThemeProvider} from '../src/theme/ThemeProvider';
 import {ForgotPasswordLink} from '../src/features/auth/ForgotPasswordLink';
 import {LoginScreen} from '../src/features/auth/LoginScreen';
+// Resolve RN's lazy native component before per-test focus timing starts.
+const NativeInput=TextInput;
 const os=Object.getOwnPropertyDescriptor(Platform,'OS');
 const setOs=(value:string)=>Object.defineProperty(Platform,'OS',{configurable:true,value});
 afterAll(()=>{if(os)Object.defineProperty(Platform,'OS',os);});
@@ -27,10 +29,10 @@ test('four iOS password focus events keep the same field without manual reveal s
  setOs('ios');const login=jest.fn(async()=>{throw Error('Unexpected authentication submission');});
  const tree=await mount(<LoginScreen loginFn={login}/>);
  const raf=jest.spyOn(global,'requestAnimationFrame');raf.mockClear();
- const original=tree.root.findAllByType(TextInput)[1];
+ const original=tree.root.findAllByType(NativeInput)[1];
  for(let i=0;i<4;i++){
   await act(async()=>{original.props.onFocus?.({nativeEvent:{target:42}});});
-  expect(tree.root.findAllByType(TextInput)[1]).toBe(original);
+  expect(tree.root.findAllByType(NativeInput)[1]).toBe(original);
  }
  expect(raf).not.toHaveBeenCalled();expect(login).not.toHaveBeenCalled();act(()=>tree.unmount());
 });

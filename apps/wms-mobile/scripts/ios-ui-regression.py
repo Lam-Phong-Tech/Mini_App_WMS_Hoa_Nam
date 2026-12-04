@@ -76,7 +76,9 @@ try:
             cycles=m['authKeyboard']['cycles']
             checks={'fourFocusCycles':len(cycles)==4,'noAuthSubmission':m['authKeyboard']['authSubmissions']==0,
                     'focusedAfterEveryFirstRequest':all(c.get('focused') is True for c in cycles),
-                    'keyboardStayedVisible':all(c.get('keyboardVisible') is True and c.get('keyboardHeight',0)>0 for c in cycles)}
+                    'keyboardStayedVisible':all(c.get('keyboardVisible') is True and c.get('keyboardHeight',0)>0 for c in cycles),
+                    'noUnexpectedKeyboardHides':m['authKeyboard']['unexpectedHides']==0,
+                    'sameNativeField':len({c.get('nativeTag') for c in cycles})==1 and cycles[0].get('nativeTag') is not None}
         elif stage=='push-policy':
             expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected','bridgePreferenceBooleans','bridgeStoreBindingBoolean','bridgeOffBoolean','bridgeOffClearsBinding','bridgeStalePreferenceRejected','bridgeLogoutBoolean'}
             assert set(m['pushPolicy'])==expected
@@ -96,7 +98,8 @@ try:
         print('HN_UI_SCREENSHOT_END '+stage,flush=True)
         print('Native UI metrics '+stage+': '+json.dumps(data),flush=True)
         print('Native UI checks '+stage+': '+json.dumps(checks),flush=True)
-        assert all(checks.values()),'Native evidence acceptance failed: '+stage
+    failed=[name for name,value in proof['stages'].items() if not all(value['checks'].values())]
+    assert not failed,'Native evidence acceptance failed: '+','.join(failed)
     proof['status']='PASS_NATIVE_GEOMETRY_AND_IMAGE_DECODER'
 except Exception as error:
     proof.update(status='FAIL',errorType=type(error).__name__,message=str(error)[:500])

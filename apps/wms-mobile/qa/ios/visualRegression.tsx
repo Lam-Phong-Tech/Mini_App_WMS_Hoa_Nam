@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {NativeModules,View,Keyboard,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
+import {NativeModules,View,Keyboard,findNodeHandle,useWindowDimensions,type LayoutChangeEvent} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {ThemeProvider} from '../../src/theme/ThemeProvider';
 import {ScannerNativeText as Text} from '../../src/ui/ScannerNativeText';
@@ -25,6 +25,7 @@ function EvidenceScreen(){
   const [step,setStep]=useState(0),[metrics,setMetrics]=useState<Metrics>({});
   const stage=stages[step];
   const passwordRef=useRef<React.ComponentRef<typeof ScannerTextInput>>(null);
+  const authSubmissions=useRef(0),authFocusEvents=useRef<{focused:boolean;atMs:number}[]>([]);
   const current=useRef(stage);current.current=stage;
   const written=useRef(new Set<string>());
   const record=(key:string,value:any)=>setMetrics(previous=>({...previous,[key]:value}));
@@ -32,22 +33,30 @@ function EvidenceScreen(){
 
   useEffect(()=>{
     if(stage==='auth-keyboard'){
-      let live=true;
+      let live=true,firstShown=false,unexpectedHides=0;
+      const start=Date.now();
+      const shown=Keyboard.addListener('keyboardDidShow',()=>{firstShown=true;});
+      const hidden=Keyboard.addListener('keyboardDidHide',()=>{if(firstShown&&live)unexpectedHides++;});
       void (async()=>{
         const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
         await wait(600);
         const cycles=[];
+        // One initial request. Wait for the OS event rather than blur/refocus
+        // during the simulator keyboard's cold startup animation.
+        passwordRef.current?.focus();
+        const requested=Date.now();
+        while(live&&Date.now()-requested<6000&&!(passwordRef.current?.isFocused()&&Keyboard.isVisible()))await wait(50);
+        const firstOpenDelayMs=Date.now()-requested;
         for(let i=0;i<4;i++){
           if(!live)return;
-          passwordRef.current?.focus();
-          await wait(1200);
+          if(i>0)passwordRef.current?.focus();
+          await wait(i===0?1500:600);
           if(!live)return;
-          cycles.push({focused:passwordRef.current?.isFocused()===true,keyboardVisible:Keyboard.isVisible(),keyboardHeight:Keyboard.metrics()?.height??0});
-          if(i<3){passwordRef.current?.blur();await wait(600);}
+          cycles.push({focused:passwordRef.current?.isFocused()===true,keyboardVisible:Keyboard.isVisible(),keyboardHeight:Keyboard.metrics()?.height??0,nativeTag:findNodeHandle(passwordRef.current)});
         }
-        record('authKeyboard',{cycles,authSubmissions:0});
+        record('authKeyboard',{cycles,firstOpenDelayMs,unexpectedHides,authSubmissions:authSubmissions.current,focusEvents:authFocusEvents.current.map(e=>({focused:e.focused,atMs:e.atMs-start}))});
       })();
-      return()=>{live=false;passwordRef.current?.blur();};
+      return()=>{live=false;shown.remove();hidden.remove();passwordRef.current?.blur();};
     }
     if(stage==='push-policy'){
       void (async()=>{
@@ -102,7 +111,9 @@ function EvidenceScreen(){
     return()=>clearTimeout(timer);
   },[stage,metrics,step,window]);
 
-  if(stage==='auth-keyboard')return <LoginScreen passwordInputRef={passwordRef}/>;
+  if(stage==='auth-keyboard')return <LoginScreen passwordInputRef={passwordRef}
+    onPasswordFocusChange={focused=>{authFocusEvents.current.push({focused,atMs:Date.now()});}}
+    loginFn={async()=>{authSubmissions.current++;throw Error('QA focus test never authenticates');}}/>;
   return <SafeAreaView style={{flex:1,backgroundColor:HN_UI.surface}}>
     <View style={{padding:14,gap:16}}>
       <Text style={{fontSize:18,lineHeight:24,fontWeight:'700',color:HN_UI.textPrimary}}>Kiểm thử bố cục iOS</Text>

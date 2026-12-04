@@ -283,6 +283,7 @@ export interface LoginScreenProps {
   /** Mở luồng forgot-password → verify-otp → reset-password. */
   onForgotPassword?: () => void;
   /** Optional native focus owner for UI verification, never authentication data. */
+  onPasswordFocusChange?: (focused:boolean)=>void;
   passwordInputRef?: React.RefObject<React.ComponentRef<typeof import('react-native').TextInput> | null>;
 }
 
@@ -296,6 +297,7 @@ export function LoginScreen({
   resendStepUpFn = resendStepUp,
   onForgotPassword,
   passwordInputRef: providedPasswordRef,
+  onPasswordFocusChange,
 }: LoginScreenProps): React.ReactElement {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { width } = useWindowDimensions();
@@ -897,9 +899,11 @@ export function LoginScreen({
                   // Enter ở ô cuối gửi form — D-09 của app cũ là form không phải <form>
                   // thật nên Enter chỉ chạy ở ô mật khẩu. Ở RN ta nối thẳng vào submit.
                   returnKeyType="go"
-                  onFocus={event =>
-                    revealFocusedField(event.nativeEvent.target)
-                  }
+                  onFocus={event => {
+                    onPasswordFocusChange?.(true);
+                    revealFocusedField(event.nativeEvent.target);
+                  }}
+                  onBlur={()=>onPasswordFocusChange?.(false)}
                   onSubmitEditing={handleSubmit}
                   leftAdornment={
                     <P01Icon name="lock" size={24 * scale} color={HN_UI.textSecondary} />
