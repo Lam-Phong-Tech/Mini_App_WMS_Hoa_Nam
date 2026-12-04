@@ -12,6 +12,7 @@ static __weak RCTEventEmitter *HNPushEmitter;
 static BOOL HNHasListeners = NO;
 static BOOL HNForegroundReady = NO;
 static BOOL HNConfigured = NO;
+static BOOL HNAPNSReady = NO;
 static BOOL HNAsking = NO;
 static NSMutableArray *HNPermissionWaiters;
 static NSMutableArray *HNTokenWaiters;
@@ -45,6 +46,16 @@ static NSDictionary *HNPreference(NSDictionary *scope) {
     @"enabled":stored[@"enabled"]?:@YES,@"revision":stored[@"revision"]?:@0,
     @"active":@(HNSameScope(scope,active)) };
 }
+static BOOL HNReceivingEnabled(void) {
+  NSDictionary *scope=HNActive();if(!HNScope(scope))return NO;
+  NSDictionary *pref=HNPreference(scope);return [pref[@"active"] boolValue]&&[pref[@"enabled"] boolValue];
+}
+static void HNFinishTokens(NSString *token);
+static void HNStopRemoteRegistration(void) {
+  HNAPNSReady=NO;HNFinishTokens(nil);
+  if(HNConfigured)FIRMessaging.messaging.autoInitEnabled=NO;
+  [UIApplication.sharedApplication unregisterForRemoteNotifications];
+}
 static NSDictionary *HNPayload(NSDictionary *input,BOOL allowExpired) {
   if(!HNDict(input) || ![@[@"notification-delivery-v1",@"notification-delivery-v2"] containsObject:input[@"contract"]])return nil;
   for(NSString *key in @[@"delivery_id",@"recipient_id",@"registration_id"])if(!HNUUID(input[key]))return nil;
@@ -77,8 +88,12 @@ static void HNFinishTokens(NSString *token) {
     if(HNString(token,4096))resolve(token);else reject(@"PUSH_TOKEN_NOT_READY",@"Thông báo thiết bị chưa sẵn sàng. Thử lại khi mở ứng dụng.",nil);}
 }
 static void HNFetchToken(void) {
-  if(!HNConfigured || !FIRMessaging.messaging.APNSToken)return;
-  [FIRMessaging.messaging tokenWithCompletion:^(NSString *token,NSError *error){dispatch_async(dispatch_get_main_queue(),^{HNFinishTokens(error?nil:token);});}];
+  if(!HNConfigured || !HNAPNSReady || !HNReceivingEnabled() || !FIRMessaging.messaging.APNSToken)return;
+  NSUInteger generation=HNTokenGeneration;NSData *apns=[FIRMessaging.messaging.APNSToken copy];
+  [FIRMessaging.messaging tokenWithCompletion:^(NSString *token,NSError *error){dispatch_async(dispatch_get_main_queue(),^{
+    if(generation!=HNTokenGeneration || !HNAPNSReady || !HNReceivingEnabled() || ![apns isEqual:FIRMessaging.messaging.APNSToken])return;
+    HNFinishTokens(error?nil:token);
+  });}];
 }
 
 @interface HnNotificationPushCoordinator () <UNUserNotificationCenterDelegate,FIRMessagingDelegate>
@@ -94,11 +109,11 @@ static void HNFetchToken(void) {
     ![options.bundleID isEqual:@"vn.info.lptech.wmshoanam"] || ![NSBundle.mainBundle.bundleIdentifier isEqual:options.bundleID] ||
     ![options.googleAppID isEqual:@"1:57106079765:ios:bca7c864fa98cebc60ee1c"])return;
   if(!FIRApp.defaultApp)[FIRApp configureWithOptions:options];
-  HNConfigured=YES;FIRMessaging.messaging.delegate=[self shared];
+  HNConfigured=YES;FIRMessaging.messaging.autoInitEnabled=HNReceivingEnabled();FIRMessaging.messaging.delegate=[self shared];
   UNUserNotificationCenter.currentNotificationCenter.delegate=[self shared];
   [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings){
     if([HNPermission(settings) isEqual:@"granted"]){dispatch_async(dispatch_get_main_queue(),^{
-      FIRMessaging.messaging.autoInitEnabled=YES;[UIApplication.sharedApplication registerForRemoteNotifications];
+      if(HNReceivingEnabled()){FIRMessaging.messaging.autoInitEnabled=YES;[UIApplication.sharedApplication registerForRemoteNotifications];}
     });}
   }];
 }
@@ -123,16 +138,20 @@ static void HNFetchToken(void) {
   checks[@"expiredDisplayRejected"]=@(HNPayload(changed,NO)==nil);checks[@"expiredTapStillOwnerBound"]=@(HNPayload(changed,YES)!=nil);
   [HNDefaults() setObject:@{@"enabled":@NO,@"revision":@1} forKey:HNKey(@"preference.QA_NATIVE_NO_ACCOUNT")];
   checks[@"offSuppressesDisplayAndTap"]=@(HNPayload(packet,NO)==nil&&HNPayload(packet,YES)==nil);
-  [HNDefaults() removeObjectForKey:HNKey(@"active")];checks[@"loggedOutRejected"]=@(HNPayload(packet,YES)==nil);
+  checks[@"offDisablesRegistration"]=@(!HNReceivingEnabled());
+  [HNDefaults() removeObjectForKey:HNKey(@"active")];checks[@"loggedOutDisablesRegistration"]=@(!HNReceivingEnabled());checks[@"loggedOutRejected"]=@(HNPayload(packet,YES)==nil);
   for(NSString *key in HNDefaults().dictionaryRepresentation)if([key hasPrefix:HNPushPrefix])[HNDefaults() removeObjectForKey:key];
   for(NSString *key in saved)[HNDefaults() setObject:saved[key] forKey:key];
   return checks;
 }
 #endif
-+ (void)registered:(NSData *)token {if(!HNConfigured)return;FIRMessaging.messaging.APNSToken=token;HNFetchToken();}
-+ (void)registrationFailed {HNFinishTokens(nil);}
++ (void)registered:(NSData *)token {
+  if(!HNConfigured || !HNReceivingEnabled()){[UIApplication.sharedApplication unregisterForRemoteNotifications];return;}
+  HNAPNSReady=YES;FIRMessaging.messaging.APNSToken=token;HNFetchToken();
+}
++ (void)registrationFailed {HNAPNSReady=NO;HNFinishTokens(nil);}
 - (void)messaging:(FIRMessaging *)messaging didReceiveRegistrationToken:(NSString *)fcmToken {
-  dispatch_async(dispatch_get_main_queue(),^{if(HNString(fcmToken,4096)){HNFinishTokens(fcmToken);HNEmit(@"HnNotificationToken",NSNull.null);}});
+  dispatch_async(dispatch_get_main_queue(),^{if(HNAPNSReady&&HNReceivingEnabled()&&HNString(fcmToken,4096)){HNFinishTokens(fcmToken);HNEmit(@"HnNotificationToken",NSNull.null);}});
 }
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center willPresentNotification:(UNNotification *)notification withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
   dispatch_async(dispatch_get_main_queue(),^{
@@ -171,7 +190,7 @@ RCT_REMAP_METHOD(requestPermission,permission:(BOOL)automatic resolver:(RCTPromi
   if(!HNConfigured){resolve(@"not-configured");return;}
   [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *s){dispatch_async(dispatch_get_main_queue(),^{
     NSString *status=HNPermission(s);
-    if(![status isEqual:@"default"]){if([status isEqual:@"granted"]){FIRMessaging.messaging.autoInitEnabled=YES;[UIApplication.sharedApplication registerForRemoteNotifications];}resolve(status);return;}
+    if(![status isEqual:@"default"]){if([status isEqual:@"granted"]&&HNReceivingEnabled()){FIRMessaging.messaging.autoInitEnabled=YES;[UIApplication.sharedApplication registerForRemoteNotifications];}resolve(status);return;}
     if(HNAsking){[HNPermissionWaiters addObject:[resolve copy]];return;}
     if(UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || (automatic && [HNDefaults() boolForKey:HNKey(@"permissionPrompted")])){resolve(@"default");return;}
     HNAsking=YES;HNPermissionWaiters=[NSMutableArray arrayWithObject:[resolve copy]];
@@ -179,7 +198,7 @@ RCT_REMAP_METHOD(requestPermission,permission:(BOOL)automatic resolver:(RCTPromi
     [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:(UNAuthorizationOptionAlert|UNAuthorizationOptionBadge|UNAuthorizationOptionSound) completionHandler:^(BOOL granted,NSError *error){dispatch_async(dispatch_get_main_queue(),^{
       NSArray *waiters=[HNPermissionWaiters copy];HNAsking=NO;HNPermissionWaiters=nil;
       if(error){[HNDefaults() removeObjectForKey:HNKey(@"permissionPrompted")];}
-      if(granted){FIRMessaging.messaging.autoInitEnabled=YES;[UIApplication.sharedApplication registerForRemoteNotifications];}
+      if(granted&&HNReceivingEnabled()){FIRMessaging.messaging.autoInitEnabled=YES;[UIApplication.sharedApplication registerForRemoteNotifications];}
       for(RCTPromiseResolveBlock waiter in waiters)waiter(error?@"default":(granted?@"granted":@"denied"));
     });}];
   });}];
@@ -209,6 +228,7 @@ RCT_REMAP_METHOD(identity,identity:(RCTPromiseResolveBlock)resolve rejecter:(RCT
 }
 RCT_REMAP_METHOD(token,token:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   if(!HNConfigured){reject(@"PUSH_NOT_CONFIGURED",@"Thông báo chưa được cấu hình.",nil);return;}
+  if(!HNReceivingEnabled()){reject(@"PUSH_PREFERENCE_OFF",@"Thông báo đang tắt hoặc phiên đã thay đổi.",nil);return;}
   [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings){dispatch_async(dispatch_get_main_queue(),^{
     if(![HNPermission(settings) isEqual:@"granted"]){reject(@"PUSH_PERMISSION",@"Cần cấp quyền thông báo trong cài đặt.",nil);return;}
     if(!HNTokenWaiters)HNTokenWaiters=[NSMutableArray new];
@@ -220,7 +240,7 @@ RCT_REMAP_METHOD(token,token:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromis
 }
 RCT_REMAP_METHOD(activatePreference,activate:(NSDictionary *)scope resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   if(!HNScope(scope)){reject(@"PUSH_SCOPE",@"Phiên thông báo chưa hợp lệ.",nil);return;}
-  if(!HNSameScope(scope,HNActive())){HNClearLocalBinding();[HNDefaults() setObject:@{@"userId":scope[@"userId"],@"authSessionId":scope[@"authSessionId"]} forKey:HNKey(@"active")];}
+  if(!HNSameScope(scope,HNActive())){HNStopRemoteRegistration();HNClearLocalBinding();[HNDefaults() setObject:@{@"userId":scope[@"userId"],@"authSessionId":scope[@"authSessionId"]} forKey:HNKey(@"active")];}
   resolve(HNPreference(scope));
 }
 RCT_REMAP_METHOD(readPreference,readPreference:(NSDictionary *)scope resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
@@ -232,10 +252,10 @@ RCT_REMAP_METHOD(setPreference,setPreference:(NSDictionary *)scope resolver:(RCT
   if(revision>9007199254740991.0){reject(@"PUSH_VERSION",@"Cài đặt thông báo cần kiểm tra.",nil);return;}
   BOOL enabled=[scope[@"enabled"] boolValue];
   [HNDefaults() setObject:@{@"enabled":@(enabled),@"revision":@(revision)} forKey:HNKey([@"preference." stringByAppendingString:scope[@"userId"]])];
-  if(!enabled)HNClearLocalBinding();resolve(HNPreference(scope));
+  if(!enabled){HNStopRemoteRegistration();HNClearLocalBinding();}resolve(HNPreference(scope));
 }
 RCT_REMAP_METHOD(deactivatePreference,deactivate:(NSDictionary *)scope resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(HNSameScope(scope,HNActive())){HNClearLocalBinding();[HNDefaults() removeObjectForKey:HNKey(@"active")];}resolve(nil);
+  if(HNSameScope(scope,HNActive())){HNStopRemoteRegistration();HNClearLocalBinding();[HNDefaults() removeObjectForKey:HNKey(@"active")];}resolve(nil);
 }
 RCT_REMAP_METHOD(getBinding,binding:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   resolve(HNBinding([HNDefaults() objectForKey:HNKey(@"binding")])?:NSNull.null);

@@ -53,6 +53,8 @@
 	<string>Chọn ảnh đại diện hoặc ảnh đính kèm nghiệp vụ kho.</string>
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<false/>
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<false/>
 	<key>FirebaseMessagingAutoInitEnabled</key>
 	<false/>
 	<key>UIAppFonts</key>
