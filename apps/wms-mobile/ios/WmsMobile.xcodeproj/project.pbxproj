@@ -32,6 +32,7 @@
 		14FA2BF973916CF70C9F97BE = {isa = PBXBuildFile; fileRef = 631EA09675530D8780448045; };
 		CB031AB08E0CA28A40BBD67E = {isa = PBXBuildFile; fileRef = A6E130A79EF43161BB12428B; };
 		90FBD41167CF526505A95908 = {isa = PBXBuildFile; fileRef = C4F2C95E2627CEE3AF0B6EFE; };
+		56E956FE7DF1B52537C061F3 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CEE90DB3C90577D3CB8249; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -66,6 +67,7 @@
 		631EA09675530D8780448045 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = WmsMobile/WmsCamera.m; sourceTree = "<group>"; };
 		A6E130A79EF43161BB12428B = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		C4F2C95E2627CEE3AF0B6EFE = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = System/Library/Frameworks/Vision.framework; sourceTree = SDKROOT; };
+		84CEE90DB3C90577D3CB8249 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WmsMobile/SceneDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +108,7 @@
 				02A23EFC51D5779D3D0C0D60 /* WmsDocuments.m */,
 				18408DF5F1B0355ABDA65FE9 /* WmsPreview.m */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				84CEE90DB3C90577D3CB8249 /* SceneDelegate.swift */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
@@ -325,6 +328,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				56E956FE7DF1B52537C061F3 /* SceneDelegate.swift in Sources */,
 				14FA2BF973916CF70C9F97BE,
 				BF48E36552C2BB9BB953C251 /* WmsNativeCore.m in Sources */,
 				8319FF2C7115284EA03F2CAE /* WmsDocuments.m in Sources */,

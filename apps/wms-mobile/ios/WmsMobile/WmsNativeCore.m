@@ -21,6 +21,7 @@ RCT_EXPORT_METHOD(recordReadiness:(NSDictionary *)modules) {
     @"bundleId":NSBundle.mainBundle.bundleIdentifier?:@"",@"version":[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]?:@""};
   NSData *data=[NSJSONSerialization dataWithJSONObject:record options:0 error:nil];
   NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+  if(![NSFileManager.defaultManager createDirectoryAtURL:cache withIntermediateDirectories:YES attributes:nil error:nil])return;
   [data writeToURL:[cache URLByAppendingPathComponent:@"ios-bridge-readiness.json"] options:NSDataWritingAtomic error:nil];
 }
 @end

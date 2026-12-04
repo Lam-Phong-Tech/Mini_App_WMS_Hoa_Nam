@@ -25,6 +25,11 @@ def identity(info):
     assert info['CFBundleShortVersionString'] == version, 'Unexpected version'
     assert info['CFBundleVersion'] == build, 'Unexpected build number'
     assert info['CFBundleDisplayName'] == 'Hoa Nam Scanner', 'Unexpected display name'
+    scene = info['UIApplicationSceneManifest']
+    assert scene['UIApplicationSupportsMultipleScenes'] is False
+    configurations = scene['UISceneConfigurations']['UIWindowSceneSessionRoleApplication']
+    assert len(configurations)==1 and configurations[0]['UISceneConfigurationName']=='Default Configuration'
+    assert configurations[0]['UISceneDelegateClassName']=='WmsMobile.SceneDelegate'
 
 identity(plistlib.loads((app / 'Info.plist').read_bytes()))
 profile = plistlib.loads(subprocess.check_output([
@@ -69,6 +74,7 @@ manifest = {
     'sourceCommit': os.environ.get('CM_COMMIT'), 'ipaName': ipa.name, 'ipaSha256': sha,
     'archiveSignatureVerified': True, 'appStoreProfileVerified': True,
     'exportedIdentityVerified': True, 'exportedSignatureVerified': True,
+    'sceneLifecycleConfigured': True,
     'testFlightDeliveryClaimed': False,
     'limitations': ['Physical NFC not configured', 'iOS push not configured',
                     'Real iPhone UAT not yet performed']
