@@ -91,6 +91,7 @@ try:
         run('xcrun','simctl','io',uid,'screenshot',str(png))
         proof['stages'][stage]={'checks':checks,'window':data['window'],'pngSha256':hashlib.sha256(png.read_bytes()).hexdigest()}
         save()
+        (cache/f'ios-ui-{stage}.captured').write_text('captured',encoding='ascii')
         encoded=base64.b64encode(png.read_bytes()).decode()
         print('HN_UI_SCREENSHOT_BEGIN '+stage+' '+proof['stages'][stage]['pngSha256'],flush=True)
         for i,start in enumerate(range(0,len(encoded),12000)):

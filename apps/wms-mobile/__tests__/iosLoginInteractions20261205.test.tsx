@@ -1,6 +1,6 @@
 import React from 'react';
 import Renderer,{act} from 'react-test-renderer';
-import {Platform,TextInput} from 'react-native';
+import {Platform,TextInput,StyleSheet} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {ThemeProvider} from '../src/theme/ThemeProvider';
 import {ForgotPasswordLink} from '../src/features/auth/ForgotPasswordLink';
@@ -35,4 +35,19 @@ test('four iOS password focus events keep the same field without manual reveal s
   expect(tree.root.findAllByType(NativeInput)[1]).toBe(original);
  }
  expect(raf).not.toHaveBeenCalled();expect(login).not.toHaveBeenCalled();act(()=>tree.unmount());
+});
+
+test('iOS focus ring keeps its clipped native container present before and after focus',async()=>{
+ setOs('ios');const tree=await mount(<LoginScreen/>);
+ const input=tree.root.findAllByType(NativeInput)[1];
+ const field=()=>{
+  let node:Renderer.ReactTestInstance|null=input.parent;
+  while(node){const style=StyleSheet.flatten(node.props.style);if(style?.overflow==='hidden')return style;node=node.parent;}
+  throw new Error('Native input frame missing');
+ };
+ const before=field();expect(before.outlineWidth).toBeGreaterThan(0);expect(before.outlineColor).toBe('transparent');
+ await act(async()=>{input.props.onFocus?.({nativeEvent:{target:42}});});
+ const after=field();expect(after.outlineWidth).toBe(before.outlineWidth);expect(after.outlineColor).not.toBe('transparent');
+ await act(async()=>{input.props.onBlur?.({nativeEvent:{target:42}});});
+ expect(field().outlineWidth).toBe(before.outlineWidth);act(()=>tree.unmount());
 });

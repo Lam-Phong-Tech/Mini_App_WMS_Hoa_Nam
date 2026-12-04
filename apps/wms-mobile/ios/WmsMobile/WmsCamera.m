@@ -3,6 +3,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <Vision/Vision.h>
 #import <CoreML/CoreML.h>
+#import <CoreImage/CoreImage.h>
 #import <TargetConditionals.h>
 #import <React/RCTBridgeModule.h>
 
@@ -59,14 +60,32 @@ RCT_REMAP_METHOD(decode, decodeUri:(NSString *)uri resolver:(RCTPromiseResolveBl
   }
 #endif
   VNImageRequestHandler *handler=[[VNImageRequestHandler alloc] initWithURL:url options:@{}];
-  if(![handler performRequests:@[request] error:&error]){
+  BOOL visionCompleted=[handler performRequests:@[request] error:&error];
+  NSDictionary *formats=@{VNBarcodeSymbologyQR:@"QR_CODE",VNBarcodeSymbologyAztec:@"AZTEC",VNBarcodeSymbologyDataMatrix:@"DATA_MATRIX",VNBarcodeSymbologyPDF417:@"PDF_417",VNBarcodeSymbologyCode128:@"CODE_128",VNBarcodeSymbologyCode39:@"CODE_39",VNBarcodeSymbologyCode93:@"CODE_93",VNBarcodeSymbologyEAN13:@"EAN_13",VNBarcodeSymbologyEAN8:@"EAN_8",VNBarcodeSymbologyUPCE:@"UPC_E",VNBarcodeSymbologyITF14:@"ITF"};
+  NSMutableArray *rows=[NSMutableArray new];
+  if(visionCompleted)for(VNBarcodeObservation *item in request.results){
+    if(item.payloadStringValue.length)[rows addObject:@{@"rawValue":item.payloadStringValue,@"format":formats[item.symbology]?:@"UNKNOWN"}];
+  }
+  if(!rows.count){
+    // A second on-device QR detector handles images for which Vision returns
+    // no payload. It reads the same validated pixels; never synthesizes a code.
+    CIImage *pixels=[CIImage imageWithContentsOfURL:url options:@{kCIImageApplyOrientationProperty:@YES}];
+    CIContext *context=nil;
+#if TARGET_OS_SIMULATOR
+    context=[CIContext contextWithOptions:@{kCIContextUseSoftwareRenderer:@YES}];
+#endif
+    CIDetector *detector=[CIDetector detectorOfType:CIDetectorTypeQRCode context:context options:@{CIDetectorAccuracy:CIDetectorAccuracyHigh}];
+    if(pixels&&detector)for(CIFeature *feature in [detector featuresInImage:pixels]){
+      if(![feature isKindOfClass:CIQRCodeFeature.class])continue;
+      NSString *code=((CIQRCodeFeature *)feature).messageString;
+      if(code.length)[rows addObject:@{@"rawValue":code,@"format":@"QR_CODE"}];
+    }
+  }
+  if(!visionCompleted&&!rows.count){
     NSString *category=[error.domain isEqual:VNErrorDomain]?@"VISION":[error.domain isEqual:NSOSStatusErrorDomain]?@"OS_STATUS":[error.domain isEqual:NSCocoaErrorDomain]?@"COCOA":[error.domain isEqual:NSPOSIXErrorDomain]?@"POSIX":@"OTHER";
     NSError *safe=[NSError errorWithDomain:@"WmsImageQr" code:error.code userInfo:@{NSLocalizedDescriptionKey:@"Không đọc được mã trong ảnh.",@"decoderDomain":category,@"decoderCode":@(error.code)}];
     reject(@"QR_IMAGE_DECODE_FAILED",@"Không đọc được mã trong ảnh.",safe);return;
   }
-  NSDictionary *formats=@{VNBarcodeSymbologyQR:@"QR_CODE",VNBarcodeSymbologyAztec:@"AZTEC",VNBarcodeSymbologyDataMatrix:@"DATA_MATRIX",VNBarcodeSymbologyPDF417:@"PDF_417",VNBarcodeSymbologyCode128:@"CODE_128",VNBarcodeSymbologyCode39:@"CODE_39",VNBarcodeSymbologyCode93:@"CODE_93",VNBarcodeSymbologyEAN13:@"EAN_13",VNBarcodeSymbologyEAN8:@"EAN_8",VNBarcodeSymbologyUPCE:@"UPC_E",VNBarcodeSymbologyITF14:@"ITF"};
-  NSMutableArray *rows=[NSMutableArray new];for(VNBarcodeObservation *item in request.results){
-    if(item.payloadStringValue.length)[rows addObject:@{@"rawValue":item.payloadStringValue,@"format":formats[item.symbology]?:@"UNKNOWN"}];}
   resolve(rows);
 }
 @end

@@ -70,12 +70,17 @@ export async function decodeQrImage(input: unknown): Promise<DecodedImageCode> {
       'Quét QR từ ảnh hiện chưa được hỗ trợ trên ứng dụng cài đặt. Hãy dùng camera hoặc nhập mã thủ công.',
     );
   }
+  let decoderStage:'NATIVE_CALL'|'RESULT'='NATIVE_CALL';
   try {
-    return firstImageBarcode(await decoder.decode(input.uri));
+    const result=await decoder.decode(input.uri);
+    decoderStage='RESULT';
+    return firstImageBarcode(result);
   } catch (error) {
     // Keep the public copy while retaining only finite diagnostic codes. Native
     // messages, paths, stacks and unexpected metadata never cross this boundary.
-    const failure = new Error(IMAGE_CODE_NOT_FOUND) as Error & {code?: string; decoderDiagnostic?: {domain: string; code: number}};
+    const failure = new Error(IMAGE_CODE_NOT_FOUND) as Error & {code?: string; decoderStage?: 'NATIVE_CALL'|'RESULT'; decoderDiagnostic?: {domain: string; code: number}};
+    failure.decoderStage=decoderStage;
+    if(decoderStage==='RESULT')failure.code='QR_IMAGE_NO_CODE';
     const native = error as {code?: unknown; userInfo?: {decoderDomain?: unknown; decoderCode?: unknown}} | null;
     if (typeof native?.code === 'string' && ['QR_IMAGE_INVALID','QR_IMAGE_DECODE_FAILED','QR_IMAGE_UNSUPPORTED'].includes(native.code)) failure.code = native.code;
     const info = native?.userInfo;

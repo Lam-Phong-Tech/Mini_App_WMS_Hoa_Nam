@@ -262,7 +262,12 @@ const styles = StyleSheet.create({
   footerCaption: { color: SCANNER_REFERENCE_COLORS.auth.footerInk, textAlign: 'center', flexShrink: 1 },
   actionTrailing: { position: 'absolute', right: 17 },
   actionLabel: { fontWeight: '700', fontFamily: SCANNER_ARIAL_FAMILY },
-  fieldBackground: { backgroundColor: HN_UI.input, borderRadius: 8 },
+  fieldBackground: { backgroundColor: HN_UI.input, borderRadius: 8,
+    // Fabric's iOS overflow+outline path reparents native children when outline
+    // width changes from zero. Keep its container present before first focus;
+    // focus then changes only the ring colour, preserving the first responder.
+    ...(Platform.OS === 'ios' ? {outlineWidth:FIELD_FOCUS.width,outlineColor:'transparent',outlineStyle:'solid' as const,outlineOffset:FIELD_FOCUS.offset} : {}),
+  },
   // Locked P01 .input-wrap:focus-within: soft ring around the whole control.
   fieldFocused: { outlineWidth: FIELD_FOCUS.width, outlineColor: FIELD_FOCUS.soft, outlineStyle: 'solid', outlineOffset: FIELD_FOCUS.offset },
 });

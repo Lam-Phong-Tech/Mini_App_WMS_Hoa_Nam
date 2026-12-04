@@ -27,6 +27,18 @@ RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)met
 RCT_REMAP_METHOD(notificationPolicy, policy:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_main_queue(),^{resolve([HnNotificationPushCoordinator policyRegression]);});
 }
+RCT_REMAP_METHOD(waitForCapture, waitForStageCapture:(NSString *)stage resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"auth-keyboard"] containsObject:stage]){reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;}
+  NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+  NSURL *ack=[cache URLByAppendingPathComponent:[NSString stringWithFormat:@"ios-ui-%@.captured",stage]];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+    for(NSUInteger tick=0;tick<400;tick++){
+      if([NSFileManager.defaultManager fileExistsAtPath:ack.path]){resolve(@YES);return;}
+      [NSThread sleepForTimeInterval:0.1];
+    }
+    reject(@"QA_CAPTURE_TIMEOUT",@"Native screenshot acknowledgement timed out",nil);
+  });
+}
 RCT_REMAP_METHOD(prepareQrFixture, prepareQrFixture:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   NSData *payload=[@"HN-IOS-QA-OPTICAL-20261204" dataUsingEncoding:NSUTF8StringEncoding];
   CIFilter *filter=[CIFilter filterWithName:@"CIQRCodeGenerator"];

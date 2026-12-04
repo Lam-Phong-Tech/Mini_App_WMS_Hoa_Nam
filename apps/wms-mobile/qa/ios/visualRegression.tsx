@@ -15,6 +15,7 @@ import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
 const stages=['controls','dialog-wide','dialog-narrow','push-policy','auth-keyboard','vision'] as const;
 const evidence=NativeModules.WmsIOSRegressionEvidence as {
   write(stage:string,metrics:object):Promise<boolean>;
+  waitForCapture(stage:string):Promise<boolean>;
   prepareQrFixture():Promise<string>;
   notificationPolicy():Promise<Record<string,boolean>>;
 };
@@ -88,9 +89,9 @@ function EvidenceScreen(){
         const decoded=await decodeQrImage({uri,type:'image/png'});
         if(live)record('optical',{matched:decoded.code==='HN-IOS-QA-OPTICAL-20261204',format:decoded.format});
       }catch(error){if(live){
-        const e=error as {code?:unknown;decoderDiagnostic?:unknown};
-        const allowed=['QR_IMAGE_INVALID','QR_IMAGE_DECODE_FAILED','QR_IMAGE_UNSUPPORTED','QA_QR_IMAGE','QA_QR_WRITE'];
-        record('optical',{matched:false,errorType:typeof e?.code==='string'&&allowed.includes(e.code)?e.code:'NATIVE_OPTICAL_ERROR',...(e?.decoderDiagnostic?{diagnostic:e.decoderDiagnostic}:{})});
+        const e=error as {code?:unknown;decoderDiagnostic?:unknown;decoderStage?:unknown};
+        const allowed=['QR_IMAGE_INVALID','QR_IMAGE_DECODE_FAILED','QR_IMAGE_UNSUPPORTED','QR_IMAGE_NO_CODE','QA_QR_IMAGE','QA_QR_WRITE'];
+        record('optical',{matched:false,errorType:typeof e?.code==='string'&&allowed.includes(e.code)?e.code:'NATIVE_OPTICAL_ERROR',...(['NATIVE_CALL','RESULT'].includes(String(e?.decoderStage))?{decoderStage:e.decoderStage}:{}),...(e?.decoderDiagnostic?{diagnostic:e.decoderDiagnostic}:{})});
       }}
     })();
     return()=>{live=false;};
@@ -105,8 +106,10 @@ function EvidenceScreen(){
       if(current.current!==stage)return;
       written.current.add(stage);
       await evidence.write(stage,{schema:'hn-ios-ui-regression-v1',stage,window:{width:window.width,height:window.height,fontScale:window.fontScale},metrics,warehouseRequests:0});
-      // Leave the real native screen visible while simctl captures the PNG.
-      if(step<stages.length-1)setTimeout(()=>{setMetrics({});setStep(step+1);},6500);
+      // Advance only after the worker has captured this exact native screen.
+      // A fixed delay races cold simctl screenshots and large CI log chunks.
+      await evidence.waitForCapture(stage);
+      if(step<stages.length-1){setMetrics({});setStep(step+1);}
     },1400);
     return()=>clearTimeout(timer);
   },[stage,metrics,step,window]);
