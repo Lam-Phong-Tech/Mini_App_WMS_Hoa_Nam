@@ -2,6 +2,8 @@
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Vision/Vision.h>
+#import <CoreML/CoreML.h>
+#import <TargetConditionals.h>
 #import <React/RCTBridgeModule.h>
 
 @interface WmsMediaPermissions : NSObject <RCTBridgeModule>
@@ -38,10 +40,30 @@ RCT_REMAP_METHOD(decode, decodeUri:(NSString *)uri resolver:(RCTPromiseResolveBl
   UIImage *image=[UIImage imageWithContentsOfFile:path];
   if(!image || image.size.width*image.scale*image.size.height*image.scale>36000000){reject(@"QR_IMAGE_INVALID",@"Không đọc được ảnh nguồn.",nil);return;}
   VNDetectBarcodesRequest *request=[VNDetectBarcodesRequest new];
-  request.symbologies=@[VNBarcodeSymbologyQR,VNBarcodeSymbologyAztec,VNBarcodeSymbologyDataMatrix,VNBarcodeSymbologyPDF417,
+  NSArray *wanted=@[VNBarcodeSymbologyQR,VNBarcodeSymbologyAztec,VNBarcodeSymbologyDataMatrix,VNBarcodeSymbologyPDF417,
     VNBarcodeSymbologyCode128,VNBarcodeSymbologyCode39,VNBarcodeSymbologyCode93,VNBarcodeSymbologyEAN13,VNBarcodeSymbologyEAN8,VNBarcodeSymbologyUPCE,VNBarcodeSymbologyITF14];
+  NSArray *supported=[request supportedSymbologiesAndReturnError:&error];
+  NSMutableArray *admitted=[NSMutableArray new];for(NSString *type in wanted)if([supported containsObject:type])[admitted addObject:type];
+  if(error || !admitted.count){reject(@"QR_IMAGE_UNSUPPORTED",@"Thiết bị chưa có bộ đọc mã từ ảnh phù hợp.",nil);return;}
+  request.symbologies=admitted;
+#if TARGET_OS_SIMULATOR
+  // Virtual Macs have no iPhone GPU/Neural Engine. Select only compute devices
+  // Vision itself advertises; the barcode algorithm and real-pixel assertion stay unchanged.
+  if(@available(iOS 17.0,*)){
+    NSDictionary *stages=[request supportedComputeStageDevicesAndReturnError:nil];
+    for(VNComputeStage stage in stages)for(id<MLComputeDeviceProtocol> device in stages[stage]){
+      if([device isKindOfClass:MLCPUComputeDevice.class]){[request setComputeDevice:device forComputeStage:stage];break;}
+    }
+  }else{
+    request.usesCPUOnly=YES;
+  }
+#endif
   VNImageRequestHandler *handler=[[VNImageRequestHandler alloc] initWithURL:url options:@{}];
-  if(![handler performRequests:@[request] error:&error]){reject(@"QR_IMAGE_DECODE_FAILED",@"Không đọc được mã trong ảnh.",nil);return;}
+  if(![handler performRequests:@[request] error:&error]){
+    NSString *category=[error.domain isEqual:VNErrorDomain]?@"VISION":[error.domain isEqual:NSOSStatusErrorDomain]?@"OS_STATUS":[error.domain isEqual:NSCocoaErrorDomain]?@"COCOA":[error.domain isEqual:NSPOSIXErrorDomain]?@"POSIX":@"OTHER";
+    NSError *safe=[NSError errorWithDomain:@"WmsImageQr" code:error.code userInfo:@{NSLocalizedDescriptionKey:@"Không đọc được mã trong ảnh.",@"decoderDomain":category,@"decoderCode":@(error.code)}];
+    reject(@"QR_IMAGE_DECODE_FAILED",@"Không đọc được mã trong ảnh.",safe);return;
+  }
   NSDictionary *formats=@{VNBarcodeSymbologyQR:@"QR_CODE",VNBarcodeSymbologyAztec:@"AZTEC",VNBarcodeSymbologyDataMatrix:@"DATA_MATRIX",VNBarcodeSymbologyPDF417:@"PDF_417",VNBarcodeSymbologyCode128:@"CODE_128",VNBarcodeSymbologyCode39:@"CODE_39",VNBarcodeSymbologyCode93:@"CODE_93",VNBarcodeSymbologyEAN13:@"EAN_13",VNBarcodeSymbologyEAN8:@"EAN_8",VNBarcodeSymbologyUPCE:@"UPC_E",VNBarcodeSymbologyITF14:@"ITF"};
   NSMutableArray *rows=[NSMutableArray new];for(VNBarcodeObservation *item in request.results){
     if(item.payloadStringValue.length)[rows addObject:@{@"rawValue":item.payloadStringValue,@"format":formats[item.symbology]?:@"UNKNOWN"}];}

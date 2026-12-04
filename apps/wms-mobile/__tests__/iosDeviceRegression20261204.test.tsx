@@ -114,3 +114,16 @@ test('PDF selection keeps its original native document contract', async()=>{
   expect(documents).toHaveBeenCalledWith(['application/pdf']);
   expect(launchImageLibrary).not.toHaveBeenCalled();
 });
+
+
+test('iOS QR diagnostics keep only known codes and never private native fields', async()=>{
+  setOs('ios');
+  NativeModules.HNImageQrScanner={decode:jest.fn().mockRejectedValue({code:'QR_IMAGE_DECODE_FAILED',message:'/private/customer.jpg',nativeStackIOS:'PRIVATE',userInfo:{decoderDomain:'VISION',decoderCode:9,uri:'/private/customer.jpg'}})};
+  let failure:any;
+  try{await decodeQrImage({uri:'file:///tmp/qa-qr.png',type:'image/png'});}catch(error){failure=error;}
+  expect(failure.message).toBe(IMAGE_CODE_NOT_FOUND);
+  expect(failure.code).toBe('QR_IMAGE_DECODE_FAILED');
+  expect(failure.decoderDiagnostic).toEqual({domain:'VISION',code:9});
+  expect(JSON.stringify(failure)).not.toContain('/private/');
+  expect(JSON.stringify(failure)).not.toContain('PRIVATE');
+});

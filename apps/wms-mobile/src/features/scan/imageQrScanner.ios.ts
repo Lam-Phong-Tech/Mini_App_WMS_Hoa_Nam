@@ -72,8 +72,15 @@ export async function decodeQrImage(input: unknown): Promise<DecodedImageCode> {
   }
   try {
     return firstImageBarcode(await decoder.decode(input.uri));
-  } catch {
-    // Native exceptions can contain a private URI. Match Web's public failure.
-    throw new Error(IMAGE_CODE_NOT_FOUND);
+  } catch (error) {
+    // Keep the public copy while retaining only finite diagnostic codes. Native
+    // messages, paths, stacks and unexpected metadata never cross this boundary.
+    const failure = new Error(IMAGE_CODE_NOT_FOUND) as Error & {code?: string; decoderDiagnostic?: {domain: string; code: number}};
+    const native = error as {code?: unknown; userInfo?: {decoderDomain?: unknown; decoderCode?: unknown}} | null;
+    if (typeof native?.code === 'string' && ['QR_IMAGE_INVALID','QR_IMAGE_DECODE_FAILED','QR_IMAGE_UNSUPPORTED'].includes(native.code)) failure.code = native.code;
+    const info = native?.userInfo;
+    if (typeof info?.decoderDomain === 'string' && ['VISION','OS_STATUS','COCOA','POSIX','OTHER'].includes(info.decoderDomain) && Number.isSafeInteger(info.decoderCode))
+      failure.decoderDiagnostic = {domain: info.decoderDomain, code: info.decoderCode as number};
+    throw failure;
   }
 }

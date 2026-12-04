@@ -47,7 +47,7 @@ try:
     assert container.name and 'CoreSimulator' in str(container)
     run('xcrun','simctl','launch',uid,bundle)
     deadline=time.monotonic()+150
-    for stage in ['controls','dialog-wide','dialog-narrow','vision','push-policy']:
+    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','vision']:
         source=cache/f'ios-ui-{stage}.json'
         while not source.exists():
             if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)

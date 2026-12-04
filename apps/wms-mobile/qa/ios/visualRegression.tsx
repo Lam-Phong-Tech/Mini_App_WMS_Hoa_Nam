@@ -10,7 +10,7 @@ import {P09Action,P09Dialog,p09} from '../../src/features/warranty/P09Presentati
 import {HN_UI,UI_KIT_COLORS} from '../../src/theme/uiKitV3';
 import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
 
-const stages=['controls','dialog-wide','dialog-narrow','vision','push-policy'] as const;
+const stages=['controls','dialog-wide','dialog-narrow','push-policy','vision'] as const;
 const evidence=NativeModules.WmsIOSRegressionEvidence as {
   write(stage:string,metrics:object):Promise<boolean>;
   prepareQrFixture():Promise<string>;
@@ -38,7 +38,11 @@ function EvidenceScreen(){
         const uri=await evidence.prepareQrFixture();
         const decoded=await decodeQrImage({uri,type:'image/png'});
         if(live)record('optical',{matched:decoded.code==='HN-IOS-QA-OPTICAL-20261204',format:decoded.format});
-      }catch(error){if(live)record('optical',{matched:false,errorType:error instanceof Error?'NATIVE_OPTICAL_ERROR':'UNKNOWN'});}
+      }catch(error){if(live){
+        const e=error as {code?:unknown;decoderDiagnostic?:unknown};
+        const allowed=['QR_IMAGE_INVALID','QR_IMAGE_DECODE_FAILED','QR_IMAGE_UNSUPPORTED','QA_QR_IMAGE','QA_QR_WRITE'];
+        record('optical',{matched:false,errorType:typeof e?.code==='string'&&allowed.includes(e.code)?e.code:'NATIVE_OPTICAL_ERROR',...(e?.decoderDiagnostic?{diagnostic:e.decoderDiagnostic}:{})});
+      }}
     })();
     return()=>{live=false;};
   },[stage]);
