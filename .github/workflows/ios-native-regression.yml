@@ -65,6 +65,19 @@ jobs:
             > "$CM_BUILD_DIR/ios-build.log" 2>&1 || { tail -n 160 "$CM_BUILD_DIR/ios-build.log"; exit 1; }
       - name: Verify actual native geometry, optical image decoding and push policy
         run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-ui-regression.py"
+      - name: Build the production entry without simulator QA modules
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          ENTRY_FILE=index.ios.js xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$CM_BUILD_DIR/ios-build" \
+            -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            HN_QA_DEFINITIONS= build > "$CM_BUILD_DIR/ios-production-simulator.log" 2>&1 \
+            || { tail -n 120 "$CM_BUILD_DIR/ios-production-simulator.log"; exit 1; }
+      - name: Verify fresh production startup and exact notification consent state
+        run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: always() && !cancelled() && steps.native-dependencies.outcome == 'success' && steps.native-sdk-cache.outputs.cache-hit != 'true'
         with:
@@ -88,5 +101,9 @@ jobs:
             ios-ui-*.png
             ios-simulator-device.json
             ios-build-tail.log
+            ios-production-simulator.log
+            ios-login-smoke.png
+            ios-simulator-smoke.json
+            ios-startup-diagnostic.json
             Podfile.resolved.lock
           retention-days: 3
