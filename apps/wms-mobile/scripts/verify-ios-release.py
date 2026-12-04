@@ -14,7 +14,7 @@ root = Path(os.environ['CM_BUILD_DIR'])
 bundle = 'vn.info.lptech.wmshoanam'
 team = 'J96LG552B6'
 version = '1.0.132'
-build = os.environ['BUILD_NUMBER']
+build = os.environ['IOS_BUILD_NUMBER']
 assert re.fullmatch(r'[1-9][0-9]{0,8}', build), 'Invalid build number'
 app = root / 'ios-release/WmsMobile.xcarchive/Products/Applications/WmsMobile.app'
 assert app.is_dir(), 'Archive app missing'

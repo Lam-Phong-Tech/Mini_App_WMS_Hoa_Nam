@@ -111,6 +111,10 @@ workflows:
     # Manual start only, after native simulator validation and signing setup.
     # No triggering, SSH, external tester invitation or App Store review submission.
     scripts:
+      - name: Verify Firebase client identity and reserve a new Apple build number
+        script: |
+          set -euo pipefail
+          python3 "$CM_BUILD_DIR/$APP_DIR/scripts/prepare-ios-build-number.py"
       - name: Verify the imported approved Hoa Nam App Store profile before compilation
         script: |
           set -euo pipefail
@@ -169,13 +173,13 @@ workflows:
       - name: Archive and export the signed iPhone application
         script: |
           set -euo pipefail
-          : "${BUILD_NUMBER:?Codemagic build number required}"
+          : "${IOS_BUILD_NUMBER:?Verified Apple build number required}"
           cd "$CM_BUILD_DIR/$APP_DIR"
           xcodebuild -workspace ios/WmsMobile.xcworkspace -scheme WmsMobile \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -archivePath "$CM_BUILD_DIR/ios-release/WmsMobile.xcarchive" \
             -derivedDataPath "$CM_BUILD_DIR/ios-release/derived" \
-            -jobs 2 CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive \
+            -jobs 2 CURRENT_PROJECT_VERSION="$IOS_BUILD_NUMBER" archive \
             | tee "$CM_BUILD_DIR/ios-archive.log"
           xcodebuild -exportArchive \
             -archivePath "$CM_BUILD_DIR/ios-release/WmsMobile.xcarchive" \
@@ -189,6 +193,7 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - ios-release-manifest.json
+      - ios-build-number.json
       - ios-release.sha256
       - ios-profile-manifest.json
       - ios-profile-write-intent.json

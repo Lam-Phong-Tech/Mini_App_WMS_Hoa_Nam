@@ -1,7 +1,8 @@
 """Prepare only the approved Hoa Nam profile on the cloud worker.
 
-Read the exact profile already imported by Codemagic's signing setup. No Apple
-API calls or resource creation occur here. Private keys are never exported.
+Verify the exact imported profile. If it predates the approved APNs capability,
+read only the same regenerated Apple profile resource; never create certificates,
+profiles, keys or permissions. Private keys are never exported.
 """
 from pathlib import Path
 import datetime
@@ -11,6 +12,7 @@ import os
 import plistlib
 import re
 import subprocess
+import tempfile
 
 BUNDLE = 'vn.info.lptech.wmshoanam'
 TEAM = 'J96LG552B6'
@@ -45,12 +47,29 @@ def main():
     assert 0 < selected.stat().st_size <= 262144, 'Unexpected imported profile size'
     content = selected.read_bytes()
     profile = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', str(selected)], stderr=subprocess.PIPE))
+    refreshed = False
+    if profile['Entitlements'].get('aps-environment') != 'production':
+        # The old imported copy predates Apple's approved regeneration. Retrieve
+        # only this exact resource using the existing Codemagic integration.
+        with tempfile.TemporaryDirectory(prefix='hoanam-profile-', dir=root) as temp:
+            result = subprocess.run(['app-store-connect', 'profiles', 'get', 'K3F43A3LSS',
+                                     '--save', '--profiles-dir', temp, '--silent'],
+                                    capture_output=True, text=True, timeout=90)
+            assert result.returncode == 0, 'Could not read regenerated Hoa Nam profile; do not sign with old entitlement'
+            candidates = list(Path(temp).glob('*.mobileprovision'))
+            assert len(candidates) == 1, 'Expected only the requested Hoa Nam profile'
+            content = candidates[0].read_bytes()
+            fresh = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', str(candidates[0])], stderr=subprocess.PIPE))
+            validate_profile(fresh, name, fingerprint)
+            selected.write_bytes(content)
+            profile = fresh
+            refreshed = True
     validate_profile(profile, name, fingerprint)
     manifest = {'approvedProfileResourceId':'K3F43A3LSS', 'profileUuid':profile['UUID'], 'profileName':name,
                 'bundleId':BUNDLE, 'teamId':TEAM, 'certificateId':cert_id,
                 'certificateFingerprint':fingerprint, 'profileSha256':hashlib.sha256(content).hexdigest(),
                 'createdThisRun':False, 'scopeAndSigningIdentityVerified':True,
-                'verificationSource':'CODEMAGIC_IMPORTED_PROFILE_CMS_AND_KEYCHAIN', 'appleApiCalls':0,
+                'verificationSource':'APPROVED_PROFILE_CMS_AND_KEYCHAIN', 'appleProfileReadRequested':refreshed,
                 'privateSigningKeyExported':False, 'testFlightDelivered':False}
     (root/'ios-profile-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf8')
     print('Verified approved Hoa Nam App Store profile and imported signing identity', flush=True)
