@@ -12,6 +12,10 @@ workflows:
         ENTRY_FILE: index.ios.js
     # No triggering section: this workflow runs only when explicitly started.
     scripts:
+      - name: Prepare a compatible fresh simulator before compilation
+        script: |
+          set -euo pipefail
+          python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py" --prepare
       - name: Install exact JavaScript dependencies
         script: |
           set -euo pipefail
@@ -51,6 +55,7 @@ workflows:
       - ios-build.log
       - ios-login-smoke.png
       - ios-simulator-smoke.json
+      - ios-simulator-device.json
       - /tmp/xcodebuild_logs/*.log
 
   ios-testflight-manual:
@@ -73,6 +78,10 @@ workflows:
     # Manual start only, after native simulator validation and signing setup.
     # No triggering, SSH, external tester invitation or App Store review submission.
     scripts:
+      - name: Prepare a compatible fresh simulator before compilation
+        script: |
+          set -euo pipefail
+          python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py" --prepare
       - name: Install exact JavaScript dependencies
         script: |
           set -euo pipefail
@@ -135,6 +144,7 @@ workflows:
       - ios-release.sha256
       - ios-profile-manifest.json
       - ios-profile-write-intent.json
+      - ios-simulator-device.json
       - ios-login-smoke.png
       - ios-simulator-smoke.json
       - ios-build.log
