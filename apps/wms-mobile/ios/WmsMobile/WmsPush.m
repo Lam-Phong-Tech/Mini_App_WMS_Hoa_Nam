@@ -89,7 +89,7 @@ static void HNFetchToken(void) {
 + (void)start {
   NSAssert(NSThread.isMainThread,@"Push startup must be on main thread");
   NSString *path=[NSBundle.mainBundle pathForResource:@"GoogleService-Info" ofType:@"plist"];
-  FIROptions *options=path?[FIROptions optionsWithContentsOfFile:path]:nil;
+  FIROptions *options=path?[[FIROptions alloc] initWithContentsOfFile:path]:nil;
   if(!options || ![options.projectID isEqual:@"hoa-nam-scanner-devtest"] || ![options.GCMSenderID isEqual:@"57106079765"] ||
     ![options.bundleID isEqual:@"vn.info.lptech.wmshoanam"] || ![NSBundle.mainBundle.bundleIdentifier isEqual:options.bundleID] ||
     ![options.googleAppID isEqual:@"1:57106079765:ios:bca7c864fa98cebc60ee1c"])return;
