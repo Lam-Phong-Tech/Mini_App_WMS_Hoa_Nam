@@ -55,6 +55,11 @@ try:
         data=json.loads(source.read_text())
         assert data['schema']=='hn-ios-ui-regression-v1' and data['stage']==stage and data['warehouseRequests']==0
         m=data['metrics'];checks={}
+        if stage=='vision':
+            fixture=cache/'ios-ui-qr-proof.png'
+            if fixture.is_file():
+                # Original generated pixels only, never a resized proof image.
+                (root/'ios-ui-optical-fixture.png').write_bytes(fixture.read_bytes())
         if stage=='controls':
             delta=abs(m['column']['y']+m['value']['y']+m['line']['y']+m['line']['height']/2-m['field']['height']/2)
             checks={'fieldHeight48':abs(m['field']['height']-48)<=1,'glyphCenterWithin4Points':delta<=4,
