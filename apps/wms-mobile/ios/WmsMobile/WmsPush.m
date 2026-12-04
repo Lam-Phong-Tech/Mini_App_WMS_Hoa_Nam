@@ -151,7 +151,7 @@ static void HNFetchToken(void) {
 }
 + (void)registrationFailed {HNAPNSReady=NO;HNFinishTokens(nil);}
 - (void)messaging:(FIRMessaging *)messaging didReceiveRegistrationToken:(NSString *)fcmToken {
-  dispatch_async(dispatch_get_main_queue(),^{if(HNAPNSReady&&HNReceivingEnabled()&&HNString(fcmToken,4096)){HNFinishTokens(fcmToken);HNEmit(@"HnNotificationToken",NSNull.null);}});
+  dispatch_async(dispatch_get_main_queue(),^{if(HNAPNSReady&&HNReceivingEnabled()&&HNString(fcmToken,4096)){HNEmit(@"HnNotificationToken",NSNull.null);HNFetchToken();}});
 }
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center willPresentNotification:(UNNotification *)notification withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
   dispatch_async(dispatch_get_main_queue(),^{
@@ -229,7 +229,11 @@ RCT_REMAP_METHOD(identity,identity:(RCTPromiseResolveBlock)resolve rejecter:(RCT
 RCT_REMAP_METHOD(token,token:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   if(!HNConfigured){reject(@"PUSH_NOT_CONFIGURED",@"Thông báo chưa được cấu hình.",nil);return;}
   if(!HNReceivingEnabled()){reject(@"PUSH_PREFERENCE_OFF",@"Thông báo đang tắt hoặc phiên đã thay đổi.",nil);return;}
+  NSDictionary *preference=HNPreference(HNActive());
   [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings){dispatch_async(dispatch_get_main_queue(),^{
+    if(!HNReceivingEnabled() || !HNSameScope(preference,HNActive()) || ![preference[@"revision"] isEqual:HNPreference(HNActive())[@"revision"]]){
+      reject(@"PUSH_PREFERENCE_CHANGED",@"Phiên hoặc lựa chọn thông báo đã thay đổi.",nil);return;
+    }
     if(![HNPermission(settings) isEqual:@"granted"]){reject(@"PUSH_PERMISSION",@"Cần cấp quyền thông báo trong cài đặt.",nil);return;}
     if(!HNTokenWaiters)HNTokenWaiters=[NSMutableArray new];
     [HNTokenWaiters addObject:@{@"resolve":[resolve copy],@"reject":[reject copy]}];
