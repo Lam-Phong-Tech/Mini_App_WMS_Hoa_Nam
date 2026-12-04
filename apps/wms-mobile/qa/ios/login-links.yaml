@@ -1,0 +1,17 @@
+appId: vn.info.lptech.wmshoanam
+---
+- assertNotVisible:
+    text: "(?s).*Hoa Nam Scanner.*Send You Notifications.*"
+- assertVisible:
+    id: "^P01[.]login[.]password$"
+# The row centre is blank; its text occupies only the right-hand edge.
+- tapOn:
+    id: "^P01[.]forgot[.]row$"
+    retryTapIfNoChange: false
+- assertVisible:
+    id: "^P01[.]login[.]password$"
+- tapOn:
+    id: "^P01[.]forgot[.]label$"
+    retryTapIfNoChange: false
+- assertVisible:
+    id: "^P14[.]recovery[.]email$"

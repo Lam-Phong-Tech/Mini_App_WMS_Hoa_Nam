@@ -808,6 +808,7 @@ export function LoginScreen({
                   label="Email"
                   placeholder="Nhập email"
                   inputRef={emailRef}
+                  testID="P01.login.email"
                   fieldHeight={Math.max(44, 56 * scale)}
                   fieldStyle={[
                     styles.fieldBackground,
@@ -865,6 +866,7 @@ export function LoginScreen({
                   label="Mật khẩu"
                   placeholder="Nhập mật khẩu"
                   inputRef={passwordRef}
+                  testID="P01.login.password"
                   fieldHeight={Math.max(44, 56 * scale)}
                   fieldStyle={[
                     styles.fieldBackground,

@@ -10,6 +10,7 @@ import unicodedata
 import base64
 import hashlib
 from ios_startup_screen import startup_screen
+from ios_startup_interaction import interact
 
 root = Path(os.environ['CM_BUILD_DIR'])
 app = root/'ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app'
@@ -185,11 +186,28 @@ try:
             ocr = {'available':False,'reason':'VM_OCR_UNAVAILABLE'}
         if ocr.get('available') is True:
             screen=startup_screen(ocr['texts'],marker.get('pushConfigured'))
+            proof['initialScreenObservation']=screen
+        if (app/'GoogleService-Info.plist').is_file():
+            # The UI driver must tap the actual system Allow button and then
+            # exercise real production controls. A modal screenshot alone is
+            # never a substitute for post-consent login verification.
+            interact(root,root/os.environ['APP_DIR'],uid,proof,save_proof)
+            result=subprocess.run(['swift',str(Path(__file__).with_name('ios-login-ocr.swift')),
+                                   str(root/'ios-login-after-consent.png')],capture_output=True,text=True,timeout=90)
+            assert result.returncode==0, 'Post-consent login OCR did not complete'
+            after=json.loads(result.stdout)
+            assert after.get('available') is True, 'Post-consent login requires real UI/OCR evidence'
+            checks=startup_screen(after['texts'],True)['loginScreenTextChecks']
+            proof['loginScreenTextChecks']=checks
+            print('Actual post-consent login checks: '+json.dumps(checks),flush=True)
+            assert all(checks.values()), 'Full login missing after actual notification Allow; do not publish'
+            assert proof['productionUiVideo']['bytes']>10000, 'UI video missing'
+            proof['postConsentInteractionVerified']=True
+            proof['uiValidationStatus']='PASS_REAL_SYSTEM_ALLOW_RELAUNCH_AND_PRODUCTION_LOGIN_TAPS'
+        elif ocr.get('available') is True:
             proof.update(screen)
-            print('Fresh login UI checks: '+json.dumps(proof['loginScreenTextChecks']),flush=True)
-            print('Initial notification consent checks: '+json.dumps(proof['notificationConsentChecks']),flush=True)
-            assert screen['state']!='UNRECOGNIZED', 'Login or exact initial notification consent UI missing; do not publish'
-            proof['uiValidationStatus'] = 'PASS_AUTOMATED_OCR' if screen['state']=='LOGIN_VISIBLE' else 'PASS_EXPECTED_INITIAL_NOTIFICATION_CONSENT'
+            assert all(screen['loginScreenTextChecks'].values()), 'Login UI missing; do not publish'
+            proof['uiValidationStatus']='PASS_AUTOMATED_OCR'
         else:
             proof['uiValidationStatus'] = 'MANUAL_VISUAL_REVIEW_REQUIRED'
             proof['ocrAvailable'] = False

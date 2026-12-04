@@ -411,6 +411,7 @@ export function ForgotPasswordFlow({
               <Input
                 {...fieldPresentation}
                 label="Email tài khoản*"
+                testID="P14.recovery.email"
                 placeholder="Ví dụ: nhanvien@hoanam.vn"
                 value={email}
                 onChangeText={setEmail}

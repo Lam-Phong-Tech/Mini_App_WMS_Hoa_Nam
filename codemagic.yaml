@@ -12,6 +12,8 @@ workflows:
         ENTRY_FILE: index.ios.js
     # No triggering section: this workflow runs only when explicitly started.
     scripts:
+      - name: Install checksum-pinned cloud iOS UI runner
+        script: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/install-ios-ui-driver.py"
       - name: Prepare a compatible fresh simulator before compilation
         script: |
           set -euo pipefail
@@ -86,6 +88,14 @@ workflows:
       - ios-ui-*.json
       - ios-ui-*.png
       - ios-production-simulator.log
+      - ios-ui-driver.json
+      - ios-ui-*.xml
+      - ios-ui-*.log
+      - ios-ui-driver-output/**
+      - ios-first-notification-consent.png
+      - ios-login-after-consent.png
+      - ios-root-password-keyboard.png
+      - ios-startup-ui.mp4
       - /tmp/xcodebuild_logs/*.log
 
   ios-testflight-manual:
@@ -111,6 +121,8 @@ workflows:
     # Manual start only, after native simulator validation and signing setup.
     # No triggering, SSH, external tester invitation or App Store review submission.
     scripts:
+      - name: Install checksum-pinned cloud iOS UI runner
+        script: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/install-ios-ui-driver.py"
       - name: Verify Firebase client identity and reserve a new Apple build number
         script: |
           set -euo pipefail
@@ -159,6 +171,8 @@ workflows:
             -derivedDataPath "$CM_BUILD_DIR/ios-build" \
             -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
             HN_QA_DEFINITIONS= build | tee "$CM_BUILD_DIR/ios-production-simulator.log"
+          ditto -c -k --keepParent "$CM_BUILD_DIR/ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app" "$CM_BUILD_DIR/WmsMobile-simulator.zip"
+          shasum -a 256 "$CM_BUILD_DIR/WmsMobile-simulator.zip" > "$CM_BUILD_DIR/WmsMobile-simulator.sha256"
       - name: Verify fresh simulator launch and native bridges before signing
         script: |
           set -euo pipefail
@@ -192,7 +206,17 @@ workflows:
           python3 "$CM_BUILD_DIR/$APP_DIR/scripts/verify-ios-release.py"
     artifacts:
       - build/ios/ipa/*.ipa
+      - WmsMobile-simulator.zip
+      - WmsMobile-simulator.sha256
       - ios-release-manifest.json
+      - ios-ui-driver.json
+      - ios-ui-*.xml
+      - ios-ui-*.log
+      - ios-ui-driver-output/**
+      - ios-first-notification-consent.png
+      - ios-login-after-consent.png
+      - ios-root-password-keyboard.png
+      - ios-startup-ui.mp4
       - ios-build-number.json
       - ios-release.sha256
       - ios-profile-manifest.json

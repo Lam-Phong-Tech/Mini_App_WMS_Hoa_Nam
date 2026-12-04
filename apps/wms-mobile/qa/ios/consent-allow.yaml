@@ -1,0 +1,13 @@
+appId: vn.info.lptech.wmshoanam
+---
+# Python already launched the owned app. Never pre-grant or clear permissions.
+- assertVisible:
+    text: "(?s).*Hoa Nam Scanner.*Send You Notifications.*"
+- takeScreenshot: __SCREENSHOT__
+- tapOn:
+    text: "^Allow$"
+    retryTapIfNoChange: false
+- assertVisible:
+    id: "^P01[.]login[.]email$"
+- assertVisible:
+    id: "^P01[.]login[.]password$"

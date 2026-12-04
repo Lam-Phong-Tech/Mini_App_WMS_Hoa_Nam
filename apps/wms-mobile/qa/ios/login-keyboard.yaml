@@ -1,0 +1,14 @@
+appId: vn.info.lptech.wmshoanam
+---
+- assertNotVisible:
+    text: "(?s).*Hoa Nam Scanner.*Send You Notifications.*"
+- assertVisible:
+    id: "^P01[.]login[.]password$"
+- repeat:
+    times: 4
+    commands:
+      - tapOn:
+          id: "^P01[.]login[.]password$"
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 1500

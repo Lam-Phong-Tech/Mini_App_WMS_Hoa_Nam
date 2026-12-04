@@ -11,7 +11,7 @@ concurrency:
 jobs:
   native-regression:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CM_BUILD_DIR: ${{ github.workspace }}
       CM_COMMIT: ${{ github.sha }}
@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24.3.0'
+      - name: Install checksum-pinned cloud iOS UI runner
+        run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/install-ios-ui-driver.py"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: native-sdk-cache
         with:
@@ -76,6 +78,8 @@ jobs:
             -jobs 2 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
             HN_QA_DEFINITIONS= build > "$CM_BUILD_DIR/ios-production-simulator.log" 2>&1 \
             || { tail -n 120 "$CM_BUILD_DIR/ios-production-simulator.log"; exit 1; }
+          ditto -c -k --keepParent "$CM_BUILD_DIR/ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app" "$CM_BUILD_DIR/WmsMobile-simulator.zip"
+          shasum -a 256 "$CM_BUILD_DIR/WmsMobile-simulator.zip" > "$CM_BUILD_DIR/WmsMobile-simulator.sha256"
       - name: Verify fresh production startup and exact notification consent state
         run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -97,6 +101,8 @@ jobs:
           name: ios-native-regression-${{ github.sha }}
           path: |
             source-sha.txt
+            WmsMobile-simulator.zip
+            WmsMobile-simulator.sha256
             ios-ui-*.json
             ios-ui-*.png
             ios-simulator-device.json
@@ -105,5 +111,13 @@ jobs:
             ios-login-smoke.png
             ios-simulator-smoke.json
             ios-startup-diagnostic.json
+            ios-ui-driver.json
+            ios-ui-*.xml
+            ios-ui-*.log
+            ios-ui-driver-output/**
+            ios-first-notification-consent.png
+            ios-login-after-consent.png
+            ios-root-password-keyboard.png
+            ios-startup-ui.mp4
             Podfile.resolved.lock
           retention-days: 3
