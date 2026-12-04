@@ -10,10 +10,11 @@ import {P09Action,P09Dialog,p09} from '../../src/features/warranty/P09Presentati
 import {HN_UI,UI_KIT_COLORS} from '../../src/theme/uiKitV3';
 import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
 
-const stages=['controls','dialog-wide','dialog-narrow','vision'] as const;
+const stages=['controls','dialog-wide','dialog-narrow','vision','push-policy'] as const;
 const evidence=NativeModules.WmsIOSRegressionEvidence as {
   write(stage:string,metrics:object):Promise<boolean>;
   prepareQrFixture():Promise<string>;
+  notificationPolicy():Promise<Record<string,boolean>>;
 };
 type Metrics=Record<string,any>;
 
@@ -27,6 +28,9 @@ function EvidenceScreen(){
   const layout=(key:string)=>(event:LayoutChangeEvent)=>record(key,event.nativeEvent.layout);
 
   useEffect(()=>{
+    if(stage==='push-policy'){
+      void evidence.notificationPolicy().then(checks=>record('pushPolicy',checks));return;
+    }
     if(stage!=='vision')return;
     let live=true;
     (async()=>{
@@ -42,7 +46,7 @@ function EvidenceScreen(){
   useEffect(()=>{
     const ready=stage==='controls'
       ? ['field','column','value','line','disabled'].every(k=>metrics[k])
-      : stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
+      : stage==='push-policy'?!!metrics.pushPolicy:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
     if(!ready||written.current.has(stage))return;
     const timer=setTimeout(async()=>{
       if(current.current!==stage)return;
@@ -67,6 +71,7 @@ function EvidenceScreen(){
         <Button label="Kiểm tra phiếu" disabled style={{backgroundColor:HN_UI.primary}} onPress={()=>{}} onLayout={layout('disabled')}/>
         <Text style={{fontSize:13,color:UI_KIT_COLORS['action.disabled.fg']}}>Nút trên phải dùng nền disabled sáng và chữ đủ tương phản.</Text>
       </>:null}
+      {stage==='push-policy'?<Text style={{fontSize:16,color:HN_UI.textPrimary}}>Kiểm tra chặn thông báo sai phiên, sai binding, hết hạn và đã tắt. Không gửi FCM thật.</Text>:null}
       {stage==='vision'?<Text style={{fontSize:16,lineHeight:24,color:metrics.optical?.matched?HN_UI.success:HN_UI.textPrimary}}>
         {metrics.optical?.matched?'Vision đã đọc đúng QR từ ảnh pixel thật.':'Đang kiểm tra giải mã ảnh trên iOS…'}
       </Text>:null}

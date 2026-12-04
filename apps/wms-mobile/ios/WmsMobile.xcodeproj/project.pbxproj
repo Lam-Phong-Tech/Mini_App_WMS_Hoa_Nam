@@ -33,6 +33,8 @@
 		CB031AB08E0CA28A40BBD67E = {isa = PBXBuildFile; fileRef = A6E130A79EF43161BB12428B; };
 		90FBD41167CF526505A95908 = {isa = PBXBuildFile; fileRef = C4F2C95E2627CEE3AF0B6EFE; };
 		56E956FE7DF1B52537C061F3 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CEE90DB3C90577D3CB8249; };
+		AA971F27E6C248DF9EE7B201 /* WmsPush.m in Sources */ = {isa = PBXBuildFile; fileRef = AA971F27E6C248DF9EE7B202; };
+		AA971F27E6C248DF9EE7B203 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AA971F27E6C248DF9EE7B204; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -68,6 +70,8 @@
 		A6E130A79EF43161BB12428B = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		C4F2C95E2627CEE3AF0B6EFE = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = System/Library/Frameworks/Vision.framework; sourceTree = SDKROOT; };
 		84CEE90DB3C90577D3CB8249 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WmsMobile/SceneDelegate.swift; sourceTree = "<group>"; };
+		AA971F27E6C248DF9EE7B202 /* WmsPush.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = WmsMobile/WmsPush.m; sourceTree = "<group>"; };
+		AA971F27E6C248DF9EE7B204 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "WmsMobile/GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -91,6 +95,8 @@
 			isa = PBXGroup;
 			children = (
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
+				AA971F27E6C248DF9EE7B202 /* WmsPush.m */,
+				AA971F27E6C248DF9EE7B204 /* GoogleService-Info.plist */,
 				631EA09675530D8780448045,
 				27D3D044A8DBE3C89CA01F14,
 				59B81A013E989CE65E1251AD,
@@ -331,6 +337,7 @@
 				56E956FE7DF1B52537C061F3 /* SceneDelegate.swift in Sources */,
 				14FA2BF973916CF70C9F97BE,
 				BF48E36552C2BB9BB953C251 /* WmsNativeCore.m in Sources */,
+				AA971F27E6C248DF9EE7B201 /* WmsPush.m in Sources */,
 				8319FF2C7115284EA03F2CAE /* WmsDocuments.m in Sources */,
 				565E0D8D06A6B458552ADDCB /* WmsPreview.m in Sources */,
 			);
@@ -349,6 +356,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = WmsMobile/Info.plist;
+				SWIFT_OBJC_BRIDGING_HEADER = "WmsMobile/WmsMobile-Bridging-Header.h";
+				CODE_SIGN_ENTITLEMENTS = WmsMobile/WmsMobile.entitlements;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -380,6 +389,8 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = WmsMobile/Info.plist;
+				SWIFT_OBJC_BRIDGING_HEADER = "WmsMobile/WmsMobile-Bridging-Header.h";
+				CODE_SIGN_ENTITLEMENTS = WmsMobile/WmsMobile.entitlements;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

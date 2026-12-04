@@ -21,6 +21,7 @@ import {
 import {
   DELIVERY_CONTRACT,
   FCM_ANDROID_PACKAGE,
+  FCM_IOS_BUNDLE,
   type DeliveryService,
   type InstallationIdentity,
   type DeliveryRuntimeIdentity,
@@ -65,7 +66,7 @@ export function createDeliveryService(
   deps: {
     client?: Client;
     verifyRuntime?: () => Promise<void | DeliveryRuntimeIdentity>;
-    platform?: 'WEB' | 'ANDROID';
+    platform?: 'WEB' | 'ANDROID' | 'IOS';
   } = {},
 ): DeliveryService {
   const client = deps.client ?? apiClient,
@@ -134,16 +135,17 @@ export function createDeliveryService(
   };
   const headers = (i: InstallationIdentity) => ({
     'X-Installation-Proof': i.proof,
-    ...(deps.platform === 'ANDROID'
+    ...(deps.platform === 'ANDROID' || deps.platform === 'IOS'
       ? {
           'X-Notification-Installation-ID': i.installationId,
-          'X-Notification-App-Package': FCM_ANDROID_PACKAGE,
+          'X-Notification-App-Package': deps.platform === 'IOS' ? FCM_IOS_BUNDLE : FCM_ANDROID_PACKAGE,
+          ...(deps.platform === 'IOS' ? {'X-Notification-Client-Platform': 'IOS'} : {}),
         }
       : {}),
   });
   return {
     capabilities: async i => {
-      if (deps.platform === 'ANDROID' && !i)
+      if ((deps.platform === 'ANDROID' || deps.platform === 'IOS') && !i)
         throw new AppError({
           kind: 'config',
           message: 'Chưa có định danh riêng của thiết bị.',
@@ -153,7 +155,7 @@ export function createDeliveryService(
         (
           await request({
             path: root + '/capabilities',
-            ...(deps.platform === 'ANDROID' && i
+            ...((deps.platform === 'ANDROID' || deps.platform === 'IOS') && i
               ? { headers: headers(i) }
               : {}),
           })
@@ -193,7 +195,7 @@ export function createDeliveryService(
     },
     register: async (i, token, v, platform) => {
       if (
-        !['WEB', 'ANDROID'].includes(platform) ||
+        !['WEB', 'ANDROID', 'IOS'].includes(platform) ||
         typeof token !== 'string' ||
         token.length < 20 ||
         token.length > 4096 ||
@@ -208,8 +210,8 @@ export function createDeliveryService(
         path: path(i),
         headers: {
           ...headers(i),
-          ...(platform === 'ANDROID'
-            ? { 'X-Notification-App-Package': FCM_ANDROID_PACKAGE }
+          ...((platform === 'ANDROID' || platform === 'IOS')
+            ? { 'X-Notification-App-Package': platform === 'IOS' ? FCM_IOS_BUNDLE : FCM_ANDROID_PACKAGE }
             : {}),
         },
         body: {

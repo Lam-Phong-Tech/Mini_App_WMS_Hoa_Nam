@@ -47,7 +47,7 @@ export default function App(): React.ReactElement {
   React.useState(initDataLayer);
 
   React.useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
     let live = true;
     let pending = false;
     let foregroundQueued = false;

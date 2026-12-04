@@ -109,7 +109,7 @@ export class NotificationDeliveryController {
       });
   }
   private hasPreferences() {
-    return this.platform.platform === 'ANDROID' && !!this.effects.preferenceScope &&
+    return this.platform.platform !== 'WEB' && !!this.effects.preferenceScope &&
       !!this.platform.activatePreference && !!this.platform.readPreference && !!this.platform.setPreference;
   }
   private async loadPreference(activate = false) {
@@ -172,11 +172,11 @@ export class NotificationDeliveryController {
   private normalBusinessMode() {
     const cap = this.capabilitiesValue;
     return (
-      this.platform.platform === 'ANDROID' &&
+      this.platform.platform !== 'WEB' &&
       cap?.enabled === true &&
       cap.configurationStatus === 'CONFIGURED' &&
       cap.selfTestEnabled === false &&
-      cap.platforms.includes('ANDROID') &&
+      cap.platforms.includes(this.platform.platform) &&
       this.platform.configurationReady?.(cap) !== false
     );
   }
@@ -226,7 +226,7 @@ export class NotificationDeliveryController {
   }
   private async capabilities() {
     const identity =
-      this.platform.platform === 'ANDROID' ? await this.identity() : undefined;
+      this.platform.platform !== 'WEB' ? await this.identity() : undefined;
     if (!this.current()) throw new Error('Notification owner changed');
     return this.service.capabilities(identity);
   }
@@ -312,7 +312,7 @@ export class NotificationDeliveryController {
         if (!this.current()) return;
         this.owned = own && same(own, marker) ? own : null;
       } else this.owned = null;
-      if (this.platform.platform === 'ANDROID') {
+      if (this.platform.platform !== 'WEB') {
         await this.originalTest();
         if (!this.current()) return;
         if (this.testKey) {
@@ -411,12 +411,12 @@ export class NotificationDeliveryController {
         }
         if (!preference?.active || !preference.enabled) { await this.preferenceStopped(undefined, undefined, preference); return; }
       }
-      if (this.platform.platform === 'ANDROID') {
+      if (this.platform.platform !== 'WEB') {
         await this.originalTest();
         if (!this.current()) return;
       }
       const cap =
-        this.platform.platform === 'ANDROID' && this.testKey
+        this.platform.platform !== 'WEB' && this.testKey
           ? await this.capabilities()
           : cached ?? (await this.capabilities());
       this.capabilitiesValue = cap;
@@ -426,7 +426,7 @@ export class NotificationDeliveryController {
       }
       let businessSnapshot: Registration | undefined;
       let needsNormalEnrollment = false;
-      if (this.platform.platform === 'ANDROID' && this.testKey) {
+      if (this.platform.platform !== 'WEB' && this.testKey) {
         const verified = await this.normalBusinessReadback();
         if (!this.current()) return;
         if (!verified) {
@@ -630,7 +630,7 @@ export class NotificationDeliveryController {
       return;
     this.busy = true;
     try {
-      if (this.platform.platform === 'ANDROID') {
+      if (this.platform.platform !== 'WEB') {
         await this.originalTest();
         if (!this.current()) return;
         if (this.normalBusinessMode() && this.testKey && this.testBinding) {
@@ -721,7 +721,7 @@ export class NotificationDeliveryController {
       const current = binding(await this.service.read(await this.identity()));
       if (!current || !same(current, p) || !this.current()) return;
       if (click) {
-        if (this.platform.platform === 'ANDROID') {
+        if (this.platform.platform !== 'WEB') {
           const key = JSON.stringify([p.registrationId, p.bindingVersion, p.deliveryId, p.recipientId]);
           if (this.opened.has(key)) return;
           this.opened.add(key);

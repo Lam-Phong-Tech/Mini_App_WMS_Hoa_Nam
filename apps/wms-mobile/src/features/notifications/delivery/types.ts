@@ -6,6 +6,7 @@ export interface PushContent {
   body: string;
 }
 export const FCM_PROJECT_ID = 'hoa-nam-scanner-devtest';
+export const FCM_IOS_BUNDLE = 'vn.info.lptech.wmshoanam';
 export const FCM_ANDROID_PACKAGE = 'vn.info.lptech.wmshoanam';
 export interface DeliveryBinding {
   registrationId: string;
@@ -78,6 +79,7 @@ export interface DeliveryCapabilities {
   vapidPublicKey: string | null;
   allowedWebOrigins: readonly string[];
   androidPackage: string;
+  iosBundle?: string;
   platforms: readonly string[];
   selfTestEnabled: boolean;
 }
@@ -109,7 +111,7 @@ export interface NotificationPreferenceSnapshot extends NotificationPreferenceSc
 }
 export interface PushPlatform {
   configurationReady?(cap: DeliveryCapabilities): boolean;
-  readonly platform: 'WEB' | 'ANDROID';
+  readonly platform: 'WEB' | 'ANDROID' | 'IOS';
   support(): Promise<PushPermission>;
   requestPermission(options?: { automatic?: boolean }): Promise<PushPermission>;
   identity(): Promise<InstallationIdentity>;
@@ -143,7 +145,7 @@ export interface DeliveryService {
     identity: InstallationIdentity,
     token: string,
     version: number,
-    platform: 'WEB' | 'ANDROID',
+    platform: 'WEB' | 'ANDROID' | 'IOS',
   ): Promise<Registration>;
   unregister(
     identity: InstallationIdentity,

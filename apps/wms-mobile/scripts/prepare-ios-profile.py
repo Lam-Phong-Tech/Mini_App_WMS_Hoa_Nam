@@ -20,6 +20,7 @@ def validate_profile(profile, name, fingerprint):
     assert profile['Name'] == name, 'Profile name mismatch'
     assert profile['TeamIdentifier'] == [TEAM], 'Profile team mismatch'
     assert profile['Entitlements']['application-identifier'] == TEAM + '.' + BUNDLE, 'Profile app mismatch'
+    assert profile['Entitlements'].get('aps-environment') == 'production', 'APNs production entitlement missing'
     assert profile['Entitlements'].get('get-task-allow') is False, 'Development profile forbidden'
     assert not profile.get('ProvisionedDevices'), 'Ad-hoc profile forbidden'
     assert not profile.get('ProvisionsAllDevices'), 'Enterprise profile forbidden'

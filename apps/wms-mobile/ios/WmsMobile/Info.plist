@@ -51,6 +51,10 @@
 	<string>Dùng camera để quét mã sản phẩm và chụp ảnh nghiệp vụ kho.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Chọn ảnh đại diện hoặc ảnh đính kèm nghiệp vụ kho.</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Arimo.ttf</string>

@@ -47,7 +47,7 @@ try:
     assert container.name and 'CoreSimulator' in str(container)
     run('xcrun','simctl','launch',uid,bundle)
     deadline=time.monotonic()+150
-    for stage in ['controls','dialog-wide','dialog-narrow','vision']:
+    for stage in ['controls','dialog-wide','dialog-narrow','vision','push-policy']:
         source=cache/f'ios-ui-{stage}.json'
         while not source.exists():
             if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)
@@ -66,6 +66,10 @@ try:
                     'sameButtonWidth':abs(a['width']-b['width'])<=1,
                     'touchTargetsAtLeast48':min(a['height'],b['height'])>=48,
                     'nonzeroLabelsSpace':min(a['width'],b['width'])>=100}
+        elif stage=='push-policy':
+            expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','loggedOutRejected'}
+            assert set(m['pushPolicy'])==expected
+            checks={key:value is True for key,value in m['pushPolicy'].items()}
         else:
             checks={'realPixelQrDecoded':m['optical'].get('matched') is True,
                     'qrFormatReported':m['optical'].get('format')=='QR_CODE'}
@@ -79,6 +83,7 @@ try:
         for i,start in enumerate(range(0,len(encoded),12000)):
             print('HN_UI_SCREENSHOT_CHUNK '+stage+' '+str(i).zfill(4)+' '+encoded[start:start+12000],flush=True)
         print('HN_UI_SCREENSHOT_END '+stage,flush=True)
+        print('Native UI metrics '+stage+': '+json.dumps(data),flush=True)
         print('Native UI checks '+stage+': '+json.dumps(checks),flush=True)
         assert all(checks.values()),'Native evidence acceptance failed: '+stage
     proof['status']='PASS_NATIVE_GEOMETRY_AND_IMAGE_DECODER'

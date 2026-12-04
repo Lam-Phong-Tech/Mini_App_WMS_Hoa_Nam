@@ -365,6 +365,7 @@ export function P09Action(props: ButtonProps) {
       size={props.size ?? (dialogAction ? 'compact' : 'default')}
       style={[
         {
+          ...(dialogAction ? {borderWidth: 1} : {}),
           minHeight: dialogAction ? 48 : props.variant === 'primary' || !props.variant ? 54 : 48,
           borderRadius: 8,
           backgroundColor:
@@ -376,6 +377,8 @@ export function P09Action(props: ButtonProps) {
           borderColor:
             props.variant === 'secondary'
               ? UI_KIT_COLORS['border.default']
+              : dialogAction
+              ? UI_KIT_COLORS[props.variant === 'danger' ? 'action.danger.bg' : 'action.primary.bg']
               : UI_KIT_COLORS['border.subtle'],
         },
         props.style,

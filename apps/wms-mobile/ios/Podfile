@@ -15,6 +15,7 @@ if linkage != nil
 end
 
 target 'WmsMobile' do
+  pod 'FirebaseMessaging', '13.2.0', :modular_headers => true
   config = use_native_modules!
 
   use_react_native!(

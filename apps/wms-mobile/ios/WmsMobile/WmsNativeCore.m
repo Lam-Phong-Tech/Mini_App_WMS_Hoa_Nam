@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <Security/Security.h>
 #import <React/RCTBridgeModule.h>
+#import "WmsPush.h"
 
 #if HN_IOS_UI_REGRESSION
 @import CoreImage;
@@ -13,7 +14,7 @@
 RCT_EXPORT_MODULE(WmsIOSRegressionEvidence)
 + (BOOL)requiresMainQueueSetup {return NO;}
 RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)metrics resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
     reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;
   }
   NSData *data=[NSJSONSerialization dataWithJSONObject:metrics options:0 error:nil];
@@ -22,6 +23,9 @@ RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)met
   [NSFileManager.defaultManager createDirectoryAtURL:cache withIntermediateDirectories:YES attributes:nil error:nil];
   BOOL ok=[data writeToURL:[cache URLByAppendingPathComponent:[NSString stringWithFormat:@"ios-ui-%@.json",stage]] options:NSDataWritingAtomic error:nil];
   if(!ok){reject(@"QA_WRITE",@"Evidence write failed",nil);return;}resolve(@YES);
+}
+RCT_REMAP_METHOD(notificationPolicy, policy:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_main_queue(),^{resolve([HnNotificationPushCoordinator policyRegression]);});
 }
 RCT_REMAP_METHOD(prepareQrFixture, prepareQrFixture:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   NSData *payload=[@"HN-IOS-QA-OPTICAL-20261204" dataUsingEncoding:NSUTF8StringEncoding];
@@ -57,7 +61,7 @@ RCT_EXPORT_METHOD(recordReadiness:(NSDictionary *)modules) {
   NSArray *names=@[@"WmsSecureSession",@"P14RecoveryEntropy",@"P12Documents",@"P18Preview",@"WmsNfc",@"WmsMediaPermissions",@"HNImageQrScanner"];
   if(modules.count!=names.count)return;NSMutableDictionary *checked=[NSMutableDictionary new];
   for(NSString *name in names){id value=modules[name];if(![value isKindOfClass:NSNumber.class] || ([value intValue]!=0&&[value intValue]!=1))return;checked[name]=@([value boolValue]);}
-  NSDictionary *record=@{@"modules":checked,@"physicalNfcConfigured":@NO,@"pushConfigured":@NO,
+  NSDictionary *record=@{@"modules":checked,@"physicalNfcConfigured":@NO,@"pushConfigured":@([HnNotificationPushCoordinator configured]),
     @"bundleId":NSBundle.mainBundle.bundleIdentifier?:@"",@"version":[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]?:@""};
   NSData *data=[NSJSONSerialization dataWithJSONObject:record options:0 error:nil];
   NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;

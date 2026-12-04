@@ -35,11 +35,17 @@ identity(plistlib.loads((app / 'Info.plist').read_bytes()))
 assert b'WmsIOSRegressionEvidence' not in (app/'WmsMobile').read_bytes(), 'QA native module must not ship'
 production_bundle=(app/'main.jsbundle').read_bytes()
 assert all(marker not in production_bundle for marker in [b'HN_IOS_QA_ONLY',b'HN-IOS-QA-OPTICAL-20261204',b'IOSVisualRegression']), 'QA entry must not ship'
+config=plistlib.loads((app/'GoogleService-Info.plist').read_bytes())
+assert config['BUNDLE_ID']==bundle and config['PROJECT_ID']=='hoa-nam-scanner-devtest'
+assert config['GOOGLE_APP_ID']=='1:57106079765:ios:bca7c864fa98cebc60ee1c'
+signed_entitlements=subprocess.check_output(['codesign','-d','--entitlements',':-',str(app)],stderr=subprocess.PIPE)
+assert plistlib.loads(signed_entitlements)['aps-environment']=='production'
 profile = plistlib.loads(subprocess.check_output([
     'security', 'cms', '-D', '-i', str(app / 'embedded.mobileprovision')
 ]))
 assert profile['TeamIdentifier'] == [team], 'Unexpected Apple team'
 assert profile['Entitlements']['application-identifier'] == team + '.' + bundle
+assert profile['Entitlements'].get('aps-environment') == 'production', 'APNs entitlement missing'
 assert profile['Entitlements'].get('get-task-allow') is False, 'Development profile forbidden'
 assert not profile.get('ProvisionedDevices'), 'Ad-hoc/development profile forbidden'
 assert not profile.get('ProvisionsAllDevices'), 'Enterprise profile forbidden'
@@ -66,6 +72,7 @@ with tempfile.TemporaryDirectory(prefix='hoanam-ipa-verify-', dir=root) as temp:
     ]))
     assert final_profile['TeamIdentifier'] == [team]
     assert final_profile['Entitlements']['application-identifier'] == team + '.' + bundle
+    assert final_profile['Entitlements'].get('aps-environment') == 'production'
     assert final_profile['Entitlements'].get('get-task-allow') is False
     assert not final_profile.get('ProvisionedDevices') and not final_profile.get('ProvisionsAllDevices')
     final_signature = subprocess.run(['codesign', '-dv', '--verbose=4', str(final_app)],
@@ -79,7 +86,7 @@ manifest = {
     'exportedIdentityVerified': True, 'exportedSignatureVerified': True,
     'sceneLifecycleConfigured': True,
     'testFlightDeliveryClaimed': False,
-    'limitations': ['Physical NFC not configured', 'iOS push not configured',
+    'limitations': ['Physical NFC not configured', 'Physical iPhone FCM receipt/display/tap pending',
                     'Real iPhone UAT not yet performed']
 }
 (root / 'ios-release-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf8')

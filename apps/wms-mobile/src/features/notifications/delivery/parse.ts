@@ -4,6 +4,7 @@ import {
   DETAILED_PUSH_CONTRACT,
   FCM_PROJECT_ID,
   FCM_ANDROID_PACKAGE,
+  FCM_IOS_BUNDLE,
   type PushPayload,
   type Registration,
   type DeliveryCapabilities,
@@ -162,7 +163,7 @@ export function decodeCapabilities(input: unknown): DeliveryCapabilities {
     !Array.isArray(d.allowed_web_origins) ||
     d.allowed_web_origins.some(v => typeof v !== 'string') ||
     !Array.isArray(d.platforms) ||
-    d.platforms.some(v => !['WEB', 'ANDROID'].includes(String(v))) ||
+    d.platforms.some(v => !['WEB', 'ANDROID', 'IOS'].includes(String(v))) ||
     !(d.vapid_public_key === null || typeof d.vapid_public_key === 'string')
   )
     invalid();
@@ -172,6 +173,7 @@ export function decodeCapabilities(input: unknown): DeliveryCapabilities {
       web.projectId !== FCM_PROJECT_ID)
   )
     invalid();
+  if ((d.platforms as string[]).includes('IOS') && d.ios_bundle !== FCM_IOS_BUNDLE) invalid();
   const config: Record<string, string> = {};
   for (const k of [
     'apiKey',
@@ -190,6 +192,7 @@ export function decodeCapabilities(input: unknown): DeliveryCapabilities {
     vapidPublicKey: d.vapid_public_key as string | null,
     allowedWebOrigins: d.allowed_web_origins as string[],
     androidPackage: FCM_ANDROID_PACKAGE,
+    ...(d.ios_bundle === FCM_IOS_BUNDLE ? {iosBundle: FCM_IOS_BUNDLE} : {}),
     platforms: d.platforms as string[],
     selfTestEnabled: d.self_test_enabled as boolean,
   };
