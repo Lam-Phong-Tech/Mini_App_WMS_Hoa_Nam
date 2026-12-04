@@ -56,6 +56,7 @@ workflows:
       - ios-login-smoke.png
       - ios-simulator-smoke.json
       - ios-simulator-device.json
+      - ios-startup-diagnostic.json
       - /tmp/xcodebuild_logs/*.log
 
   ios-testflight-manual:
@@ -144,6 +145,7 @@ workflows:
       - ios-release.sha256
       - ios-profile-manifest.json
       - ios-profile-write-intent.json
+      - ios-startup-diagnostic.json
       - ios-simulator-device.json
       - ios-login-smoke.png
       - ios-simulator-smoke.json

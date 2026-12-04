@@ -15,6 +15,7 @@ build = os.environ.get('BUILD_NUMBER','manual')
 owned_name = 'HoaNam-Validation-'+build
 prepare = '--prepare' in sys.argv
 owned_uid = None
+launch_started = None
 proof = {'status':'PREPARING' if prepare else 'RUNNING', 'loginAttempted':False,
          'businessWrites':False, 'testFlightDeliveryClaimed':False, 'stageDurationsSeconds':{}}
 
@@ -51,6 +52,63 @@ def find_owned(uid):
     return actual[0]
 
 
+def redact(text):
+    text = re.sub(r'-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----','[redacted]',text,flags=re.S)
+    text = re.sub(r'(?i)Bearer\s+[A-Za-z0-9._-]+','Bearer [redacted]',text)
+    return re.sub(r'(?im)^.*(?:authorization|cookie|password|access_token|refresh_token|proof)["\s]*[:=].*$','[redacted credential diagnostic]',text)
+
+
+def verify_simulator_signature():
+    before = subprocess.run(['codesign','--verify','--deep','--strict',str(app)],capture_output=True)
+    proof['simulatorSignatureBeforeValid'] = before.returncode==0
+    if before.returncode:
+        # An arm64 simulator executable also needs valid local code signatures.
+        # Sign only our own test bundle, inside out. No OS security setting or
+        # Apple distribution identity is changed by ad-hoc simulator signing.
+        nested = list(app.rglob('*.framework'))+list(app.rglob('*.dylib'))
+        for item in sorted(nested,key=lambda p:len(p.parts),reverse=True):
+            assert item.resolve().is_relative_to(app.resolve()), 'External signing path forbidden'
+            run('codesign','--force','--sign','-','--timestamp=none',str(item))
+        run('codesign','--force','--sign','-','--timestamp=none',str(app))
+    run('codesign','--verify','--deep','--strict',str(app))
+    proof['simulatorSignatureVerified'] = True
+
+
+def startup_diagnostics(uid):
+    diagnostic = {'freshOwnedSimulator':True,'wmLoginAttempted':False,'crashReports':[]}
+    try:
+        logs = subprocess.run(['xcrun','simctl','spawn',uid,'log','show','--last','3m',
+                               '--style','compact','--predicate','process == "WmsMobile"'],
+                              capture_output=True,text=True,timeout=30)
+        lines = [line for line in logs.stdout.splitlines()
+                 if re.search(r'error|exception|fatal|failed|dyld|HN_IOS_BRIDGES|bundle',line,re.I)]
+        diagnostic['appErrors'] = redact('\n'.join(lines[-24:]))[-7000:]
+    except Exception as error:
+        diagnostic['logErrorType'] = type(error).__name__
+    reports = Path.home()/'Library/Logs/DiagnosticReports'
+    if reports.is_dir():
+        recent = [p for p in reports.glob('WmsMobile*.ips')
+                  if p.stat().st_mtime >= (launch_started or time.time())-10]
+        for report in sorted(recent,key=lambda p:p.stat().st_mtime,reverse=True)[:2]:
+            try:
+                raw = report.read_text(encoding='utf8',errors='replace')[:2000000]
+                header,end = json.JSONDecoder().raw_decode(raw)
+                remaining = raw[end:].lstrip()
+                data = json.JSONDecoder().raw_decode(remaining)[0] if remaining else header
+                if data.get('bundleInfo',{}).get('CFBundleIdentifier')!='vn.info.lptech.wmshoanam': continue
+                frames = data.get('threads',[])
+                index = data.get('faultingThread',0)
+                fault = frames[index].get('frames',[]) if isinstance(index,int) and index<len(frames) else []
+                diagnostic['crashReports'].append({'file':report.name,'exception':data.get('exception'),
+                    'termination':data.get('termination'),'applicationSpecificInfo':redact(json.dumps(data.get('asi',{})))[:3000],
+                    'faultSymbols':[f.get('symbol') for f in fault[:12]]})
+            except Exception as error:
+                diagnostic['crashParseErrorType'] = type(error).__name__
+    safe = json.dumps(diagnostic,indent=2)
+    (root/'ios-startup-diagnostic.json').write_text(safe,encoding='utf8')
+    print('Fresh app startup diagnostic: '+safe,flush=True)
+
+
 try:
     if prepare:
         types = json.loads(run('xcrun','simctl','list','devicetypes','-j'))['devicetypes']
@@ -77,8 +135,10 @@ try:
         assert runtime_id==state['runtime'], 'Simulator runtime changed'
         owned_uid = uid
         run('xcrun','simctl','bootstatus',uid,'-b',timeout=300)
+        verify_simulator_signature()
         # This is an installation budget, not a WMS API timeout. No install retry.
         run('xcrun','simctl','install',uid,str(app),timeout=180)
+        launch_started = time.time()
         launch = run('xcrun','simctl','launch',uid,'vn.info.lptech.wmshoanam',timeout=90)
         container = Path(run('xcrun','simctl','get_app_container',uid,'vn.info.lptech.wmshoanam','data'))
         readiness = container/'Library/Caches/ios-bridge-readiness.json'
@@ -108,6 +168,7 @@ try:
         print('Fresh login UI and native bridges verified; no WMS login performed',flush=True)
 except Exception as error:
     proof.update(status='FAIL',errorType=type(error).__name__)
+    if owned_uid and launch_started: startup_diagnostics(owned_uid)
     raise
 finally:
     if owned_uid:
