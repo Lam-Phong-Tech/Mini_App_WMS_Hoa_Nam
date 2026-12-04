@@ -43,8 +43,8 @@ static NSDictionary *HNPreference(NSDictionary *scope) {
   NSDictionary *stored=HNDict([HNDefaults() objectForKey:HNKey([@"preference." stringByAppendingString:scope[@"userId"]])]);
   NSDictionary *active=HNActive();
   return @{ @"userId":scope[@"userId"],@"authSessionId":scope[@"authSessionId"],
-    @"enabled":stored[@"enabled"]?:@YES,@"revision":stored[@"revision"]?:@0,
-    @"active":@(HNSameScope(scope,active)) };
+    @"enabled":stored[@"enabled"]?([stored[@"enabled"] boolValue]?@YES:@NO):@YES,@"revision":stored[@"revision"]?:@0,
+    @"active":HNSameScope(scope,active)?@YES:@NO };
 }
 static BOOL HNReceivingEnabled(void) {
   NSDictionary *scope=HNActive();if(!HNScope(scope))return NO;
@@ -142,6 +142,7 @@ static void HNFetchToken(void) {
   [HNDefaults() removeObjectForKey:HNKey(@"active")];checks[@"loggedOutDisablesRegistration"]=@(!HNReceivingEnabled());checks[@"loggedOutRejected"]=@(HNPayload(packet,YES)==nil);
   for(NSString *key in HNDefaults().dictionaryRepresentation)if([key hasPrefix:HNPushPrefix])[HNDefaults() removeObjectForKey:key];
   for(NSString *key in saved)[HNDefaults() setObject:saved[key] forKey:key];
+  for(NSString *key in [checks.allKeys copy])checks[key]=[checks[key] boolValue]?@YES:@NO;
   return checks;
 }
 #endif
@@ -270,7 +271,7 @@ RCT_REMAP_METHOD(storeBinding,storeBinding:(NSDictionary *)value resolver:(RCTPr
   [HNDefaults() setObject:binding forKey:HNKey(@"binding")];resolve(@YES);
 }
 RCT_REMAP_METHOD(clearBinding,clearBinding:(NSDictionary *)expected resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  BOOL matches=HNSame(expected,[HNDefaults() objectForKey:HNKey(@"binding")]);if(matches)HNClearLocalBinding();resolve(@(matches));
+  BOOL matches=HNSame(expected,[HNDefaults() objectForKey:HNKey(@"binding")]);if(matches)HNClearLocalBinding();resolve(matches?@YES:@NO);
 }
 RCT_REMAP_METHOD(newRequestKey,newKey:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {resolve(NSUUID.UUID.UUIDString.lowercaseString);}
 RCT_REMAP_METHOD(consumeClick,click:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
@@ -279,7 +280,7 @@ RCT_REMAP_METHOD(consumeClick,click:(RCTPromiseResolveBlock)resolve rejecter:(RC
 RCT_REMAP_METHOD(openNotificationSettings,settings:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   NSString *target=UIApplicationOpenSettingsURLString;
   if(@available(iOS 15.4,*))target=UIApplicationOpenNotificationSettingsURLString;
-  [UIApplication.sharedApplication openURL:[NSURL URLWithString:target] options:@{} completionHandler:^(BOOL ok){resolve(@(ok));}];
+  [UIApplication.sharedApplication openURL:[NSURL URLWithString:target] options:@{} completionHandler:^(BOOL ok){resolve(ok?@YES:@NO);}];
 }
 RCT_REMAP_METHOD(readTestIntent,readTest:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {resolve(HNDict([HNDefaults() objectForKey:HNKey(@"testIntent")])?:NSNull.null);}
 RCT_REMAP_METHOD(storeTestIntent,storeTest:(NSDictionary *)value resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {

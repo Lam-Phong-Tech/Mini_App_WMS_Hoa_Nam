@@ -29,7 +29,26 @@ function EvidenceScreen(){
 
   useEffect(()=>{
     if(stage==='push-policy'){
-      void evidence.notificationPolicy().then(checks=>record('pushPolicy',checks));return;
+      void (async()=>{
+        const checks=await evidence.notificationPolicy();
+        const native=NativeModules.HnNotificationPush;
+        const scope={userId:'QA_NATIVE_NO_ACCOUNT',authSessionId:'QA_NATIVE_NO_SESSION'};
+        const binding={registrationId:'11111111-1111-4111-8111-111111111111',bindingVersion:1};
+        try{
+          const pref=await native.activatePreference(scope);
+          checks.bridgePreferenceBooleans=typeof pref.enabled==='boolean'&&typeof pref.active==='boolean'&&pref.enabled===true&&pref.active===true;
+          checks.bridgeStoreBindingBoolean=(await native.storeBinding({...binding,preference:pref}))===true;
+          const off=await native.setPreference({...scope,enabled:false});
+          checks.bridgeOffBoolean=off.enabled===false&&off.active===true;
+          checks.bridgeOffClearsBinding=(await native.getBinding())===null;
+          await native.setPreference({...scope,enabled:true});
+          checks.bridgeStalePreferenceRejected=(await native.storeBinding({...binding,preference:pref}))===false;
+          await native.deactivatePreference(scope);
+          const ended=await native.readPreference(scope);
+          checks.bridgeLogoutBoolean=ended.active===false;
+        }catch{checks.bridgeNativeMethodsCompleted=false;}
+        record('pushPolicy',checks);
+      })();return;
     }
     if(stage!=='vision')return;
     let live=true;

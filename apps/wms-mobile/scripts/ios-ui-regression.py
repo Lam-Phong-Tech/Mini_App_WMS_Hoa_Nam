@@ -72,7 +72,7 @@ try:
                     'touchTargetsAtLeast48':min(a['height'],b['height'])>=48,
                     'nonzeroLabelsSpace':min(a['width'],b['width'])>=100}
         elif stage=='push-policy':
-            expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected'}
+            expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected','bridgePreferenceBooleans','bridgeStoreBindingBoolean','bridgeOffBoolean','bridgeOffClearsBinding','bridgeStalePreferenceRejected','bridgeLogoutBoolean'}
             assert set(m['pushPolicy'])==expected
             checks={key:value is True for key,value in m['pushPolicy'].items()}
         else:
