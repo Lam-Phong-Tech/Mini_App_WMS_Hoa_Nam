@@ -1,7 +1,7 @@
-name: Native device OTP app checks
+name: iOS login and upload candidate checks
 on:
   push:
-    branches: [codex/native-device-otp-20261205]
+    branches: [codex/ios-login-uploads-20261205]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
           node node_modules/typescript/bin/tsc --project tsconfig.ios-qa.json --noEmit
       - name: Native OTP, current iOS UI, camera and refresh regressions without real HTTP
         run: |
-          node node_modules/jest/bin/jest.js __tests__/nativeDeviceOtp20261205.test.ts __tests__/nativeDeviceOtpUi20261205.test.tsx __tests__/iosLoginInteractions20261205.test.tsx __tests__/iosDeviceRegression20261204.test.tsx __tests__/iosPush20261204.test.ts __tests__/cameraScan.test.ts __tests__/tokenRefresh.test.ts --runInBand --json --outputFile "$GITHUB_WORKSPACE/ios-native-otp-unit.json"
+          node node_modules/jest/bin/jest.js __tests__/nativeDeviceOtp20261205.test.ts __tests__/nativeDeviceOtpUi20261205.test.tsx __tests__/iosLoginInteractions20261205.test.tsx __tests__/iosDeviceRegression20261204.test.tsx __tests__/iosPush20261204.test.ts __tests__/cameraScan.test.ts __tests__/tokenRefresh.test.ts __tests__/iosFilePreflight20261205.test.ts __tests__/attachmentPicker.test.ts --runInBand --json --outputFile "$GITHUB_WORKSPACE/ios-native-otp-unit.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

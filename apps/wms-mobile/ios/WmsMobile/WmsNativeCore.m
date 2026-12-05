@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <Security/Security.h>
 #import <React/RCTBridgeModule.h>
+#import <React/RCTUtils.h>
 #import "WmsPush.h"
 
 #if HN_IOS_UI_REGRESSION
@@ -14,7 +15,7 @@
 RCT_EXPORT_MODULE(WmsIOSRegressionEvidence)
 + (BOOL)requiresMainQueueSetup {return NO;}
 RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)metrics resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-keyboard"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-align",@"auth-keyboard",@"file-preflight"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
     reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;
   }
   NSData *data=[NSJSONSerialization dataWithJSONObject:metrics options:0 error:nil];
@@ -41,7 +42,7 @@ RCT_REMAP_METHOD(authDeviceProtection, authDeviceProtection:(RCTPromiseResolveBl
     @"notSynchronizable":@(![attrs[(__bridge id)kSecAttrSynchronizable] boolValue])});
 }
 RCT_REMAP_METHOD(waitForCapture, waitForStageCapture:(NSString *)stage resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-keyboard"] containsObject:stage]){reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;}
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-align",@"auth-keyboard",@"file-preflight"] containsObject:stage]){reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;}
   NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
   NSURL *ack=[cache URLByAppendingPathComponent:[NSString stringWithFormat:@"ios-ui-%@.captured",stage]];
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
@@ -50,6 +51,29 @@ RCT_REMAP_METHOD(waitForCapture, waitForStageCapture:(NSString *)stage resolver:
       [NSThread sleepForTimeInterval:0.1];
     }
     reject(@"QA_CAPTURE_TIMEOUT",@"Native screenshot acknowledgement timed out",nil);
+  });
+}
+RCT_REMAP_METHOD(emptyAuthFieldRects, emptyAuthFieldRects:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_main_queue(),^{
+    UIWindow *window=RCTPresentedViewController().view.window;
+    if(!window){reject(@"QA_WINDOW_UNAVAILABLE",@"Owned QA window unavailable",nil);return;}
+    NSMutableArray *fields=[NSMutableArray new];
+    NSDictionary *(^rect)(CGRect)=^NSDictionary *(CGRect r){return @{@"x":@(r.origin.x),@"y":@(r.origin.y),@"width":@(r.size.width),@"height":@(r.size.height)};};
+    __block void (^visit)(UIView *);
+    visit=^(UIView *view){
+      if([view isKindOfClass:UITextField.class]){
+        UITextField *field=(UITextField *)view;NSString *kind=[field.placeholder isEqualToString:@"Nhập email"]?@"email":[field.placeholder isEqualToString:@"Nhập mật khẩu"]?@"password":nil;
+        // This synthetic empty-login inspector never exports an entered value.
+        if(kind && field.text.length==0){UIFont *font=field.font;
+          [fields addObject:@{@"kind":kind,@"frame":rect([field convertRect:field.bounds toView:window]),
+            @"placeholderRect":rect([field placeholderRectForBounds:field.bounds]),@"fontSize":@(font.pointSize),
+            @"fontDescender":@(font.descender),@"fontLineHeight":@(font.lineHeight),@"verticalAlignment":@(field.contentVerticalAlignment)}];
+        }
+      }
+      for(UIView *child in view.subviews)visit(child);
+    };
+    visit(window);visit=nil;
+    resolve(@{@"fields":fields,@"window":@{@"width":@(window.bounds.size.width),@"height":@(window.bounds.size.height)},@"enteredValuesExported":@NO});
   });
 }
 RCT_REMAP_METHOD(prepareQrFixture, prepareQrFixture:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {

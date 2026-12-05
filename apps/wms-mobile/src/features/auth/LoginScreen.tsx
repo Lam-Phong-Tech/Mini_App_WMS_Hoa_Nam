@@ -310,6 +310,16 @@ export function LoginScreen({
   // The reviewed phone composition is494×950. Do not scale438px estimates up
   // a second time: that enlarges every control and pushes the form down.
   const scale = frameWidth / 494;
+  const loginFontSize = Math.max(16, 16 * scale);
+  // Optical baseline correction for Inter in iOS' full-height single-line
+  // fields. Keep the complete touch frame, native ref and focus owner intact.
+  // Real native screenshot/OCR verifies both placeholders against row centres.
+  const loginInputStyle = {
+    fontFamily: SCANNER_ARIAL_FAMILY,
+    fontSize: loginFontSize,
+    outlineWidth: 0,
+    ...(Platform.OS === 'ios' ? {paddingTop: 0, paddingBottom: Math.round(loginFontSize / 2)} : {}),
+  };
   const { top: safeTop } = useSafeAreaInsets();
   const emailRef =
     useRef<React.ComponentRef<typeof import('react-native').TextInput>>(null);
@@ -819,11 +829,7 @@ export function LoginScreen({
                     styles.fieldLabel,
                     { fontSize: 16 * scale, lineHeight: 20 * scale },
                   ]}
-                  inputStyle={{
-                    fontFamily: SCANNER_ARIAL_FAMILY,
-                    fontSize: Math.max(16, 16 * scale),
-                    outlineWidth: 0,
-                  }}
+                  inputStyle={loginInputStyle}
                   focusStyle={styles.fieldFocused}
                   value={form.email}
                   onChangeText={text => {
@@ -877,11 +883,7 @@ export function LoginScreen({
                     styles.fieldLabel,
                     { fontSize: 16 * scale, lineHeight: 20 * scale },
                   ]}
-                  inputStyle={{
-                    fontFamily: SCANNER_ARIAL_FAMILY,
-                    fontSize: Math.max(16, 16 * scale),
-                    outlineWidth: 0,
-                  }}
+                  inputStyle={loginInputStyle}
                   focusStyle={styles.fieldFocused}
                   value={form.password}
                   onChangeText={text =>

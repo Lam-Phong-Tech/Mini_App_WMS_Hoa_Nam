@@ -11,14 +11,19 @@ import {HN_UI,UI_KIT_COLORS} from '../../src/theme/uiKitV3';
 import {LoginScreen} from '../../src/features/auth/LoginScreen';
 import {ForgotPasswordLink} from '../../src/features/auth/ForgotPasswordLink';
 import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
+import {hashAttachmentFile} from '../../src/services/wms/warrantyWrite';
+import {selectedFileMime} from '../../src/native/selectedFileMime';
+import {validateAvatarSelection} from '../../src/services/wms/profile';
+import {TurboModuleRegistry} from 'react-native';
 
-const stages=['controls','dialog-wide','dialog-narrow','push-policy','device-trust','auth-keyboard','vision'] as const;
+const stages=['controls','dialog-wide','dialog-narrow','push-policy','device-trust','auth-align','auth-keyboard','vision','file-preflight'] as const;
 const evidence=NativeModules.WmsIOSRegressionEvidence as {
   write(stage:string,metrics:object):Promise<boolean>;
   waitForCapture(stage:string):Promise<boolean>;
   prepareQrFixture():Promise<string>;
   notificationPolicy():Promise<Record<string,boolean>>;
   authDeviceProtection():Promise<{readStatus:number;thisDeviceOnly:boolean;notSynchronizable:boolean}>;
+  emptyAuthFieldRects():Promise<{fields:{kind:string;frame:{x:number;y:number;width:number;height:number}}[];window:{width:number;height:number};enteredValuesExported:boolean}>;
 };
 type Metrics=Record<string,any>;
 
@@ -34,6 +39,39 @@ function EvidenceScreen(){
   const layout=(key:string)=>(event:LayoutChangeEvent)=>record(key,event.nativeEvent.layout);
 
   useEffect(()=>{
+    if(stage==='auth-align'){
+      let live=true;
+      void(async()=>{
+        let result=await evidence.emptyAuthFieldRects();
+        const laidOut=()=>result.fields.length===2&&result.fields.every(f=>f.frame.width>100&&f.frame.height>=40&&f.frame.y>0);
+        for(let i=0;live&&!laidOut()&&i<20;i++){
+          await new Promise(resolve=>setTimeout(resolve,100));result=await evidence.emptyAuthFieldRects();
+        }
+        if(live)record('authFieldRects',result);
+      })();return()=>{live=false;};
+    }
+    if(stage==='file-preflight'){
+      void(async()=>{
+        const realFetch=globalThis.fetch;let fetchCalls=0;
+        const picker=(TurboModuleRegistry.get('ImagePicker')??NativeModules.ImagePicker) as {launchImageLibrary?:unknown}|undefined;
+        const checks:Record<string,boolean>={imagePickerNativePresent:typeof picker?.launchImageLibrary==='function',jpgAliasCanonical:selectedFileMime('image/jpg')==='image/jpeg',avatarSelectionAccepted:false,localSourceHashedWithoutFetch:false,nonOwnedSourceRejected:false,nativeHasherOffMainThread:false};
+        const detail:{sha256?:string;bytes?:number;errorCode?:string}={};
+        try{
+          const uri=await evidence.prepareQrFixture();
+          const native=await NativeModules.P12Documents.hashFile(uri);detail.bytes=native.bytes;
+          checks.nativeHasherOffMainThread=native.offMainThread===true;
+          globalThis.fetch=(async()=>{fetchCalls++;throw Error('QA preflight never fetches or uploads a file');}) as typeof fetch;
+          detail.sha256=await hashAttachmentFile({uri,name:'qa-native.png',type:'image/png'});
+          checks.localSourceHashedWithoutFetch=fetchCalls===0;
+          const selected=await validateAvatarSelection({file:{uri,name:'qa-native.png',type:'image/png'},bytes:native.bytes});
+          checks.avatarSelectionAccepted=selected.mime==='image/png';
+          try{await NativeModules.P12Documents.hashFile('file:///outside-owned-caches/qa-denied.pdf');}
+          catch(error){checks.nonOwnedSourceRejected=(error as {code?:string})?.code==='P12_FILE_FORBIDDEN';}
+        }catch(error){const code=(error as {code?:unknown})?.code;detail.errorCode=typeof code==='string'&&/^P12_[A-Z_]+$/.test(code)?code:'NATIVE_FILE_PREFLIGHT_FAILED';}
+        finally{globalThis.fetch=realFetch;}
+        record('filePreflight',{checks,...detail,fetchCalls,warehouseRequests:0});
+      })();return;
+    }
     if(stage==='auth-keyboard'){
       let live=true,firstShown=false,unexpectedHides=0;
       const start=Date.now();
@@ -135,7 +173,7 @@ function EvidenceScreen(){
   useEffect(()=>{
     const ready=stage==='controls'
       ? ['field','column','value','line','disabled','forgotRow','forgotLabel'].every(k=>metrics[k])
-      : stage==='auth-keyboard'?!!metrics.authKeyboard:stage==='push-policy'?!!metrics.pushPolicy:stage==='device-trust'?!!metrics.nativeDeviceTrust:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
+      : stage==='auth-align'?!!metrics.authFieldRects:stage==='auth-keyboard'?!!metrics.authKeyboard:stage==='push-policy'?!!metrics.pushPolicy:stage==='device-trust'?!!metrics.nativeDeviceTrust:stage==='file-preflight'?!!metrics.filePreflight:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
     if(!ready||written.current.has(stage))return;
     const timer=setTimeout(async()=>{
       if(current.current!==stage)return;
@@ -149,6 +187,7 @@ function EvidenceScreen(){
     return()=>clearTimeout(timer);
   },[stage,metrics,step,window]);
 
+  if(stage==='auth-align')return <LoginScreen loginFn={async()=>{throw Error('QA alignment never authenticates');}}/>;
   if(stage==='auth-keyboard')return <LoginScreen passwordInputRef={passwordRef}
     onPasswordFocusChange={focused=>{authFocusEvents.current.push({focused,atMs:Date.now()});}}
     loginFn={async()=>{authSubmissions.current++;throw Error('QA focus test never authenticates');}}/>;
@@ -168,6 +207,7 @@ function EvidenceScreen(){
       </>:null}
       {stage==='push-policy'?<Text style={{fontSize:16,color:HN_UI.textPrimary}}>Kiểm tra chặn thông báo sai phiên, sai binding, hết hạn và đã tắt. Không gửi FCM thật.</Text>:null}
       {stage==='device-trust'?<Text style={{fontSize:16,color:HN_UI.textPrimary}}>Kiểm tra kho xác minh thiết bị native bằng dữ liệu giả của simulator. Không gửi email hoặc đăng nhập.</Text>:null}
+      {stage==='file-preflight'?<Text style={{fontSize:16,color:HN_UI.textPrimary}}>Kiểm tra MIME JPEG và SHA-256 của bytes tệp native, không gửi tệp lên mạng.</Text>:null}
       {stage==='vision'?<Text style={{fontSize:16,lineHeight:24,color:metrics.optical?.matched?HN_UI.success:HN_UI.textPrimary}}>
         {metrics.optical?.matched?'Vision đã đọc đúng QR từ ảnh pixel thật.':'Đang kiểm tra giải mã ảnh trên iOS…'}
       </Text>:null}

@@ -571,7 +571,7 @@ function sha256Fallback(input: Uint8Array): string {
 export async function hashAttachmentFile(
   file: AttachmentFile,
 ): Promise<string> {
-  if (!file.blob && Platform.OS === 'android')
+  if (!file.blob && (Platform.OS === 'android' || Platform.OS === 'ios'))
     return (await hashNativeFile(file.uri)).sha256;
   const blob = file.blob ?? (await (await fetch(file.uri)).blob());
   const bytes = new Uint8Array(
@@ -658,7 +658,7 @@ export async function uploadOwnerAttachment(
   // A content provider can change between selection and dispatch. Enforce
   // owner size limits using the same native byte read that produced the hash,
   // rather than trusting picker metadata (native FormData has no Blob.size).
-  const nativeSource = !file.blob && Platform.OS === 'android'
+  const nativeSource = !file.blob && (Platform.OS === 'android' || Platform.OS === 'ios')
     ? await hashNativeFile(file.uri)
     : undefined;
   if (nativeSource) validateOwnerAttachment(owner, file, nativeSource.bytes);

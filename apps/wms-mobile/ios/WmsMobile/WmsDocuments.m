@@ -89,14 +89,20 @@ RCT_EXPORT_METHOD(cancel) {
 }
 RCT_REMAP_METHOD(hashFile, hashFile:(NSString *)uri resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   NSURL *url=[NSURL URLWithString:uri];if(![self ownedURL:url]){reject(@"P12_FILE_FORBIDDEN",@"Tệp chưa được chọn trong ứng dụng.",nil);return;}
+  // Picker ownership is checked on this module's main queue. Stream/hash the
+  // immutable selected URL on a worker so large videos do not block warehouse UI.
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
   BOOL access=[url startAccessingSecurityScopedResource];NSNumber *size=nil;NSError *error=nil;[url getResourceValue:&size forKey:NSURLFileSizeKey error:&error];
-  if(error || !size.unsignedLongLongValue || size.unsignedLongLongValue>128*1024*1024){if(access)[url stopAccessingSecurityScopedResource];reject(@"P12_FILE_INVALID",@"Tệp trống hoặc vượt giới hạn.",error);return;}
+  // Highest existing owner contract: warranty videos up to 300 MiB. The caller
+  // still applies each owner's smaller limit using these actual streamed bytes.
+  if(error || !size.unsignedLongLongValue || size.unsignedLongLongValue>300ULL*1024*1024){if(access)[url stopAccessingSecurityScopedResource];reject(@"P12_FILE_INVALID",@"Tệp trống hoặc vượt giới hạn.",error);return;}
   NSInputStream *stream=[NSInputStream inputStreamWithURL:url];[stream open];CC_SHA256_CTX ctx;CC_SHA256_Init(&ctx);uint8_t buffer[65536];NSUInteger bytes=0;NSInteger count;
   while((count=[stream read:buffer maxLength:sizeof(buffer)])>0){CC_SHA256_Update(&ctx,buffer,(CC_LONG)count);bytes+=(NSUInteger)count;}
   NSError *readError=stream.streamError;[stream close];if(access)[url stopAccessingSecurityScopedResource];
   if(count<0 || readError || bytes!=size.unsignedLongLongValue){reject(@"P12_FILE_HASH_FAILED",@"Chưa đọc đủ tệp nguồn.",readError);return;}
   unsigned char hash[CC_SHA256_DIGEST_LENGTH];CC_SHA256_Final(hash,&ctx);NSMutableString *hex=[NSMutableString new];for(int i=0;i<CC_SHA256_DIGEST_LENGTH;i++)[hex appendFormat:@"%02x",hash[i]];
-  resolve(@{@"sha256":hex,@"bytes":@(bytes)});
+  resolve(@{@"sha256":hex,@"bytes":@(bytes),@"offMainThread":@(![NSThread isMainThread])});
+  });
 }
 RCT_REMAP_METHOD(open, openFile:(NSString *)uri resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   NSURL *url=[NSURL URLWithString:uri];if(![self ownedURL:url] || !RCTPresentedViewController()){reject(@"P12_FILE_FORBIDDEN",@"Tệp chưa sẵn sàng để mở.",nil);return;}

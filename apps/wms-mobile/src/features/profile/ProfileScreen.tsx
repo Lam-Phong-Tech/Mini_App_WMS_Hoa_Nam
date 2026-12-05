@@ -624,6 +624,7 @@ function ProfileEditScreen({
   const [notice, setNotice] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackKind,setFeedbackKind]=useState<'profile-save'|'avatar-pick'>('profile-save');
   const [avatarInfo, setAvatarInfo] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [review, setReview] = useState<CurrentUser>();
@@ -648,6 +649,7 @@ function ProfileEditScreen({
       return;
     }
     if (saving || pickingAvatar || latch.current) return;
+    setFeedbackKind('avatar-pick');
     setPickingAvatar(true);
     try {
       const picked = await pickAvatarFn();
@@ -695,6 +697,7 @@ function ProfileEditScreen({
   });
   const save = async () => {
     if (latch.current || unknown || conflict || !dirty) return;
+    setFeedbackKind('profile-save');
     const localErrors: Record<string, string> = {};
     if (!name.trim()) localErrors.display_name = 'Họ tên không được để trống.';
     if (phone !== '' && !/^0[0-9]{9}$/.test(phone))
@@ -810,6 +813,8 @@ function ProfileEditScreen({
             ? 'Đã cập nhật hồ sơ'
             : unknown
             ? 'Chưa xác định kết quả'
+            : feedbackKind==='avatar-pick'
+            ? 'Không chọn được ảnh'
             : 'Không lưu được hồ sơ'
         }
         message={notice ?? error}

@@ -37,6 +37,7 @@ import {
   type ImagePickerResponse,
 } from 'react-native-image-picker';
 import {Platform} from 'react-native';
+import {selectedFileMime} from '../../native/selectedFileMime';
 import {
   ATTACHMENT_LIMITS,
   validateAttachment,
@@ -79,7 +80,7 @@ export function toPicked(asset: Asset): PickedAttachment | undefined {
     return undefined;
   }
   const rawName = asset.fileName ?? 'attachment-' + String(Date.now());
-  const rawType = (asset.type ?? '').split(';')[0].trim().toLowerCase();
+  const rawType = selectedFileMime(asset.type);
   const inferred = inferWarrantyAttachmentMimeFromName(asset.fileName ?? uri);
   const type =
     rawType && rawType !== 'application/octet-stream'

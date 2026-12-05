@@ -8,6 +8,7 @@
 
 import { NativeModules, Platform } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
+import {selectedFileMime} from '../../native/selectedFileMime';
 import {
   firstImageBarcode,
   IMAGE_CODE_NOT_FOUND,
@@ -57,9 +58,10 @@ export async function pickQrImage(): Promise<LocalQrImage | undefined> {
   if (response.errorCode) throw new Error('Không mở được bộ chọn ảnh.');
   const asset = response.assets?.[0];
   if (asset === undefined) return undefined;
-  if (!isLocalQrImage(asset)) throw new Error(INVALID_QR_IMAGE);
+  const normalized={...asset,type:selectedFileMime(asset.type)};
+  if (!isLocalQrImage(normalized)) throw new Error(INVALID_QR_IMAGE);
   // Discard filename, original path, IDs and any unexpected extra metadata.
-  return { uri: asset.uri, type: asset.type };
+  return { uri: normalized.uri, type: normalized.type };
 }
 
 export async function decodeQrImage(input: unknown): Promise<DecodedImageCode> {

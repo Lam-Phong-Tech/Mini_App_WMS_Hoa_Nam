@@ -44,9 +44,12 @@ try:
     cache=container/'Library/Caches'
     # Only artifacts from this fresh, owned simulator app are admitted.
     assert container.name and 'CoreSimulator' in str(container)
+    alignment_helper=root/'ios-auth-alignment-helper'
+    if not alignment_helper.is_file():
+        run('swiftc',str(Path(__file__).with_name('ios-auth-alignment.swift')),'-o',str(alignment_helper),timeout=90)
     run('xcrun','simctl','launch',uid,bundle)
     deadline=time.monotonic()+150
-    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','device-trust','auth-keyboard','vision']:
+    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','device-trust','auth-align','auth-keyboard','vision','file-preflight']:
         source=cache/f'ios-ui-{stage}.json'
         while not source.exists():
             if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)
@@ -101,11 +104,35 @@ try:
             expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected','bridgePreferenceBooleans','bridgeStoreBindingBoolean','bridgeOffBoolean','bridgeOffClearsBinding','bridgeStalePreferenceRejected','bridgeLogoutBoolean'}
             assert set(m['pushPolicy'])==expected
             checks={key:value is True for key,value in m['pushPolicy'].items()}
+        elif stage=='auth-align':
+            fields=m['authFieldRects']['fields']
+            checks={'twoEmptyNativeFields':len(fields)==2 and {f['kind'] for f in fields}=={'email','password'},
+                    'fullTextFieldTouchFrameRetained':len(fields)==2 and all(f['frame']['height']>=42 for f in fields)}
+        elif stage=='file-preflight':
+            expected={'imagePickerNativePresent','jpgAliasCanonical','avatarSelectionAccepted','localSourceHashedWithoutFetch','nonOwnedSourceRejected','nativeHasherOffMainThread'}
+            result=m['filePreflight'];assert set(result['checks'])==expected
+            checks={k:v is True for k,v in result['checks'].items()}
+            fixture=cache/'ios-ui-qr-proof.png';assert fixture.is_file()
+            data_bytes=fixture.read_bytes()
+            (root/'ios-ui-native-file-fixture.png').write_bytes(data_bytes)
+            checks.update(nativeShaMatchesActualBytes=result.get('sha256')==hashlib.sha256(data_bytes).hexdigest(),
+                          nativeByteCountMatchesActualFile=result.get('bytes')==len(data_bytes),
+                          noFetchCalls=result.get('fetchCalls')==0,noWarehouseRequests=result.get('warehouseRequests')==0)
         else:
             checks={'realPixelQrDecoded':m['optical'].get('matched') is True,
                     'qrFormatReported':m['optical'].get('format')=='QR_CODE'}
         png=root/f'ios-ui-{stage}.png'
         run('xcrun','simctl','io',uid,'screenshot',str(png))
+        if stage=='auth-align':
+            alignment=json.loads(run(str(alignment_helper),str(png),str(target),timeout=30))
+            (root/'ios-ui-auth-alignment-ocr.json').write_text(json.dumps(alignment,indent=2),encoding='utf8')
+            rows={r['kind']:r for r in alignment.get('fields',[])}
+            checks.update(ocrAvailable=alignment.get('available') is True,
+                          emailInkCenterWithin2Points=rows.get('email',{}).get('aligned') is True,
+                          passwordInkCenterWithin2Points=rows.get('password',{}).get('aligned') is True,
+                          emailPlaceholderFullyVisible=rows.get('email',{}).get('fullPlaceholderObserved') is True and rows.get('email',{}).get('notVerticallyClipped') is True,
+                          passwordPlaceholderFullyVisible=rows.get('password',{}).get('fullPlaceholderObserved') is True and rows.get('password',{}).get('notVerticallyClipped') is True)
+            print('Native auth glyph alignment: '+json.dumps(alignment),flush=True)
         proof['stages'][stage]={'checks':checks,'window':data['window'],'pngSha256':hashlib.sha256(png.read_bytes()).hexdigest()}
         if stage=='device-trust' and proof.get('pendingPhysicalKeychainChecks'):
             proof['stages'][stage]['status']='PHYSICAL_RETEST_REQUIRED_NOT_PASS'
