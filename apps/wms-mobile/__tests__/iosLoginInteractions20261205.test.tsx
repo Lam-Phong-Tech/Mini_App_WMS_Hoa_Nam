@@ -13,6 +13,14 @@ const setOs=(value:string)=>Object.defineProperty(Platform,'OS',{configurable:tr
 afterAll(()=>{if(os)Object.defineProperty(Platform,'OS',os);});
 afterEach(()=>{if(version)Object.defineProperty(Platform,'Version',version);jest.restoreAllMocks();});
 async function mount(element:React.ReactElement){let tree!:Renderer.ReactTestRenderer;await act(async()=>{tree=Renderer.create(<SafeAreaProvider><ThemeProvider>{element}</ThemeProvider></SafeAreaProvider>);});return tree;}
+beforeAll(async()=>{
+ // Resolve cold, lazily transformed RN/SVG components before the timed focus
+ // assertions. On a slow cloud disk this dependency setup exceeded5s, while
+ // the same unchanged tests passed in CI. Keep focus tests at their5s budget.
+ setOs('ios');const login=jest.fn(async()=>{throw Error('Fixture warmup never authenticates');});
+ const tree=await mount(<LoginScreen loginFn={login}/>);
+ expect(login).not.toHaveBeenCalled();act(()=>tree.unmount());
+},30000);
 test('forgot-password navigation belongs to text; the blank row has no handler',async()=>{
  const onPress=jest.fn();const tree=await mount(<ForgotPasswordLink onPress={onPress}/>);
  const row=tree.root.findAll(n=>n.props.testID==='P01.forgot.row').at(-1)!;
