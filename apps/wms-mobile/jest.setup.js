@@ -8,8 +8,9 @@
 
 // Mock chính thức của thư viện đặt toàn bộ export dưới `default`,
 // nên phải lấy `.default` thì các named export mới hiện ra.
-jest.mock('react-native-safe-area-context', () =>
-  require('react-native-safe-area-context/jest/mock').default,
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
 );
 
 /**
@@ -34,3 +35,28 @@ jest.mock('react-native-image-picker', () => ({
 global.fetch = jest.fn(async () => {
   throw new Error('Test không được gọi HTTP thật. Hãy tiêm fetch/get giả.');
 });
+
+// Native bridge only. Real auth mapping, challenge guards and transport remain unmocked.
+// This is process memory in Jest, not a fallback available in a shipped app.
+const { NativeModules } = require('react-native');
+let fixtureRefresh = null;
+const fixtureTrust = new Map();
+NativeModules.WmsSecureSession = {
+  getRefreshToken: jest.fn(async () => fixtureRefresh),
+  setRefreshToken: jest.fn(async value => {
+    fixtureRefresh = value;
+  }),
+  clearRefreshToken: jest.fn(async () => {
+    fixtureRefresh = null;
+  }),
+  getDeviceIdentity: jest.fn(
+    async () => '11111111-1111-4111-8111-111111111111',
+  ),
+  getDeviceTrust: jest.fn(async key => fixtureTrust.get(key) ?? null),
+  setDeviceTrust: jest.fn(async (key, value) => {
+    fixtureTrust.set(key, value);
+  }),
+  clearDeviceTrust: jest.fn(async key => {
+    fixtureTrust.delete(key);
+  }),
+};

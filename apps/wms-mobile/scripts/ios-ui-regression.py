@@ -47,7 +47,7 @@ try:
     assert container.name and 'CoreSimulator' in str(container)
     run('xcrun','simctl','launch',uid,bundle)
     deadline=time.monotonic()+150
-    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','auth-keyboard','vision']:
+    for stage in ['controls','dialog-wide','dialog-narrow','push-policy','device-trust','auth-keyboard','vision']:
         source=cache/f'ios-ui-{stage}.json'
         while not source.exists():
             if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)
@@ -79,6 +79,10 @@ try:
                     'keyboardStayedVisible':all(c.get('keyboardVisible') is True and c.get('keyboardHeight',0)>0 for c in cycles),
                     'noUnexpectedKeyboardHides':m['authKeyboard']['unexpectedHides']==0,
                     'sameNativeField':len({c.get('nativeTag') for c in cycles})==1 and cycles[0].get('nativeTag') is not None}
+        elif stage=='device-trust':
+            expected={'freshSimulatorNoSession','stableUuidV4','accountRoundTrip','accountsIsolated','clearOnlyOwnAccount','refreshRetained','trustRetainedAfterSessionClear','keychainThisDeviceOnly','keychainNotSynchronizable'}
+            assert set(m['nativeDeviceTrust'])==expected
+            checks={key:value is True for key,value in m['nativeDeviceTrust'].items()}
         elif stage=='push-policy':
             expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected','bridgePreferenceBooleans','bridgeStoreBindingBoolean','bridgeOffBoolean','bridgeOffClearsBinding','bridgeStalePreferenceRejected','bridgeLogoutBoolean'}
             assert set(m['pushPolicy'])==expected

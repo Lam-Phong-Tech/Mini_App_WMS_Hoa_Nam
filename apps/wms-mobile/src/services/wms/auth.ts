@@ -40,6 +40,12 @@ import {
   type Session,
 } from '../../auth/session';
 import { clearSecureRefreshToken } from '../../auth/secureRefreshToken';
+import {
+  nativeAuthHeaders,
+  nativeTrustFromAuthResponse,
+  saveNativeDeviceTrust,
+} from '../../auth/nativeDeviceTrust';
+import { createLogger } from '../../logging/logger';
 import { usesCookieTokenTransport } from '../../auth/tokenTransport';
 import {
   parseRefreshPayload,
@@ -236,7 +242,9 @@ function readAuthSessionMetadata(raw: unknown): Partial<Session> {
     activeWarehouseId = text(user.active_warehouse_id),
     userName = text(user.name ?? user.display_name ?? user.email),
     avatarMeta =
-      user.avatar && typeof user.avatar === 'object' && !Array.isArray(user.avatar)
+      user.avatar &&
+      typeof user.avatar === 'object' &&
+      !Array.isArray(user.avatar)
         ? (user.avatar as Record<string, unknown>)
         : undefined,
     avatarObjectUrl = text(avatarMeta?.url),
@@ -245,7 +253,9 @@ function readAuthSessionMetadata(raw: unknown): Partial<Session> {
       text(user.avatar_url) ??
       (avatarObjectUrl
         ? avatarUpdatedAt
-          ? `${avatarObjectUrl}${avatarObjectUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(avatarUpdatedAt)}`
+          ? `${avatarObjectUrl}${
+              avatarObjectUrl.includes('?') ? '&' : '?'
+            }v=${encodeURIComponent(avatarUpdatedAt)}`
           : avatarObjectUrl
         : undefined),
     accountSessionPolicy = decodeAccountSessionPolicy(
@@ -308,13 +318,37 @@ function normalizeRecoveryEmail(email: string, route: string): string {
   return normalized;
 }
 
-async function defaultPost(path: string, body: unknown): Promise<unknown> {
+async function defaultPost(
+  path: string,
+  body: unknown,
+  options?: { headers: Record<string, string> },
+): Promise<unknown> {
   const response = await apiClient.request<unknown>({
     path,
     method: 'POST',
     body,
+    headers: options?.headers,
   });
   return response.data;
+}
+
+async function deviceAuthPost(
+  post: NonNullable<LoginDeps['post']>,
+  path: string,
+  body: unknown,
+  email?: string,
+  accepts: () => boolean = () => true,
+): Promise<unknown> {
+  const headers = await nativeAuthHeaders(email);
+  if (!accepts())
+    throw new AppError({
+      kind: 'cancelled',
+      code: 'STALE_AUTH_RESPONSE',
+      message: 'Yêu cầu xác thực đã được thay thế.',
+    });
+  return Object.keys(headers).length
+    ? post(path, body, { headers })
+    : post(path, body);
 }
 
 function authResponseData<T>(raw: unknown, path: string): T {
@@ -405,7 +439,10 @@ export async function resetPassword(
   },
   deps: PasswordRecoveryDeps = {},
 ): Promise<void> {
-  const normalizedEmail = normalizeRecoveryEmail(input.email, RESET_PASSWORD_PATH);
+  const normalizedEmail = normalizeRecoveryEmail(
+    input.email,
+    RESET_PASSWORD_PATH,
+  );
   const passwordLength = Array.from(input.newPassword).length;
   if (/[\s\p{Z}]/u.test(input.newPassword)) {
     throw new AppError({
@@ -421,7 +458,10 @@ export async function resetPassword(
       message: 'Mật khẩu mới phải có từ 8 đến 64 ký tự.',
     });
   }
-  if (!/\p{Ll}/u.test(input.newPassword) || !/\p{Lu}/u.test(input.newPassword)) {
+  if (
+    !/\p{Ll}/u.test(input.newPassword) ||
+    !/\p{Lu}/u.test(input.newPassword)
+  ) {
     throw new AppError({
       kind: 'config',
       route: RESET_PASSWORD_PATH,
@@ -464,7 +504,7 @@ export async function resetPassword(
     new_password_confirmation: input.newPasswordConfirmation,
   });
   authResponseData<unknown>(raw, RESET_PASSWORD_PATH);
-  if(getSessionGeneration()===generation)
+  if (getSessionGeneration() === generation)
     await (deps.clearLocalSession ?? clearPersistedSession)();
 }
 
@@ -489,6 +529,8 @@ async function completeAuthenticatedSession(
     ...sessionFromRefresh(payload, serverNow(nowMs)),
     ...readAuthSessionMetadata(raw),
   };
+  const deviceTrust = await nativeTrustFromAuthResponse(raw, session.userId);
+  if (!accepts()) throw stale();
 
   // Xoá dấu gia hạn dở dang của phiên TRƯỚC: đăng nhập mới làm nó vô nghĩa, và
   // để sót lại sẽ khiến lần mở app sau ép đăng nhập lại một cách vô lý.
@@ -500,6 +542,20 @@ async function completeAuthenticatedSession(
     getSession()?.accessToken !== session.accessToken
   ) {
     throw stale();
+  }
+  if (deviceTrust) {
+    try {
+      await saveNativeDeviceTrust(
+        deviceTrust,
+        () =>
+          attempt === logoutSequence &&
+          getSession()?.userId === session.userId &&
+          getSession()?.authSessionId === session.authSessionId,
+      );
+    } catch {
+      // Login remains usable; a device that could not be remembered must pass OTP next time.
+      createLogger().warn('DEVICE_TRUST_STORAGE_UNAVAILABLE');
+    }
   }
   return session;
 }
@@ -562,7 +618,13 @@ export async function login(
 
   let raw: unknown;
   try {
-    raw = await post(LOGIN_PATH, requestBody);
+    raw = await deviceAuthPost(
+      post,
+      LOGIN_PATH,
+      requestBody,
+      credentials.email,
+      accepts,
+    );
   } catch (error) {
     if (
       error instanceof AppError &&
@@ -592,7 +654,13 @@ export async function login(
         ...requestBody,
         ...(solution ? { pow: solution } : { pow_supported: false }),
       };
-      raw = await post(LOGIN_PATH, retryBody);
+      raw = await deviceAuthPost(
+        post,
+        LOGIN_PATH,
+        retryBody,
+        credentials.email,
+        accepts,
+      );
     } else {
       throw error;
     }
@@ -649,10 +717,16 @@ export async function verifyMfaLogin(
         message: 'Yêu cầu xác thực đã được thay thế.',
       }),
     now = deps.now ?? (() => Date.now());
-  const raw = await (deps.post ?? defaultPost)(MFA_VERIFY_PATH, {
-    mfa_token: mfaToken,
-    code,
-  });
+  const raw = await deviceAuthPost(
+    deps.post ?? defaultPost,
+    MFA_VERIFY_PATH,
+    {
+      mfa_token: mfaToken,
+      code,
+    },
+    undefined,
+    accepts,
+  );
   if (!accepts()) throw stale();
   return completeAuthenticatedSession(
     raw,
@@ -700,10 +774,16 @@ export async function verifyDeviceOtp(
     });
   const now = deps.now ?? (() => Date.now());
 
-  const raw = await (deps.post ?? defaultPost)(DEVICE_VERIFY_PATH, {
-    device_token: deviceToken,
-    code,
-  });
+  const raw = await deviceAuthPost(
+    deps.post ?? defaultPost,
+    DEVICE_VERIFY_PATH,
+    {
+      device_token: deviceToken,
+      code,
+    },
+    undefined,
+    accepts,
+  );
   if (!accepts()) throw stale();
 
   return completeAuthenticatedSession(
@@ -729,9 +809,13 @@ export async function resendDeviceOtp(
       message: 'Phiên xác minh thiết bị không hợp lệ hoặc đã hết hạn.',
     });
   }
-  const raw = await (deps.post ?? defaultPost)(DEVICE_RESEND_PATH, {
-    device_token: trimmed,
-  });
+  const raw = await deviceAuthPost(
+    deps.post ?? defaultPost,
+    DEVICE_RESEND_PATH,
+    {
+      device_token: trimmed,
+    },
+  );
   const data = authResponseData<Record<string, unknown>>(
     raw,
     DEVICE_RESEND_PATH,
@@ -931,7 +1015,10 @@ export function classifyLoginError(error: unknown): LoginFailure {
   if (
     error instanceof AppError &&
     ((error.status === 409 &&
-      ['AUTH_SESSION_LIMIT_REACHED', 'AUTH_SESSION_ADMISSION_DRAINING'].includes(error.code ?? '')) ||
+      [
+        'AUTH_SESSION_LIMIT_REACHED',
+        'AUTH_SESSION_ADMISSION_DRAINING',
+      ].includes(error.code ?? '')) ||
       (error.status === 503 && error.code === 'AUTH_SESSION_POLICY_NOT_READY'))
   ) {
     return { kind: 'other', message: messageForUser(error) };
@@ -1128,10 +1215,7 @@ export function classifyLoginOtpError(error: unknown): LoginOtpFailure {
     };
   }
 
-  if (
-    error.code === 'DEVICE_OTP_INVALID' ||
-    error.code === 'STEP_UP_INVALID'
-  ) {
+  if (error.code === 'DEVICE_OTP_INVALID' || error.code === 'STEP_UP_INVALID') {
     const base =
       error.message.trim() || 'Mã xác minh không đúng hoặc đã hết hạn.';
     if (attemptsLeft === 0) {

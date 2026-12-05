@@ -10,6 +10,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -82,6 +83,74 @@ class SecureSessionModule(private val context: ReactApplicationContext) :
       promise.resolve(null)
     } catch (error: Exception) {
       promise.reject("SECURE_REFRESH_CLEAR_FAILED", "Không xoá được phiên bảo mật.", error)
+    }
+  }
+
+  @ReactMethod
+  fun getDeviceIdentity(promise: Promise) {
+    try {
+      var id = preferences().getString("auth_device_id.v1", null)
+      if (id == null) {
+        id = UUID.randomUUID().toString()
+        check(preferences().edit().putString("auth_device_id.v1", id).commit())
+      }
+      check(UUID.fromString(id).version() == 4)
+      promise.resolve(id)
+    } catch (error: Exception) {
+      promise.reject("DEVICE_IDENTITY_UNAVAILABLE", "Không đọc được định danh thiết bị bảo mật.")
+    }
+  }
+
+  private fun trustKey(account: String): String {
+    require(Regex("^[0-9a-f]{64}$").matches(account))
+    return "auth_device_trust.v1.$account"
+  }
+
+  @ReactMethod
+  fun getDeviceTrust(account: String, promise: Promise) {
+    try {
+      val name = trustKey(account)
+      val encoded = preferences().getString(name, null)
+      if (encoded == null) { promise.resolve(null); return }
+      try {
+        val bytes = Base64.decode(encoded, Base64.NO_WRAP)
+        require(bytes.size > GCM_IV_BYTES)
+        val cipher = Cipher.getInstance(CIPHER)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(GCM_TAG_BITS, bytes.copyOfRange(0, GCM_IV_BYTES)))
+        promise.resolve(String(cipher.doFinal(bytes.copyOfRange(GCM_IV_BYTES, bytes.size)), StandardCharsets.UTF_8))
+      } catch (error: Exception) {
+        // A missing/restored key never creates trust: discard only this credential and require OTP.
+        check(preferences().edit().remove(name).commit())
+        promise.resolve(null)
+      }
+    } catch (error: Exception) {
+      promise.reject("DEVICE_TRUST_READ_FAILED", "Không đọc được xác minh thiết bị bảo mật.")
+    }
+  }
+
+  @ReactMethod
+  fun setDeviceTrust(account: String, value: String, promise: Promise) {
+    try {
+      val name = trustKey(account)
+      val clear = value.toByteArray(StandardCharsets.UTF_8)
+      require(clear.isNotEmpty() && clear.size <= 4096)
+      val cipher = Cipher.getInstance(CIPHER)
+      cipher.init(Cipher.ENCRYPT_MODE, key())
+      val packed = cipher.iv + cipher.doFinal(clear)
+      check(preferences().edit().putString(name, Base64.encodeToString(packed, Base64.NO_WRAP)).commit())
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject("DEVICE_TRUST_WRITE_FAILED", "Không lưu được xác minh thiết bị bảo mật.")
+    }
+  }
+
+  @ReactMethod
+  fun clearDeviceTrust(account: String, promise: Promise) {
+    try {
+      check(preferences().edit().remove(trustKey(account)).commit())
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject("DEVICE_TRUST_CLEAR_FAILED", "Không bỏ được xác minh thiết bị bảo mật.")
     }
   }
 

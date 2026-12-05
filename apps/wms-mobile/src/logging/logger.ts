@@ -17,7 +17,7 @@ const LEVEL_ORDER: Record<LogLevel, number> = {
 
 /** Khoá bị che hoàn toàn khi xuất hiện trong object/header/query. */
 const SENSITIVE_KEY_PATTERN =
-  /(authorization|token|password|passwd|secret|installation[-_]?proof|api[-_]?key|idempotency[-_]?key|nfc[-_]?recovery[-_]?key|cookie|set-cookie|session|credential|otp|pin)/i;
+  /(authorization|token|password|passwd|secret|device[-_]?trust|installation[-_]?proof|api[-_]?key|idempotency[-_]?key|nfc[-_]?recovery[-_]?key|cookie|set-cookie|session|credential|otp|pin)/i;
 
 export const REDACTED = '[ĐÃ CHE]';
 
@@ -62,6 +62,7 @@ export function redact(value: unknown, depth = 0): unknown {
  * Không dùng URL() vì chuỗi truyền vào có thể chỉ là một đoạn path.
  */
 function redactUrlLike(input: string): string {
+  input = input.replace(/n1\.[A-Za-z0-9_-]{43}/g, REDACTED);
   if (!input.includes('=')) {
     return input;
   }
@@ -116,7 +117,11 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       if (LEVEL_ORDER[level] < threshold) {
         return;
       }
-      sink(level, message, context === undefined ? undefined : redact(context));
+      sink(
+        level,
+        redactUrlLike(message),
+        context === undefined ? undefined : redact(context),
+      );
     };
 
   return {

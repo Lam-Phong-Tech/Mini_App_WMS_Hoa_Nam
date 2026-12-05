@@ -12,12 +12,13 @@ import {LoginScreen} from '../../src/features/auth/LoginScreen';
 import {ForgotPasswordLink} from '../../src/features/auth/ForgotPasswordLink';
 import {decodeQrImage} from '../../src/features/scan/imageQrScanner.ios';
 
-const stages=['controls','dialog-wide','dialog-narrow','push-policy','auth-keyboard','vision'] as const;
+const stages=['controls','dialog-wide','dialog-narrow','push-policy','device-trust','auth-keyboard','vision'] as const;
 const evidence=NativeModules.WmsIOSRegressionEvidence as {
   write(stage:string,metrics:object):Promise<boolean>;
   waitForCapture(stage:string):Promise<boolean>;
   prepareQrFixture():Promise<string>;
   notificationPolicy():Promise<Record<string,boolean>>;
+  authDeviceProtection():Promise<Record<string,boolean>>;
 };
 type Metrics=Record<string,any>;
 
@@ -81,6 +82,31 @@ function EvidenceScreen(){
         record('pushPolicy',checks);
       })();return;
     }
+    if(stage==='device-trust'){
+      void(async()=>{
+        const secure=NativeModules.WmsSecureSession;
+        const a='a'.repeat(64),b='b'.repeat(64),valueA='QA_NATIVE_TRUST_A_NOT_A_SERVER_CREDENTIAL',valueB='QA_NATIVE_TRUST_B_NOT_A_SERVER_CREDENTIAL';
+        const checks:Record<string,boolean>={freshSimulatorNoSession:false,stableUuidV4:false,accountRoundTrip:false,accountsIsolated:false,clearOnlyOwnAccount:false,refreshRetained:false,trustRetainedAfterSessionClear:false,keychainThisDeviceOnly:false,keychainNotSynchronizable:false};
+        let before:string|null=null;
+        try{
+          before=await secure.getRefreshToken();
+          checks.freshSimulatorNoSession=before===null;
+          if(before!==null)throw Error('Unexpected session in owned fresh simulator');
+          const first=await secure.getDeviceIdentity(),second=await secure.getDeviceIdentity();
+          checks.stableUuidV4=first===second&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(first);
+          await secure.setDeviceTrust(a,valueA);checks.accountRoundTrip=(await secure.getDeviceTrust(a))===valueA;
+          const protection=await evidence.authDeviceProtection();
+          checks.keychainThisDeviceOnly=protection.thisDeviceOnly===true;
+          checks.keychainNotSynchronizable=protection.notSynchronizable===true;
+          await secure.setDeviceTrust(b,valueB);checks.accountsIsolated=(await secure.getDeviceTrust(a))===valueA&&(await secure.getDeviceTrust(b))===valueB;
+          await secure.clearDeviceTrust(a);checks.clearOnlyOwnAccount=(await secure.getDeviceTrust(a))===null&&(await secure.getDeviceTrust(b))===valueB;
+          checks.refreshRetained=(await secure.getRefreshToken())===before;
+          await secure.clearRefreshToken();checks.trustRetainedAfterSessionClear=(await secure.getDeviceTrust(b))===valueB;
+        }catch{checks.nativeMethodsCompleted=false;}
+        finally{try{await secure.clearDeviceTrust(a);await secure.clearDeviceTrust(b);}catch{checks.cleanupCompleted=false;}}
+        record('nativeDeviceTrust',checks);
+      })();return;
+    }
     if(stage!=='vision')return;
     let live=true;
     (async()=>{
@@ -100,7 +126,7 @@ function EvidenceScreen(){
   useEffect(()=>{
     const ready=stage==='controls'
       ? ['field','column','value','line','disabled','forgotRow','forgotLabel'].every(k=>metrics[k])
-      : stage==='auth-keyboard'?!!metrics.authKeyboard:stage==='push-policy'?!!metrics.pushPolicy:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
+      : stage==='auth-keyboard'?!!metrics.authKeyboard:stage==='push-policy'?!!metrics.pushPolicy:stage==='device-trust'?!!metrics.nativeDeviceTrust:stage==='vision'?!!metrics.optical:!!metrics.cancel&&!!metrics.confirm;
     if(!ready||written.current.has(stage))return;
     const timer=setTimeout(async()=>{
       if(current.current!==stage)return;
@@ -132,6 +158,7 @@ function EvidenceScreen(){
         <Text style={{fontSize:13,color:UI_KIT_COLORS['action.disabled.fg']}}>Nút trên phải dùng nền disabled sáng và chữ đủ tương phản.</Text>
       </>:null}
       {stage==='push-policy'?<Text style={{fontSize:16,color:HN_UI.textPrimary}}>Kiểm tra chặn thông báo sai phiên, sai binding, hết hạn và đã tắt. Không gửi FCM thật.</Text>:null}
+      {stage==='device-trust'?<Text style={{fontSize:16,color:HN_UI.textPrimary}}>Kiểm tra kho xác minh thiết bị native bằng dữ liệu giả của simulator. Không gửi email hoặc đăng nhập.</Text>:null}
       {stage==='vision'?<Text style={{fontSize:16,lineHeight:24,color:metrics.optical?.matched?HN_UI.success:HN_UI.textPrimary}}>
         {metrics.optical?.matched?'Vision đã đọc đúng QR từ ảnh pixel thật.':'Đang kiểm tra giải mã ảnh trên iOS…'}
       </Text>:null}

@@ -14,7 +14,7 @@
 RCT_EXPORT_MODULE(WmsIOSRegressionEvidence)
 + (BOOL)requiresMainQueueSetup {return NO;}
 RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)metrics resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"auth-keyboard"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-keyboard"] containsObject:stage] || ![NSJSONSerialization isValidJSONObject:metrics]) {
     reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;
   }
   NSData *data=[NSJSONSerialization dataWithJSONObject:metrics options:0 error:nil];
@@ -27,8 +27,19 @@ RCT_REMAP_METHOD(write, writeStage:(NSString *)stage metrics:(NSDictionary *)met
 RCT_REMAP_METHOD(notificationPolicy, policy:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_main_queue(),^{resolve([HnNotificationPushCoordinator policyRegression]);});
 }
+RCT_REMAP_METHOD(authDeviceProtection, authDeviceProtection:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  NSDictionary *q=@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
+    (__bridge id)kSecAttrService:@"vn.info.lptech.wmshoanam.auth-device-trust",
+    (__bridge id)kSecAttrAccount:@"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    (__bridge id)kSecReturnAttributes:@YES,(__bridge id)kSecMatchLimit:(__bridge id)kSecMatchLimitOne};
+  CFTypeRef result=NULL;OSStatus status=SecItemCopyMatching((__bridge CFDictionaryRef)q,&result);
+  if(status!=errSecSuccess){reject(@"QA_KEYCHAIN_ATTRIBUTES",@"Cannot read owned QA credential protection",nil);return;}
+  NSDictionary *attrs=CFBridgingRelease(result);
+  resolve(@{@"thisDeviceOnly":@([attrs[(__bridge id)kSecAttrAccessible] isEqual:(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]),
+    @"notSynchronizable":@(![attrs[(__bridge id)kSecAttrSynchronizable] boolValue])});
+}
 RCT_REMAP_METHOD(waitForCapture, waitForStageCapture:(NSString *)stage resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
-  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"auth-keyboard"] containsObject:stage]){reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;}
+  if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-keyboard"] containsObject:stage]){reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;}
   NSURL *cache=[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
   NSURL *ack=[cache URLByAppendingPathComponent:[NSString stringWithFormat:@"ios-ui-%@.captured",stage]];
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
@@ -60,6 +71,7 @@ RCT_REMAP_METHOD(prepareQrFixture, prepareQrFixture:(RCTPromiseResolveBlock)reso
 #endif
 
 static NSString * const HNKeychainService = @"vn.info.lptech.wmshoanam.session";
+static NSString * const HNAuthDeviceKeychainService = @"vn.info.lptech.wmshoanam.auth-device-trust";
 
 @interface WmsSecureSession : NSObject <RCTBridgeModule>
 @end
@@ -110,6 +122,62 @@ RCT_REMAP_METHOD(setRefreshToken, setToken:(NSString *)token resolver:(RCTPromis
 RCT_REMAP_METHOD(clearRefreshToken, clearToken:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   OSStatus status=SecItemDelete((__bridge CFDictionaryRef)[self query]);
   if(status!=errSecSuccess && status!=errSecItemNotFound){reject(@"SECURE_SESSION_CLEAR_FAILED",@"Không xóa được phiên bảo mật.",nil);return;}resolve(nil);
+}
+- (NSDictionary *)deviceQuery:(NSString *)account {
+  return @{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
+    (__bridge id)kSecAttrService:HNAuthDeviceKeychainService,(__bridge id)kSecAttrAccount:account};
+}
+- (NSString *)deviceValue:(NSString *)account status:(OSStatus *)status {
+  NSMutableDictionary *q=[[self deviceQuery:account] mutableCopy];
+  q[(__bridge id)kSecReturnData]=@YES;q[(__bridge id)kSecMatchLimit]=(__bridge id)kSecMatchLimitOne;
+  CFTypeRef value=NULL;*status=SecItemCopyMatching((__bridge CFDictionaryRef)q,&value);
+  if(*status!=errSecSuccess)return nil;
+  NSData *data=CFBridgingRelease(value);
+  NSString *text=[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+  if(!text)*status=errSecDecode;return text;
+}
+- (OSStatus)writeDeviceValue:(NSString *)account text:(NSString *)text {
+  NSData *data=[text dataUsingEncoding:NSUTF8StringEncoding];if(!data.length||data.length>4096)return errSecParam;
+  NSDictionary *q=[self deviceQuery:account];NSDictionary *attrs=@{(__bridge id)kSecValueData:data};
+  OSStatus status=SecItemUpdate((__bridge CFDictionaryRef)q,(__bridge CFDictionaryRef)attrs);
+  if(status==errSecItemNotFound){
+    NSMutableDictionary *entry=[q mutableCopy];[entry addEntriesFromDictionary:attrs];
+    entry[(__bridge id)kSecAttrAccessible]=(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
+    entry[(__bridge id)kSecAttrSynchronizable]=@NO;status=SecItemAdd((__bridge CFDictionaryRef)entry,NULL);
+  }
+  return status;
+}
+- (BOOL)validDeviceAccount:(NSString *)account {
+  return [account isKindOfClass:NSString.class]&&[account rangeOfString:@"^[0-9a-f]{64}$" options:NSRegularExpressionSearch].location!=NSNotFound;
+}
+RCT_REMAP_METHOD(getDeviceIdentity, getDeviceIdentity:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  OSStatus status;NSString *value=[self deviceValue:@"installation-id" status:&status];
+  if(status==errSecItemNotFound){
+    value=NSUUID.UUID.UUIDString.lowercaseString;status=[self writeDeviceValue:@"installation-id" text:value];
+  }
+  if(status!=errSecSuccess||![[NSUUID alloc] initWithUUIDString:value]){
+    reject(@"DEVICE_IDENTITY_UNAVAILABLE",@"Không đọc được định danh thiết bị bảo mật.",nil);return;
+  }
+  resolve(value);
+}
+RCT_REMAP_METHOD(getDeviceTrust, getDeviceTrust:(NSString *)account resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  if(![self validDeviceAccount:account]){reject(@"DEVICE_TRUST_ACCOUNT_INVALID",@"Chỉ mục tài khoản không hợp lệ.",nil);return;}
+  OSStatus status;NSString *value=[self deviceValue:[@"trust:" stringByAppendingString:account] status:&status];
+  if(status==errSecItemNotFound){resolve(NSNull.null);return;}
+  if(status!=errSecSuccess){reject(@"DEVICE_TRUST_READ_FAILED",@"Không đọc được xác minh thiết bị bảo mật.",nil);return;}
+  resolve(value);
+}
+RCT_REMAP_METHOD(setDeviceTrust, setDeviceTrust:(NSString *)account value:(NSString *)value resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  if(![self validDeviceAccount:account]||[self writeDeviceValue:[@"trust:" stringByAppendingString:account] text:value]!=errSecSuccess){
+    reject(@"DEVICE_TRUST_WRITE_FAILED",@"Không lưu được xác minh thiết bị bảo mật.",nil);return;
+  }
+  resolve(nil);
+}
+RCT_REMAP_METHOD(clearDeviceTrust, clearDeviceTrust:(NSString *)account resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  if(![self validDeviceAccount:account]){reject(@"DEVICE_TRUST_ACCOUNT_INVALID",@"Chỉ mục tài khoản không hợp lệ.",nil);return;}
+  OSStatus status=SecItemDelete((__bridge CFDictionaryRef)[self deviceQuery:[@"trust:" stringByAppendingString:account]]);
+  if(status!=errSecSuccess&&status!=errSecItemNotFound){reject(@"DEVICE_TRUST_CLEAR_FAILED",@"Không bỏ được xác minh thiết bị bảo mật.",nil);return;}
+  resolve(nil);
 }
 @end
 
