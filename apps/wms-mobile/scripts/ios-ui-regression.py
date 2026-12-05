@@ -19,7 +19,11 @@ proof={'schema':'hn-ios-ui-regression-v1','status':'RUNNING','warehouseRequests'
        'physicalCameraTested':False,'physicalPushTested':False,'stages':{}}
 
 def run(*args,timeout=60):
-    return subprocess.check_output(args,text=True,stderr=subprocess.PIPE,timeout=timeout).strip()
+    try:return subprocess.check_output(args,text=True,stderr=subprocess.PIPE,timeout=timeout).strip()
+    except subprocess.CalledProcessError as error:
+        # Owned cloud simulator only; no account has been entered in this app.
+        detail={'command':' '.join(args[:3]),'exitCode':error.returncode,'systemDiagnostic':(error.stderr or '')[:4000]}
+        proof['nativeCommandFailure']=detail;save();print('Native cloud command failure: '+json.dumps(detail),flush=True);raise
 
 def save():
     (root/'ios-ui-regression-result.json').write_text(json.dumps(proof,indent=2),encoding='utf8')

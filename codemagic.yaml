@@ -1,4 +1,18 @@
 workflows:
+  ios-keychain-diagnostic:
+    name: Hoa Nam iOS — isolated Keychain diagnostic
+    max_build_duration: 15
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 26.6
+      vars:
+        APP_DIR: apps/wms-mobile
+    scripts:
+      - name: Probe owned simulator launch and synthetic Keychain OSStatus
+        script: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-keychain-cloud-diagnostic.py"
+    artifacts:
+      - ios-ui-keychain-cloud-diagnostic.json
+  # Diagnostic above is manual-only, without Apple signing secrets or WMS login.
   ios-simulator-validation:
     name: Hoa Nam iOS — manual simulator validation
     max_build_duration: 45
