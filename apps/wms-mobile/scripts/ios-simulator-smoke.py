@@ -63,18 +63,9 @@ def redact(text):
 
 
 def verify_simulator_signature():
-    before = subprocess.run(['codesign','--verify','--deep','--strict',str(app)],capture_output=True)
-    proof['simulatorSignatureBeforeValid'] = before.returncode==0
-    if before.returncode:
-        # An arm64 simulator executable also needs valid local code signatures.
-        # Sign only our own test bundle, inside out. No OS security setting or
-        # Apple distribution identity is changed by ad-hoc simulator signing.
-        nested = list(app.rglob('*.framework'))+list(app.rglob('*.dylib'))
-        for item in sorted(nested,key=lambda p:len(p.parts),reverse=True):
-            assert item.resolve().is_relative_to(app.resolve()), 'External signing path forbidden'
-            run('codesign','--force','--sign','-','--timestamp=none',str(item))
-        run('codesign','--force','--sign','-','--timestamp=none',str(app))
-    run('codesign','--verify','--deep','--strict',str(app))
+    from ios_simulator_signature import verify_owned_simulator_signature
+    proof['simulatorSignature']=verify_owned_simulator_signature(root,app,'production-startup')
+    proof['simulatorSignatureBeforeValid']=proof['simulatorSignature']['signatureBeforeValid']
     proof['simulatorSignatureVerified'] = True
 
 

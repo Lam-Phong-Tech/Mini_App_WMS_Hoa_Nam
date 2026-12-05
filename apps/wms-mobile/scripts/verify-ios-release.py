@@ -39,7 +39,14 @@ config=plistlib.loads((app/'GoogleService-Info.plist').read_bytes())
 assert config['BUNDLE_ID']==bundle and config['PROJECT_ID']=='hoa-nam-scanner-devtest'
 assert config['GOOGLE_APP_ID']=='1:57106079765:ios:bca7c864fa98cebc60ee1c'
 signed_entitlements=subprocess.check_output(['codesign','-d','--entitlements',':-',str(app)],stderr=subprocess.PIPE)
-assert plistlib.loads(signed_entitlements)['aps-environment']=='production'
+def verify_keychain_entitlements(raw):
+    ent=plistlib.loads(raw)
+    assert ent['aps-environment']=='production'
+    assert ent['application-identifier']==team+'.'+bundle
+    assert ent['com.apple.developer.team-identifier']==team
+    assert ent.get('get-task-allow') is False
+    assert ent.get('keychain-access-groups',[team+'.'+bundle])==[team+'.'+bundle], 'Unexpected shared or wildcard Keychain scope'
+verify_keychain_entitlements(signed_entitlements)
 profile = plistlib.loads(subprocess.check_output([
     'security', 'cms', '-D', '-i', str(app / 'embedded.mobileprovision')
 ]))
@@ -80,6 +87,7 @@ with tempfile.TemporaryDirectory(prefix='hoanam-ipa-verify-', dir=root) as temp:
     final_signature = subprocess.run(['codesign', '-dv', '--verbose=4', str(final_app)],
                                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     assert ('TeamIdentifier=' + team) in final_signature.stderr
+    verify_keychain_entitlements(subprocess.check_output(['codesign','-d','--entitlements',':-',str(final_app)],stderr=subprocess.PIPE))
 sha = hashlib.sha256(ipa.read_bytes()).hexdigest()
 manifest = {
     'bundleId': bundle, 'teamId': team, 'version': version, 'build': build,
@@ -88,6 +96,7 @@ manifest = {
     'exportedIdentityVerified': True, 'exportedSignatureVerified': True,
     'sceneLifecycleConfigured': True,
     'firebaseResourceVerifiedInArchiveAndExport': True,
+    'ownKeychainEntitlementsVerifiedInArchiveAndExport': True,
     'testFlightDeliveryClaimed': False,
     'limitations': ['Physical NFC not configured', 'Physical iPhone FCM receipt/display/tap pending',
                     'Real iPhone UAT not yet performed']

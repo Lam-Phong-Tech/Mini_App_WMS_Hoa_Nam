@@ -108,7 +108,9 @@ function EvidenceScreen(){
           await secure.clearDeviceTrust(a);checks.clearOnlyOwnAccount=(await secure.getDeviceTrust(a))===null&&(await secure.getDeviceTrust(b))===valueB;
           checks.refreshRetained=(await secure.getRefreshToken())===before;
           await secure.clearRefreshToken();checks.trustRetainedAfterSessionClear=(await secure.getDeviceTrust(b))===valueB;
-        }catch(error){checks.nativeMethodsCompleted=false;diagnostic.errorCode=errorCode(error);}
+        }catch(error){checks.nativeMethodsCompleted=false;diagnostic.errorCode=errorCode(error);
+          try{diagnostic.readStatus=(await evidence.authDeviceProtection()).readStatus;}catch{/* No raw native error or credential output. */}
+        }
         finally{try{await secure.clearDeviceTrust(a);await secure.clearDeviceTrust(b);}catch(error){checks.cleanupCompleted=false;diagnostic.cleanupErrorCode=errorCode(error);}}
         record('nativeDeviceTrustDiagnostic',diagnostic);
         record('nativeDeviceTrust',checks);

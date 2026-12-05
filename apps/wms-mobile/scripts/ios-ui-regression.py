@@ -9,6 +9,7 @@ import plistlib
 import re
 import subprocess
 import time
+from ios_simulator_signature import verify_owned_simulator_signature
 
 root=Path(os.environ['CM_BUILD_DIR']).resolve()
 app=root/'ios-build/Build/Products/Release-iphonesimulator/WmsMobile.app'
@@ -33,13 +34,7 @@ try:
     info=plistlib.loads((app/'Info.plist').read_bytes())
     assert info['CFBundleIdentifier']==bundle
     run('xcrun','simctl','bootstatus',uid,'-b',timeout=300)
-    valid=subprocess.run(['codesign','--verify','--deep','--strict',str(app)],capture_output=True)
-    if valid.returncode:
-        for path in sorted(list(app.rglob('*.framework'))+list(app.rglob('*.dylib')),key=lambda p:len(p.parts),reverse=True):
-            assert path.resolve().is_relative_to(app.resolve())
-            run('codesign','--force','--sign','-','--timestamp=none',str(path))
-        run('codesign','--force','--sign','-','--timestamp=none',str(app))
-    run('codesign','--verify','--deep','--strict',str(app))
+    proof['simulatorSignature']=verify_owned_simulator_signature(root,app,'qa')
     run('xcrun','simctl','install',uid,str(app),timeout=180)
     container=Path(run('xcrun','simctl','get_app_container',uid,bundle,'data')).resolve()
     cache=container/'Library/Caches'
