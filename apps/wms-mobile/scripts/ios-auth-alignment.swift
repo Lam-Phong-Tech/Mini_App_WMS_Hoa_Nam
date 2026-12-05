@@ -35,7 +35,7 @@ do {
   let frame=rectangle(field["frame"]);let kind=field["kind"] as? String ?? "unknown"
   guard let match=candidates.filter({frame.contains(CGPoint(x:$0.0.midX,y:$0.0.midY)) && $0.0.width>frame.width*0.2}).max(by:{$0.0.width<$1.0.width}) else {return ["kind":kind,"glyphObserved":false,"aligned":false]}
   let glyph=match.0
-  let words=match.1.folding(options:[.diacriticInsensitive,.caseInsensitive],locale:Locale(identifier:"vi_VN")).replacingOccurrences(of:"[^a-z0-9]",with:"",options:.regularExpression)
+  let words=match.1.folding(options:[.diacriticInsensitive,.caseInsensitive],locale:Locale(identifier:"vi_VN")).lowercased().replacingOccurrences(of:"[^a-z0-9]",with:"",options:.regularExpression)
   let fullPlaceholder=words.contains(kind=="email" ? "nhapemail":"nhapmatkhau")
   let notClipped=glyph.height>=number(field["fontSize"])*0.8
   let delta=glyph.midY-frame.midY

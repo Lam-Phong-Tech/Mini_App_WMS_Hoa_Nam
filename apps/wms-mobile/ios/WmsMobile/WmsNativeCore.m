@@ -39,7 +39,7 @@ RCT_REMAP_METHOD(authDeviceProtection, authDeviceProtection:(RCTPromiseResolveBl
   if(status!=errSecSuccess){resolve(@{@"readStatus":@(status),@"thisDeviceOnly":@NO,@"notSynchronizable":@NO});return;}
   NSDictionary *attrs=CFBridgingRelease(result);
   resolve(@{@"readStatus":@(status),@"thisDeviceOnly":@([attrs[(__bridge id)kSecAttrAccessible] isEqual:(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]),
-    @"notSynchronizable":@(![attrs[(__bridge id)kSecAttrSynchronizable] boolValue])});
+    @"notSynchronizable":[attrs[(__bridge id)kSecAttrSynchronizable] boolValue]?@NO:@YES});
 }
 RCT_REMAP_METHOD(waitForCapture, waitForStageCapture:(NSString *)stage resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   if(![@[@"controls",@"dialog-wide",@"dialog-narrow",@"vision",@"push-policy",@"device-trust",@"auth-align",@"auth-keyboard",@"file-preflight"] containsObject:stage]){reject(@"QA_INVALID",@"Invalid evidence stage",nil);return;}
@@ -65,7 +65,9 @@ RCT_REMAP_METHOD(emptyAuthFieldRects, emptyAuthFieldRects:(RCTPromiseResolveBloc
         UITextField *field=(UITextField *)view;NSString *kind=[field.placeholder isEqualToString:@"Nhập email"]?@"email":[field.placeholder isEqualToString:@"Nhập mật khẩu"]?@"password":nil;
         // This synthetic empty-login inspector never exports an entered value.
         if(kind && field.text.length==0){UIFont *font=field.font;
-          [fields addObject:@{@"kind":kind,@"frame":rect([field convertRect:field.bounds toView:window]),
+          CGRect inWindow=[field convertRect:field.bounds toView:window];
+          CGRect onScreen=[window convertRect:inWindow toCoordinateSpace:window.screen.coordinateSpace];
+          [fields addObject:@{@"kind":kind,@"frame":rect(onScreen),@"frameInWindow":rect(inWindow),
             @"placeholderRect":rect([field placeholderRectForBounds:field.bounds]),@"fontSize":@(font.pointSize),
             @"fontDescender":@(font.descender),@"fontLineHeight":@(font.lineHeight),@"verticalAlignment":@(field.contentVerticalAlignment)}];
         }
@@ -73,7 +75,7 @@ RCT_REMAP_METHOD(emptyAuthFieldRects, emptyAuthFieldRects:(RCTPromiseResolveBloc
       for(UIView *child in view.subviews)visit(child);
     };
     visit(window);visit=nil;
-    resolve(@{@"fields":fields,@"window":@{@"width":@(window.bounds.size.width),@"height":@(window.bounds.size.height)},@"enteredValuesExported":@NO});
+    resolve(@{@"fields":fields,@"window":@{@"width":@(window.screen.bounds.size.width),@"height":@(window.screen.bounds.size.height)},@"windowFrame":rect(window.frame),@"windowBounds":rect(window.bounds),@"safeAreaTop":@(window.safeAreaInsets.top),@"enteredValuesExported":@NO});
   });
 }
 RCT_REMAP_METHOD(prepareQrFixture, prepareQrFixture:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {

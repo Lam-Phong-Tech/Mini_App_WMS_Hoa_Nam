@@ -311,14 +311,15 @@ export function LoginScreen({
   // a second time: that enlarges every control and pushes the form down.
   const scale = frameWidth / 494;
   const loginFontSize = Math.max(16, 16 * scale);
-  // Optical baseline correction for Inter in iOS' full-height single-line
-  // fields. Keep the complete touch frame, native ref and focus owner intact.
-  // Real native screenshot/OCR verifies both placeholders against row centres.
+  // iOS18 on the physical XR draws Inter below the icon centre; the iOS26
+  // simulator's original baseline is already centred. Keep modern UIKit's
+  // metrics and correct the older renderer without changing hit frames/focus.
+  const legacyIosTextMetrics=Platform.OS==='ios'&&parseInt(String(Platform.Version),10)<26;
   const loginInputStyle = {
     fontFamily: SCANNER_ARIAL_FAMILY,
     fontSize: loginFontSize,
     outlineWidth: 0,
-    ...(Platform.OS === 'ios' ? {paddingTop: 0, paddingBottom: Math.round(loginFontSize / 2)} : {}),
+    ...(legacyIosTextMetrics ? {paddingTop: 0, paddingBottom: Math.round(loginFontSize / 2)} : {}),
   };
   const { top: safeTop } = useSafeAreaInsets();
   const emailRef =

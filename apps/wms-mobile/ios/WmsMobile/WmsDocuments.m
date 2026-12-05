@@ -101,7 +101,7 @@ RCT_REMAP_METHOD(hashFile, hashFile:(NSString *)uri resolver:(RCTPromiseResolveB
   NSError *readError=stream.streamError;[stream close];if(access)[url stopAccessingSecurityScopedResource];
   if(count<0 || readError || bytes!=size.unsignedLongLongValue){reject(@"P12_FILE_HASH_FAILED",@"Chưa đọc đủ tệp nguồn.",readError);return;}
   unsigned char hash[CC_SHA256_DIGEST_LENGTH];CC_SHA256_Final(hash,&ctx);NSMutableString *hex=[NSMutableString new];for(int i=0;i<CC_SHA256_DIGEST_LENGTH;i++)[hex appendFormat:@"%02x",hash[i]];
-  resolve(@{@"sha256":hex,@"bytes":@(bytes),@"offMainThread":@(![NSThread isMainThread])});
+  resolve(@{@"sha256":hex,@"bytes":@(bytes),@"offMainThread":[NSThread isMainThread]?@NO:@YES});
   });
 }
 RCT_REMAP_METHOD(open, openFile:(NSString *)uri resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {

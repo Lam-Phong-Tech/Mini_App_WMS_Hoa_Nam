@@ -55,11 +55,13 @@ function EvidenceScreen(){
         const realFetch=globalThis.fetch;let fetchCalls=0;
         const picker=(TurboModuleRegistry.get('ImagePicker')??NativeModules.ImagePicker) as {launchImageLibrary?:unknown}|undefined;
         const checks:Record<string,boolean>={imagePickerNativePresent:typeof picker?.launchImageLibrary==='function',jpgAliasCanonical:selectedFileMime('image/jpg')==='image/jpeg',avatarSelectionAccepted:false,localSourceHashedWithoutFetch:false,nonOwnedSourceRejected:false,nativeHasherOffMainThread:false};
-        const detail:{sha256?:string;bytes?:number;errorCode?:string}={};
+        const detail:{sha256?:string;bytes?:number;errorCode?:string;nativeThreadFlagType?:string;nativeThreadFlagValue?:boolean|number|null}={};
         try{
           const uri=await evidence.prepareQrFixture();
           const native=await NativeModules.P12Documents.hashFile(uri);detail.bytes=native.bytes;
           checks.nativeHasherOffMainThread=native.offMainThread===true;
+          detail.nativeThreadFlagType=typeof native.offMainThread;
+          detail.nativeThreadFlagValue=[true,false,0,1].includes(native.offMainThread)?native.offMainThread:null;
           globalThis.fetch=(async()=>{fetchCalls++;throw Error('QA preflight never fetches or uploads a file');}) as typeof fetch;
           detail.sha256=await hashAttachmentFile({uri,name:'qa-native.png',type:'image/png'});
           checks.localSourceHashedWithoutFetch=fetchCalls===0;
@@ -178,7 +180,10 @@ function EvidenceScreen(){
     const timer=setTimeout(async()=>{
       if(current.current!==stage)return;
       written.current.add(stage);
-      await evidence.write(stage,{schema:'hn-ios-ui-regression-v1',stage,window:{width:window.width,height:window.height,fontScale:window.fontScale},metrics,warehouseRequests:0});
+      // Safe-area/layout can settle after the first mounted native fields.
+      // Re-read screen-coordinate frames immediately before the screenshot handshake.
+      const capturedMetrics=stage==='auth-align'?{...metrics,authFieldRects:await evidence.emptyAuthFieldRects()}:metrics;
+      await evidence.write(stage,{schema:'hn-ios-ui-regression-v1',stage,window:{width:window.width,height:window.height,fontScale:window.fontScale},metrics:capturedMetrics,warehouseRequests:0});
       // Advance only after the worker has captured this exact native screen.
       // A fixed delay races cold simctl screenshots and large CI log chunks.
       await evidence.waitForCapture(stage);
