@@ -101,6 +101,16 @@ manifest = {
     'limitations': ['Physical NFC not configured', 'Physical iPhone FCM receipt/display/tap pending',
                     'Real iPhone UAT not yet performed']
 }
+native_qa=json.loads((root/'ios-ui-regression-result.json').read_text())
+assert native_qa['status'] in ('PASS_NATIVE_GEOMETRY_AND_IMAGE_DECODER','PASS_NATIVE_UI_KEYCHAIN_PHYSICAL_PENDING')
+assert all(all(stage['checks'].values()) for stage in native_qa['stages'].values())
+manifest['nativeUiStatus']=native_qa['status']
+manifest['physicalKeychainChecksPending']=native_qa.get('pendingPhysicalKeychainChecks',[])
+manifest['externalDistributionAllowed']=not bool(manifest['physicalKeychainChecksPending'])
+if manifest['physicalKeychainChecksPending']:
+    assert len(manifest['physicalKeychainChecksPending'])==9
+    assert native_qa['stages']['device-trust']['status']=='PHYSICAL_RETEST_REQUIRED_NOT_PASS'
+    manifest['limitations'].append('Internal TestFlight candidate only: physical OTP + Keychain persistence required before external distribution')
 (root / 'ios-release-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf8')
 (root / 'ios-release.sha256').write_text(sha + '  ' + ipa.name + '\n', encoding='utf8')
 print('Verified signed Hoa Nam IPA identity and App Store profile; Apple delivery still pending')

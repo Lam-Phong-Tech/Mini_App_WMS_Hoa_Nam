@@ -1,4 +1,4 @@
-"""Ad-hoc sign only the owned cloud Simulator bundle with its own Keychain scope.
+"""Ad-hoc sign only the owned cloud Simulator bundle without restricted rights.
 
 This never signs an iphoneos archive or uses an Apple private signing identity.
 https://developer.apple.com/documentation/security/errsecmissingentitlement
@@ -12,8 +12,11 @@ import subprocess
 BUNDLE='vn.info.lptech.wmshoanam'
 TEAM='J96LG552B6'
 APP_ID=TEAM+'.'+BUNDLE
-EXPECTED={'application-identifier':APP_ID,'com.apple.developer.team-identifier':TEAM,
-          'keychain-access-groups':[APP_ID],'get-task-allow':False}
+# macOS 26.5.1 / Xcode 26.6 on this cloud image denies Simulator launch when
+# restricted application-id entitlements are attached to an ad-hoc signature.
+# Empty entitlements allow UI testing, but Keychain returns -34018. That gate
+# must stay explicitly PENDING on the signed physical-device candidate.
+EXPECTED={}
 
 
 def entitlements(app):
@@ -43,11 +46,12 @@ def verify_owned_simulator_signature(root,app,phase):
             subprocess.run(['codesign','--force','--sign','-','--timestamp=none',str(item)],check=True,capture_output=True)
         path=root/('ios-ui-simulator-'+phase+'-entitlements.plist')
         path.write_bytes(plistlib.dumps(EXPECTED))
-        subprocess.run(['codesign','--force','--sign','-','--timestamp=none','--entitlements',str(path),str(app)],check=True,capture_output=True)
+        subprocess.run(['codesign','--force','--sign','-','--timestamp=none',str(app)],check=True,capture_output=True)
     subprocess.run(['codesign','--verify','--deep','--strict',str(app)],check=True,capture_output=True)
     after=entitlements(app)
-    assert after==EXPECTED,'Simulator signature must have only its exact owned Keychain scope'
-    proof.update(signatureVerified=True,ownKeychainScopeVerified=True,entitlements=after)
+    assert after==EXPECTED,'Unsigned Simulator must not claim restricted entitlements'
+    proof.update(signatureVerified=True,keychainScopePresent=False,entitlements=after,
+                 keychainAcceptance='PHYSICAL_SIGNED_DEVICE_REQUIRED_NOT_A_SIMULATOR_PASS')
     (root/('ios-ui-simulator-'+phase+'-signature.json')).write_text(json.dumps(proof,indent=2),encoding='utf8')
     print('Owned Simulator signature: '+json.dumps(proof),flush=True)
     return proof
