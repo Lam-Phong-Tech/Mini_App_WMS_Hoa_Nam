@@ -18,7 +18,7 @@ const evidence=NativeModules.WmsIOSRegressionEvidence as {
   waitForCapture(stage:string):Promise<boolean>;
   prepareQrFixture():Promise<string>;
   notificationPolicy():Promise<Record<string,boolean>>;
-  authDeviceProtection():Promise<Record<string,boolean>>;
+  authDeviceProtection():Promise<{readStatus:number;thisDeviceOnly:boolean;notSynchronizable:boolean}>;
 };
 type Metrics=Record<string,any>;
 
@@ -88,6 +88,11 @@ function EvidenceScreen(){
         const a='a'.repeat(64),b='b'.repeat(64),valueA='QA_NATIVE_TRUST_A_NOT_A_SERVER_CREDENTIAL',valueB='QA_NATIVE_TRUST_B_NOT_A_SERVER_CREDENTIAL';
         const checks:Record<string,boolean>={freshSimulatorNoSession:false,stableUuidV4:false,accountRoundTrip:false,accountsIsolated:false,clearOnlyOwnAccount:false,refreshRetained:false,trustRetainedAfterSessionClear:false,keychainThisDeviceOnly:false,keychainNotSynchronizable:false};
         let before:string|null=null;
+        const diagnostic:{readStatus?:number;errorCode?:string;cleanupErrorCode?:string}={};
+        const errorCode=(error:unknown)=>{
+          const code=(error as {code?:unknown})?.code;
+          return typeof code==='string'&&/^(?:DEVICE_(?:IDENTITY_UNAVAILABLE|TRUST_(?:ACCOUNT_INVALID|READ_FAILED|WRITE_FAILED|CLEAR_FAILED))|SECURE_SESSION_(?:READ_FAILED|CLEAR_FAILED))$/.test(code)?code:'NATIVE_QA_FAILURE';
+        };
         try{
           before=await secure.getRefreshToken();
           checks.freshSimulatorNoSession=before===null;
@@ -96,14 +101,16 @@ function EvidenceScreen(){
           checks.stableUuidV4=first===second&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(first);
           await secure.setDeviceTrust(a,valueA);checks.accountRoundTrip=(await secure.getDeviceTrust(a))===valueA;
           const protection=await evidence.authDeviceProtection();
+          diagnostic.readStatus=protection.readStatus;
           checks.keychainThisDeviceOnly=protection.thisDeviceOnly===true;
           checks.keychainNotSynchronizable=protection.notSynchronizable===true;
           await secure.setDeviceTrust(b,valueB);checks.accountsIsolated=(await secure.getDeviceTrust(a))===valueA&&(await secure.getDeviceTrust(b))===valueB;
           await secure.clearDeviceTrust(a);checks.clearOnlyOwnAccount=(await secure.getDeviceTrust(a))===null&&(await secure.getDeviceTrust(b))===valueB;
           checks.refreshRetained=(await secure.getRefreshToken())===before;
           await secure.clearRefreshToken();checks.trustRetainedAfterSessionClear=(await secure.getDeviceTrust(b))===valueB;
-        }catch{checks.nativeMethodsCompleted=false;}
-        finally{try{await secure.clearDeviceTrust(a);await secure.clearDeviceTrust(b);}catch{checks.cleanupCompleted=false;}}
+        }catch(error){checks.nativeMethodsCompleted=false;diagnostic.errorCode=errorCode(error);}
+        finally{try{await secure.clearDeviceTrust(a);await secure.clearDeviceTrust(b);}catch(error){checks.cleanupCompleted=false;diagnostic.cleanupErrorCode=errorCode(error);}}
+        record('nativeDeviceTrustDiagnostic',diagnostic);
         record('nativeDeviceTrust',checks);
       })();return;
     }

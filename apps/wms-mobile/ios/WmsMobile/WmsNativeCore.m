@@ -30,12 +30,14 @@ RCT_REMAP_METHOD(notificationPolicy, policy:(RCTPromiseResolveBlock)resolve reje
 RCT_REMAP_METHOD(authDeviceProtection, authDeviceProtection:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   NSDictionary *q=@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
     (__bridge id)kSecAttrService:@"vn.info.lptech.wmshoanam.auth-device-trust",
-    (__bridge id)kSecAttrAccount:@"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    (__bridge id)kSecAttrAccount:@"trust:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     (__bridge id)kSecReturnAttributes:@YES,(__bridge id)kSecMatchLimit:(__bridge id)kSecMatchLimitOne};
   CFTypeRef result=NULL;OSStatus status=SecItemCopyMatching((__bridge CFDictionaryRef)q,&result);
-  if(status!=errSecSuccess){reject(@"QA_KEYCHAIN_ATTRIBUTES",@"Cannot read owned QA credential protection",nil);return;}
+  // Return only the OS status and protection flags for this synthetic QA item.
+  // No value, user account, installation identity or refresh token is exposed.
+  if(status!=errSecSuccess){resolve(@{@"readStatus":@(status),@"thisDeviceOnly":@NO,@"notSynchronizable":@NO});return;}
   NSDictionary *attrs=CFBridgingRelease(result);
-  resolve(@{@"thisDeviceOnly":@([attrs[(__bridge id)kSecAttrAccessible] isEqual:(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]),
+  resolve(@{@"readStatus":@(status),@"thisDeviceOnly":@([attrs[(__bridge id)kSecAttrAccessible] isEqual:(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]),
     @"notSynchronizable":@(![attrs[(__bridge id)kSecAttrSynchronizable] boolValue])});
 }
 RCT_REMAP_METHOD(waitForCapture, waitForStageCapture:(NSString *)stage resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {

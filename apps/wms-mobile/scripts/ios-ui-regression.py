@@ -53,6 +53,8 @@ try:
             if time.monotonic()>deadline:raise RuntimeError('Native evidence stage timed out: '+stage)
             time.sleep(0.25)
         data=json.loads(source.read_text())
+        # Preserve actual safe native metrics even when an acceptance check fails.
+        target=root/f'ios-ui-{stage}.json';target.write_text(json.dumps(data,indent=2),encoding='utf8')
         assert data['schema']=='hn-ios-ui-regression-v1' and data['stage']==stage and data['warehouseRequests']==0
         m=data['metrics'];checks={}
         if stage=='vision':
@@ -81,7 +83,7 @@ try:
                     'sameNativeField':len({c.get('nativeTag') for c in cycles})==1 and cycles[0].get('nativeTag') is not None}
         elif stage=='device-trust':
             expected={'freshSimulatorNoSession','stableUuidV4','accountRoundTrip','accountsIsolated','clearOnlyOwnAccount','refreshRetained','trustRetainedAfterSessionClear','keychainThisDeviceOnly','keychainNotSynchronizable'}
-            assert set(m['nativeDeviceTrust'])==expected
+            assert set(m['nativeDeviceTrust'])==expected,'Native device trust methods failed: '+json.dumps(m.get('nativeDeviceTrustDiagnostic',{}))
             checks={key:value is True for key,value in m['nativeDeviceTrust'].items()}
         elif stage=='push-policy':
             expected={'validPacketAccepted','foreignBindingRejected','staleVersionRejected','expiredDisplayRejected','expiredTapStillOwnerBound','offSuppressesDisplayAndTap','offDisablesRegistration','loggedOutDisablesRegistration','loggedOutRejected','bridgePreferenceBooleans','bridgeStoreBindingBoolean','bridgeOffBoolean','bridgeOffClearsBinding','bridgeStalePreferenceRejected','bridgeLogoutBoolean'}
@@ -90,7 +92,6 @@ try:
         else:
             checks={'realPixelQrDecoded':m['optical'].get('matched') is True,
                     'qrFormatReported':m['optical'].get('format')=='QR_CODE'}
-        target=root/f'ios-ui-{stage}.json';target.write_text(json.dumps(data,indent=2),encoding='utf8')
         png=root/f'ios-ui-{stage}.png'
         run('xcrun','simctl','io',uid,'screenshot',str(png))
         proof['stages'][stage]={'checks':checks,'window':data['window'],'pngSha256':hashlib.sha256(png.read_bytes()).hexdigest()}
