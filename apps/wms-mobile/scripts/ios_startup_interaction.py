@@ -19,14 +19,24 @@ def interact(root, app_dir, uid, proof, save):
         source=app_dir/'qa/ios'/f'{name}.yaml'
         text=source.read_text()
         assert all(command not in text for command in ['launchApp','clearState','clearKeychain','setPermissions','inputText','pressKey'])
-        text=text.replace('__SCREENSHOT__',json.dumps(str(root/'ios-first-notification-consent')))
+        # Maestro confines screenshots to its own output directory. Keep this
+        # name relative and copy the unchanged PNG after the flow completes.
+        text=text.replace('__SCREENSHOT__',json.dumps('ios-first-notification-consent'))
         rendered=root/f'ios-ui-{name}.yaml';rendered.write_text(text)
         report=root/f'ios-ui-{name}.xml'
         with open(root/f'ios-ui-{name}.log','w') as log:
             result=subprocess.run([str(binary),'--device',uid,'test','--format','junit','--output',str(report),
                                    '--test-output-dir',str(root/'ios-ui-driver-output'),str(rendered)],
                                   env=env,cwd=root,stdout=log,stderr=subprocess.STDOUT,timeout=240)
+        if result.returncode!=0:
+            # The cloud app is fresh and no text/credentials are entered. Emit
+            # bounded driver diagnostics so failures do not require another build.
+            print('\n'.join((root/f'ios-ui-{name}.log').read_text(errors='replace').splitlines()[-45:]),flush=True)
         assert result.returncode==0, 'Production UI interaction failed: '+name
+        if name=='consent-allow':
+            shots=list((root/'ios-ui-driver-output').rglob('ios-first-notification-consent.png'))
+            assert len(shots)==1, 'Expected one original system-consent screenshot'
+            (root/'ios-first-notification-consent.png').write_bytes(shots[0].read_bytes())
         flows[name]={'passed':True,'junit':report.name,'flowSha256':hashlib.sha256(text.encode()).hexdigest()}
         proof['productionUiFlows']=flows;save()
 

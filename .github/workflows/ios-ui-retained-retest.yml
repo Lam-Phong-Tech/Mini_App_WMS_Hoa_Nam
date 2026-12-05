@@ -1,0 +1,81 @@
+name: iOS retained production UI retest
+on:
+  push:
+    branches: [codex/ios-device-fixes-20261204]
+    paths:
+      - apps/wms-mobile/scripts/ios_startup_interaction.py
+      - apps/wms-mobile/qa/ios/*.yaml
+      - .github/workflows/ios-ui-retained-retest.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ios-retained-ui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  production-ui:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      CM_BUILD_DIR: ${{ github.workspace }}
+      CM_COMMIT: ${{ github.sha }}
+      APP_DIR: apps/wms-mobile
+      BINARY_SOURCE: e09d08d238ab6c464337485cea80b52bb225bf76
+      BINARY_SHA256: be8b4e50efa1f8970f3a532f7a75b32aa4ed71f9ed9476cd3adbddad9a31abfd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify only test-harness files differ from the retained app source
+        run: |
+          python3 - <<'PY'
+          import os,subprocess
+          names=subprocess.check_output(['git','diff','--name-only',os.environ['BINARY_SOURCE'],'HEAD'],text=True).splitlines()
+          allowed={'.github/workflows/ios-native-regression.yml','.github/workflows/ios-ui-retained-retest.yml','apps/wms-mobile/scripts/ios_startup_interaction.py'}
+          assert all(n in allowed or n.startswith('apps/wms-mobile/qa/ios/') and n.endswith('.yaml') for n in names), 'Runtime source differs; do not reuse binary'
+          print('Runtime app inputs unchanged; retained binary source verified')
+          PY
+      - name: Download the exact retained production simulator artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47446038624 --repo Lam-Phong-Tech/Mini_App_WMS_Hoa_Nam --name ios-native-regression-e09d08d238ab6c464337485cea80b52bb225bf76 --dir retained
+      - name: Verify checksum, source and production entry before extraction
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          p=Path('retained/WmsMobile-simulator.zip')
+          assert Path('retained/source-sha.txt').read_text().strip()==os.environ['BINARY_SOURCE']
+          assert hashlib.sha256(p.read_bytes()).hexdigest()==os.environ['BINARY_SHA256']
+          with zipfile.ZipFile(p) as z:
+            assert all(not n.startswith(('/','\\')) and '..' not in Path(n).parts for n in z.namelist())
+          Path('ios-ui-retained-source.json').write_text(json.dumps({'binarySource':os.environ['BINARY_SOURCE'],'binarySha256':os.environ['BINARY_SHA256'],'testSource':os.environ['CM_COMMIT'],'runtimeInputsUnchanged':True}))
+          PY
+          mkdir -p ios-build/Build/Products/Release-iphonesimulator
+          ditto -x -k retained/WmsMobile-simulator.zip ios-build/Build/Products/Release-iphonesimulator
+      - name: Install official checksum-pinned UI runner
+        run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/install-ios-ui-driver.py"
+      - name: Prepare a fresh owned simulator
+        run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py" --prepare
+      - name: Perform system Allow, real links, relaunch and password taps
+        run: python3 "$CM_BUILD_DIR/$APP_DIR/scripts/ios-simulator-smoke.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ios-retained-ui-${{ github.sha }}
+          path: |
+            ios-ui-*.json
+            ios-ui-*.xml
+            ios-ui-*.log
+            ios-ui-driver-output/**
+            ios-ui-retained-source.json
+            ios-first-notification-consent.png
+            ios-login-after-consent.png
+            ios-root-password-keyboard.png
+            ios-startup-ui.mp4
+            ios-simulator-smoke.json
+            ios-login-smoke.png
+            ios-startup-diagnostic.json
+          retention-days: 3

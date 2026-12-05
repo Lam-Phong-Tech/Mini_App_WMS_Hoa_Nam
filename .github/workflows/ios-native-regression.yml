@@ -2,6 +2,11 @@ name: iOS native device fixes regression
 on:
   push:
     branches: [codex/ios-device-fixes-20261204]
+    paths-ignore:
+      - apps/wms-mobile/scripts/ios_startup_interaction.py
+      - apps/wms-mobile/qa/ios/*.yaml
+      - .github/workflows/ios-ui-retained-retest.yml
+      - .github/workflows/ios-native-regression.yml
   workflow_dispatch:
 permissions:
   contents: read
