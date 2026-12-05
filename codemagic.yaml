@@ -1,6 +1,6 @@
 workflows:
   ios-simulator-validation:
-    name: Hoa Nam iOS â€” manual simulator validation
+    name: Hoa Nam iOS — manual simulator validation
     max_build_duration: 45
     instance_type: mac_mini_m2
     environment:
@@ -103,7 +103,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   ios-testflight-manual:
-    name: Hoa Nam iOS â€” manual TestFlight upload
+    name: Hoa Nam iOS — manual TestFlight upload
     max_build_duration: 90
     instance_type: mac_mini_m2
     integrations:
