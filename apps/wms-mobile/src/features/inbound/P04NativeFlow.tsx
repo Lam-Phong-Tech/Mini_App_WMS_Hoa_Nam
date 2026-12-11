@@ -588,8 +588,31 @@ export function P04NativeFlow({
         </View>
       </Dialog>
       <Dialog
+        visible={!!state.recovery}
+        dismissible={false}
+        title={state.recovery?.status==='RESOLVED'?'Đã đối soát phiếu nhập':'Đối soát phiếu nhập cũ'}
+        message={state.recovery?.message??'Có yêu cầu cũ chưa xác định kết quả. Chỉ đọc biên nhận gốc để xác minh; không gửi lại phiếu.'}
+        onDismiss={()=>undefined}
+      >
+        <View style={{gap:8}}>
+          {!!state.recovery?.documentNo&&<Text>{state.recovery.documentNo}</Text>}
+          {!!state.message&&<Text>{state.message}</Text>}
+          {state.recovery?.status!=='RESOLVED'?<P04Action
+            label={state.busy?'Đang đối soát…':'Đối soát yêu cầu cũ'} disabled={state.busy}
+            onPress={()=>{flow.recoverBlocking().catch(()=>undefined);}}
+          />:<P04Action label="Tiếp tục Nhập kho" disabled={state.busy}
+            onPress={()=>{flow.begin(undefined,initialSeed,undefined,true).catch(()=>undefined);}}/>}
+          {state.recovery?.status==='RESOLVED'&&state.recovery.businessDocumentId&&onViewDocument?<P04Action
+            label="Xem phiếu đã xác nhận" secondary disabled={state.busy}
+            onPress={()=>onViewDocument(state.recovery!.businessDocumentId!)}
+          />:null}
+          <P04Action label="Về Trang chủ — giữ dữ liệu" secondary disabled={state.busy||!onSelectTab} onPress={homeKeepingRun}/>
+        </View>
+      </Dialog>
+      <Dialog
         visible={
           (!!state.message || rejected) &&
+          !state.recovery &&
           !unknown &&
           !state.busy &&
           !state.resume &&

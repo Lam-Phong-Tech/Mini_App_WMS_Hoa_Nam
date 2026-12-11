@@ -5,6 +5,7 @@ import { AppError, toAppError } from '../../errors/AppError';
 import { logger } from '../../logging/logger';
 import { assertReadableP04Run, p04BootstrapError, type P04BootstrapStage, type P04BootstrapFailure } from './p04Bootstrap';
 import { p04ScanMessage } from './p04ScanMessage';
+import type {P04RecoveryProof,P04RecoveryIntent} from '../../services/wms/p04Recovery';
 import {
   verifyP04Admission,
   type P04Admission,
@@ -93,6 +94,8 @@ export interface P04Run {
   saveReceipt?: P03Receipt;
   pending?: Pending;
   completed?: { request: Pending; receipt: P03Receipt }[];
+  /** Original uncertain snapshots are retained; observations never authorize replay. */
+  recoveryHistory?: {intent:unknown;proof:P04RecoveryProof}[];
   result?: {
     data: P04Record;
     receipt: P03Receipt;
@@ -114,6 +117,7 @@ export interface P04FlowState {
   /** Fixed diagnostic metadata only, never response bodies or journal contents. */
   bootstrapFailure?: P04BootstrapFailure;
   resume: boolean;
+  recovery?: {runId:string;documentNo?:string;status:'REQUIRED'|'UNRESOLVED'|'RESOLVED';command?:string;businessDocumentId?:string;message?:string};
 }
 /** Read-only presentation binding. Contains no credential or replay authority. */
 export type P04RunBinding = Pick<P04Run, 'id' | 'scope' | 'identity'>;
@@ -800,6 +804,7 @@ export function createP04Flow({
     ) {
       let stage: P04BootstrapStage | undefined = 'session';
       const ok = await operation(async () => {
+        emit({recovery:undefined});
         const scope = p03Scope(getSession());
         stage = 'context';
         const context = await service.context(scope);
@@ -850,12 +855,15 @@ export function createP04Flow({
         let candidate = localCandidate;
         // A new login cannot take ownership of a retained draft or its intents.
         // Token refresh keeps the same auth session and passes this guard.
-        if (candidate && !sameP03Scope(candidate.scope, scope))
+        if (candidate && !sameP03Scope(candidate.scope, scope)) {
+          if(candidate.pending||candidate.ownerChecks?.some(c=>c.outcome==='UNKNOWN'||c.outcome==='IN_FLIGHT'))
+            emit({run:undefined,recovery:{runId:candidate.id,documentNo:candidate.server?.document_no??candidate.ui.name,status:'REQUIRED',command:candidate.pending?.command}});
           throw new AppError({
             kind: 'cancelled',
             code: 'P04_SESSION_CHANGED',
             message: 'Phiên hoặc kho đã thay đổi. Dữ liệu vẫn được giữ.',
           });
+        }
         let hydratedFromServer = false;
         if (
           resumeDraftId &&
@@ -896,6 +904,7 @@ export function createP04Flow({
                 c => c.outcome === 'IN_FLIGHT' || c.outcome === 'UNKNOWN',
               )
             ) {
+              emit({run:undefined,recovery:{runId:other.id,documentNo:other.server?.document_no??other.ui.name,status:'REQUIRED',command:other.pending?.command??other.ownerChecks?.find(c=>c.outcome==='UNKNOWN'||c.outcome==='IN_FLIGHT')?.command}});
               throw new AppError({
                 kind: 'blocked_by_gate',
                 code: 'P04_OTHER_DRAFT_PENDING',
@@ -928,6 +937,7 @@ export function createP04Flow({
             finished.closed = true;
             repository.put(clone(finished));
           }
+        state.recovery=undefined;
         state.run = candidate ?? make(scope);
         if (!candidate && seed) {
           const currentDate = p08QuickDate(1, 'Asia/Ho_Chi_Minh');
@@ -1036,6 +1046,65 @@ export function createP04Flow({
       }, () => stage);
       if (!ok) emit({ phase: 'error' });
       return ok;
+    },
+    recoverBlocking() {
+      return operation(async()=>{
+        const recovery=state.recovery;
+        if(!recovery||recovery.status==='RESOLVED')return;
+        const observer=p03Scope(getSession());
+        const key='p04.runs.v1/'+recovery.runId;
+        const value=storage.getObject<unknown>(key);
+        assertReadableP04Run(value,recovery.runId);
+        const retained=clone(value as P04Run);
+        if(retained.scope.actorId!==observer.actorId||retained.scope.warehouseId!==observer.warehouseId)
+          throw new AppError({kind:'blocked_by_gate',code:'P04_RECOVERY_SCOPE_MISMATCH',message:'Tài khoản hoặc kho đã thay đổi. Yêu cầu cũ được giữ nguyên.'});
+        if(typeof service.recovery!=='function')throw new AppError({kind:'config',code:'P04_RECOVERY_UNAVAILABLE',message:'Máy chủ chưa hỗ trợ đối soát an toàn. Không xóa dữ liệu hoặc gửi lại phiếu.'});
+        const before=JSON.stringify(value);
+        const originalPending=retained.pending;
+        const check=retained.ownerChecks?.find(c=>c.outcome==='UNKNOWN'||c.outcome==='IN_FLIGHT');
+        const intent:P04RecoveryIntent|undefined=originalPending?{key:originalPending.key,version:originalPending.version,command:originalPending.command}
+          :check?{key:check.requestId,version:check.version,command:check.command}:undefined;
+        if(!intent||!P03_UUID.test(intent.key))throw new AppError({kind:'blocked_by_gate',code:'P04_RECOVERY_IDENTITY_REQUIRED',message:'Yêu cầu cũ thiếu định danh để đối soát. Phiếu được giữ nguyên; cần kiểm tra nhật ký gốc.'});
+        const proof=await service.recovery(observer,retained.scope,retained.identity,intent);
+        if(disposed||!sameP03Scope(observer,p03Scope(getSession()))||state.recovery?.runId!==retained.id)
+          throw new AppError({kind:'cancelled',code:'P04_SESSION_CHANGED',message:'Phiên đã thay đổi trong lúc đối soát. Dữ liệu được giữ nguyên.'});
+        if(JSON.stringify(storage.getObject(key))!==before)
+          throw new AppError({kind:'blocked_by_gate',code:'P04_RECOVERY_JOURNAL_CHANGED',message:'Phiếu trên máy vừa thay đổi. Đọc lại để đối soát đúng yêu cầu, chưa ghi đè.'});
+        if(!proof.resolved) {
+          emit({recovery:{...recovery,status:'UNRESOLVED',message:'Chưa có biên nhận xác nhận yêu cầu gốc. Giữ nguyên phiếu; không gửi lại và chưa tạo phiếu mới.'},message:undefined});
+          return;
+        }
+        retained.recoveryHistory=[...(retained.recoveryHistory??[]),{intent:clone(originalPending??check),proof:clone(proof)}];
+        if(originalPending&&proof.receipt) {
+          retained.completed=[...(retained.completed??[]),{request:clone(originalPending),receipt:clone(proof.receipt)}];
+          retained.pending=undefined;
+          if(sameP03Scope(retained.scope,observer)&&proof.document.status==='DRAFT') {
+            const current=await service.detail(observer,retained.identity);
+            if(disposed||!sameP03Scope(observer,p03Scope(getSession()))||JSON.stringify(storage.getObject(key))!==before)
+              throw new AppError({kind:'cancelled',code:'P04_RECOVERY_JOURNAL_CHANGED',message:'Phiên hoặc phiếu đã thay đổi. Dữ liệu gốc được giữ nguyên.'});
+            retained.server=current;
+            if(originalPending.command==='SAVE')retained.savedBody=clone(originalPending.body as P04Body);
+          }
+          if(proof.document.status==='CANCELLED')retained.closed=true;
+        } else if(check&&proof.outcome==='READ_ONLY_NOT_RECORDED') {
+          // No successful inspection is fabricated. UNKNOWN is preserved above;
+          // FAILED here means its result cannot be reused for a new write.
+          retained.ownerChecks=retained.ownerChecks!.map(c=>c.requestId===check.requestId?{...c,outcome:'FAILED'}:c);
+        }
+        if(proof.record_result) {
+          retained.result={data:clone(proof.record_result.data),receipt:clone(proof.record_result.receipt),
+            sentAt:proof.record_result.receipt.committed_at,postedOnWeb:proof.record_result.posted_on_web};
+        }
+        retained.updatedAt=serverNow();
+        repository.put(retained);
+        const unresolved=!!retained.pending||retained.ownerChecks?.some(c=>c.outcome==='UNKNOWN'||c.outcome==='IN_FLIGHT');
+        emit({run:undefined,message:undefined,recovery:{runId:retained.id,documentNo:proof.document.document_no??recovery.documentNo,
+          status:unresolved?'REQUIRED':'RESOLVED',businessDocumentId:proof.record_result?.data.document_id,
+          message:unresolved?'Đã xác minh một yêu cầu. Còn lượt kiểm tra cũ cần đối soát.':proof.record_result
+            ?(proof.record_result.posted_on_web?'Đã xác nhận biên nhận gốc và phiếu đã ghi sổ trên Web. Không gửi lại phiếu.':'Đã xác nhận Web nhận phiếu. Không gửi lại phiếu.')
+            :proof.outcome==='READ_ONLY_NOT_RECORDED'?'Lượt kiểm tra cũ không ghi dữ liệu kho. Kết quả cũ không được dùng để gửi phiếu; cần kiểm tra lại khi tiếp tục.'
+            :'Đã xác nhận biên nhận gốc. Dữ liệu phiếu cũ vẫn được giữ trên máy và Web.'}});
+      });
     },
     metadata(ui: InboundDraft) {
       const r = run();

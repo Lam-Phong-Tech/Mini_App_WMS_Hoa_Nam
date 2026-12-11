@@ -43,7 +43,7 @@ workflows:
           npm ci --no-audit --no-fund
           node node_modules/typescript/bin/tsc --project tsconfig.ios.json --noEmit
           node node_modules/typescript/bin/tsc --project tsconfig.ios-qa.json --noEmit
-          node node_modules/jest/bin/jest.js __tests__/nativeDeviceOtp20261205.test.ts __tests__/iosLoginInteractions20261205.test.tsx __tests__/iosDeviceRegression20261204.test.tsx __tests__/iosPush20261204.test.ts __tests__/cameraScan.test.ts __tests__/iosFilePreflight20261205.test.ts __tests__/attachmentPicker.test.ts --runInBand --json --outputFile "$CM_BUILD_DIR/ios-native-otp-unit.json"
+          node node_modules/jest/bin/jest.js __tests__/nativeDeviceOtp20261205.test.ts __tests__/iosLoginInteractions20261205.test.tsx __tests__/iosDeviceRegression20261204.test.tsx __tests__/iosPush20261204.test.ts __tests__/cameraScan.test.ts __tests__/iosFilePreflight20261205.test.ts __tests__/attachmentPicker.test.ts __tests__/p04Recovery20261211.test.ts --runInBand --json --outputFile "$CM_BUILD_DIR/ios-native-otp-unit.json"
       - name: Resolve iOS native dependencies
         script: |
           set -euo pipefail
@@ -168,7 +168,7 @@ workflows:
           npm ci --no-audit --no-fund
           node node_modules/typescript/bin/tsc --project tsconfig.ios.json --noEmit
           node node_modules/typescript/bin/tsc --project tsconfig.ios-qa.json --noEmit
-          node node_modules/jest/bin/jest.js __tests__/nativeDeviceOtp20261205.test.ts __tests__/iosLoginInteractions20261205.test.tsx __tests__/iosDeviceRegression20261204.test.tsx __tests__/iosPush20261204.test.ts __tests__/cameraScan.test.ts __tests__/iosFilePreflight20261205.test.ts __tests__/attachmentPicker.test.ts --runInBand --json --outputFile "$CM_BUILD_DIR/ios-native-otp-unit.json"
+          node node_modules/jest/bin/jest.js __tests__/nativeDeviceOtp20261205.test.ts __tests__/iosLoginInteractions20261205.test.tsx __tests__/iosDeviceRegression20261204.test.tsx __tests__/iosPush20261204.test.ts __tests__/cameraScan.test.ts __tests__/iosFilePreflight20261205.test.ts __tests__/attachmentPicker.test.ts __tests__/p04Recovery20261211.test.ts --runInBand --json --outputFile "$CM_BUILD_DIR/ios-native-otp-unit.json"
       - name: Resolve iOS native dependencies
         script: |
           set -euo pipefail

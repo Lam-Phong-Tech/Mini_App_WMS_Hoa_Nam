@@ -6,6 +6,7 @@ import {
 import { getActiveSession, type Session } from '../../auth/session';
 import { AppError } from '../../errors/AppError';
 import { assertP03ReconcileIdentity } from './p03ReconcileIdentity';
+import {parseP04Recovery,type P04RecoveryIntent} from './p04Recovery';
 import {
   P03_UUID,
   parseP03Draft,
@@ -495,6 +496,15 @@ export function createP04Service(
         key,
         version,
       );
+    },
+    async recovery(observer:P03Scope, original:P03Scope, id:P03Identity, intent:P04RecoveryIntent) {
+      [original.authSessionId,id.documentId,id.scanSessionId,intent.key].forEach(requireP03Uuid);
+      if(observer.actorId!==original.actorId||observer.warehouseId!==original.warehouseId||!Number.isSafeInteger(intent.version)||intent.version<0)
+        throw new AppError({kind:'blocked_by_gate',code:'P04_RECOVERY_SCOPE_MISMATCH',message:'Không đối soát yêu cầu của tài khoản hoặc kho khác.'});
+      const path=draftPath(id)+'/recovery';
+      const response=await request(observer,path,{query:{warehouse_id:observer.warehouseId,scan_session_id:id.scanSessionId,
+        original_auth_session_id:original.authSessionId,request_id:intent.key,request_version:intent.version,command:intent.command}});
+      return parseP04Recovery(response.data,observer,original,id,intent);
     },
     async reconcile(
       scope: P03Scope,
