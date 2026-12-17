@@ -48,6 +48,7 @@ const errorCodeForStatus = (status: number): ApiErrorCode => {
   if (status === 429) return "RATE_LIMITED";
   if (status === 404) return "PRODUCT_NOT_FOUND";
   if (status === 409) return "IDEMPOTENCY_CONFLICT";
+  if (status === 422) return "VALIDATION_FAILED";
   if (status === 503) return "UPSTREAM_UNAVAILABLE";
   return "INTERNAL_ERROR";
 };

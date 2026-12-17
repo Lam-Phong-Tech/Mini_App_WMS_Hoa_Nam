@@ -1,0 +1,360 @@
+import { createSafeFailure } from "@/services/api-client";
+import { PublicApiAdapter } from "@/services/public-api";
+import { getVietnamesePhoneValidationError } from "@/services/quote-service";
+import {
+  ApiEnvelope,
+  ApiFailure,
+  FulfillmentMethodCode,
+  FulfillmentOptionsDto,
+  PickupPointDto,
+  PublicAvailability,
+  PublicOrderAcceptedDto,
+  PublicOrderInput,
+} from "@/types/public-api";
+
+/* Purchase mode ------------------------------------------------------------ */
+
+/**
+ * Only IN_STOCK items enter the cart and P2. PREORDER items keep using the
+ * existing quote request (P3) so the customer can leave details for later.
+ */
+export type PurchaseMode = "order" | "preorder";
+export const getPurchaseMode = (availability: PublicAvailability): PurchaseMode =>
+  availability === "IN_STOCK" ? "order" : "preorder";
+
+/** Default selling unit until the customer confirms "chiếc"/"thùng" per SKU. */
+export const DEFAULT_ORDER_UNIT = "Chiếc";
+export const getOrderUnit = (unit: string | null | undefined): string => unit?.trim() || DEFAULT_ORDER_UNIT;
+
+/* Idempotency -------------------------------------------------------------- */
+
+/** P2 accepts 16–128 characters of `A-Z a-z 0-9 - _ . :` (no `~`). */
+export const ORDER_IDEMPOTENCY_KEY = /^[A-Za-z0-9\-_.:]{16,128}$/;
+// 64 symbols, so `byte & 63` picks each one with equal probability.
+const ORDER_KEY_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+export const generateOrderIdempotencyKey = (length = 32): string => {
+  const bytes = new Uint8Array(length);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let index = 0; index < length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  return `pv-${Array.from(bytes, (byte) => ORDER_KEY_ALPHABET[byte & 63]).join("")}`;
+};
+
+/** Canonical form of a validated payload, kept in memory only. */
+export const getOrderFingerprint = (input: PublicOrderInput): string => JSON.stringify({
+  ...input,
+  items: [...input.items].sort((first, second) => first.product_id.localeCompare(second.product_id)),
+});
+
+/** One key per identical order for the life of the app session, so the same
+ * order sent twice (double tap, retry after timeout) is created only once. */
+export const createOrderIdempotencyKeyTracker = (createKey: () => string = generateOrderIdempotencyKey) => {
+  const keysByFingerprint = new Map<string, string>();
+  return {
+    getKey(input: PublicOrderInput): string {
+      const fingerprint = getOrderFingerprint(input);
+      const existing = keysByFingerprint.get(fingerprint);
+      if (existing) return existing;
+      const key = createKey();
+      keysByFingerprint.set(fingerprint, key);
+      return key;
+    },
+    /** After IDEMPOTENCY_CONFLICT the payload must get a fresh key. */
+    forget(input: PublicOrderInput): void {
+      keysByFingerprint.delete(getOrderFingerprint(input));
+    },
+  };
+};
+
+/* Draft validation --------------------------------------------------------- */
+
+export interface OrderLineDraft {
+  /** Sellable SKU id expected by P2. */
+  product_id: string;
+  quantity: number;
+  /** Public App PV price at the time it was shown, or null ("Liên hệ"). */
+  unit_price: number | null;
+}
+
+export interface OrderDraft {
+  lines: OrderLineDraft[];
+  full_name: string;
+  phone: string;
+  fulfillment_method: FulfillmentMethodCode;
+  pickup_point_id?: string | null;
+  address?: string | null;
+  province_code?: string | null;
+  province_name?: string | null;
+  district_name?: string | null;
+  requested_date: string;
+  time_slot?: string | null;
+  note?: string | null;
+  consent: boolean;
+  zalo_user_id?: string | null;
+  zalo_name?: string | null;
+}
+
+export interface OrderLimits {
+  maxItems: number;
+  maxQuantity: number;
+}
+
+/** Pending BE confirmation; mirrors the existing quote request limits. */
+export const DEFAULT_ORDER_LIMITS: OrderLimits = { maxItems: 20, maxQuantity: 9_999 };
+
+/** Field keys match the P2 `errors` keys so server errors land on the same inputs. */
+export type OrderFieldErrors = Record<string, string[]>;
+
+export interface OrderValidationResult {
+  valid: boolean;
+  value: PublicOrderInput | null;
+  errors: OrderFieldErrors;
+}
+
+const optionalText = (value: string | null | undefined): string | null => {
+  const text = (value ?? "").replace(/\r\n?/g, "\n").trim();
+  return text || null;
+};
+
+/** P2 example uses the local form (0912345678). Single place to change if BE
+ * asks for +84 instead. Returns the input unchanged when it is not a mobile. */
+export const toOrderPhone = (phone: string): string => {
+  const compact = phone.trim().replace(/[\s.()-]/g, "");
+  if (/^\+84[35789]\d{8}$/.test(compact)) return `0${compact.slice(3)}`;
+  return compact;
+};
+
+/** Monday-first `open_days` flags checked against a YYYY-MM-DD date. */
+export const isPickupOpenOn = (point: PickupPointDto, isoDate: string): boolean => {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return false;
+  const mondayFirstIndex = (date.getUTCDay() + 6) % 7;
+  return point.open_days[mondayFirstIndex] === "1";
+};
+
+const isIsoDate = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
+export const validateOrderDraft = (
+  draft: OrderDraft,
+  options: FulfillmentOptionsDto,
+  limits: OrderLimits = DEFAULT_ORDER_LIMITS,
+): OrderValidationResult => {
+  const errors: OrderFieldErrors = {};
+  const add = (field: string, message: string) => { errors[field] = [message]; };
+
+  const lines = draft.lines.map((line) => ({ ...line, product_id: line.product_id.trim() }));
+  if (!lines.length || lines.length > limits.maxItems) add("items", `Chọn từ 1 đến ${limits.maxItems} sản phẩm.`);
+  const seen = new Set<string>();
+  lines.forEach((line, index) => {
+    if (!line.product_id) add(`items.${index}.product_id`, "Thiếu sản phẩm.");
+    else if (seen.has(line.product_id)) add("items", "Mỗi sản phẩm chỉ xuất hiện một lần trong đơn.");
+    seen.add(line.product_id);
+    if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > limits.maxQuantity) {
+      add(`items.${index}.quantity`, `Số lượng là số nguyên từ 1 đến ${limits.maxQuantity.toLocaleString("vi-VN")}.`);
+    }
+  });
+
+  const fullName = draft.full_name.trim();
+  if (fullName.length < 2 || fullName.length > 100) add("full_name", "Nhập họ tên từ 2 đến 100 ký tự.");
+  const phoneError = getVietnamesePhoneValidationError(draft.phone);
+  if (phoneError) add("phone", phoneError);
+
+  const method = options.methods.find((candidate) => candidate.code === draft.fulfillment_method);
+  if (!method?.enabled) add("fulfillment_method", "Cách nhận hàng này hiện không khả dụng.");
+
+  const address = optionalText(draft.address);
+  const pickupPoint = draft.fulfillment_method === "PICKUP"
+    ? options.pickup_points.find((point) => point.id === draft.pickup_point_id) ?? null
+    : null;
+  if (draft.fulfillment_method === "DELIVERY") {
+    if (!address || address.length < 10 || address.length > 500) {
+      add("address", "Nhập địa chỉ đầy đủ từ 10 đến 500 ký tự (số nhà, đường, phường/xã, tỉnh/thành).");
+    }
+    if (optionalText(draft.province_code) && !optionalText(draft.province_name)) add("province_name", "Chọn tỉnh/thành phố.");
+  } else if (draft.fulfillment_method === "PICKUP" && !pickupPoint) {
+    add("pickup_point_id", "Chọn điểm nhận hàng.");
+  }
+
+  const requestedDate = draft.requested_date.trim();
+  if (!isIsoDate(requestedDate) || requestedDate < options.date_from || requestedDate > options.date_to) {
+    add("requested_date", "Chọn ngày nhận trong khoảng cho phép.");
+  } else if (pickupPoint && !isPickupOpenOn(pickupPoint, requestedDate)) {
+    add("requested_date", "Điểm nhận hàng không mở cửa vào ngày này.");
+  }
+
+  const timeSlot = optionalText(draft.time_slot);
+  if (options.time_slots.length && !options.time_slots.some((slot) => slot.code === timeSlot)) {
+    add("time_slot", "Chọn khung giờ nhận hàng.");
+  }
+
+  const note = optionalText(draft.note);
+  if (note && note.length > 1_000) add("note", "Ghi chú tối đa 1.000 ký tự.");
+  if (draft.consent !== true) add("consent", "Bạn cần đồng ý với chính sách dữ liệu để đặt hàng.");
+
+  const valid = Object.keys(errors).length === 0;
+  if (!valid) return { valid, value: null, errors };
+
+  const isDelivery = draft.fulfillment_method === "DELIVERY";
+  const value: PublicOrderInput = {
+    items: lines.map((line) => ({ product_id: line.product_id, quantity: line.quantity })),
+    full_name: fullName,
+    phone: toOrderPhone(draft.phone),
+    fulfillment_method: draft.fulfillment_method,
+    pickup_point_id: isDelivery ? null : pickupPoint?.id ?? null,
+    address: isDelivery ? address : null,
+    province_code: isDelivery ? optionalText(draft.province_code) : null,
+    province_name: isDelivery ? optionalText(draft.province_name) : null,
+    district_name: isDelivery ? optionalText(draft.district_name) : null,
+    requested_date: requestedDate,
+    time_slot: timeSlot,
+    note,
+    // Optional: sent only when already known, never requested for ordering.
+    ...(optionalText(draft.zalo_user_id) ? { zalo_user_id: optionalText(draft.zalo_user_id) } : {}),
+    ...(optionalText(draft.zalo_name) ? { zalo_name: optionalText(draft.zalo_name) } : {}),
+    consent: true,
+    privacy_version: options.privacy_version,
+  };
+  return { valid, value, errors };
+};
+
+/* Estimate ------------------------------------------------------------------ */
+
+export interface OrderEstimate {
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  /** Some lines have no public price; the server confirms the real amount. */
+  hasUnpricedItems: boolean;
+  /** Always true: the P2 response is the only authoritative total. */
+  isEstimate: true;
+}
+
+/** Client-side preview using the same rules as P2 (fee for DELIVERY only,
+ * free from `free_shipping_from`). Never sent to the server. */
+export const estimateOrderTotals = (
+  lines: Pick<OrderLineDraft, "quantity" | "unit_price">[],
+  method: FulfillmentMethodCode,
+  options: Pick<FulfillmentOptionsDto, "shipping_fee" | "free_shipping_from">,
+): OrderEstimate => {
+  let subtotal = 0;
+  let hasUnpricedItems = false;
+  lines.forEach((line) => {
+    if (typeof line.unit_price === "number") subtotal += line.unit_price * line.quantity;
+    else hasUnpricedItems = true;
+  });
+  const shippingFee = lines.length && method === "DELIVERY"
+    && (options.free_shipping_from === null || subtotal < options.free_shipping_from) ? options.shipping_fee : 0;
+  return { subtotal, shippingFee, total: subtotal + shippingFee, hasUnpricedItems, isEstimate: true };
+};
+
+/* Submission --------------------------------------------------------------- */
+
+const validationFailure = (errors: OrderFieldErrors): ApiFailure => ({
+  ...createSafeFailure("VALIDATION_FAILED", {}, errors),
+  message: "Vui lòng kiểm tra lại thông tin đặt hàng.",
+});
+
+const sendOrder = async (
+  api: PublicApiAdapter,
+  payload: PublicOrderInput,
+  idempotencyKey: string,
+): Promise<ApiEnvelope<PublicOrderAcceptedDto>> => {
+  if (!ORDER_IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    return validationFailure({ idempotency_key: ["Mã chống trùng đơn chưa hợp lệ."] });
+  }
+  try {
+    return await api.createOrder(payload, idempotencyKey);
+  } catch {
+    return createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true });
+  }
+};
+
+/**
+ * Serialises submissions: a second tap while a request is in flight gets the
+ * same promise instead of a second POST. `retry` resends the exact payload
+ * and key of a previous attempt (never rebuilt from the form), so a retry
+ * after a timeout returns the order the server may already have created.
+ */
+export const createOrderSubmission = () => {
+  let inFlight: Promise<ApiEnvelope<PublicOrderAcceptedDto>> | null = null;
+  const run = (request: () => Promise<ApiEnvelope<PublicOrderAcceptedDto>>) => {
+    if (inFlight) return inFlight;
+    const current = request();
+    inFlight = current;
+    const clear = () => { if (inFlight === current) inFlight = null; };
+    current.then(clear, clear);
+    return current;
+  };
+  return {
+    submit: (
+      api: PublicApiAdapter,
+      draft: OrderDraft,
+      options: FulfillmentOptionsDto,
+      idempotencyKey: string,
+      limits: OrderLimits = DEFAULT_ORDER_LIMITS,
+    ) => run(async () => {
+      const validation = validateOrderDraft(draft, options, limits);
+      if (!validation.valid || !validation.value) return validationFailure(validation.errors);
+      return sendOrder(api, validation.value, idempotencyKey);
+    }),
+    retry: (api: PublicApiAdapter, payload: PublicOrderInput, idempotencyKey: string) =>
+      run(() => sendOrder(api, payload, idempotencyKey)),
+  };
+};
+
+/* Failure handling ---------------------------------------------------------- */
+
+export type OrderFailureKind =
+  /** Show `fieldErrors` on the matching inputs. */
+  | "fields"
+  /** Reload P1 and ask for consent again with the new privacy version. */
+  | "consent"
+  /** Same key, different body: build a new key and let the customer review. */
+  | "conflict"
+  /** Ordering is switched off: offer the quote request with the same items. */
+  | "disabled"
+  /** Wait `retryAfterSeconds` before trying again. */
+  | "rate-limited"
+  /** No reliable answer: the order may exist. Retry with the SAME key. */
+  | "network"
+  | "unknown";
+
+export interface OrderFailureAction {
+  kind: OrderFailureKind;
+  message: string;
+  fieldErrors: OrderFieldErrors;
+  retryAfterSeconds: number | null;
+}
+
+export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction => {
+  const base = { fieldErrors: {}, retryAfterSeconds: null };
+  switch (failure.error_code) {
+    case "VALIDATION_FAILED":
+    case "VALIDATION_ERROR":
+    case "PRODUCT_NOT_AVAILABLE":
+    case "PRODUCT_NOT_FOUND":
+      return { ...base, kind: "fields", fieldErrors: failure.errors ?? {}, message: "Một số thông tin chưa hợp lệ hoặc sản phẩm không còn nhận đặt. Vui lòng kiểm tra lại." };
+    case "CONSENT_REQUIRED":
+    case "PRIVACY_VERSION_MISMATCH":
+      return { ...base, kind: "consent", message: "Chính sách dữ liệu vừa được cập nhật. Vui lòng đọc và đồng ý lại để đặt hàng." };
+    case "IDEMPOTENCY_CONFLICT":
+    case "IDEMPOTENCY_KEY_INVALID":
+    case "IDEMPOTENCY_KEY_REQUIRED":
+      return { ...base, kind: "conflict", message: "Đơn hàng đã thay đổi so với lần gửi trước. Vui lòng kiểm tra và gửi lại." };
+    case "FEATURE_DISABLED":
+    case "MAINTENANCE":
+      return { ...base, kind: "disabled", message: "Đặt hàng trực tuyến đang tạm dừng. Bạn có thể gửi yêu cầu tư vấn với các sản phẩm đã chọn." };
+    case "RATE_LIMITED":
+    case "RATE_LIMIT_EXCEEDED":
+      return { ...base, kind: "rate-limited", retryAfterSeconds: failure.meta.retry_after_seconds ?? null, message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút." };
+    case "UPSTREAM_UNAVAILABLE":
+    case "SERVICE_UNAVAILABLE":
+      return { ...base, kind: "network", message: "Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng." };
+    default:
+      return { ...base, kind: "unknown", message: "Không gửi được đơn hàng lúc này. Vui lòng thử lại hoặc gọi hotline." };
+  }
+};

@@ -1,0 +1,244 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  classifyOrderFailure,
+  createOrderIdempotencyKeyTracker,
+  createOrderSubmission,
+  estimateOrderTotals,
+  generateOrderIdempotencyKey,
+  getOrderUnit,
+  getPurchaseMode,
+  isPickupOpenOn,
+  ORDER_IDEMPOTENCY_KEY,
+  OrderDraft,
+  toOrderPhone,
+  validateOrderDraft,
+} from "@/services/order-service";
+import { createSafeFailure } from "@/services/api-client";
+import { DevMockPublicApiAdapter, devFulfillmentOptions, PublicApiAdapter } from "@/services/public-api";
+import { ApiEnvelope, PublicOrderAcceptedDto } from "@/types/public-api";
+
+const options = devFulfillmentOptions("2026-12-17");
+const pickup = options.pickup_points[0];
+const SKU = "00000000-0000-4000-8000-000000000001"; // DCPL2045, 1.290.000đ
+const UNPRICED_SKU = "00000000-0000-4000-8000-000000000012"; // D211508, no price
+
+const draft = (overrides: Partial<OrderDraft> = {}): OrderDraft => ({
+  lines: [{ product_id: SKU, quantity: 2, unit_price: 1290000 }],
+  full_name: "Nguyễn Văn A",
+  phone: "0912 345 678",
+  fulfillment_method: "DELIVERY",
+  address: "25 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+  province_code: "HN",
+  province_name: "Hà Nội",
+  requested_date: "2026-12-19",
+  time_slot: "08-12",
+  note: "  Gọi trước khi giao  ",
+  consent: true,
+  ...overrides,
+});
+
+describe("order idempotency key", () => {
+  it("only uses characters P2 accepts, never `~`", () => {
+    for (let index = 0; index < 2_000; index += 1) {
+      const key = generateOrderIdempotencyKey();
+      expect(key).toMatch(ORDER_IDEMPOTENCY_KEY);
+      expect(key).not.toContain("~");
+    }
+  });
+
+  it("reuses one key for the same order and issues a new one after forget", () => {
+    let sequence = 0;
+    const tracker = createOrderIdempotencyKeyTracker(() => `key-${String(++sequence).padStart(16, "0")}`);
+    const payload = validateOrderDraft(draft(), options).value!;
+    const reordered = { ...payload, items: [...payload.items].reverse() };
+    expect(tracker.getKey(payload)).toBe(tracker.getKey(reordered));
+    expect(tracker.getKey({ ...payload, note: "khác" })).not.toBe(tracker.getKey(payload));
+    const before = tracker.getKey(payload);
+    tracker.forget(payload);
+    expect(tracker.getKey(payload)).not.toBe(before);
+  });
+});
+
+describe("order draft validation", () => {
+  it("builds the exact P2 body for delivery", () => {
+    const result = validateOrderDraft(draft(), options);
+    expect(result.errors).toEqual({});
+    expect(result.value).toEqual({
+      items: [{ product_id: SKU, quantity: 2 }],
+      full_name: "Nguyễn Văn A",
+      phone: "0912345678",
+      fulfillment_method: "DELIVERY",
+      pickup_point_id: null,
+      address: "25 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+      province_code: "HN",
+      province_name: "Hà Nội",
+      district_name: null,
+      requested_date: "2026-12-19",
+      time_slot: "08-12",
+      note: "Gọi trước khi giao",
+      consent: true,
+      privacy_version: "DEV-1",
+    });
+  });
+
+  it("drops delivery-only fields for pickup and requires an open pickup day", () => {
+    const value = validateOrderDraft(draft({ fulfillment_method: "PICKUP", pickup_point_id: pickup.id }), options).value!;
+    expect(value).toMatchObject({ pickup_point_id: pickup.id, address: null, province_code: null });
+    // 2026-12-20 is a Sunday; the DEV point is open Monday–Saturday.
+    expect(validateOrderDraft(draft({ fulfillment_method: "PICKUP", pickup_point_id: pickup.id, requested_date: "2026-12-20" }), options).errors.requested_date).toBeDefined();
+    expect(validateOrderDraft(draft({ fulfillment_method: "PICKUP", pickup_point_id: "unknown" }), options).errors.pickup_point_id).toBeDefined();
+  });
+
+  it("rejects dates, slots, methods and quantities outside the P1 options", () => {
+    const disabled = { ...options, methods: options.methods.map((method) => ({ ...method, enabled: method.code !== "DELIVERY" })) };
+    const errors = validateOrderDraft(draft({
+      requested_date: "2026-12-17",
+      time_slot: "20-22",
+      lines: [{ product_id: SKU, quantity: 0, unit_price: 1 }, { product_id: SKU, quantity: 1, unit_price: 1 }],
+      consent: false,
+      address: "ngắn",
+    }), disabled).errors;
+    expect(Object.keys(errors).sort()).toEqual([
+      "address", "consent", "fulfillment_method", "items", "items.0.quantity", "requested_date", "time_slot",
+    ]);
+  });
+
+  it("uses the privacy version from P1, not from the app config", () => {
+    expect(validateOrderDraft(draft(), { ...options, privacy_version: "2.0.0" }).value?.privacy_version).toBe("2.0.0");
+  });
+
+  it("sends the phone in local form", () => {
+    expect(toOrderPhone("+84 912 345 678")).toBe("0912345678");
+    expect(toOrderPhone("0912.345.678")).toBe("0912345678");
+  });
+});
+
+describe("pickup opening days", () => {
+  it("reads open_days Monday first", () => {
+    expect(isPickupOpenOn(pickup, "2026-12-21")).toBe(true); // Monday
+    expect(isPickupOpenOn(pickup, "2026-12-26")).toBe(true); // Saturday
+    expect(isPickupOpenOn(pickup, "2026-12-27")).toBe(false); // Sunday
+  });
+});
+
+describe("order estimate", () => {
+  it("charges delivery below the free-shipping threshold only", () => {
+    expect(estimateOrderTotals([{ quantity: 1, unit_price: 1290000 }], "DELIVERY", options)).toMatchObject({ subtotal: 1290000, shippingFee: 30000, total: 1320000 });
+    expect(estimateOrderTotals([{ quantity: 2, unit_price: 1290000 }], "DELIVERY", options)).toMatchObject({ shippingFee: 0, total: 2580000 });
+    expect(estimateOrderTotals([{ quantity: 1, unit_price: 1290000 }], "PICKUP", options).shippingFee).toBe(0);
+    expect(estimateOrderTotals([], "DELIVERY", options).shippingFee).toBe(0);
+  });
+
+  it("flags unpriced lines instead of counting them as zero silently", () => {
+    expect(estimateOrderTotals([{ quantity: 1, unit_price: null }], "PICKUP", options)).toMatchObject({ subtotal: 0, hasUnpricedItems: true, isEstimate: true });
+  });
+});
+
+describe("purchase mode and unit", () => {
+  it("routes out-of-stock (PREORDER) items to the quote request", () => {
+    expect(getPurchaseMode("IN_STOCK")).toBe("order");
+    expect(getPurchaseMode("PREORDER")).toBe("preorder");
+  });
+  it("defaults the selling unit to Chiếc", () => {
+    expect(getOrderUnit(null)).toBe("Chiếc");
+    expect(getOrderUnit(" Thùng 10 chiếc ")).toBe("Thùng 10 chiếc");
+  });
+});
+
+describe("order submission", () => {
+  it("creates an order once and replays it for the same key and body", async () => {
+    const api = new DevMockPublicApiAdapter();
+    const live = (await api.getFulfillmentOptions()).data!;
+    const submission = createOrderSubmission();
+    const key = generateOrderIdempotencyKey();
+    const order = draft({ requested_date: live.date_from });
+    const first = await submission.submit(api, order, live, key);
+    const replay = await submission.submit(api, order, live, key);
+    expect(first.success && replay.success).toBe(true);
+    if (!first.success || !replay.success) return;
+    expect(replay.data.code).toBe(first.data.code);
+    expect(replay.meta.idempotent_replay).toBe(true);
+    expect(first.data).toMatchObject({ subtotal: 2580000, shipping_fee: 0, total: 2580000, has_unpriced_items: false });
+  });
+
+  it("returns IDEMPOTENCY_CONFLICT when the same key carries a different order", async () => {
+    const api = new DevMockPublicApiAdapter();
+    const live = (await api.getFulfillmentOptions()).data!;
+    const submission = createOrderSubmission();
+    const key = generateOrderIdempotencyKey();
+    await submission.submit(api, draft({ requested_date: live.date_from }), live, key);
+    const changed = await submission.submit(api, draft({ requested_date: live.date_from, note: "khác" }), live, key);
+    expect(!changed.success && classifyOrderFailure(changed).kind).toBe("conflict");
+  });
+
+  it("marks unpriced items and lets the server compute the total", async () => {
+    const api = new DevMockPublicApiAdapter();
+    const live = (await api.getFulfillmentOptions()).data!;
+    const result = await createOrderSubmission().submit(api, draft({
+      requested_date: live.date_from,
+      lines: [{ product_id: UNPRICED_SKU, quantity: 1, unit_price: null }],
+    }), live, generateOrderIdempotencyKey());
+    expect(result.success && result.data).toMatchObject({ subtotal: 0, shipping_fee: 30000, has_unpriced_items: true });
+  });
+
+  it("does not send an invalid draft or an invalid key", async () => {
+    const createOrder = vi.fn();
+    const api = { createOrder } as unknown as PublicApiAdapter;
+    const submission = createOrderSubmission();
+    const invalid = await submission.submit(api, draft({ consent: false }), options, generateOrderIdempotencyKey());
+    expect(!invalid.success && invalid.errors?.consent).toBeDefined();
+    const payload = validateOrderDraft(draft(), options).value!;
+    const badKey = await submission.retry(api, payload, "short~key");
+    expect(badKey.success).toBe(false);
+    expect(createOrder).not.toHaveBeenCalled();
+  });
+
+  it("shares one in-flight request between double taps and retries with the same key", async () => {
+    let resolve!: (value: ApiEnvelope<PublicOrderAcceptedDto>) => void;
+    const createOrder = vi.fn()
+      .mockImplementationOnce(() => new Promise<ApiEnvelope<PublicOrderAcceptedDto>>((done) => { resolve = done; }))
+      .mockResolvedValueOnce(createSafeFailure("INTERNAL_ERROR"));
+    const api = { createOrder } as unknown as PublicApiAdapter;
+    const submission = createOrderSubmission();
+    const payload = validateOrderDraft(draft(), options).value!;
+    const key = generateOrderIdempotencyKey();
+    const first = submission.retry(api, payload, key);
+    const second = submission.retry(api, payload, key);
+    expect(first).toBe(second);
+    resolve(createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true }));
+    const failure = await first;
+    expect(!failure.success && classifyOrderFailure(failure).kind).toBe("network");
+    await submission.retry(api, payload, key);
+    expect(createOrder).toHaveBeenNthCalledWith(2, payload, key);
+  });
+
+  it("turns a thrown transport error into a retryable network failure", async () => {
+    const api = { createOrder: vi.fn().mockRejectedValue(new Error("offline")) } as unknown as PublicApiAdapter;
+    const payload = validateOrderDraft(draft(), options).value!;
+    const result = await createOrderSubmission().retry(api, payload, generateOrderIdempotencyKey());
+    expect(!result.success && classifyOrderFailure(result).kind).toBe("network");
+  });
+});
+
+describe("order failure classification", () => {
+  it.each([
+    ["VALIDATION_FAILED", "fields"],
+    ["PRODUCT_NOT_AVAILABLE", "fields"],
+    ["CONSENT_REQUIRED", "consent"],
+    ["PRIVACY_VERSION_MISMATCH", "consent"],
+    ["IDEMPOTENCY_CONFLICT", "conflict"],
+    ["FEATURE_DISABLED", "disabled"],
+    ["RATE_LIMITED", "rate-limited"],
+    ["UPSTREAM_UNAVAILABLE", "network"],
+    ["INTERNAL_ERROR", "unknown"],
+  ] as const)("%s → %s", (code, kind) => {
+    expect(classifyOrderFailure(createSafeFailure(code)).kind).toBe(kind);
+  });
+
+  it("keeps server field errors and Retry-After", () => {
+    expect(classifyOrderFailure(createSafeFailure("VALIDATION_FAILED", {}, { "items.0.product_id": ["Hết hàng"] })).fieldErrors)
+      .toEqual({ "items.0.product_id": ["Hết hàng"] });
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 30 })).retryAfterSeconds).toBe(30);
+  });
+});

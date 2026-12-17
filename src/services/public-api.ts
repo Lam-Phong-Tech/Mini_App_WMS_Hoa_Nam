@@ -6,6 +6,7 @@ import {
   CategoryDto,
   DomainCode,
   FacetDto,
+  FulfillmentOptionsDto,
   HealthVersionDto,
   HomeDto,
   ProductCardDto,
@@ -14,6 +15,8 @@ import {
   ProductPageInfo,
   ProductQuery,
   PublicConfigDto,
+  PublicOrderAcceptedDto,
+  PublicOrderInput,
   QuoteAcceptedDto,
   QuoteRequestInput,
 } from "@/types/public-api";
@@ -23,6 +26,8 @@ import {
   mapBackendCategories,
   mapBackendConfig,
   mapBackendFacets,
+  mapBackendFulfillmentOptions,
+  mapBackendOrderAccepted,
   mapBackendHealth,
   mapBackendHome,
   mapBackendProductDetail,
@@ -78,6 +83,16 @@ interface DevProductContent {
   mediaFile: string;
 }
 
+/**
+ * DEV-only App PV prices (whole VND) used by the mock P2 server. They are not
+ * imported or approved prices. `null` exercises the "Liên hệ" path.
+ */
+const DEV_PREVIEW_PRICES: Record<string, number | null> = {
+  DCPL2045: 1290000, "DCZC02-26": 2490000, "DCSM03-100": 1590000, DCMY125: 1890000,
+  "DDF07-100": 790000, DCPR16351: 1390000, "DJZ03-6": 590000, "DZC05-26B": 1690000,
+  D053808: 290000, D020501: 190000, D130109: 90000, D211508: null,
+};
+
 const devPreviewProduct = (index: number, categoryCode: string, content: DevProductContent): ProductDetailDto => {
   const category = devPreviewCategories.find((item) => item.code === categoryCode);
   if (!category) throw new Error(`Unknown DEV preview category: ${categoryCode}`);
@@ -101,6 +116,8 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
       sort_order: 0,
     },
     availability: "IN_STOCK",
+    price: DEV_PREVIEW_PRICES[content.model] ?? null,
+    unit: "Chiếc",
     updated_at: `2026-08-${String(20 + index).padStart(2, "0")}T08:00:00+07:00`,
     // The fixture itself is labelled DEV-only in its contract and Home notice.
     // Keep the rendered product copy equal to the wireframe so this reusable
@@ -211,7 +228,18 @@ export interface PublicApiAdapter {
     input: QuoteRequestInput,
     idempotencyKey: string,
   ): Promise<ApiEnvelope<QuoteAcceptedDto>>;
+  /** P1: delivery/pickup options for the checkout screen. */
+  getFulfillmentOptions(): Promise<ApiEnvelope<FulfillmentOptionsDto>>;
+  /** P2: create a real order. Totals in the response are authoritative. */
+  createOrder(
+    input: PublicOrderInput,
+    idempotencyKey: string,
+  ): Promise<ApiEnvelope<PublicOrderAcceptedDto>>;
 }
+
+/** A created order must survive slow mobile networks; the customer retries
+ * with the same Idempotency-Key, so a long timeout cannot duplicate it. */
+export const ORDER_REQUEST_TIMEOUT_MS = 20_000;
 
 let requestSequence = 0;
 
@@ -390,6 +418,26 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
       body: JSON.stringify(input),
     }, fetch, 15_000), mapBackendQuoteAccepted);
   }
+
+  async getFulfillmentOptions(): Promise<ApiEnvelope<FulfillmentOptionsDto>> {
+    return this.mapResponse(this.get("/fulfillment-options"), mapBackendFulfillmentOptions);
+  }
+
+  createOrder(
+    input: PublicOrderInput,
+    idempotencyKey: string,
+  ): Promise<ApiEnvelope<PublicOrderAcceptedDto>> {
+    return this.mapResponse(requestEnvelope<unknown>(`${this.apiBaseUrl}/orders`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+        "X-Request-ID": createRequestId(),
+      },
+      body: JSON.stringify(input),
+    }, fetch, ORDER_REQUEST_TIMEOUT_MS), mapBackendOrderAccepted);
+  }
 }
 
 const normalizeDevSearchText = (value: string): string =>
@@ -566,7 +614,99 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
   createQuoteRequest(): Promise<ApiEnvelope<QuoteAcceptedDto>> {
     return Promise.resolve(createSafeFailure("PRODUCT_NOT_AVAILABLE"));
   }
+
+  private readonly devOrders = new Map<string, { body: string; order: PublicOrderAcceptedDto }>();
+  private devOrderSequence = 0;
+
+  getFulfillmentOptions(): Promise<ApiEnvelope<FulfillmentOptionsDto>> {
+    return Promise.resolve(asSuccess(devFulfillmentOptions()));
+  }
+
+  /** Mirrors the documented P2 server rules so the app can be built and
+   * tested without the backend. Nothing leaves the device. */
+  createOrder(input: PublicOrderInput, idempotencyKey: string): Promise<ApiEnvelope<PublicOrderAcceptedDto>> {
+    const body = JSON.stringify(input);
+    const previous = this.devOrders.get(idempotencyKey);
+    if (previous) {
+      return Promise.resolve(previous.body === body
+        ? asSuccess(previous.order, { idempotent_replay: true })
+        : createSafeFailure("IDEMPOTENCY_CONFLICT"));
+    }
+    const options = devFulfillmentOptions();
+    if (input.consent !== true) return Promise.resolve(createSafeFailure("CONSENT_REQUIRED"));
+    if (input.privacy_version !== options.privacy_version) return Promise.resolve(createSafeFailure("PRIVACY_VERSION_MISMATCH"));
+
+    const errors: Record<string, string[]> = {};
+    const productsById = new Map(devPreviewFixture.products.map((product) => [product.product_id, product]));
+    let subtotal = 0;
+    let hasUnpricedItems = false;
+    input.items.forEach((item, index) => {
+      const product = productsById.get(item.product_id);
+      if (!product || product.availability !== "IN_STOCK") {
+        errors[`items.${index}.product_id`] = ["Sản phẩm không còn nhận đặt hàng."];
+        return;
+      }
+      if (typeof product.price === "number") subtotal += product.price * item.quantity;
+      else hasUnpricedItems = true;
+    });
+    if (input.requested_date < options.date_from || input.requested_date > options.date_to) {
+      errors.requested_date = ["Ngày nhận hàng nằm ngoài khoảng cho phép."];
+    }
+    if (input.fulfillment_method === "PICKUP" && !options.pickup_points.some((point) => point.id === input.pickup_point_id)) {
+      errors.pickup_point_id = ["Điểm nhận hàng không hợp lệ."];
+    }
+    if (Object.keys(errors).length) return Promise.resolve(createSafeFailure("VALIDATION_FAILED", {}, errors));
+
+    const shippingFee = input.fulfillment_method === "DELIVERY"
+      && (options.free_shipping_from === null || subtotal < options.free_shipping_from) ? options.shipping_fee : 0;
+    this.devOrderSequence += 1;
+    const order: PublicOrderAcceptedDto = {
+      order_id: `00000000-0000-4000-9000-${String(this.devOrderSequence).padStart(12, "0")}`,
+      code: `PV-DEV-${String(this.devOrderSequence).padStart(5, "0")}`,
+      status: "NEW",
+      fulfillment_method: input.fulfillment_method,
+      requested_date: input.requested_date,
+      time_slot: input.time_slot,
+      subtotal,
+      shipping_fee: shippingFee,
+      total: subtotal + shippingFee,
+      has_unpriced_items: hasUnpricedItems,
+      created_at: new Date().toISOString(),
+    };
+    this.devOrders.set(idempotencyKey, { body, order });
+    return Promise.resolve(asSuccess(order));
+  }
 }
+
+const addDays = (isoDate: string, days: number): string => {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+/** DEV-only P1 values; the dates follow the device clock like the server. */
+export const devFulfillmentOptions = (today = new Date().toISOString().slice(0, 10)): FulfillmentOptionsDto => ({
+  methods: [{ code: "DELIVERY", enabled: true }, { code: "PICKUP", enabled: true }],
+  shipping_fee: 30000,
+  free_shipping_from: 2000000,
+  date_from: addDays(today, 1),
+  date_to: addDays(today, 14),
+  time_slots: [{ code: "08-12", label: "08:00 - 12:00" }, { code: "13-17", label: "13:00 - 17:00" }],
+  checkout_note: "Dữ liệu mẫu DEV: đơn không được gửi tới Hoa Nam.",
+  pickup_points: [{
+    id: "00000000-0000-4000-a000-000000000001",
+    code: "DEV-PICKUP",
+    name: "Điểm nhận mẫu DEV",
+    address: "Địa chỉ mẫu DEV",
+    phone: null,
+    open_days: "1111110",
+    open_time: "08:00",
+    close_time: "17:30",
+    ready_after: "SAME_DAY_4H",
+    maps_url: null,
+  }],
+  privacy_version: "DEV-1",
+});
 
 export const createPublicApiAdapter = (
   settings: RuntimeSettings = runtimeSettings,

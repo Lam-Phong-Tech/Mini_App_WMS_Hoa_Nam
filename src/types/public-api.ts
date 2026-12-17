@@ -150,6 +150,10 @@ export interface VariantDto {
   attributes: VariantAttributeDto[];
   availability: PublicAvailability;
   media?: MediaDto[];
+  /** Selling unit published for this SKU, e.g. "Chiếc" or "Thùng 10 chiếc". */
+  unit?: string | null;
+  /** App PV price for this SKU in whole VND; `null` = "Liên hệ". */
+  price?: number | null;
 }
 
 export interface LinkableItemDto {
@@ -170,6 +174,14 @@ export interface ProductCardDto {
   cover_media?: MediaDto | null;
   availability: PublicAvailability;
   updated_at: string;
+  /**
+   * Public App PV price in whole VND (`app_price`). `null` means the price is
+   * not published ("Liên hệ"); absent means the endpoint predates prices.
+   * The warehouse price is never part of the public contract.
+   */
+  price?: number | null;
+  /** Selling unit when the product itself is a single sellable SKU. */
+  unit?: string | null;
 }
 
 export interface ProductDetailDto extends ProductCardDto {
@@ -307,4 +319,92 @@ export interface HealthVersionDto {
   api_version: "v1";
   min_supported_app_version: string | null;
   status: "ok" | "maintenance";
+}
+
+/* Orders (P1/P2) ---------------------------------------------------------- */
+
+export type FulfillmentMethodCode = "DELIVERY" | "PICKUP";
+export type PickupReadyAfter = "SAME_DAY_4H" | "NEXT_DAY" | "TWO_DAYS";
+
+export interface FulfillmentMethodDto {
+  code: FulfillmentMethodCode;
+  enabled: boolean;
+}
+
+export interface TimeSlotDto {
+  code: string;
+  label: string;
+}
+
+export interface PickupPointDto {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  phone: string | null;
+  /** Seven 0/1 flags, Monday → Sunday. */
+  open_days: string;
+  open_time: string | null;
+  close_time: string | null;
+  ready_after: PickupReadyAfter | null;
+  maps_url: string | null;
+}
+
+/** P1 `GET /public/fulfillment-options`. */
+export interface FulfillmentOptionsDto {
+  methods: FulfillmentMethodDto[];
+  /** Whole VND; charged for DELIVERY only. */
+  shipping_fee: number;
+  /** Whole VND; `null` means delivery is never free. */
+  free_shipping_from: number | null;
+  /** Inclusive YYYY-MM-DD window for `requested_date`. */
+  date_from: string;
+  date_to: string;
+  time_slots: TimeSlotDto[];
+  checkout_note: string | null;
+  pickup_points: PickupPointDto[];
+  privacy_version: string;
+}
+
+export interface PublicOrderItemInput {
+  /** Sellable SKU id as required by P2. */
+  product_id: string;
+  quantity: number;
+}
+
+/** P2 `POST /public/orders` body. */
+export interface PublicOrderInput {
+  items: PublicOrderItemInput[];
+  full_name: string;
+  phone: string;
+  fulfillment_method: FulfillmentMethodCode;
+  pickup_point_id: string | null;
+  address: string | null;
+  province_code: string | null;
+  province_name: string | null;
+  district_name: string | null;
+  requested_date: string;
+  time_slot: string | null;
+  note: string | null;
+  zalo_user_id?: string | null;
+  zalo_name?: string | null;
+  consent: true;
+  privacy_version: string;
+}
+
+export type PublicOrderStatus = "NEW" | "CONFIRMED" | "PREPARING" | "SHIPPING" | "READY" | "DONE" | "CANCELLED";
+
+/** P2 response: totals are always calculated by the server. */
+export interface PublicOrderAcceptedDto {
+  order_id: string;
+  code: string;
+  status: PublicOrderStatus;
+  fulfillment_method: FulfillmentMethodCode;
+  requested_date: string;
+  time_slot: string | null;
+  subtotal: number;
+  shipping_fee: number;
+  total: number;
+  has_unpriced_items: boolean;
+  created_at: string;
 }

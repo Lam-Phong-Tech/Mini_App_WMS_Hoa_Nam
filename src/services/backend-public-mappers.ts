@@ -5,6 +5,13 @@ import {
   DomainDto,
   FacetDto,
   FeatureDto,
+  FulfillmentMethodCode,
+  FulfillmentOptionsDto,
+  PickupPointDto,
+  PickupReadyAfter,
+  PublicOrderAcceptedDto,
+  PublicOrderStatus,
+  TimeSlotDto,
   HealthVersionDto,
   HomeDto,
   HomeSectionDto,
@@ -121,6 +128,10 @@ const compactMap = <T>(
   return items;
 }, []);
 
+/** Whole, non-negative VND or `null` ("Liên hệ"). Anything else is unpublished. */
+export const toPublicPrice = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
 const toDomainCode = (value: unknown): DomainCode | null =>
   DOMAIN_CODES.includes(value as DomainCode) ? value as DomainCode : null;
 
@@ -234,6 +245,8 @@ const mapVariants = (value: unknown): VariantDto[] =>
       primary_code: toText(variant.code) ?? toText(variant.primary_code),
       attributes: unit ? [{ code: "unit", label: "Đơn vị", value: unit }] : [],
       availability,
+      ...(unit ? { unit } : {}),
+      ...(Object.prototype.hasOwnProperty.call(variant, "price") ? { price: toPublicPrice(variant.price) } : {}),
     };
   });
 
@@ -272,6 +285,10 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
     cover_media: primaryMedia,
     availability,
     updated_at: toText(product.updated_at) ?? "",
+    // Only the App PV price is public. Keep the key absent for older
+    // endpoints so the app can tell "not published" from "not supported".
+    ...(Object.prototype.hasOwnProperty.call(product, "price") ? { price: toPublicPrice(product.price) } : {}),
+    ...(toText(product.unit) ? { unit: toText(product.unit) } : {}),
   };
 };
 
@@ -513,4 +530,111 @@ export const mapBackendQuoteAccepted = (value: unknown): QuoteAcceptedDto | null
   const requestId = toText(data.request_id);
   const status = toText(data.status);
   return requestId && status === "RECEIVED" ? { request_id: requestId, status: "RECEIVED" } : null;
+};
+
+/* Orders (P1/P2) ---------------------------------------------------------- */
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const toIsoDate = (value: unknown): string | null => {
+  const text = toText(value);
+  if (!text || !ISO_DATE.test(text)) return null;
+  const date = new Date(`${text}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text ? null : text;
+};
+const toMoney = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+const toMethod = (value: unknown): FulfillmentMethodCode | null =>
+  value === "DELIVERY" || value === "PICKUP" ? value : null;
+const READY_AFTER: PickupReadyAfter[] = ["SAME_DAY_4H", "NEXT_DAY", "TWO_DAYS"];
+const ORDER_STATUSES: PublicOrderStatus[] = ["NEW", "CONFIRMED", "PREPARING", "SHIPPING", "READY", "DONE", "CANCELLED"];
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const mapPickupPoint = (value: unknown): PickupPointDto | null => {
+  const point = toRecord(value);
+  const id = toText(point.id);
+  const code = toText(point.code);
+  const name = toText(point.name);
+  const address = toText(point.address);
+  if (!id || !code || !name || !address) return null;
+  const openDays = toText(point.open_days);
+  const openTime = toText(point.open_time);
+  const closeTime = toText(point.close_time);
+  const readyAfter = toText(point.ready_after);
+  return {
+    id, code, name, address,
+    phone: toText(point.phone),
+    // Unknown opening days are treated as "every day" so a point is never
+    // silently hidden; the server still validates the requested date.
+    open_days: openDays && /^[01]{7}$/.test(openDays) ? openDays : "1111111",
+    open_time: openTime && CLOCK.test(openTime) ? openTime : null,
+    close_time: closeTime && CLOCK.test(closeTime) ? closeTime : null,
+    ready_after: READY_AFTER.includes(readyAfter as PickupReadyAfter) ? readyAfter as PickupReadyAfter : null,
+    maps_url: toText(point.maps_url)?.startsWith("https://") ? toText(point.maps_url) : null,
+  };
+};
+
+/** P1. Returns null when the options cannot safely drive a checkout. */
+export const mapBackendFulfillmentOptions = (value: unknown): FulfillmentOptionsDto | null => {
+  const data = toRecord(value);
+  const methods = compactMap(data.methods, (candidate) => {
+    const method = toRecord(candidate);
+    const code = toMethod(method.code);
+    return code ? { code, enabled: toBoolean(method.enabled) } : null;
+  });
+  const shippingFee = toMoney(data.shipping_fee);
+  const dateFrom = toIsoDate(data.date_from);
+  const dateTo = toIsoDate(data.date_to);
+  const privacyVersion = toText(data.privacy_version);
+  if (!methods.length || shippingFee === null || !dateFrom || !dateTo || dateFrom > dateTo || !privacyVersion) return null;
+
+  const seenSlots = new Set<string>();
+  const timeSlots = compactMap(data.time_slots, (candidate): TimeSlotDto | null => {
+    const slot = toRecord(candidate);
+    const code = toText(slot.code);
+    const label = toText(slot.label);
+    if (!code || !label || seenSlots.has(code)) return null;
+    seenSlots.add(code);
+    return { code, label };
+  });
+  const pickupPoints = compactMap(data.pickup_points, mapPickupPoint);
+  return {
+    // PICKUP without a visible point cannot be completed, whatever the flag says.
+    methods: methods.map((method) => method.code === "PICKUP" && !pickupPoints.length ? { ...method, enabled: false } : method),
+    shipping_fee: shippingFee,
+    free_shipping_from: toMoney(data.free_shipping_from),
+    date_from: dateFrom,
+    date_to: dateTo,
+    time_slots: timeSlots,
+    checkout_note: sanitizePublicText(data.checkout_note),
+    pickup_points: pickupPoints,
+    privacy_version: privacyVersion,
+  };
+};
+
+/** P2 accepted (201) or idempotent replay (200). */
+export const mapBackendOrderAccepted = (value: unknown): PublicOrderAcceptedDto | null => {
+  const data = toRecord(value);
+  const orderId = toText(data.order_id);
+  const code = toText(data.code);
+  const status = toText(data.status) as PublicOrderStatus | null;
+  const method = toMethod(data.fulfillment_method);
+  const requestedDate = toIsoDate(data.requested_date);
+  const subtotal = toMoney(data.subtotal);
+  const shippingFee = toMoney(data.shipping_fee);
+  const total = toMoney(data.total);
+  if (!orderId || !code || !status || !ORDER_STATUSES.includes(status) || !method || !requestedDate
+    || subtotal === null || shippingFee === null || total === null) return null;
+  return {
+    order_id: orderId,
+    code,
+    status,
+    fulfillment_method: method,
+    requested_date: requestedDate,
+    time_slot: toText(data.time_slot),
+    subtotal,
+    shipping_fee: shippingFee,
+    total,
+    has_unpriced_items: toBoolean(data.has_unpriced_items),
+    created_at: toText(data.created_at) ?? "",
+  };
 };

@@ -119,3 +119,25 @@ Phía mini app làm ngay được, không phụ thuộc lựa chọn:
 | **4. UI/UX** | Hoàn thiện giao diện giỏ/checkout/kết quả, hiển thị giá & đơn vị | Sau khi giai đoạn 3 đạt |
 
 **Tiêu chí đạt giai đoạn 3:** 100% đơn gửi thành công xuất hiện ở WMS đúng tổng tiền server tính; gửi lại sau timeout trả cùng `code`; không có đơn trùng trong bộ test bấm 2 lần/mất mạng; mọi mã lỗi trong tài liệu có thông báo tiếng Việt và hướng xử lý.
+
+---
+
+## 7. Trạng thái giai đoạn 1 – nền tảng dữ liệu (đã xong, chưa nối UI)
+
+| Hạng mục | File | Ghi chú |
+|---|---|---|
+| Kiểu dữ liệu P1/P2, `price`, `unit` | `src/types/public-api.ts` | `price` chỉ có khi API gửi; `null` = "Liên hệ" |
+| Mapper P1/P2 + giá | `src/services/backend-public-mappers.ts` | Từ chối dữ liệu không an toàn (ngày sai, tiền âm/không nguyên, trạng thái lạ); tự tắt PICKUP khi không có điểm nhận; chỉ nhận link bản đồ `https`; không bao giờ đọc `warehouse_price` |
+| Adapter HTTP | `src/services/public-api.ts` | `getFulfillmentOptions()`, `createOrder()`; timeout POST 20 giây |
+| Mock DEV mô phỏng server P2 | `src/services/public-api.ts` | Tự tính tiền theo giá mẫu DEV, phí ship, idempotency (200 replay / 409 conflict), lỗi `VALIDATION_FAILED`, `CONSENT_REQUIRED`, `PRIVACY_VERSION_MISMATCH` |
+| Dịch vụ đơn hàng | `src/services/order-service.ts` | Khóa idempotency đúng bảng ký tự P2 (sửa lỗi `~`), kiểm tra hợp lệ theo P1 (ngày, khung giờ, ngày mở cửa điểm nhận), tạm tính, chống bấm 2 lần, thử lại giữ nguyên payload + khóa, phân loại lỗi → hành động |
+| Test | `order-service.test.ts`, `order-mappers.test.ts` | 39 test mới; tổng 302 test đạt |
+
+Giả định tạm thời (đổi ở một chỗ khi BE trả lời mục 3):
+- SĐT gửi dạng `0xxxxxxxxx` (`toOrderPhone`).
+- `items[].product_id` là ID SKU; sản phẩm không có biến thể thì dùng ID sản phẩm.
+- Giới hạn 20 dòng × 9.999 (`DEFAULT_ORDER_LIMITS`).
+- Hàng `PREORDER` không vào giỏ, đi luồng yêu cầu tư vấn (`getPurchaseMode`).
+- Đơn vị mặc định "Chiếc" (`getOrderUnit`).
+
+Chưa làm (giai đoạn 2): thay giỏ hàng mô phỏng bằng state dùng giá thật + `order-service`, lưu giỏ (không PII), nối màn Thông tin nhận hàng với P1/P2, bật theo `feature_flags.orders`.
