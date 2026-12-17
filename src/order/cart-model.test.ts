@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { orderingBuildAllowed, isOrderingLive } from "@/config/ordering";
 import {
-  addCartLine, CartLine, getCartCount, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY,
+  addCartLine, formatPackConversion, getPackConversion, CartLine, getCartCount, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY,
   parseStoredCart, refreshCartLines, serializeCart, toOrderLines, updateCartQuantity,
 } from "@/order/cart-model";
 import { ProductCardDto, PublicConfigDto, VariantDto } from "@/types/public-api";
@@ -62,6 +62,26 @@ describe("cart model", () => {
     });
     expect(result.priceChanged).toEqual(["p1"]);
     expect(result.lines.map((line) => [line.unitPrice, Boolean(line.unavailable)])).toEqual([[120000, false], [100000, true], [100000, true]]);
+  });
+});
+
+describe("carton conversion (orders in pieces, warehouse ships cartons)", () => {
+  it("splits pieces into full cartons and loose pieces", () => {
+    expect(getPackConversion(52, 24)).toEqual({ packs: 2, loose: 4, packSize: 24 });
+    expect(formatPackConversion(52, 24, "Chiếc")).toBe("2 thùng + 4 chiếc lẻ · 24 chiếc/thùng");
+    expect(formatPackConversion(48, 24, "Chiếc")).toBe("2 thùng · 24 chiếc/thùng");
+    expect(formatPackConversion(5, 24, "Chiếc")).toBe("5 chiếc lẻ · 24 chiếc/thùng");
+  });
+  it("shows nothing when the pack size is unknown or invalid", () => {
+    expect(formatPackConversion(10, null, "Chiếc")).toBeNull();
+    expect(formatPackConversion(10, 1, "Chiếc")).toBeNull();
+  });
+  it("keeps the order quantity in pieces and carries the pack size through storage and refresh", () => {
+    const lines = addCartLine([], product("p1", { pack_size: 24 }), 52);
+    expect(toOrderLines(lines)).toEqual([{ product_id: "p1", quantity: 52, unit_price: 100000 }]);
+    expect(parseStoredCart(serializeCart(lines))[0].packSize).toBe(24);
+    expect(parseStoredCart(serializeCart([{ ...lines[0], packSize: 0 }]))[0].packSize).toBeNull();
+    expect(refreshCartLines(lines, { items: [product("p1", { pack_size: 12 })], missing_ids: [] }).lines[0].packSize).toBe(12);
   });
 });
 

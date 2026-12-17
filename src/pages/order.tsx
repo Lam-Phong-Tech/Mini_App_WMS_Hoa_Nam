@@ -5,9 +5,9 @@ import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { OrderQuantity } from "@/components/order-controls";
+import { OrderPackHint, OrderQuantity } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
-import { CartLine, formatOrderMoney, formatUnitPrice, toOrderLines } from "@/order/cart-model";
+import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, toOrderLines } from "@/order/cart-model";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import {
   classifyOrderFailure,
@@ -86,7 +86,8 @@ export const OrderCartPage = () => {
               <h3>{getProductDisplayName(line.product)}</h3>
               <strong>{formatUnitPrice(line.unitPrice, line.unit)}</strong>
               {line.unavailable ? <p className="order-field-error" role="alert">Sản phẩm vừa hết hàng hoặc ngừng bán. Hãy xóa khỏi giỏ hoặc <button type="button" className="order-text-button" onClick={() => navigate(`/products/${encodeURIComponent(line.product.slug)}`, { animate: false })}>đăng ký đặt trước</button>.</p>
-                : <OrderQuantity quantity={line.quantity} label={lineLabel(line)} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />}
+                : <><OrderQuantity quantity={line.quantity} label={lineLabel(line)} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />
+                  <OrderPackHint quantity={line.quantity} packSize={line.packSize} unit={line.unit} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} /></>}
             </div>
             <div className="order-lines__end"><button type="button" aria-label={`Xóa ${lineLabel(line)} khỏi giỏ`} onClick={() => cart.remove(line.key)}><UiIcon name="trash" size={19} /></button><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></div>
           </li>)}</ul>
@@ -369,7 +370,7 @@ export const OrderCheckoutPage = () => {
   </AppShell>;
 };
 
-const ReviewLines = ({ lines }: { lines: CartLine[] }) => <ul className="order-review-lines">{lines.map((line) => <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} /><span><b>{lineLabel(line)}</b><span>{getProductDisplayName(line.product)}</span>{line.variantName ? <small>{line.variantName}</small> : null}<small>{formatUnitPrice(line.unitPrice, line.unit)} × {line.quantity}</small></span><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></li>)}</ul>;
+const ReviewLines = ({ lines }: { lines: CartLine[] }) => <ul className="order-review-lines">{lines.map((line) => <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} /><span><b>{lineLabel(line)}</b><span>{getProductDisplayName(line.product)}</span>{line.variantName ? <small>{line.variantName}</small> : null}<small>{formatUnitPrice(line.unitPrice, line.unit)} × {line.quantity} {line.unit.toLocaleLowerCase("vi")}</small>{formatPackConversion(line.quantity, line.packSize, line.unit) ? <small className="order-pack-hint">Quy đổi: {formatPackConversion(line.quantity, line.packSize, line.unit)}</small> : null}</span><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></li>)}</ul>;
 
 /* Result ----------------------------------------------------------------- */
 

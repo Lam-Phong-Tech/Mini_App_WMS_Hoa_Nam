@@ -132,6 +132,10 @@ const compactMap = <T>(
 export const toPublicPrice = (value: unknown): number | null =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 
+/** Pieces per carton: a whole number of at least 2, otherwise unknown. */
+export const toPackSize = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 2 && value <= 100000 ? value : null;
+
 const toDomainCode = (value: unknown): DomainCode | null =>
   DOMAIN_CODES.includes(value as DomainCode) ? value as DomainCode : null;
 
@@ -247,6 +251,7 @@ const mapVariants = (value: unknown): VariantDto[] =>
       availability,
       ...(unit ? { unit } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "price") ? { price: toPublicPrice(variant.price) } : {}),
+      ...(Object.prototype.hasOwnProperty.call(variant, "pack_size") ? { pack_size: toPackSize(variant.pack_size) } : {}),
     };
   });
 
@@ -289,6 +294,7 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
     // endpoints so the app can tell "not published" from "not supported".
     ...(Object.prototype.hasOwnProperty.call(product, "price") ? { price: toPublicPrice(product.price) } : {}),
     ...(toText(product.unit) ? { unit: toText(product.unit) } : {}),
+    ...(Object.prototype.hasOwnProperty.call(product, "pack_size") ? { pack_size: toPackSize(product.pack_size) } : {}),
   };
 };
 

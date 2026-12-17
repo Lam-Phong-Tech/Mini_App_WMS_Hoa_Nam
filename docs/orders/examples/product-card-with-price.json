@@ -16,5 +16,6 @@
   "availability": "IN_STOCK",
   "price": 1290000,
   "unit": "Chiếc",
+  "pack_size": 4,
   "updated_at": "2026-12-17T08:00:00+07:00"
 }

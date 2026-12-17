@@ -68,13 +68,15 @@ Mục tiêu giai đoạn này: **luồng đặt hàng thật chạy ổn định
 8. Thời gian xử lý tối đa của P2 để đặt timeout phía app?
 
 **Với khách hàng:**
-9. **Đơn vị tính** (chiếc hay thùng) – xem mục 4.
+9. ~~**Đơn vị tính** (chiếc hay thùng)~~ – **đã chốt**: đặt theo chiếc, quy đổi theo thùng (mục 4).
 10. Có hiển thị **số lượng tồn** hay chỉ nhãn "Còn hàng/Đặt trước"? (Đề xuất: chỉ nhãn, tránh lộ dữ liệu kho và tránh sai lệch.)
 11. Văn bản đồng ý xử lý dữ liệu cho đơn hàng (có địa chỉ) – phiên bản nào?
 
 ---
 
 ## 4. Đơn vị tính (chiếc / thùng)
+
+> **Đã chốt (17/12/2026):** nhập theo chiếc, xuất theo thùng. Tạm thời **đặt hàng và gửi đơn theo chiếc**; thùng chỉ dùng để **quy đổi** (hiển thị trên app, kho soạn hàng). BE bổ sung `pack_size` (số chiếc/thùng) cho sản phẩm/SKU — xem hợp đồng API mục 2. Bảng phương án dưới đây giữ lại để tham khảo.
 
 | Phương án | Cách làm | Ưu | Nhược |
 |---|---|---|---|
@@ -157,5 +159,7 @@ Giai đoạn 2 (mục 8) đã thay giỏ hàng mô phỏng.
 | Test | `cart-model.test.ts`, `order.test.ts` | Tổng 316 test đạt; chạy thử trình duyệt trọn luồng chi tiết → giỏ → nhận hàng → xác nhận → kết quả, không lỗi |
 
 Chạy thử trên mock: `npx vite --mode order-preview` (`.env.order-preview` đã chuyển sang `VITE_USE_DEV_MOCK=true`; đơn không gửi tới Hoa Nam, có nhãn "DỮ LIỆU MẪU DEV").
+
+Đơn vị: đặt theo chiếc, hiện quy đổi thùng ở trang chi tiết, giỏ, màn kiểm tra và biên nhận khi có `pack_size`; nút "+ 1 thùng" cộng đủ số chiếc của 1 thùng. Số gửi P2 vẫn là số chiếc.
 
 Chưa làm (giai đoạn 3 – nối BE thật): bật `VITE_ENABLE_ORDERS=true` trên bản build `backend-preview` khi BE triển khai P1/P2 theo `API_CONTRACT_PV_ORDERS.md` và trả `feature_flags.orders=true`; kiểm tra đơn hiện trên WMS; chạy bộ case ổn định (mục 6). Mục "Đơn đã đặt" trong menu chưa có (biên nhận chỉ giữ trong phiên, chờ BE có API tra cứu đơn).

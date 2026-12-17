@@ -67,12 +67,12 @@ describe("PV order contract examples", () => {
   });
 
   it("product examples expose App PV price, unit and per-SKU variants", () => {
-    expect(mapBackendProduct(read("product-card-with-price.json"))).toMatchObject({ price: 1290000, unit: "Chiếc" });
+    expect(mapBackendProduct(read("product-card-with-price.json"))).toMatchObject({ price: 1290000, unit: "Chiếc", pack_size: 4 });
     const detail = mapBackendProductDetail(read("product-detail-with-sku-variants.json"));
     expect(detail?.price).toBeNull();
-    expect(detail?.variants?.map((variant) => [variant.unit, variant.price, variant.availability])).toEqual([
-      ["Túi", 85000, "IN_STOCK"],
-      ["Thùng", 3950000, "PREORDER"],
+    expect(detail?.variants?.map((variant) => [variant.unit, variant.price, variant.pack_size, variant.availability])).toEqual([
+      ["Túi", 85000, 50, "IN_STOCK"],
+      ["Túi", 120000, 20, "PREORDER"],
     ]);
   });
 });

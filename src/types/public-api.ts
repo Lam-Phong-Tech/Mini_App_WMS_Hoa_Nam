@@ -154,6 +154,8 @@ export interface VariantDto {
   unit?: string | null;
   /** App PV price for this SKU in whole VND; `null` = "Liên hệ". */
   price?: number | null;
+  /** Pieces per carton, for showing the carton conversion. `null` = unknown. */
+  pack_size?: number | null;
 }
 
 export interface LinkableItemDto {
@@ -182,6 +184,11 @@ export interface ProductCardDto {
   price?: number | null;
   /** Selling unit when the product itself is a single sellable SKU. */
   unit?: string | null;
+  /**
+   * Pieces per carton ("thùng"). Orders are always counted in `unit`
+   * (pieces); the warehouse ships cartons, so the app shows the conversion.
+   */
+  pack_size?: number | null;
 }
 
 export interface ProductDetailDto extends ProductCardDto {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "zmp-ui";
 
 import { UiIcon } from "@/components/ui-icon";
-import { canOrderSellable, formatUnitPrice, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
+import { canOrderSellable, formatPackConversion, formatUnitPrice, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { useOrderCart } from "@/state/order-context";
 import { ProductCardDto, VariantDto } from "@/types/public-api";
 
@@ -33,6 +33,23 @@ export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number;
     <input type="number" inputMode="numeric" min={1} max={MAX_CART_QUANTITY} step={1} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = event.target.value; setText(value); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onBlur={() => setText(String(quantity))} />
     <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}>+</button>
   </div>;
+};
+
+/**
+ * Carton conversion under a quantity. Orders are counted in pieces; the
+ * shortcut adds one full carton's worth of pieces.
+ */
+export const OrderPackHint = ({ quantity, packSize, unit, onChange }: {
+  quantity: number;
+  packSize?: number | null;
+  unit: string;
+  onChange?: (quantity: number) => void;
+}) => {
+  const text = formatPackConversion(quantity, packSize, unit);
+  if (!text || !packSize) return null;
+  const next = Math.min(MAX_CART_QUANTITY, quantity + packSize);
+  return <p className="order-pack-hint"><span>Quy đổi: {text}</span>{onChange && next > quantity
+    ? <button type="button" onClick={() => onChange(next)}>+ 1 thùng ({packSize} {unit.toLocaleLowerCase("vi")})</button> : null}</p>;
 };
 
 /**
@@ -71,6 +88,7 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
   return <section className="order-detail-purchase" aria-label="Đặt hàng">
     <OrderPrice product={product} variant={variant} />
     <div><span>Số lượng ({sellable.unit.toLocaleLowerCase("vi")})</span><OrderQuantity quantity={quantity} onChange={onQuantityChange} label={label} /></div>
+    <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} onChange={onQuantityChange} />
     <button type="button" className="order-button" disabled={full} onClick={() => { if (cart.add(product, quantity, variant)) navigate("/cart", { animate: false }); }}><UiIcon name="shoppingCart" size={20} />Thêm vào giỏ</button>
     {full ? <p>Giỏ tối đa {MAX_CART_LINES} dòng sản phẩm. Hãy bớt một sản phẩm trước khi thêm.</p> : null}
   </section>;

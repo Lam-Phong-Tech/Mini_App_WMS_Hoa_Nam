@@ -1,3 +1,4 @@
+import { toPackSize } from "@/services/backend-public-mappers";
 import { DEFAULT_ORDER_LIMITS, getOrderUnit, getPurchaseMode, OrderLineDraft } from "@/services/order-service";
 import { ProductCardDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
 
@@ -16,6 +17,8 @@ export interface CartLine {
   /** App PV price as last shown, or null ("Liên hệ"). Never sent to P2. */
   unitPrice: number | null;
   quantity: number;
+  /** Pieces per carton, only for showing the conversion. Orders stay in `unit`. */
+  packSize?: number | null;
   /** Set when the latest refresh says the SKU can no longer be ordered. */
   unavailable?: boolean;
 }
@@ -26,6 +29,7 @@ export interface Sellable {
   variantName: string | null;
   unit: string;
   unitPrice: number | null;
+  packSize: number | null;
   availability: PublicAvailability;
 }
 
@@ -37,6 +41,7 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   variantName: variant.variant_name,
   unit: getOrderUnit(variant.unit ?? product.unit),
   unitPrice: variant.price !== undefined ? variant.price : product.price ?? null,
+  packSize: variant.pack_size !== undefined ? variant.pack_size : product.pack_size ?? null,
   availability: variant.availability,
 } : {
   skuId: product.product_id,
@@ -44,6 +49,7 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   variantName: null,
   unit: getOrderUnit(product.unit),
   unitPrice: product.price ?? null,
+  packSize: product.pack_size ?? null,
   availability: product.availability,
 };
 
@@ -61,7 +67,7 @@ export const addCartLine = (lines: CartLine[], product: ProductCardDto, quantity
   const existing = lines.find((line) => line.key === key);
   if (existing) {
     return lines.map((line) => line.key === key ? {
-      ...line, product, unit: sellable.unit, unitPrice: sellable.unitPrice, unavailable: undefined,
+      ...line, product, unit: sellable.unit, unitPrice: sellable.unitPrice, packSize: sellable.packSize, unavailable: undefined,
       quantity: Math.min(MAX_CART_QUANTITY, line.quantity + quantity),
     } : line);
   }
@@ -69,7 +75,7 @@ export const addCartLine = (lines: CartLine[], product: ProductCardDto, quantity
   return [...lines, {
     key, product, quantity,
     skuId: sellable.skuId, variantId: sellable.variantId, variantName: sellable.variantName,
-    unit: sellable.unit, unitPrice: sellable.unitPrice,
+    unit: sellable.unit, unitPrice: sellable.unitPrice, packSize: sellable.packSize,
   }];
 };
 
@@ -109,7 +115,7 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto):
     if (line.variantId) return { ...line, product: { ...line.product, ...fresh } };
     const sellable = getSellable(fresh);
     if (sellable.unitPrice !== line.unitPrice) priceChanged.push(line.key);
-    return { ...line, product: fresh, unit: sellable.unit, unitPrice: sellable.unitPrice, unavailable: !canOrderSellable(sellable) };
+    return { ...line, product: fresh, unit: sellable.unit, unitPrice: sellable.unitPrice, packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) };
   });
   return { lines: next, priceChanged };
 };
@@ -133,7 +139,7 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
     const seen = new Set<string>();
     return parsed.lines.reduce<CartLine[]>((lines, candidate) => {
       if (!isRecord(candidate) || !isRecord(candidate.product)) return lines;
-      const { skuId, quantity, unitPrice, unit, variantId, variantName, product } = candidate;
+      const { skuId, quantity, unitPrice, unit, variantId, variantName, product, packSize } = candidate;
       if (typeof skuId !== "string" || !skuId || seen.has(cartLineKey(skuId))) return lines;
       if (typeof quantity !== "number" || !validCartQuantity(quantity)) return lines;
       if (unitPrice !== null && (typeof unitPrice !== "number" || !Number.isSafeInteger(unitPrice) || unitPrice < 0)) return lines;
@@ -149,6 +155,7 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
         unit: getOrderUnit(typeof unit === "string" ? unit : null),
         unitPrice: unitPrice as number | null,
         quantity,
+        packSize: toPackSize(packSize),
       });
       return lines;
     }, []);
@@ -163,3 +170,30 @@ export const formatOrderMoney = (amount: number) => new Intl.NumberFormat("vi-VN
 
 export const formatUnitPrice = (price: number | null, unit: string): string =>
   price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)} / ${unit.toLocaleLowerCase("vi")}`;
+
+/* Carton conversion: customers order pieces, the warehouse ships cartons. -- */
+
+export const PACK_UNIT_LABEL = "thùng";
+
+export interface PackConversion {
+  packs: number;
+  loose: number;
+  packSize: number;
+}
+
+export const getPackConversion = (quantity: number, packSize: number | null | undefined): PackConversion | null =>
+  packSize && packSize >= 2 && Number.isInteger(quantity) && quantity > 0
+    ? { packs: Math.floor(quantity / packSize), loose: quantity % packSize, packSize }
+    : null;
+
+/** "2 thùng + 4 chiếc lẻ · 24 chiếc/thùng", or null when the pack size is unknown. */
+export const formatPackConversion = (quantity: number, packSize: number | null | undefined, unit: string): string | null => {
+  const conversion = getPackConversion(quantity, packSize);
+  if (!conversion) return null;
+  const piece = unit.toLocaleLowerCase("vi");
+  const parts = [
+    conversion.packs ? `${conversion.packs} ${PACK_UNIT_LABEL}` : "",
+    conversion.loose ? `${conversion.loose} ${piece} lẻ` : "",
+  ].filter(Boolean).join(" + ");
+  return `${parts} · ${conversion.packSize} ${piece}/${PACK_UNIT_LABEL}`;
+};

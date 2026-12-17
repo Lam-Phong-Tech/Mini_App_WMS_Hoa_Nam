@@ -93,6 +93,9 @@ const DEV_PREVIEW_PRICES: Record<string, number | null> = {
   D053808: 290000, D020501: 190000, D130109: 90000, D211508: null,
 };
 
+/** Sample pieces-per-carton so the DEV preview shows the carton conversion. */
+const DEV_PREVIEW_PACK_SIZES: Record<string, number> = { D020501: 20, D130109: 24, D053808: 10, "DJZ03-6": 6 };
+
 /** One out-of-stock sample so the DEV preview shows the preorder path. */
 const DEV_PREVIEW_PREORDER = new Set(["DCMY125"]);
 
@@ -121,6 +124,7 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
     availability: DEV_PREVIEW_PREORDER.has(content.model) ? "PREORDER" : "IN_STOCK",
     price: DEV_PREVIEW_PRICES[content.model] ?? null,
     unit: "Chiếc",
+    pack_size: DEV_PREVIEW_PACK_SIZES[content.model] ?? null,
     updated_at: `2026-08-${String(20 + index).padStart(2, "0")}T08:00:00+07:00`,
     // The fixture itself is labelled DEV-only in its contract and Home notice.
     // Keep the rendered product copy equal to the wireframe so this reusable

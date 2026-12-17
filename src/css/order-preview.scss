@@ -92,6 +92,9 @@
   span { display: grid; gap: 4px; } b { color: var(--hn-text-primary); font-size: 14px; } small { color: var(--hn-text-muted); font-size: 12px; line-height: 1.5; }
 }
 .order-muted-note { color: var(--hn-text-muted); font-size: 13px; line-height: 1.6; }
+.order-pack-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--hn-text-muted); font-size: 12px; line-height: 1.5;
+  button { padding: 4px 10px; border: 1px solid var(--hn-border); border-radius: 999px; background: #fff; color: var(--hn-primary); font: inherit; font-weight: 600; cursor: pointer; }
+}
 .order-failure { display: grid; gap: 10px; margin-top: 14px; padding: 12px; border: 1px solid #fecdca; border-radius: 10px; background: #fffbfa;
   .order-button { margin: 0; }
   .order-text-button { display: inline-flex; align-items: center; gap: 6px; }
