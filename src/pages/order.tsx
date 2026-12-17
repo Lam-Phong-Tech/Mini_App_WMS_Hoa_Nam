@@ -448,7 +448,7 @@ export const OrderCheckoutPage = () => {
   const describedBy = (field: string) => invalid(field) ? `order-${field}-error` : undefined;
 
   return <AppShell route={route}>
-    <section className="order-screen" aria-labelledby="order-checkout-title">
+    <section className="order-screen order-screen--checkout" aria-labelledby="order-checkout-title">
       <button type="button" className="order-back" disabled={pending} onClick={() => step === 3 ? setStep(2) : navigate("/cart", { animate: false })}><UiIcon name="arrowLeft" size={19} />{step === 3 ? "Sửa thông tin nhận hàng" : "Quay lại giỏ hàng"}</button>
       <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-checkout-title" ref={headingRef} tabIndex={-1}>{step === 2 ? "Thông tin nhận hàng" : "Kiểm tra đơn hàng"}</h1><p>{step === 2 ? "Nhập người nhận, cách nhận và thời gian nhận hàng." : "Kiểm tra lại trước khi đặt hàng."}</p></header>
       <OrderSteps step={step} />
@@ -567,6 +567,8 @@ export const OrderCheckoutPage = () => {
             {failure.kind === "fields" && Object.keys(failure.fieldErrors).some((field) => field.startsWith("items")) ? <button type="button" className="order-text-button" onClick={() => navigate("/cart", { animate: false })}>Kiểm tra giỏ hàng</button> : null}
             {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
           </div> : null}
+          {/* The floating support button is hidden here (it covered the totals), so offer help inline. */}
+          {!failure ? <p className="order-help-line"><UiIcon name="headset" size={16} />Cần hỗ trợ khi đặt hàng? {hotline && hotlineHref ? <a href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}>Gọi {hotline.display}</a> : <button type="button" onClick={() => navigate("/contact", { animate: false })}>Liên hệ Hoa Nam</button>}</p> : null}
         </aside>
       </div>}
     </section>

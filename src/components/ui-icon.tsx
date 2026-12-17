@@ -64,6 +64,12 @@ import {
   ZoomOut,
   type LucideIcon,
   type LucideProps,
+  Axe,
+  Bolt,
+  BrickWall,
+  Disc3,
+  Flame,
+  Scissors,
 } from "lucide-react";
 
 const ICONS = {
@@ -71,6 +77,12 @@ const ICONS = {
   arrowLeft: ArrowLeft,
   arrowRight: ArrowRight,
   arrowUpRight: ArrowUpRight,
+  axe: Axe,
+  bolt: Bolt,
+  brickWall: BrickWall,
+  disc: Disc3,
+  flame: Flame,
+  scissors: Scissors,
   bookmark: Bookmark,
   bookOpen: BookOpen,
   check: Check,

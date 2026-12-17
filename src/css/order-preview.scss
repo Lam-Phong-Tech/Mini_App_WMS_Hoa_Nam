@@ -486,3 +486,46 @@
 .order-detail-purchase .order-preview-price__unit { font-size: .6em; }
 /* Hero uses the bundled cut-out drill, not the cropped reference screenshot. */
 .hn-theme .home-hero .hero-product__crop img { position: static; width: 100%; height: 100%; max-width: 100%; object-fit: contain; }
+
+/* ===== Rà soát: 4 điểm nhỏ ===== */
+
+/* Lưu / So sánh spans the full content width on the product detail. */
+.hn-theme .product-detail-template .detail-template__identity-actions {
+  max-width: none;
+}
+
+/* Empty quote: the hint now lives inside the product picker. */
+.quote-form__picker-empty {
+  margin: 4px 0 10px;
+  color: var(--hn-text-secondary, #5b6b79);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Checkout: the floating support button covered the right-aligned totals,
+   so hide it on phones and offer the hotline inline instead. */
+@media (max-width: 800px) {
+  body:has(.order-screen--checkout) .floating-support { display: none; }
+}
+
+.order-help-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  color: var(--hn-text-secondary, #5b6b79);
+  font-size: 13px;
+  line-height: 1.45;
+
+  a,
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--hn-primary, #0f5a7a);
+    font-weight: 700;
+    text-decoration: none;
+  }
+}

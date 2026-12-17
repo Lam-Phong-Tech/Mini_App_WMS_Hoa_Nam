@@ -207,7 +207,8 @@ const QuoteRequestPage = () => {
         <p>Chọn sản phẩm và để lại thông tin để nhân viên tư vấn hỗ trợ bạn.</p>
       </header>
       <div className="quote-screen__layout">
-      <aside className="quote-context" aria-labelledby="quote-context-title">
+      {/* Empty selection: the form's own "Sản phẩm quan tâm" picker already says what to do. */}
+      {quoteItems.length ? <aside className="quote-context" aria-labelledby="quote-context-title">
       <h2 id="quote-context-title">Sản phẩm của bạn</h2>
       {quoteItems.length ? <>
         <p className="quote-context__count">{quoteItems.length} sản phẩm đã chọn</p>
@@ -231,8 +232,8 @@ const QuoteRequestPage = () => {
           })}
         </ul>
         <button type="button" className="quote-edit-selection" disabled={submitting} onClick={() => navigate("/selection", { animate: false })}>Sửa danh sách sản phẩm</button>
-      </> : <p className="quote-context__empty">Chọn sản phẩm để gửi cùng yêu cầu của bạn.</p>}
-      </aside>
+      </> : null}
+      </aside> : null}
     {responseState ? <SystemStatePanel state={responseState} onRetry={retryLastAttempt} /> : null}
     {selectedProducts.failure && !snapshotsCoverSelection ? <SystemStatePanel state={getSystemStateForFailure(selectedProducts.failure)} onRetry={selectedProducts.reload} /> : null}
     {selectedProducts.failure && snapshotsCoverSelection ? <div className="quote-selection-note" role="status"><UiIcon name="info" size={16} /><span>Chưa thể kiểm tra lại sản phẩm vừa chọn. Thông tin hiện có vẫn được giữ để bạn tiếp tục gửi yêu cầu.</span><button type="button" onClick={() => void selectedProducts.reload()}>Thử lại</button></div> : null}
@@ -255,7 +256,7 @@ const QuoteRequestPage = () => {
             const name = product ? getProductDisplayName(product) : visibleText(snapshot?.name);
             return <li key={item.product_id}><strong>{label}</strong>{name && name !== label ? <span> · {name}</span> : null}</li>;
           })}
-        </ul> : null}
+        </ul> : <p className="quote-form__picker-empty">Chọn sản phẩm để gửi cùng yêu cầu của bạn.</p>}
         <button type="button" disabled={submitting} onClick={() => navigate("/selection", { animate: false })}>{quoteItems.length ? "Chỉnh sửa danh sách sản phẩm" : "Chọn sản phẩm"}</button>
         {quoteFieldError(fieldErrors, "items") ? <span className="field-error">{quoteFieldError(fieldErrors, "items")}</span> : null}
       </section>
