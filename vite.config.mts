@@ -24,6 +24,9 @@ export default ({ mode }: { mode: string }) => {
       // approved font bytes so text does not depend on a separate font URL;
       // keep all other assets external exactly as before.
       assetsInlineLimit: (filePath) => /\/src\/assets\/fonts\/[^/]+\.(?:ttf|woff2)$/i.test(filePath.replace(/\\/g, "/")),
+      // Web preview (npm run build:web-preview): one JS bundle, so the page can
+      // be folded into a single HTML file that needs no other requests.
+      ...(environment.VITE_MEMORY_ROUTER === "true" ? { rollupOptions: { output: { inlineDynamicImports: true } } } : {}),
     },
     server: {
       // Zalo Device hosts application modules from its own WebView document.

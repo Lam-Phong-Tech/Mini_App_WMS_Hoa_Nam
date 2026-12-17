@@ -37,3 +37,6 @@ Thumbs.db
 
 # Production build
 www/
+
+# Single-file web preview (npm run build:web-preview)
+web-preview/
