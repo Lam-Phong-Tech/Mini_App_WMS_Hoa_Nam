@@ -8,7 +8,7 @@ import { useScrollTuck } from "@/hooks/use-scroll-tuck";
 import { executeSupportAction } from "@/services/floating-support-actions";
 import { getFloatingSupportActions, SupportAction, SupportActionId } from "@/services/floating-support-config";
 import { useAppContext } from "@/state/app-context";
-import { isOrderPreviewEnabled } from "@/config/order-preview";
+import { useOrderCart } from "@/state/order-context";
 
 const SupportActionIcon = ({ action }: { action: SupportActionId }) => {
   if (action === "zalo") return <span className="floating-support__zalo" aria-hidden="true">Zalo</span>;
@@ -40,8 +40,9 @@ const SupportActionList = ({ actions, open, active, setActive, activate, busy }:
 export const FloatingSupportWidget = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const ordering = useOrderCart() !== null;
   const { config } = useAppContext();
-  const actions = useMemo(() => getFloatingSupportActions(config, isOrderPreviewEnabled), [config]);
+  const actions = useMemo(() => getFloatingSupportActions(config, ordering), [config, ordering]);
   const [open, setOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<SupportActionId | null>(null);
   const [failure, setFailure] = useState<string | null>(null);

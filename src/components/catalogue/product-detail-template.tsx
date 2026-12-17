@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { OrderDetailPurchase } from "@/components/order-preview-controls";
-import { useOrderPreview } from "@/state/order-preview-context";
+import { OrderAddToCartButton, OrderDetailPurchase } from "@/components/order-controls";
+import { canOrderSellable, getSellable } from "@/order/cart-model";
+import { useOrderCart } from "@/state/order-context";
 
 import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { ContactActions } from "@/components/catalogue/contact-actions";
@@ -62,11 +63,12 @@ export const ProductDetailTemplate = ({
   isCompared,
   onToggleCompare,
 }: ProductDetailTemplateProps) => {
-  const orderCart = useOrderPreview();
+  const orderCart = useOrderCart();
   const [orderQuantity, setOrderQuantity] = useState(1);
   const variants = useMemo(() => getVisibleVariants(product.variants), [product.variants]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const selectedVariant = variants.find((variant) => variant.variant_id === selectedVariantId) ?? variants[0] ?? null;
+  const canAddToCart = orderCart !== null && canOrderSellable(getSellable(product, selectedVariant));
   useEffect(() => setOrderQuantity(1), [product.product_id, selectedVariant?.variant_id]);
   useEffect(() => {
     setSelectedVariantId((current) => variants.some((variant) => variant.variant_id === current) ? current : variants[0]?.variant_id ?? null);
@@ -143,7 +145,7 @@ export const ProductDetailTemplate = ({
         </div>
         {primaryCode ? <p className="detail-template__code">{primaryCode}</p> : null}
         <h1>{getProductDisplayName(product)}</h1>
-        {orderCart ? <OrderDetailPurchase product={product} variantId={selectedVariant?.variant_id} variantName={selectedVariant?.variant_name} quantity={orderQuantity} onQuantityChange={setOrderQuantity} /> : null}
+        {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} onPreorder={() => onRequestConsultation(selectedVariant?.variant_id)} /> : null}
         <div className="detail-template__identity-actions">
           <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
             <UiIcon name="heart" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
@@ -215,7 +217,7 @@ export const ProductDetailTemplate = ({
         ) : null}
         <div className="detail-template__consult-card">
           <span className="detail-template__consult-icon"><UiIcon name="message" size={20} /></span>
-          <p className="detail-template__consult-copy">{orderCart ? "Đây là bản dev thử đặt hàng. Giá và khả năng cung ứng chỉ mang tính minh họa, không tạo đơn mua hàng thật." : "Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng."}</p>
+          <p className="detail-template__consult-copy">{canAddToCart ? "Cần tư vấn thêm trước khi đặt? Gọi hoặc nhắn Hoa Nam để được hỗ trợ." : "Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng."}</p>
         </div>
       </section>
 
@@ -264,7 +266,7 @@ export const ProductDetailTemplate = ({
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
         </div>
-        <button type="button" className="detail-template__request" onClick={() => { if (orderCart) orderCart.add(product, orderQuantity, selectedVariant?.variant_id, selectedVariant?.variant_name); onRequestConsultation(selectedVariant?.variant_id); }}>{orderCart ? "Đặt hàng · DEV" : requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>
+        {canAddToCart ? <OrderAddToCartButton className="detail-template__request" product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
         <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
       </section>
     </article>

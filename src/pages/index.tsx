@@ -14,7 +14,7 @@ import { CatalogueSkeleton, EmptyCatalogue } from "@/components/catalogue/catalo
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
 import { ProductGrid } from "@/components/catalogue/product-grid";
 import { AppShell } from "@/components/app-shell";
-import { isOrderPreviewEnabled } from "@/config/order-preview";
+import { useOrderCart } from "@/state/order-context";
 import { UiButton } from "@/components/ui-button";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
@@ -41,6 +41,7 @@ const isProductSectionItem = (
 
 const HomePage = () => {
   const navigate = useNavigate();
+  const ordering = useOrderCart() !== null;
   const { api, phase, home, systemState, usingDevMock, refresh, catalogueGeneration } = useAppContext();
   const { recentIds, reconcileMissing } = useProductLibrary();
   const pullToRefresh = usePullToRefresh(refresh);
@@ -144,7 +145,7 @@ const HomePage = () => {
           <div className="hero-copy">
             <p className="hero-card__eyebrow">DỤNG CỤ CHO MỌI CÔNG VIỆC</p>
             <h1><span>Tìm đúng dụng cụ.</span><span>Làm tốt công việc.</span></h1>
-            <p>{isOrderPreviewEnabled ? "Khám phá sản phẩm, chọn số lượng và trải nghiệm đặt hàng trên bản dev." : "Khám phá sản phẩm phù hợp và xem tình trạng hàng trước khi liên hệ tư vấn."}</p>
+            <p>{ordering ? "Xem hàng sẵn có, đặt hàng ngay trên app hoặc đăng ký đặt trước." : "Khám phá sản phẩm phù hợp và xem tình trạng hàng trước khi liên hệ tư vấn."}</p>
             <UiButton onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></UiButton>
           </div>
           <div className="hero-product" aria-hidden="true">
@@ -219,7 +220,7 @@ const HomePage = () => {
         <div className="hero-copy">
           <p className="hero-card__eyebrow">DỤNG CỤ CHO MỌI CÔNG VIỆC</p>
           <h1><span>Tìm đúng dụng cụ.</span><span>Làm tốt công việc.</span></h1>
-          <p>{isOrderPreviewEnabled ? "Khám phá sản phẩm, chọn số lượng và trải nghiệm đặt hàng trên bản dev." : "Khám phá sản phẩm phù hợp và xem tình trạng hàng trước khi liên hệ tư vấn."}</p>
+          <p>{ordering ? "Xem hàng sẵn có, đặt hàng ngay trên app hoặc đăng ký đặt trước." : "Khám phá sản phẩm phù hợp và xem tình trạng hàng trước khi liên hệ tư vấn."}</p>
           <UiButton onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></UiButton>
         </div>
         <div className="hero-product" aria-hidden="true">

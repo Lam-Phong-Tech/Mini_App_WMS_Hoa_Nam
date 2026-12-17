@@ -1,0 +1,165 @@
+import { DEFAULT_ORDER_LIMITS, getOrderUnit, getPurchaseMode, OrderLineDraft } from "@/services/order-service";
+import { ProductCardDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
+
+export const MAX_CART_LINES = DEFAULT_ORDER_LIMITS.maxItems;
+export const MAX_CART_QUANTITY = DEFAULT_ORDER_LIMITS.maxQuantity;
+
+export interface CartLine {
+  key: string;
+  /** Public product snapshot for display; refreshed from the API on cart open. */
+  product: ProductCardDto;
+  /** Sellable SKU sent to P2 as `items[].product_id`. */
+  skuId: string;
+  variantId: string | null;
+  variantName: string | null;
+  unit: string;
+  /** App PV price as last shown, or null ("Liên hệ"). Never sent to P2. */
+  unitPrice: number | null;
+  quantity: number;
+  /** Set when the latest refresh says the SKU can no longer be ordered. */
+  unavailable?: boolean;
+}
+
+export interface Sellable {
+  skuId: string;
+  variantId: string | null;
+  variantName: string | null;
+  unit: string;
+  unitPrice: number | null;
+  availability: PublicAvailability;
+}
+
+/** Resolves what a customer actually buys: the selected SKU variant, or the
+ * product itself when it has no variants (see API contract §2). */
+export const getSellable = (product: ProductCardDto, variant?: VariantDto | null): Sellable => variant ? {
+  skuId: variant.variant_id,
+  variantId: variant.variant_id,
+  variantName: variant.variant_name,
+  unit: getOrderUnit(variant.unit ?? product.unit),
+  unitPrice: variant.price !== undefined ? variant.price : product.price ?? null,
+  availability: variant.availability,
+} : {
+  skuId: product.product_id,
+  variantId: null,
+  variantName: null,
+  unit: getOrderUnit(product.unit),
+  unitPrice: product.price ?? null,
+  availability: product.availability,
+};
+
+export const canOrderSellable = (sellable: Sellable): boolean => getPurchaseMode(sellable.availability) === "order";
+
+export const validCartQuantity = (quantity: number): boolean =>
+  Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_CART_QUANTITY;
+
+export const cartLineKey = (skuId: string): string => skuId.toLowerCase();
+
+export const addCartLine = (lines: CartLine[], product: ProductCardDto, quantity = 1, variant?: VariantDto | null): CartLine[] => {
+  const sellable = getSellable(product, variant);
+  if (!validCartQuantity(quantity) || !canOrderSellable(sellable)) return lines;
+  const key = cartLineKey(sellable.skuId);
+  const existing = lines.find((line) => line.key === key);
+  if (existing) {
+    return lines.map((line) => line.key === key ? {
+      ...line, product, unit: sellable.unit, unitPrice: sellable.unitPrice, unavailable: undefined,
+      quantity: Math.min(MAX_CART_QUANTITY, line.quantity + quantity),
+    } : line);
+  }
+  if (lines.length >= MAX_CART_LINES) return lines;
+  return [...lines, {
+    key, product, quantity,
+    skuId: sellable.skuId, variantId: sellable.variantId, variantName: sellable.variantName,
+    unit: sellable.unit, unitPrice: sellable.unitPrice,
+  }];
+};
+
+export const updateCartQuantity = (lines: CartLine[], key: string, quantity: number): CartLine[] =>
+  validCartQuantity(quantity) ? lines.map((line) => line.key === key ? { ...line, quantity } : line) : lines;
+
+export const getCartCount = (lines: CartLine[]): number => lines.reduce((sum, line) => sum + line.quantity, 0);
+
+export const isCartFull = (lines: CartLine[], skuId: string): boolean =>
+  lines.length >= MAX_CART_LINES && !lines.some((line) => line.key === cartLineKey(skuId));
+
+export const toOrderLines = (lines: CartLine[]): OrderLineDraft[] =>
+  lines.map((line) => ({ product_id: line.skuId, quantity: line.quantity, unit_price: line.unitPrice }));
+
+export interface CartRefreshResult {
+  lines: CartLine[];
+  /** Keys whose price changed, so the customer can be told before ordering. */
+  priceChanged: string[];
+}
+
+/**
+ * Applies the latest public records (D13 lookup by product id). Lines for a
+ * product without variants take the fresh price and availability; a product
+ * that is missing or no longer IN_STOCK is marked unavailable. Variant lines
+ * keep their price (the lookup returns cards without variants) unless the
+ * whole product disappeared.
+ */
+export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto): CartRefreshResult => {
+  const byId = new Map(lookup.items.map((item) => [item.product_id.toLowerCase(), item]));
+  const missing = new Set(lookup.missing_ids.map((id) => id.toLowerCase()));
+  const priceChanged: string[] = [];
+  const next = lines.map((line) => {
+    const id = line.product.product_id.toLowerCase();
+    if (missing.has(id)) return { ...line, unavailable: true };
+    const fresh = byId.get(id);
+    if (!fresh) return line;
+    if (line.variantId) return { ...line, product: { ...line.product, ...fresh } };
+    const sellable = getSellable(fresh);
+    if (sellable.unitPrice !== line.unitPrice) priceChanged.push(line.key);
+    return { ...line, product: fresh, unit: sellable.unit, unitPrice: sellable.unitPrice, unavailable: !canOrderSellable(sellable) };
+  });
+  return { lines: next, priceChanged };
+};
+
+/* Persistence: public catalogue data and quantities only, never PII. -------- */
+
+export const CART_STORAGE_KEY = "hn-order-cart-v1";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const serializeCart = (lines: CartLine[]): string =>
+  JSON.stringify({ version: 1, lines: lines.map((line) => { const stored = { ...line }; delete stored.unavailable; return stored; }) });
+
+/** Tolerates corrupted or old storage: anything invalid is dropped. */
+export const parseStoredCart = (raw: string | null): CartLine[] => {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.lines)) return [];
+    const seen = new Set<string>();
+    return parsed.lines.reduce<CartLine[]>((lines, candidate) => {
+      if (!isRecord(candidate) || !isRecord(candidate.product)) return lines;
+      const { skuId, quantity, unitPrice, unit, variantId, variantName, product } = candidate;
+      if (typeof skuId !== "string" || !skuId || seen.has(cartLineKey(skuId))) return lines;
+      if (typeof quantity !== "number" || !validCartQuantity(quantity)) return lines;
+      if (unitPrice !== null && (typeof unitPrice !== "number" || !Number.isSafeInteger(unitPrice) || unitPrice < 0)) return lines;
+      if (typeof product.product_id !== "string" || typeof product.name !== "string" || typeof product.slug !== "string") return lines;
+      if (lines.length >= MAX_CART_LINES) return lines;
+      seen.add(cartLineKey(skuId));
+      lines.push({
+        key: cartLineKey(skuId),
+        product: product as unknown as ProductCardDto,
+        skuId,
+        variantId: typeof variantId === "string" ? variantId : null,
+        variantName: typeof variantName === "string" ? variantName : null,
+        unit: getOrderUnit(typeof unit === "string" ? unit : null),
+        unitPrice: unitPrice as number | null,
+        quantity,
+      });
+      return lines;
+    }, []);
+  } catch {
+    return [];
+  }
+};
+
+export const formatOrderMoney = (amount: number) => new Intl.NumberFormat("vi-VN", {
+  style: "currency", currency: "VND", maximumFractionDigits: 0,
+}).format(amount);
+
+export const formatUnitPrice = (price: number | null, unit: string): string =>
+  price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)} / ${unit.toLocaleLowerCase("vi")}`;

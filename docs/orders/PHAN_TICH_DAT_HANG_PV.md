@@ -142,4 +142,20 @@ Giả định tạm thời (đổi ở một chỗ khi BE trả lời mục 3):
 - Hàng `PREORDER` không vào giỏ, đi luồng yêu cầu tư vấn (`getPurchaseMode`).
 - Đơn vị mặc định "Chiếc" (`getOrderUnit`).
 
-Chưa làm (giai đoạn 2): thay giỏ hàng mô phỏng bằng state dùng giá thật + `order-service`, lưu giỏ (không PII), nối màn Thông tin nhận hàng với P1/P2, bật theo `feature_flags.orders`.
+Giai đoạn 2 (mục 8) đã thay giỏ hàng mô phỏng.
+
+## 8. Trạng thái giai đoạn 2 – giỏ hàng & đặt hàng nối P1/P2 (đã xong trên mock DEV)
+
+| Hạng mục | File | Ghi chú |
+|---|---|---|
+| Công tắc bật/tắt | `src/config/ordering.ts` | Build: `VITE_ENABLE_ORDERS=true` (mọi môi trường) hoặc `VITE_ENABLE_ORDER_PREVIEW=true` (chỉ DEV). Runtime: chỉ bật khi `config.feature_flags.orders === true`; thiếu config = tắt, app quay về luồng yêu cầu tư vấn |
+| Mô hình giỏ | `src/order/cart-model.ts` | Dòng giỏ theo SKU (biến thể hoặc sản phẩm), đơn vị, giá đã thấy; chỉ nhận hàng `IN_STOCK`; tối đa 20 dòng × 9.999; lưu `localStorage` (`hn-order-cart-v1`, chỉ dữ liệu sản phẩm, không PII), dữ liệu hỏng bị bỏ qua |
+| State | `src/state/order-context.tsx` | Mở giỏ là làm mới giá/tồn qua tra cứu ID sản phẩm; báo khi giá đổi; dòng hết hàng bị chặn thanh toán. Thông tin người nhận + biên nhận chỉ giữ trong RAM |
+| Trang chi tiết | `order-controls.tsx`, `product-detail-template.tsx` | Còn hàng: chọn số lượng → "Thêm vào giỏ". Hết hàng: "Đăng ký đặt trước" → form yêu cầu tư vấn (đáp ứng yêu cầu "để lại thông tin đặt trước") |
+| Giỏ / Nhận hàng / Xác nhận / Kết quả | `src/pages/order.tsx` | P1 nạp cách nhận, điểm nhận, ngày (bỏ ngày điểm nhận đóng cửa), khung giờ, phí ship. Kiểm tra lỗi theo từng ô. Xác nhận cần tích đồng ý dữ liệu. Gửi P2 với khóa idempotency; mất mạng/timeout → "Thử lại" cùng khóa (không tạo đơn trùng). Kết quả hiển thị **tổng tiền do server tính**, không dùng tạm tính |
+| Xử lý lỗi P2 | `src/pages/order.tsx` | 422 → báo đúng ô (lỗi `items.*` → làm mới giỏ); `CONSENT_REQUIRED`/`PRIVACY_VERSION_MISMATCH` → nạp lại P1, bỏ tích đồng ý; 409 → tạo khóa mới; 503 đặt hàng tắt → nút chuyển giỏ sang yêu cầu tư vấn; 429 → báo chờ; kèm nút gọi hotline |
+| Test | `cart-model.test.ts`, `order.test.ts` | Tổng 316 test đạt; chạy thử trình duyệt trọn luồng chi tiết → giỏ → nhận hàng → xác nhận → kết quả, không lỗi |
+
+Chạy thử trên mock: `npx vite --mode order-preview` (`.env.order-preview` đã chuyển sang `VITE_USE_DEV_MOCK=true`; đơn không gửi tới Hoa Nam, có nhãn "DỮ LIỆU MẪU DEV").
+
+Chưa làm (giai đoạn 3 – nối BE thật): bật `VITE_ENABLE_ORDERS=true` trên bản build `backend-preview` khi BE triển khai P1/P2 theo `API_CONTRACT_PV_ORDERS.md` và trả `feature_flags.orders=true`; kiểm tra đơn hiện trên WMS; chạy bộ case ổn định (mục 6). Mục "Đơn đã đặt" trong menu chưa có (biên nhận chỉ giữ trong phiên, chờ BE có API tra cứu đơn).

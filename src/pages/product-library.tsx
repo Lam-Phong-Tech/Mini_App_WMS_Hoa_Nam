@@ -13,7 +13,7 @@ import { useProductLibrary } from "@/state/product-library-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { getSystemStateForFailure } from "@/state/system-state";
-import { useOrderPreview } from "@/state/order-preview-context";
+import { useOrderCart } from "@/state/order-context";
 
 export type ProductLibraryPageKind = "recent" | "saved";
 
@@ -34,7 +34,7 @@ const copy: Record<ProductLibraryPageKind, { title: string; description: string;
 
 const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
   const navigate = useNavigate();
-  const orderCart = useOrderPreview();
+  const orderCart = useOrderCart();
   const { api, catalogueGeneration } = useAppContext();
   const { recentIds, savedIds, storageAvailable, clearRecent, reconcileMissing } = useProductLibrary();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();

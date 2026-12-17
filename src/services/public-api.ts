@@ -167,6 +167,9 @@ const devPreviewFixture: DevFixture = {
     feature_flags: {
       catalogue_enabled: true,
       quote_request_enabled: false,
+      // Lets an ordering build exercise the mock P1/P2 flow; an ordering UI
+      // still needs VITE_ENABLE_ORDERS or the DEV preview build switch.
+      orders: true,
     },
   },
   home: {

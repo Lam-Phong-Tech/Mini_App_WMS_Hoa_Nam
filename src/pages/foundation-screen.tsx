@@ -8,7 +8,7 @@ import { FoundationRouteKey, getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { createEmptyState, createLoadingState } from "@/state/system-state";
 import { UiIcon } from "@/components/ui-icon";
-import { isOrderPreviewEnabled } from "@/config/order-preview";
+import { useOrderCart } from "@/state/order-context";
 import { formatSupportDays, getContactTargets, getPublicHotline } from "@/services/contact-config";
 import { openDeviceDialer } from "@/services/phone-dialer";
 
@@ -17,7 +17,7 @@ interface FoundationScreenProps {
 }
 
 const screenCopy: Record<FoundationScreenProps["routeKey"], { heading: string; body: string }> = {
-  "order-preview": { heading: "Đặt hàng mô phỏng", body: "Chỉ dùng để thử giao diện trên bản dev, không tạo đơn thật." },
+  "orders": { heading: "Đặt hàng", body: "Chọn sản phẩm còn hàng, điền thông tin nhận hàng và gửi đơn tới Hoa Nam." },
   categories: {
     heading: "Danh mục sản phẩm",
     body: "Danh mục sẽ hiển thị khi có thông tin phù hợp.",
@@ -103,6 +103,7 @@ const copyPhoneNumber = async (value: string): Promise<boolean> => {
 
 export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   const navigate = useNavigate();
+  const ordering = useOrderCart() !== null;
   const [copyFeedback, setCopyFeedback] = useState<{ message: string; copied: boolean } | null>(null);
   const route = getFoundationRoute(routeKey);
   const { phase, config, systemState, refresh } = useAppContext();
@@ -147,11 +148,11 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
             <article className="contact-screen__card contact-screen__card--primary">
               <div className="contact-screen__card-heading">
                 <span className="contact-screen__icon"><UiIcon name="send" size={24} /></span>
-                <h2>{isOrderPreviewEnabled ? "Đặt hàng · Bản dev" : "Gửi yêu cầu đặt hàng"}</h2>
+                <h2>{"Gửi yêu cầu đặt hàng"}</h2>
               </div>
-              <p>{isOrderPreviewEnabled ? "Chọn sản phẩm, số lượng và thử thông tin nhận hàng. Không tạo đơn thật." : "Để lại sản phẩm và thông tin liên hệ để Hoa Nam tư vấn."}</p>
+              <p>{ordering ? "Cần tư vấn, báo giá số lượng lớn hoặc đặt trước? Để lại thông tin để Hoa Nam liên hệ." : "Để lại sản phẩm và thông tin liên hệ để Hoa Nam tư vấn."}</p>
               <button className="contact-screen__button contact-screen__button--primary" type="button" onClick={() => navigate("/quote?source=contact", { animate: false })}>
-                {isOrderPreviewEnabled ? "Mở giỏ hàng" : "Gửi yêu cầu"} <UiIcon name="arrowRight" size={19} />
+                Gửi yêu cầu <UiIcon name="arrowRight" size={19} />
               </button>
             </article>
 

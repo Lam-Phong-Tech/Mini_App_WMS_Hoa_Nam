@@ -1,0 +1,424 @@
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "zmp-ui";
+
+import { getProductDisplayName } from "@/catalogue/catalogue-utils";
+import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
+import { AppShell } from "@/components/app-shell";
+import { PublicImage } from "@/components/catalogue/public-image";
+import { OrderQuantity } from "@/components/order-controls";
+import { UiIcon } from "@/components/ui-icon";
+import { CartLine, formatOrderMoney, formatUnitPrice, toOrderLines } from "@/order/cart-model";
+import { getContactTargets, getPublicHotline } from "@/services/contact-config";
+import {
+  classifyOrderFailure,
+  createOrderIdempotencyKeyTracker,
+  createOrderSubmission,
+  estimateOrderTotals,
+  isPickupOpenOn,
+  OrderDraft,
+  OrderFailureAction,
+  OrderFieldErrors,
+  validateOrderDraft,
+} from "@/services/order-service";
+import { openDeviceDialer } from "@/services/phone-dialer";
+import { FoundationRoute } from "@/routes";
+import { useAppContext } from "@/state/app-context";
+import { CheckoutDraft, OrderReceipt, useOrderCart } from "@/state/order-context";
+import { useQuoteWorkflow } from "@/state/quote-workflow-context";
+import { ApiEnvelope, FulfillmentOptionsDto, isApiSuccess, PublicOrderAcceptedDto, PublicOrderInput } from "@/types/public-api";
+
+const route: FoundationRoute = { key: "orders", path: "/cart", title: "Đặt hàng", eyebrow: "ĐẶT HÀNG" };
+const lineLabel = (line: CartLine) => line.product.primary_code ?? line.product.model ?? line.product.name;
+
+const OrderSteps = ({ step }: { step: number }) => <ol className="order-steps" aria-label="Các bước đặt hàng">{["Giỏ hàng", "Nhận hàng", "Xác nhận"].map((label, index) => <li key={label} className={index + 1 <= step ? "is-current" : ""} aria-current={index + 1 === step ? "step" : undefined}><span>{index + 1 < step ? <UiIcon name="check" size={16} /> : index + 1}</span>{label}</li>)}</ol>;
+
+const OrderUnavailable = () => {
+  const navigate = useNavigate();
+  return <AppShell route={route}><section className="order-screen" aria-labelledby="order-unavailable-title">
+    <button type="button" className="order-back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} />Trang chủ</button>
+    <section className="order-empty order-empty--unavailable">
+      <span><UiIcon name="shoppingCart" size={34} /></span>
+      <h1 id="order-unavailable-title">Đặt hàng trực tuyến chưa mở</h1>
+      <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
+      <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn <UiIcon name="arrowRight" size={20} /></button>
+      <button type="button" className="order-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
+    </section>
+  </section></AppShell>;
+};
+
+const OrderEmpty = () => {
+  const navigate = useNavigate();
+  return <section className="order-empty"><span><UiIcon name="shoppingCart" size={34} /></span><h2>Giỏ hàng đang trống</h2><p>Chọn sản phẩm và số lượng để đặt hàng.</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button></section>;
+};
+
+const EstimateRows = ({ subtotal, shippingFee, total, hasUnpricedItems, shippingKnown }: { subtotal: number; shippingFee: number; total: number; hasUnpricedItems: boolean; shippingKnown: boolean }) =>
+  <dl className="order-totals">
+    <div><dt>Tạm tính</dt><dd>{formatOrderMoney(subtotal)}</dd></div>
+    <div><dt>Phí giao hàng</dt><dd>{shippingKnown ? shippingFee ? formatOrderMoney(shippingFee) : "Miễn phí" : "Tính ở bước tiếp theo"}</dd></div>
+    <div className="order-totals__total"><dt>Tổng dự kiến</dt><dd>{formatOrderMoney(total)}</dd></div>
+    <p>{hasUnpricedItems ? "Có sản phẩm chưa công bố giá: Hoa Nam sẽ báo giá khi xác nhận đơn. " : ""}Số tiền chính xác được Hoa Nam xác nhận khi tạo đơn. Thanh toán khi nhận hàng.</p>
+  </dl>;
+
+/* Cart ------------------------------------------------------------------- */
+
+export const OrderCartPage = () => {
+  const navigate = useNavigate();
+  const cart = useOrderCart();
+  const [priceNotice, setPriceNotice] = useState(false);
+  const refresh = cart?.refresh;
+  // Prices and stock can change while a cart waits on the device.
+  useEffect(() => { if (refresh) void refresh().then((changed) => setPriceNotice(changed.length > 0)); }, [refresh]);
+  if (!cart) return <OrderUnavailable />;
+  const blocked = cart.lines.some((line) => line.unavailable);
+  const estimate = estimateOrderTotals(toOrderLines(cart.lines.filter((line) => !line.unavailable)), "PICKUP", { shipping_fee: 0, free_shipping_from: null });
+  return <AppShell route={route}>
+    <section className="order-screen" aria-labelledby="order-cart-title">
+      <button type="button" className="order-back" onClick={() => navigate("/products", { animate: false })}><UiIcon name="arrowLeft" size={19} />Tiếp tục chọn sản phẩm</button>
+      <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-cart-title">Giỏ hàng của bạn</h1><p>Chọn số lượng rồi điền thông tin nhận hàng.</p></header>
+      <OrderSteps step={1} />
+      {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại.</p> : null}
+      {!cart.lines.length ? <OrderEmpty /> : <div className="order-layout">
+        <section className="order-card" aria-label="Sản phẩm trong giỏ"><div className="order-section-heading"><h2>Sản phẩm đã chọn</h2><span>{cart.lines.length} dòng</span></div>
+          <ul className="order-lines">{cart.lines.map((line) => <li key={line.key} className={line.unavailable ? "is-unavailable" : undefined}>
+            <PublicImage media={line.product.cover_media} alt={line.product.name} className="order-lines__image" />
+            <div className="order-lines__copy">
+              <small>{lineLabel(line)}{line.variantName ? ` · ${line.variantName}` : ""}</small>
+              <h3>{getProductDisplayName(line.product)}</h3>
+              <strong>{formatUnitPrice(line.unitPrice, line.unit)}</strong>
+              {line.unavailable ? <p className="order-field-error" role="alert">Sản phẩm vừa hết hàng hoặc ngừng bán. Hãy xóa khỏi giỏ hoặc <button type="button" className="order-text-button" onClick={() => navigate(`/products/${encodeURIComponent(line.product.slug)}`, { animate: false })}>đăng ký đặt trước</button>.</p>
+                : <OrderQuantity quantity={line.quantity} label={lineLabel(line)} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />}
+            </div>
+            <div className="order-lines__end"><button type="button" aria-label={`Xóa ${lineLabel(line)} khỏi giỏ`} onClick={() => cart.remove(line.key)}><UiIcon name="trash" size={19} /></button><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></div>
+          </li>)}</ul>
+        </section>
+        <aside className="order-card order-summary"><h2>Tóm tắt giỏ hàng</h2>
+          <EstimateRows {...estimate} shippingKnown={false} />
+          <button type="button" className="order-button" disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục nhận hàng <UiIcon name="arrowRight" size={20} /></button>
+          {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi tiếp tục.</p> : null}
+          <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận không được lưu lại.</p>
+        </aside>
+      </div>}
+    </section>
+  </AppShell>;
+};
+
+/* Checkout --------------------------------------------------------------- */
+
+const STEP2_FIELDS = ["full_name", "phone", "fulfillment_method", "pickup_point_id", "address", "province_name", "requested_date", "time_slot", "note"];
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const MAX_DATE_OPTIONS = 31;
+
+export const formatOrderDate = (isoDate: string) => {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  return `${WEEKDAYS[date.getUTCDay()]}, ${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}/${isoDate.slice(0, 4)}`;
+};
+
+/** Every selectable date in the P1 window, minus days the pickup point is closed. */
+export const getDateOptions = (options: FulfillmentOptionsDto, draft: Pick<CheckoutDraft, "fulfillment_method" | "pickup_point_id">): string[] => {
+  const point = draft.fulfillment_method === "PICKUP" ? options.pickup_points.find((item) => item.id === draft.pickup_point_id) : null;
+  const dates: string[] = [];
+  const cursor = new Date(`${options.date_from}T00:00:00Z`);
+  while (dates.length < MAX_DATE_OPTIONS) {
+    const iso = cursor.toISOString().slice(0, 10);
+    if (iso > options.date_to) break;
+    if (!point || isPickupOpenOn(point, iso)) dates.push(iso);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+};
+
+/** Keeps the draft consistent with freshly loaded options. */
+export const reconcileDraft = (draft: CheckoutDraft, options: FulfillmentOptionsDto): CheckoutDraft => {
+  const enabled = options.methods.filter((method) => method.enabled).map((method) => method.code);
+  const fulfillment_method = enabled.includes(draft.fulfillment_method) ? draft.fulfillment_method : enabled[0] ?? draft.fulfillment_method;
+  const pickup_point_id = options.pickup_points.some((point) => point.id === draft.pickup_point_id)
+    ? draft.pickup_point_id : options.pickup_points.length === 1 ? options.pickup_points[0].id : "";
+  const dates = getDateOptions(options, { fulfillment_method, pickup_point_id });
+  const requested_date = dates.includes(draft.requested_date) ? draft.requested_date : dates[0] ?? "";
+  const time_slot = options.time_slots.some((slot) => slot.code === draft.time_slot) ? draft.time_slot : options.time_slots[0]?.code ?? "";
+  return { ...draft, fulfillment_method, pickup_point_id, requested_date, time_slot };
+};
+
+type OptionsState = { phase: "loading" } | { phase: "error" } | { phase: "ready"; options: FulfillmentOptionsDto };
+
+const FieldError = ({ id, errors }: { id: string; errors: OrderFieldErrors }) =>
+  errors[id]?.length ? <p id={`order-${id}-error`} className="order-field-error" role="alert">{errors[id][0]}</p> : null;
+
+export const OrderCheckoutPage = () => {
+  const cart = useOrderCart();
+  const { api, config } = useAppContext();
+  const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
+  const navigate = useNavigate();
+  const [optionsState, setOptionsState] = useState<OptionsState>({ phase: "loading" });
+  const [step, setStep] = useState<2 | 3>(2);
+  const [errors, setErrors] = useState<OrderFieldErrors>({});
+  const [failure, setFailure] = useState<OrderFailureAction | null>(null);
+  const [pending, setPending] = useState(false);
+  const submission = useRef(createOrderSubmission()).current;
+  const keys = useRef(createOrderIdempotencyKeyTracker()).current;
+  const lastAttempt = useRef<{ payload: PublicOrderInput; key: string } | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const loadOptions = useCallback(async () => {
+    setOptionsState({ phase: "loading" });
+    const response = await api.getFulfillmentOptions();
+    setOptionsState(isApiSuccess(response) ? { phase: "ready", options: response.data } : { phase: "error" });
+    return isApiSuccess(response) ? response.data : null;
+  }, [api]);
+  useEffect(() => { void loadOptions(); }, [loadOptions]);
+
+  const options = optionsState.phase === "ready" ? optionsState.options : null;
+  const setDraft = cart?.setDraft;
+  const currentDraft = cart?.draft;
+  useEffect(() => {
+    if (options && currentDraft && setDraft) {
+      const next = reconcileDraft(currentDraft, options);
+      if (JSON.stringify(next) !== JSON.stringify(currentDraft)) setDraft(next);
+    }
+  }, [options, currentDraft, setDraft]);
+
+  const dateOptions = useMemo(() => options && currentDraft ? getDateOptions(options, currentDraft) : [], [options, currentDraft]);
+
+  if (!cart) return <OrderUnavailable />;
+  const draft = cart.draft;
+  const update = <K extends keyof CheckoutDraft>(field: K, value: CheckoutDraft[K]) => {
+    cart.setDraft({ ...draft, [field]: value });
+    setErrors((current) => { const next = { ...current }; delete next[field]; return next; });
+    setFailure(null);
+  };
+  const toOrderDraft = (): OrderDraft => ({
+    lines: toOrderLines(cart.lines),
+    full_name: draft.full_name,
+    phone: draft.phone,
+    fulfillment_method: draft.fulfillment_method,
+    pickup_point_id: draft.pickup_point_id || null,
+    address: draft.address,
+    requested_date: draft.requested_date,
+    time_slot: draft.time_slot || null,
+    note: draft.note,
+    consent: draft.consent,
+  });
+  const focusFirstError = () => requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+
+  const review = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!options) return;
+    // Consent is asked on the review step; validate everything else now.
+    const result = validateOrderDraft({ ...toOrderDraft(), consent: true }, options);
+    setErrors(result.errors);
+    if (!result.valid) { focusFirstError(); return; }
+    setStep(3);
+    requestAnimationFrame(() => headingRef.current?.focus());
+  };
+
+  const handleResult = async (result: ApiEnvelope<PublicOrderAcceptedDto>, payload: PublicOrderInput) => {
+    if (result.success) {
+      const place = payload.fulfillment_method === "PICKUP"
+        ? options?.pickup_points.find((point) => point.id === payload.pickup_point_id)?.name ?? "Nhận tại cửa hàng"
+        : payload.address ?? "";
+      const receipt: OrderReceipt = {
+        order: result.data,
+        lines: cart.lines,
+        recipient: { full_name: payload.full_name, phone: payload.phone, place, slotLabel: options?.time_slots.find((slot) => slot.code === payload.time_slot)?.label ?? null },
+      };
+      cart.complete(receipt);
+      lastAttempt.current = null;
+      navigate(`/orders/${encodeURIComponent(result.data.code)}`, { animate: false, replace: true });
+      return;
+    }
+    const action = classifyOrderFailure(result);
+    setFailure(action);
+    if (action.kind === "fields") {
+      setErrors(action.fieldErrors);
+      if (Object.keys(action.fieldErrors).some((field) => STEP2_FIELDS.includes(field))) { setStep(2); focusFirstError(); }
+      if (Object.keys(action.fieldErrors).some((field) => field.startsWith("items"))) void cart.refresh();
+      lastAttempt.current = null;
+    } else if (action.kind === "consent") {
+      cart.setDraft({ ...draft, consent: false });
+      lastAttempt.current = null;
+      await loadOptions();
+    } else if (action.kind === "conflict") {
+      keys.forget(payload);
+      lastAttempt.current = null;
+    }
+    // network / unknown / rate-limited keep lastAttempt so "Thử lại" reuses the same key.
+  };
+
+  const placeOrder = async () => {
+    if (!options || pending) return;
+    const result = validateOrderDraft(toOrderDraft(), options);
+    if (!result.valid || !result.value) { setErrors(result.errors); return; }
+    const attempt = { payload: result.value, key: keys.getKey(result.value) };
+    lastAttempt.current = attempt;
+    setPending(true); setFailure(null);
+    try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload); }
+    finally { setPending(false); }
+  };
+
+  const retry = async () => {
+    const attempt = lastAttempt.current;
+    if (!attempt || pending) return;
+    setPending(true); setFailure(null);
+    try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload); }
+    finally { setPending(false); }
+  };
+
+  const switchToQuote = () => {
+    setSelectedItems(cart.lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.variantId, quantity: line.quantity })));
+    rememberSelectedProducts(cart.lines.map((line) => createProductSelectionSnapshot(line.product)));
+    navigate("/quote", { animate: false });
+  };
+
+  const hotline = getPublicHotline(config);
+  const { hotlineHref } = getContactTargets(config);
+  const estimate = options ? estimateOrderTotals(toOrderLines(cart.lines), draft.fulfillment_method, options) : null;
+  const pickupPoint = options?.pickup_points.find((point) => point.id === draft.pickup_point_id) ?? null;
+  const invalid = (field: string) => Boolean(errors[field]?.length);
+  const describedBy = (field: string) => invalid(field) ? `order-${field}-error` : undefined;
+
+  return <AppShell route={route}>
+    <section className="order-screen" aria-labelledby="order-checkout-title">
+      <button type="button" className="order-back" disabled={pending} onClick={() => step === 3 ? setStep(2) : navigate("/cart", { animate: false })}><UiIcon name="arrowLeft" size={19} />{step === 3 ? "Sửa thông tin nhận hàng" : "Quay lại giỏ hàng"}</button>
+      <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-checkout-title" ref={headingRef} tabIndex={-1}>{step === 2 ? "Thông tin nhận hàng" : "Kiểm tra đơn hàng"}</h1><p>{step === 2 ? "Nhập người nhận, cách nhận và thời gian nhận hàng." : "Kiểm tra lại trước khi đặt hàng."}</p></header>
+      <OrderSteps step={step} />
+      {!cart.lines.length ? <OrderEmpty />
+        : optionsState.phase === "loading" ? <section className="order-card" role="status" aria-busy="true"><p>Đang tải cách nhận hàng…</p></section>
+        : !options ? <section className="order-card" role="alert"><h2>Chưa tải được cách nhận hàng</h2><p>Vui lòng kiểm tra kết nối và thử lại.</p><button type="button" className="order-button" onClick={() => void loadOptions()}>Thử lại</button></section>
+        : <div className="order-layout">
+        {step === 2 ? <form ref={formRef} className="order-card order-shipping-form" onSubmit={review} noValidate aria-label="Thông tin người nhận">
+          <h2>Người nhận</h2>
+          <label htmlFor="order-full_name">Họ và tên <span aria-hidden="true">*</span></label>
+          <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Nhập họ và tên người nhận" maxLength={100} value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onChange={(event) => update("full_name", event.target.value)} />
+          <FieldError id="full_name" errors={errors} />
+          <label htmlFor="order-phone">Số điện thoại <span aria-hidden="true">*</span></label>
+          <input id="order-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="Ví dụ 0912345678" maxLength={20} value={draft.phone} required aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onChange={(event) => update("phone", event.target.value)} />
+          <FieldError id="phone" errors={errors} />
+
+          <fieldset className="order-delivery" aria-invalid={invalid("fulfillment_method")}><legend>Cách nhận hàng</legend>
+            {options.methods.filter((method) => method.enabled).map((method) => <label key={method.code}>
+              <input type="radio" name="fulfillment_method" value={method.code} checked={draft.fulfillment_method === method.code} onChange={() => update("fulfillment_method", method.code)} />
+              <span>{method.code === "DELIVERY"
+                ? <><b>Giao đến địa chỉ</b><small>{options.free_shipping_from !== null ? `Phí ${formatOrderMoney(options.shipping_fee)} · miễn phí từ ${formatOrderMoney(options.free_shipping_from)}` : `Phí ${formatOrderMoney(options.shipping_fee)}`}</small></>
+                : <><b>Nhận tại cửa hàng</b><small>Không mất phí giao hàng</small></>}</span>
+            </label>)}
+          </fieldset>
+          <FieldError id="fulfillment_method" errors={errors} />
+
+          {draft.fulfillment_method === "DELIVERY" ? <>
+            <label htmlFor="order-address">Địa chỉ nhận hàng <span aria-hidden="true">*</span></label>
+            <textarea id="order-address" name="address" autoComplete="street-address" rows={3} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" maxLength={500} value={draft.address} required aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} />
+            <FieldError id="address" errors={errors} />
+          </> : <fieldset className="order-delivery" aria-invalid={invalid("pickup_point_id")}><legend>Điểm nhận hàng</legend>
+            {options.pickup_points.map((point) => <label key={point.id}>
+              <input type="radio" name="pickup_point_id" value={point.id} checked={draft.pickup_point_id === point.id} onChange={() => update("pickup_point_id", point.id)} />
+              <span><b>{point.name}</b><small>{point.address}{point.open_time && point.close_time ? ` · ${point.open_time}–${point.close_time}` : ""}</small></span>
+            </label>)}
+          </fieldset>}
+          {draft.fulfillment_method === "PICKUP" ? <FieldError id="pickup_point_id" errors={errors} /> : null}
+
+          <label htmlFor="order-requested_date">Ngày nhận hàng <span aria-hidden="true">*</span></label>
+          <select id="order-requested_date" name="requested_date" value={draft.requested_date} aria-invalid={invalid("requested_date")} aria-describedby={describedBy("requested_date")} onChange={(event) => update("requested_date", event.target.value)}>
+            {dateOptions.length ? dateOptions.map((date) => <option key={date} value={date}>{formatOrderDate(date)}</option>) : <option value="">Không có ngày phù hợp</option>}
+          </select>
+          <FieldError id="requested_date" errors={errors} />
+          {options.time_slots.length ? <>
+            <label htmlFor="order-time_slot">Khung giờ <span aria-hidden="true">*</span></label>
+            <select id="order-time_slot" name="time_slot" value={draft.time_slot} aria-invalid={invalid("time_slot")} aria-describedby={describedBy("time_slot")} onChange={(event) => update("time_slot", event.target.value)}>
+              {options.time_slots.map((slot) => <option key={slot.code} value={slot.code}>{slot.label}</option>)}
+            </select>
+            <FieldError id="time_slot" errors={errors} />
+          </> : null}
+
+          <label htmlFor="order-note">Ghi chú <small>(không bắt buộc)</small></label>
+          <textarea id="order-note" name="note" rows={3} maxLength={1000} placeholder="Lưu ý cho đơn hàng" value={draft.note} aria-invalid={invalid("note")} onChange={(event) => update("note", event.target.value)} />
+          <FieldError id="note" errors={errors} />
+          {options.checkout_note ? <p className="order-session-note"><UiIcon name="info" size={16} />{options.checkout_note}</p> : null}
+          <section className="order-payment"><UiIcon name="info" size={20} /><div><strong>{draft.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</strong><p>Chưa hỗ trợ thanh toán trực tuyến.</p></div></section>
+          <button className="order-button" type="submit">Kiểm tra đơn hàng <UiIcon name="arrowRight" size={20} /></button>
+        </form> : <section className="order-review">
+          <article className="order-card"><div className="order-section-heading"><h2>Thông tin nhận hàng</h2><button type="button" className="order-text-button" disabled={pending} onClick={() => setStep(2)}>Chỉnh sửa</button></div>
+            <dl className="order-shipping-details">
+              <div><dt>Người nhận</dt><dd>{draft.full_name}</dd></div>
+              <div><dt>Số điện thoại</dt><dd>{draft.phone}</dd></div>
+              <div><dt>Nhận hàng</dt><dd>{draft.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : `Tại ${pickupPoint?.name ?? "cửa hàng"}`}</dd></div>
+              <div><dt>{draft.fulfillment_method === "DELIVERY" ? "Địa chỉ" : "Địa chỉ cửa hàng"}</dt><dd>{draft.fulfillment_method === "DELIVERY" ? draft.address : pickupPoint?.address}</dd></div>
+              <div><dt>Thời gian</dt><dd>{formatOrderDate(draft.requested_date)}{draft.time_slot ? ` · ${options.time_slots.find((slot) => slot.code === draft.time_slot)?.label ?? ""}` : ""}</dd></div>
+              {draft.note ? <div><dt>Ghi chú</dt><dd>{draft.note}</dd></div> : null}
+            </dl>
+          </article>
+          <article className="order-card"><div className="order-section-heading"><h2>Sản phẩm</h2><button type="button" className="order-text-button" disabled={pending} onClick={() => navigate("/cart", { animate: false })}>Sửa giỏ hàng</button></div><ReviewLines lines={cart.lines} /></article>
+        </section>}
+        <aside className="order-card order-summary"><h2>Tóm tắt đơn hàng</h2>
+          {estimate ? <EstimateRows {...estimate} shippingKnown /> : null}
+          {step === 3 ? <>
+            <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>Tôi đồng ý để Hoa Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này{config?.privacy_policy_url ? <> (<a href={config.privacy_policy_url} target="_blank" rel="noopener noreferrer">chính sách dữ liệu</a>)</> : null}.</span></label>
+            <FieldError id="consent" errors={errors} />
+            <button type="button" className="order-button" disabled={!draft.consent || pending} aria-busy={pending} onClick={() => void placeOrder()}>{pending ? "Đang gửi đơn…" : <>Đặt hàng <UiIcon name="check" size={20} /></>}</button>
+          </> : <p className="order-session-note"><UiIcon name="info" size={16} />Bạn còn một bước kiểm tra trước khi đặt hàng.</p>}
+          {failure ? <div className="order-failure" role="alert">
+            <p className="order-field-error">{failure.message}{failure.retryAfterSeconds ? ` (khoảng ${failure.retryAfterSeconds} giây)` : ""}</p>
+            {(failure.kind === "network" || failure.kind === "unknown" || failure.kind === "rate-limited") && lastAttempt.current ? <button type="button" className="order-button" disabled={pending} onClick={() => void retry()}>Thử lại</button> : null}
+            {failure.kind === "disabled" ? <button type="button" className="order-button" onClick={switchToQuote}>Gửi yêu cầu tư vấn</button> : null}
+            {failure.kind === "fields" && Object.keys(failure.fieldErrors).some((field) => field.startsWith("items")) ? <button type="button" className="order-text-button" onClick={() => navigate("/cart", { animate: false })}>Kiểm tra giỏ hàng</button> : null}
+            {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
+          </div> : null}
+        </aside>
+      </div>}
+    </section>
+  </AppShell>;
+};
+
+const ReviewLines = ({ lines }: { lines: CartLine[] }) => <ul className="order-review-lines">{lines.map((line) => <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} /><span><b>{lineLabel(line)}</b><span>{getProductDisplayName(line.product)}</span>{line.variantName ? <small>{line.variantName}</small> : null}<small>{formatUnitPrice(line.unitPrice, line.unit)} × {line.quantity}</small></span><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></li>)}</ul>;
+
+/* Result ----------------------------------------------------------------- */
+
+export const OrderResultPage = () => {
+  const cart = useOrderCart();
+  const { config } = useAppContext();
+  const navigate = useNavigate();
+  const { code } = useParams<{ code: string }>();
+  const [copied, setCopied] = useState(false);
+  if (!cart) return <OrderUnavailable />;
+  const receipt = cart.receipts.find((item) => item.order.code === code);
+  const hotline = getPublicHotline(config);
+  const { hotlineHref } = getContactTargets(config);
+  const copyCode = async (value: string) => {
+    try { await navigator.clipboard?.writeText(value); setCopied(true); } catch { setCopied(false); }
+  };
+  return <AppShell route={route}><section className="order-screen" aria-labelledby="order-result-title">
+    <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-result-title">{receipt ? "Đặt hàng thành công" : "Đơn hàng đã đặt"}</h1><p>{receipt ? "Hoa Nam đã nhận đơn và sẽ liên hệ xác nhận." : "Đơn đã đặt trong lần mở app này."}</p></header>
+    {receipt ? <>
+      <section className="order-card order-result"><span className="order-result__icon"><UiIcon name="checkCircle" size={44} /></span>
+        <h2>Mã đơn hàng</h2>
+        <p><strong>{receipt.order.code}</strong> <button type="button" className="order-text-button" onClick={() => void copyCode(receipt.order.code)}>{copied ? "Đã sao chép" : "Sao chép"}</button></p>
+        <p>{receipt.order.created_at ? new Date(receipt.order.created_at).toLocaleString("vi-VN") : null}</p>
+        <p className="order-muted-note">Hãy lưu mã đơn để tra cứu khi liên hệ Hoa Nam. Thông tin này không còn hiển thị khi đóng app.</p>
+        {cart.mockMode ? <p className="order-muted-note">Dữ liệu mẫu DEV: đơn không được gửi tới Hoa Nam.</p> : null}
+      </section>
+      <div className="order-layout"><div className="order-review">
+        <section className="order-card"><h2>Thông tin nhận hàng</h2><dl className="order-shipping-details">
+          <div><dt>Người nhận</dt><dd>{receipt.recipient.full_name} · {receipt.recipient.phone}</dd></div>
+          <div><dt>{receipt.order.fulfillment_method === "DELIVERY" ? "Giao đến" : "Nhận tại"}</dt><dd>{receipt.recipient.place}</dd></div>
+          <div><dt>Thời gian</dt><dd>{formatOrderDate(receipt.order.requested_date)}{receipt.recipient.slotLabel ? ` · ${receipt.recipient.slotLabel}` : ""}</dd></div>
+        </dl></section>
+        <section className="order-card"><h2>Sản phẩm</h2><ReviewLines lines={receipt.lines} /></section>
+      </div>
+      <aside className="order-card order-summary"><h2>Thanh toán</h2>
+        {/* Server totals only: never the app's own estimate. */}
+        <dl className="order-totals">
+          <div><dt>Tiền hàng</dt><dd>{formatOrderMoney(receipt.order.subtotal)}</dd></div>
+          <div><dt>Phí giao hàng</dt><dd>{receipt.order.shipping_fee ? formatOrderMoney(receipt.order.shipping_fee) : "Miễn phí"}</dd></div>
+          <div className="order-totals__total"><dt>Tổng cộng</dt><dd>{formatOrderMoney(receipt.order.total)}</dd></div>
+          {receipt.order.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
+        </dl>
+        <p>{receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</p>
+        <button className="order-button" type="button" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm</button>
+        {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
+      </aside></div>
+    </> : <section className="order-card">
+      {code ? <p>Đơn {code} không còn hiển thị trong lần mở app này. Vui lòng liên hệ Hoa Nam với mã đơn để tra cứu.</p> : null}
+      {cart.receipts.length ? <ul className="order-session-orders">{cart.receipts.map((item) => <li key={item.order.code}><button type="button" onClick={() => navigate(`/orders/${encodeURIComponent(item.order.code)}`, { animate: false })}><span><b>{item.order.code}</b><small>{item.lines.length} dòng sản phẩm</small></span><strong>{formatOrderMoney(item.order.total)}</strong><UiIcon name="arrowRight" size={19} /></button></li>)}</ul> : <OrderEmpty />}
+    </section>}
+  </section></AppShell>;
+};

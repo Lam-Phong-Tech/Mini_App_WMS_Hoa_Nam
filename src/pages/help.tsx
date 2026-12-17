@@ -6,7 +6,7 @@ import { getFoundationRoute } from "@/routes";
 import { getOfflineHotline, toTelHref } from "@/services/contact-config";
 import { openDeviceDialer } from "@/services/phone-dialer";
 import { useAppContext } from "@/state/app-context";
-import { isOrderPreviewEnabled } from "@/config/order-preview";
+import { useOrderCart } from "@/state/order-context";
 
 const route = getFoundationRoute("help");
 
@@ -26,16 +26,17 @@ const steps = [
   "Gửi thông tin cần tư vấn",
 ] as const;
 
-const orderPreviewQuestions = [
-  ["Giá trên bản dev có phải giá bán thật không?", "Không. Tất cả giá sản phẩm, phí giao và tổng tiền đều là số minh họa để thử giao diện, không phải báo giá của Hoa Nam."],
-  ["Bấm xác nhận có tạo đơn mua hàng thật không?", "Không. Bản dev chỉ tạo đơn mô phỏng trong bộ nhớ, không gửi đơn, không thu tiền và không giao hàng."],
-  ["Làm thế nào để thử đặt nhiều sản phẩm?", "Thêm sản phẩm vào giỏ, chọn số lượng từ 1 đến 99, điền thông tin nhận hàng rồi kiểm tra đơn trước khi xác nhận mô phỏng. Giỏ hỗ trợ tối đa 20 dòng sản phẩm."],
-  ["Thông tin nhận hàng được lưu ở đâu?", "Họ tên, số điện thoại, địa chỉ và đơn mô phỏng chỉ giữ trong phiên mở app. Tải lại hoặc đóng app sẽ xóa các thông tin này khỏi bản dev."],
-  ["Có thanh toán trực tuyến không?", "Chưa. Lựa chọn thanh toán khi nhận hàng hoặc tại cửa hàng chỉ để mô phỏng, không kết nối cổng thanh toán."],
+const orderQuestions = [
+  ["Sản phẩm nào đặt hàng được trên app?", "Sản phẩm đang có hàng. Sản phẩm tạm hết hàng có nút “Đăng ký đặt trước” để Hoa Nam liên hệ khi có hàng."],
+  ["Giá trên app đã là giá cuối cùng chưa?", "Tổng tiền trong giỏ là tạm tính. Số tiền chính xác do Hoa Nam xác nhận khi tạo đơn; sản phẩm “Liên hệ báo giá” sẽ được báo giá khi gọi xác nhận."],
+  ["Một đơn đặt được bao nhiêu sản phẩm?", "Tối đa 20 dòng sản phẩm, mỗi dòng tối đa 9.999 đơn vị (mặc định tính theo chiếc)."],
+  ["Thông tin nhận hàng được lưu ở đâu?", "Giỏ hàng được lưu trên thiết bị. Họ tên, số điện thoại và địa chỉ chỉ gửi kèm đơn tới Hoa Nam, không lưu lại trên thiết bị."],
+  ["Có thanh toán trực tuyến không?", "Chưa. Bạn thanh toán khi nhận hàng hoặc tại cửa hàng."],
 ] as const;
 
 const HelpPage = () => {
   const navigate = useNavigate();
+  const ordering = useOrderCart() !== null;
   const { config } = useAppContext();
   const hotline = getOfflineHotline(config);
 
@@ -46,15 +47,15 @@ const HelpPage = () => {
           <UiIcon name="arrowLeft" size={21} /> Trang chủ
         </button>
         <h1 id="help-screen-title">Hướng dẫn &amp; câu hỏi thường gặp</h1>
-        <p>{isOrderPreviewEnabled ? "Hướng dẫn thử đặt hàng trên bản dev. Không tạo đơn mua hàng thật." : "Tìm sản phẩm, gửi nhu cầu và kết nối với Hoa Nam."}</p>
+        <p>{ordering ? "Đặt hàng sản phẩm còn hàng, đăng ký đặt trước sản phẩm tạm hết." : "Tìm sản phẩm, gửi nhu cầu và kết nối với Hoa Nam."}</p>
       </header>
 
-      <ol className="help-steps" aria-label={isOrderPreviewEnabled ? "Ba bước đặt hàng mô phỏng" : "Ba bước gửi yêu cầu tư vấn"}>
-        {(isOrderPreviewEnabled ? ["Thêm sản phẩm và chọn số lượng", "Điền thông tin nhận hàng", "Kiểm tra và xác nhận mô phỏng"] : steps).map((step, index) => <li key={step}><span>{index + 1}</span><strong>{step}</strong></li>)}
+      <ol className="help-steps" aria-label={ordering ? "Ba bước đặt hàng" : "Ba bước gửi yêu cầu tư vấn"}>
+        {(ordering ? ["Thêm sản phẩm và chọn số lượng", "Điền thông tin nhận hàng", "Kiểm tra và đặt hàng"] : steps).map((step, index) => <li key={step}><span>{index + 1}</span><strong>{step}</strong></li>)}
       </ol>
 
       <section className="faq-list" aria-label="Câu hỏi thường gặp">
-        {(isOrderPreviewEnabled ? orderPreviewQuestions : questions).map(([title, text]) => <details key={title}>
+        {(ordering ? orderQuestions : questions).map(([title, text]) => <details key={title}>
           <summary><span>{title}</span><UiIcon name="chevronRight" size={22} /></summary>
           <p>{text}</p>
         </details>)}

@@ -18,7 +18,7 @@ export interface SupportAction {
 
 /** The business list is locked. Missing configuration makes an action
  * unavailable, never replaces it with another channel or a guessed URL. */
-export const getFloatingSupportActions = (config: PublicConfigDto | null, orderPreview = false): SupportAction[] => {
+export const getFloatingSupportActions = (config: PublicConfigDto | null, ordering = false): SupportAction[] => {
   const hotline = getPublicHotline(config) ?? floatingSupportContact.hotline;
   const { oaUrl: configuredOaUrl } = getContactTargets(config);
   const hotlineHref = toTelHref(hotline.tel);
@@ -27,6 +27,6 @@ export const getFloatingSupportActions = (config: PublicConfigDto | null, orderP
   return [
     { id: "zalo", label: "Zalo OA", title: "Hỗ trợ qua Zalo OA", subtitle: oaId || oaUrl ? "Mở kênh Zalo OA Hoa Nam" : "Zalo OA chưa được cấu hình", target: oaId || oaUrl ? { kind: "zalo", url: oaUrl, oaId } : null },
     { id: "hotline", label: "Gọi hotline", title: "Gọi hotline hỗ trợ", subtitle: hotline?.display ?? "Hotline chưa được cấu hình", target: hotline && hotlineHref ? { kind: "hotline", phone: hotline.tel, href: hotlineHref } : null },
-    { id: "request", label: orderPreview ? "Đặt hàng bản dev" : "Gửi yêu cầu", title: orderPreview ? "Đặt hàng mô phỏng" : "Gửi yêu cầu đặt hàng", subtitle: orderPreview ? "Mở giỏ hàng · không tạo đơn thật" : "Để lại thông tin để Hoa Nam tư vấn", target: { kind: "request", route: orderPreview ? "/cart" : "/quote?source=contact" } },
+    { id: "request", label: ordering ? "Giỏ hàng" : "Gửi yêu cầu", title: ordering ? "Giỏ hàng & đặt hàng" : "Gửi yêu cầu đặt hàng", subtitle: ordering ? "Đặt hàng sản phẩm còn hàng" : "Để lại thông tin để Hoa Nam tư vấn", target: { kind: "request", route: ordering ? "/cart" : "/quote?source=contact" } },
   ];
 };

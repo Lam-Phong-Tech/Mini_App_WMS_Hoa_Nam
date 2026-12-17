@@ -8,10 +8,10 @@ vi.mock("zmp-sdk", () => ({ openChat, openWebview }));
 vi.mock("@/services/phone-dialer", () => ({ openDeviceDialer: dialer }));
 
 describe("floating support fixed business actions", () => {
-  it("uses the cart only when the caller explicitly enables order preview", () => {
+  it("uses the cart only when the caller explicitly enables ordering", () => {
     const action = getFloatingSupportActions(null, true).find((item) => item.id === "request");
     expect(action?.target).toEqual({ kind: "request", route: "/cart" });
-    expect(action?.label).toBe("Đặt hàng bản dev");
+    expect(action?.label).toBe("Giỏ hàng");
   });
   const open = vi.fn();
   const navigate = vi.fn();

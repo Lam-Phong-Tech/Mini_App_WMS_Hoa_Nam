@@ -12,8 +12,8 @@ import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useCompare } from "@/state/compare-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { useOrderPreview } from "@/state/order-preview-context";
-import { OrderPreviewPrice } from "@/components/order-preview-controls";
+import { useOrderCart } from "@/state/order-context";
+import { OrderPrice } from "@/components/order-controls";
 import { getSystemStateForFailure } from "@/state/system-state";
 import { ApiFailure, CategoryDto, ProductCardDto, ProductDetailDto, isApiSuccess } from "@/types/public-api";
 
@@ -89,7 +89,7 @@ const getComparisonSpecGroups = (products: ProductDetailDto[]): CompareSpecGroup
 
 const ComparePage = () => {
   const navigate = useNavigate();
-  const orderCart = useOrderPreview();
+  const orderCart = useOrderCart();
   const { api } = useAppContext();
   const { items, clear, toggle } = useCompare();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
@@ -307,7 +307,7 @@ const ComparePage = () => {
                       <span className="compare-card-copy">
                         <strong>{modelLabel}</strong>
                         <span>{product.name}</span>
-                        <OrderPreviewPrice product={product} />
+                        <OrderPrice product={product} />
                         <span className={`compare-stock${preorder ? " is-preorder" : ""}`}>
                           <UiIcon name={preorder ? "clock" : "checkCircle"} size={14} />
                           {getAvailabilityLabel(product.availability)}

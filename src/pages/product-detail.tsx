@@ -21,7 +21,6 @@ import { useProductLibrary } from "@/state/product-library-context";
 import { useCompare } from "@/state/compare-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
-import { isOrderPreviewEnabled } from "@/config/order-preview";
 
 const detailRoute = getFoundationRoute("product-detail");
 
@@ -74,7 +73,6 @@ const ProductDetailPage = () => {
   const productReturnPath = createProductReturnPath(location.pathname, location.search);
   const safeBackPath = getSafeReturnPath(location.search) ?? "/products";
   const requestConsultation = (variantId?: string) => {
-    if (isOrderPreviewEnabled) { navigate("/cart", { animate: false }); return; }
     setSelectedItems([{ product_id: product.product_id, variant_id: variantId ?? null, quantity: null }]);
     rememberSelectedProducts([createProductSelectionSnapshot(product)]);
     navigate("/selection", { animate: false });
