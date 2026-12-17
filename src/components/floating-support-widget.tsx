@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "zmp-ui";
 
 import { UiIcon } from "@/components/ui-icon";
 import { useFloatingSupportPlacement } from "@/hooks/use-floating-support-placement";
+import { useScrollTuck } from "@/hooks/use-scroll-tuck";
 import { executeSupportAction } from "@/services/floating-support-actions";
 import { getFloatingSupportActions, SupportAction, SupportActionId } from "@/services/floating-support-config";
 import { useAppContext } from "@/state/app-context";
@@ -47,6 +48,9 @@ export const FloatingSupportWidget = () => {
   const [busy, setBusy] = useState(false);
   const widgetRef = useRef<HTMLDivElement>(null);
   const { bottom, blocked } = useFloatingSupportPlacement(location.pathname + location.search);
+  const scrollTucked = useScrollTuck(location.pathname + location.search);
+  // An open menu stays visible even if the page scrolls underneath it.
+  const tucked = scrollTucked && !open;
   useLayoutEffect(() => { setOpen(false); setActiveAction(null); setFailure(null); }, [location.pathname, location.search, blocked]);
   useEffect(() => {
     if (!open) return;
@@ -68,7 +72,7 @@ export const FloatingSupportWidget = () => {
   };
   const active = actions.find((action) => action.id === activeAction);
   return createPortal(
-    <div ref={widgetRef} className={`hn-theme floating-support${open ? " is-open" : ""}${blocked ? " is-blocked" : ""}`} style={{ "--support-bottom": `${bottom}px`, "--support-count": actions.length } as CSSProperties} aria-label="Hỗ trợ Hoa Nam" hidden={blocked}>
+    <div ref={widgetRef} className={`hn-theme floating-support${open ? " is-open" : ""}${blocked ? " is-blocked" : ""}${tucked ? " is-tucked" : ""}`} style={{ "--support-bottom": `${bottom}px`, "--support-count": actions.length } as CSSProperties} aria-label="Hỗ trợ Hoa Nam" hidden={blocked}>
       <SupportActionList actions={actions} open={open} active={activeAction} setActive={setActiveAction} activate={(action) => void activate(action)} busy={busy} />
       {open && active ? <div className="floating-support__tooltip-anchor" style={{ "--support-index": actions.indexOf(active) } as CSSProperties}><SupportTooltip action={active} failure={failure} onLeave={() => setActiveAction(null)} /></div> : null}
       <MainFab open={open} busy={busy} onToggle={() => { setOpen((current) => !current); setActiveAction(null); setFailure(null); }} />

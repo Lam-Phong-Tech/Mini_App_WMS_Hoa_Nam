@@ -18,6 +18,14 @@
 
   &[hidden], &.is-blocked { display: none; }
 
+  /* Tucked while the user scrolls down so it never sits on top of card
+   * actions or links they are reading; it slides back on scroll up. */
+  transition: transform 220ms ease, opacity 180ms ease;
+  &.is-tucked { opacity: 0; transform: translateY(16px) scale(.85); }
+  &.is-tucked &__main { pointer-events: none; }
+  &.is-tucked:focus-within { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+
   &__main, &__action {
     display: grid;
     width: var(--support-size);

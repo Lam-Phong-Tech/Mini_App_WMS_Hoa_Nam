@@ -15,7 +15,19 @@ const modelLabel = (line: PreviewOrderLine) => line.product.primary_code ?? line
 
 const OrderSteps = ({ step }: { step: number }) => <ol className="order-steps" aria-label="Các bước đặt hàng">{["Giỏ hàng", "Nhận hàng", "Xác nhận"].map((label, index) => <li key={label} className={index + 1 <= step ? "is-current" : ""} aria-current={index + 1 === step ? "step" : undefined}><span>{index + 1 < step ? <UiIcon name="check" size={16} /> : index + 1}</span>{label}</li>)}</ol>;
 
-const OrderUnavailable = () => <AppShell route={route}><section className="order-screen"><h1>Chế độ đặt hàng chưa được bật</h1><p>Luồng mô phỏng chỉ có trong bản dev được bật riêng.</p></section></AppShell>;
+const OrderUnavailable = () => {
+  const navigate = useNavigate();
+  return <AppShell route={route}><section className="order-screen" aria-labelledby="order-unavailable-title">
+    <button type="button" className="order-back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} />Trang chủ</button>
+    <section className="order-empty order-empty--unavailable">
+      <span><UiIcon name="shoppingCart" size={34} /></span>
+      <h1 id="order-unavailable-title">Chế độ đặt hàng chưa được bật</h1>
+      <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
+      <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn <UiIcon name="arrowRight" size={20} /></button>
+      <button type="button" className="order-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
+    </section>
+  </section></AppShell>;
+};
 
 const OrderEmpty = () => {
   const navigate = useNavigate();
