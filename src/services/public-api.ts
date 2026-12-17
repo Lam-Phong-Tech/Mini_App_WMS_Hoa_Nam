@@ -23,6 +23,7 @@ import {
   OrderCancelInput,
   OrderLookupInput,
   PublicOrderDetailDto,
+  ZaloPhoneDto,
 } from "@/types/public-api";
 import { DevCommerceServer } from "./dev-mock-commerce";
 import { DEV_PROVINCES, DEV_WARDS } from "./dev-locations";
@@ -42,6 +43,7 @@ import {
   mapBackendQuoteAccepted,
   mapBackendLocations,
   mapBackendOrderDetail,
+  mapBackendZaloPhone,
 } from "./backend-public-mappers";
 
 interface DevFixture {
@@ -262,6 +264,8 @@ export interface PublicApiAdapter {
   getProvinces(): Promise<ApiEnvelope<LocationDto[]>>;
   /** P7 (proposed): wards of a province. */
   getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>>;
+  /** P8 (proposed): exchange a one-time Zalo phone token for the number. */
+  resolveZaloPhone(token: string): Promise<ApiEnvelope<ZaloPhoneDto>>;
 }
 
 /** A created order must survive slow mobile networks; the customer retries
@@ -495,6 +499,10 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
   getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>> {
     return this.mapResponse(this.get(`/locations/provinces/${encodeURIComponent(provinceCode)}/wards`), mapBackendLocations);
   }
+
+  resolveZaloPhone(token: string): Promise<ApiEnvelope<ZaloPhoneDto>> {
+    return this.mapResponse(this.post("/zalo/phone", { token }), mapBackendZaloPhone);
+  }
 }
 
 const normalizeDevSearchText = (value: string): string =>
@@ -703,6 +711,10 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
 
   getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>> {
     return Promise.resolve(this.commerce.getWards(provinceCode));
+  }
+
+  resolveZaloPhone(token: string): Promise<ApiEnvelope<ZaloPhoneDto>> {
+    return Promise.resolve(this.commerce.resolveZaloPhone(token));
   }
 }
 

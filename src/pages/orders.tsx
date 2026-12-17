@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { OrderAddButton, OrderPrice, useCartActions } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
+import { FollowOaCard } from "@/components/zalo-engage";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
 import { CANCEL_REASON_LABELS, formatOrderDateTime, getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry, OrderHistoryLine } from "@/order/order-history";
 import { formatOrderDate } from "@/pages/order";
@@ -425,6 +426,7 @@ export const OrderDetailPage = () => {
             <button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm <UiIcon name="arrowRight" size={16} /></button>
           </aside>
         </div>
+        {justPlaced ? <FollowOaCard /> : null}
         {justPlaced && receipt ? <OrderSuggestions receipt={receipt} /> : null}
         {cancelOpen && phone ? <CancelSheet detail={detail} phone={phone} onClose={() => setCancelOpen(false)} onDone={(updated) => {
           setCancelOpen(false);

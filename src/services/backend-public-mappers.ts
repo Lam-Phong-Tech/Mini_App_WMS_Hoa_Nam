@@ -31,6 +31,7 @@ import {
   QuoteAcceptedDto,
   SpecItemDto,
   VariantDto,
+  ZaloPhoneDto,
 } from "@/types/public-api";
 
 type UnknownRecord = Record<string, unknown>;
@@ -743,6 +744,12 @@ export const mapBackendOrderDetail = (value: unknown): PublicOrderDetailDto | nu
     cancel_reason: toText(data.cancel_reason),
     updated_at: toText(data.updated_at) ?? accepted.created_at,
   };
+};
+
+/** P8: `{ phone }` in local form (0xxxxxxxxx). */
+export const mapBackendZaloPhone = (value: unknown): ZaloPhoneDto | null => {
+  const phone = toText(toRecord(value).phone);
+  return phone && /^0\d{9}$/.test(phone) ? { phone } : null;
 };
 
 /** P6/P7: `[{ code, name }]`, de-duplicated by code. */

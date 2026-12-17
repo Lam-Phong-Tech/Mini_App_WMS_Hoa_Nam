@@ -20,6 +20,9 @@ Giao diện mới đã được làm xong trên **mock bám nghiệp vụ**. Moc
 | P2+ | `ward_name` trong `POST /orders` | Bổ sung trường | Thanh toán | Trung bình | Phường/xã chỉ nằm trong chuỗi `address` |
 | SP | `pack_size`, `availability` (bắt buộc), `price` | Bổ sung trường | Thẻ SP, chi tiết, giỏ | **Cao** | Không quy đổi thùng; trạng thái hàng chưa xác nhận thì **khóa đặt hàng** |
 | P3+ | Nhận diện yêu cầu **đặt trước** | Quy ước | Đặt trước khi hết hàng | Thấp | Sale đọc thẻ `[ĐẶT TRƯỚC: …]` ở đầu ghi chú |
+| P8 | `POST /zalo/phone` | **Mới** | Thanh toán → "Điền nhanh từ Zalo" | Trung bình | Chỉ điền được họ tên, khách tự gõ SĐT |
+| P9 | Gửi ZNS / tin OA khi đơn đổi trạng thái | **Mới (BE nội bộ)** | Không có màn hình riêng | Trung bình | Khách phải tự mở app để xem trạng thái |
+| — | Khai báo `zalo_oa.id` trong `/config` | Dữ liệu | Màn đặt hàng thành công → "Quan tâm OA" | Trung bình | Ẩn nút "Quan tâm OA" |
 
 Thứ tự làm đề xuất:
 1. Trường sản phẩm.
@@ -232,6 +235,45 @@ Khi khách đăng ký đặt trước sản phẩm hết hàng, app gửi P3 v�
 
 ---
 
+## 5b. P8 — `POST /zalo/phone` (điền nhanh số điện thoại từ Zalo)
+
+App gọi `getPhoneNumber()` của Zalo Mini App SDK sau khi khách đồng ý. SDK chỉ trả về một **token**, không trả số điện thoại. Token chỉ dùng được 1 lần và hết hạn sau 2 phút. BE đổi token lấy số điện thoại bằng **secret key của Mini App**; key này tuyệt đối không được đưa vào app.
+
+**Request**
+
+```json
+{ "token": "<token từ getPhoneNumber>" }
+```
+
+Header `X-Request-ID` như mọi request khác.
+
+**Response 200:** `{ "phone": "0901234567" }`. Số phải ở dạng nội địa `0xxxxxxxxx`, BE tự đổi `84…` thành `0…`.
+
+**Lỗi**
+
+| HTTP | `error_code` | Khi nào | App làm gì |
+|---|---|---|---|
+| 422 | `ZALO_TOKEN_INVALID` | Token sai, hết hạn hoặc đã dùng | "Chưa lấy được thông tin từ Zalo. Vui lòng nhập tay." |
+| 429 | `RATE_LIMITED` | Gọi quá nhiều | Như trên |
+
+**Bảo mật (bắt buộc):**
+- Không lưu số điện thoại lấy từ token nếu khách chưa đặt hàng.
+- Không ghi token hay số điện thoại vào log.
+
+Họ tên lấy trực tiếp từ `getUserInfo()` trên app, không cần BE. Cả hai quyền (thông tin cá nhân và số điện thoại) phải được **khai báo và duyệt trên Zalo Mini App Console** trước khi phát hành.
+
+## 5c. P9 — Thông báo trạng thái đơn qua Zalo (nội bộ BE)
+
+Mục đích: khách không phải tự mở app, Hoa Nam chủ động báo cho khách. Đây là cách giữ chân khách hiệu quả nhất.
+
+- **Khi nào gửi:** đơn chuyển sang `CONFIRMED`, `SHIPPING` / `READY`, `DONE` hoặc `CANCELLED`. Nội dung gồm mã đơn, trạng thái và tổng tiền. Nút trong tin mở lại app tại `/orders/{code}`.
+- **Kênh gửi:**
+  - **ZNS** gửi theo số điện thoại đặt hàng. Cần đăng ký mẫu tin (template) trên Zalo Cloud Account và chịu phí theo tin.
+  - Hoặc **tin OA** nếu khách đã "Quan tâm OA". App đã có nút này ở màn đặt hàng thành công.
+- **Cấu hình cần có:** `/config` phải trả `zalo_oa.id`. Mock đang để `null`, nên ở chế độ DEV nút chỉ mô phỏng.
+
+App không gọi API nào cho P9.
+
 ## 6. Dữ liệu demo trong Mock
 
 Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/services/dev-mock-commerce.ts`.
@@ -241,6 +283,8 @@ Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/servic
 | `PV-DEMO-00001` | `0901234567` | Giao tận nơi, tạo 12 phút trước, đang `SHIPPING` (không hủy được) |
 | `PV-DEMO-00002` | `0901234567` | Nhận tại cửa hàng, tạo 26 giờ trước, đã `DONE` |
 | `PV-DEV-xxxxx` | SĐT đã nhập | Đơn khách tự đặt trên app; 2 phút đầu còn hủy được |
+
+"Điền nhanh từ Zalo" ở chế độ DEV trả về **Nguyễn Văn An · 0901234567**, với token dạng `DEV-ZALO-…` dùng được 1 lần.
 
 Xóa key `hn-dev-mock-commerce-v1` trong localStorage để làm lại từ đầu.
 
@@ -253,3 +297,5 @@ Xóa key `hn-dev-mock-commerce-v1` trong localStorage để làm lại từ đ�
 - [ ] P6/P7 dùng mã hành chính chính thức sau 01/07/2025; P2 kiểm tra `province_code`.
 - [ ] Sản phẩm luôn gửi `availability`; có `pack_size` cho hàng xuất theo thùng.
 - [ ] Mọi lỗi trả envelope JSON, không trả trang HTML.
+- [ ] P8 đổi token phía server bằng secret key; không log token hay SĐT; token dùng lại trả `ZALO_TOKEN_INVALID`.
+- [ ] `/config` trả `zalo_oa.id`; P9 có mẫu ZNS hoặc tin OA cho 4 mốc trạng thái.

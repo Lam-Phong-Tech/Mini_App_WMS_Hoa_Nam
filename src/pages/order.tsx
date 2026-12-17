@@ -20,7 +20,9 @@ import {
   OrderFieldErrors,
   validateOrderDraft,
 } from "@/services/order-service";
+import { DEV_ZALO_PHONE_TOKEN_PREFIX, DEV_ZALO_PROFILE } from "@/services/dev-mock-commerce";
 import { openDeviceDialer } from "@/services/phone-dialer";
+import { canUseZaloFeatures, getZaloDisplayName, getZaloPhoneToken } from "@/services/zalo-features";
 import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { CheckoutDraft, OrderReceipt, useOrderCart } from "@/state/order-context";
@@ -108,7 +110,7 @@ export const OrderCartPage = () => {
           <EstimateRows {...estimate} shippingKnown={false} />
           <button type="button" className="order-button" disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục nhận hàng <UiIcon name="arrowRight" size={20} /></button>
           {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi tiếp tục.</p> : null}
-          <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận không được lưu lại.</p>
+          <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận chỉ được lưu khi bạn chọn.</p>
         </aside>
         <div className="order-sticky-bar" aria-hidden="true">
           <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} compact />
@@ -164,6 +166,35 @@ const FieldError = ({ id, errors }: { id: string; errors: OrderFieldErrors }) =>
 
 const getLimits = (options: FulfillmentOptionsDto) =>
   options.limits ? { maxItems: options.limits.max_items, maxQuantity: options.limits.max_quantity } : undefined;
+
+/**
+ * "Điền nhanh từ Zalo": name from the Zalo profile and phone from a one-time
+ * token the backend resolves (P8). Each needs the customer's consent in Zalo.
+ * The DEV preview has no Zalo bridge, so it uses a sample profile.
+ */
+const ZaloAutofill = ({ onFill }: { onFill: (values: { full_name?: string; phone?: string }) => void }) => {
+  const cart = useOrderCart();
+  const { api } = useAppContext();
+  const [state, setState] = useState<"idle" | "pending" | "partial" | "failed">("idle");
+  if (!cart || (!cart.mockMode && !canUseZaloFeatures())) return null;
+  const fill = async () => {
+    setState("pending");
+    const name = cart.mockMode ? DEV_ZALO_PROFILE.name : await getZaloDisplayName();
+    const token = cart.mockMode ? `${DEV_ZALO_PHONE_TOKEN_PREFIX}${Date.now()}` : await getZaloPhoneToken();
+    const phoneResponse = token ? await api.resolveZaloPhone(token) : null;
+    const phone = phoneResponse && isApiSuccess(phoneResponse) ? phoneResponse.data.phone : null;
+    onFill({ ...(name ? { full_name: name } : {}), ...(phone ? { phone } : {}) });
+    setState(name && phone ? "idle" : name || phone ? "partial" : "failed");
+  };
+  return <div className="order-zalo-fill">
+    <button type="button" disabled={state === "pending"} aria-busy={state === "pending"} onClick={() => void fill()}>
+      <span className="order-zalo-fill__logo" aria-hidden="true">Zalo</span>
+      <span><b>{state === "pending" ? "Đang lấy thông tin…" : "Điền nhanh từ Zalo"}</b><small>Họ tên và số điện thoại Zalo của bạn{cart.mockMode ? " · mẫu DEV" : ""}</small></span>
+    </button>
+    {state === "partial" ? <p role="status">Chỉ lấy được một phần thông tin. Vui lòng nhập phần còn thiếu.</p> : null}
+    {state === "failed" ? <p role="status">Chưa lấy được thông tin từ Zalo. Vui lòng nhập tay.</p> : null}
+  </div>;
+};
 
 export const OrderCheckoutPage = () => {
   const cart = useOrderCart();
@@ -332,6 +363,12 @@ export const OrderCheckoutPage = () => {
         : <div className="order-layout">
         {step === 2 ? <form ref={formRef} className="order-card order-shipping-form" onSubmit={review} noValidate aria-label="Thông tin người nhận">
           <h2>Người nhận</h2>
+          {cart.savedRecipient && draft.full_name === cart.savedRecipient.full_name && draft.phone === cart.savedRecipient.phone
+            ? <p className="order-saved-recipient" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền thông tin bạn lưu lần trước.</span><button type="button" className="order-text-button" onClick={() => { cart.forgetRecipient(); setErrors({}); }}>Xóa thông tin đã lưu</button></p>
+            : <ZaloAutofill onFill={(values) => {
+              cart.setDraft({ ...draft, ...values });
+              setErrors((current) => { const next = { ...current }; if (values.full_name) delete next.full_name; if (values.phone) delete next.phone; return next; });
+            }} />}
           <label htmlFor="order-full_name">Họ và tên <span aria-hidden="true">*</span></label>
           <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Nhập họ và tên người nhận" maxLength={100} value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onChange={(event) => update("full_name", event.target.value)} />
           <FieldError id="full_name" errors={errors} />
@@ -399,6 +436,7 @@ export const OrderCheckoutPage = () => {
           <label htmlFor="order-note">Ghi chú <small>(không bắt buộc)</small></label>
           <textarea id="order-note" name="note" rows={3} maxLength={1000} placeholder="Lưu ý cho đơn hàng" value={draft.note} aria-invalid={invalid("note")} onChange={(event) => update("note", event.target.value)} />
           <FieldError id="note" errors={errors} />
+          <label className="order-remember"><input type="checkbox" checked={cart.rememberRecipient} onChange={(event) => cart.setRememberRecipient(event.target.checked)} /><span><b>Lưu thông tin nhận hàng cho lần đặt sau</b><small>Chỉ lưu trên máy này. Bạn có thể xóa bất cứ lúc nào.</small></span></label>
           {options.checkout_note ? <p className="order-session-note"><UiIcon name="info" size={16} />{options.checkout_note}</p> : null}
           <section className="order-payment"><UiIcon name="info" size={20} /><div><strong>{draft.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</strong><p>Chưa hỗ trợ thanh toán trực tuyến.</p></div></section>
           <button className="order-button" type="submit">Kiểm tra đơn hàng <UiIcon name="arrowRight" size={20} /></button>

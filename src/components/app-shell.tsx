@@ -9,6 +9,7 @@ import {
 import { Page, useLocation, useNavigate } from "zmp-ui";
 
 import { BOTTOM_NAVIGATION, FoundationRoute, getBottomNavigationKey } from "@/routes";
+import { ShortcutMenuButton } from "@/components/zalo-engage";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useCompare } from "@/state/compare-context";
 import { useProductLibrary } from "@/state/product-library-context";
@@ -322,6 +323,7 @@ export const AppShell = ({
                       <UiIcon className="hn-menu-arrow" name="chevronRight" size={20} />
                     </button>
                   ))}
+                  <ShortcutMenuButton onDone={closeMenu} />
                 </div>
               </section>
             </div>

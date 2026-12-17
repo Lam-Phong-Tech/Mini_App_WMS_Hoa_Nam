@@ -29,6 +29,7 @@ import {
   PublicOrderStatus,
   QuoteAcceptedDto,
   QuoteRequestInput,
+  ZaloPhoneDto,
 } from "@/types/public-api";
 
 export const DEV_SERVER_STORAGE_KEY = "hn-dev-mock-commerce-v1";
@@ -423,6 +424,17 @@ export class DevCommerceServer {
     return success(this.deps.provinces);
   }
 
+  /* P8 Zalo phone token ------------------------------------------------- */
+
+  private usedPhoneTokens = new Set<string>();
+
+  /** Real tokens are single use and expire after 2 minutes; the mock keeps the single use. */
+  resolveZaloPhone(token: string): ApiEnvelope<ZaloPhoneDto> {
+    if (!token.startsWith(DEV_ZALO_PHONE_TOKEN_PREFIX) || this.usedPhoneTokens.has(token)) return fail("ZALO_TOKEN_INVALID");
+    this.usedPhoneTokens.add(token);
+    return success({ phone: DEV_ZALO_PROFILE.phone });
+  }
+
   getWards(provinceCode: string): ApiEnvelope<LocationDto[]> {
     if (!this.deps.provinces.some((province) => province.code === provinceCode)) return fail("RESOURCE_NOT_FOUND");
     return success(this.deps.wards[provinceCode] ?? []);
@@ -460,6 +472,10 @@ export class DevCommerceServer {
 }
 
 /** Sample orders available on every fresh DEV device, for trying lookup. */
+/** What "Điền nhanh từ Zalo" returns in the DEV preview (no Zalo bridge there). */
+export const DEV_ZALO_PROFILE = { name: "Nguyễn Văn An", phone: "0901234567" } as const;
+export const DEV_ZALO_PHONE_TOKEN_PREFIX = "DEV-ZALO-";
+
 export const DEV_DEMO_LOOKUPS: { code: string; phone: string; method: "DELIVERY" | "PICKUP"; ageMinutes: number }[] = [
   { code: "PV-DEMO-00001", phone: "0901234567", method: "DELIVERY", ageMinutes: 12 },
   { code: "PV-DEMO-00002", phone: "0901234567", method: "PICKUP", ageMinutes: 60 * 26 },

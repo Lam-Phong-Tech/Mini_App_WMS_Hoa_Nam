@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapBackendFulfillmentOptions, mapBackendLocations, mapBackendOrderDetail } from "./backend-public-mappers";
+import { mapBackendFulfillmentOptions, mapBackendLocations, mapBackendOrderDetail, mapBackendZaloPhone } from "./backend-public-mappers";
 
 const detail = {
   order_id: "ord_1",
@@ -62,5 +62,11 @@ describe("proposed P4/P5/P6/P7 mappers", () => {
     const broken = mapBackendFulfillmentOptions({ ...base, limits: { max_items: 0, max_quantity: 5 } });
     expect(withLimits?.limits).toEqual({ max_items: 20, max_quantity: 9999 });
     expect(broken?.limits ?? null).toBeNull();
+  });
+
+  it("P8 accepts only a local 10-digit phone", () => {
+    expect(mapBackendZaloPhone({ phone: "0901234567" })).toEqual({ phone: "0901234567" });
+    expect(mapBackendZaloPhone({ phone: "+84901234567" })).toBeNull();
+    expect(mapBackendZaloPhone({})).toBeNull();
   });
 });

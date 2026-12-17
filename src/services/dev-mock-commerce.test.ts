@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEV_PROVINCES, DEV_WARDS } from "@/services/dev-locations";
-import { DEV_DEMO_LOOKUPS, DevCommerceServer, maskName, maskPhone, memoryStorage } from "@/services/dev-mock-commerce";
+import { DEV_DEMO_LOOKUPS, DEV_ZALO_PHONE_TOKEN_PREFIX, DEV_ZALO_PROFILE, DevCommerceServer, maskName, maskPhone, memoryStorage } from "@/services/dev-mock-commerce";
 import { devFulfillmentOptions, getDevPreviewProductDetails } from "@/services/public-api";
 import { PublicOrderInput } from "@/types/public-api";
 
@@ -115,5 +115,13 @@ describe("DEV commerce mock", () => {
     expect(server.createQuoteRequest(input, "quote-key-0000001").meta.idempotent_replay).toBe(true);
     expect(server.createQuoteRequest({ ...input, note: "khác" }, "quote-key-0000001").error_code).toBe("IDEMPOTENCY_CONFLICT");
     expect(server.createQuoteRequest({ ...input, privacy_version: "OLD" }, "quote-key-0000002").error_code).toBe("PRIVACY_VERSION_MISMATCH");
+  });
+
+  it("P8 resolves a Zalo phone token once and rejects anything else", () => {
+    const { server } = setup();
+    const token = `${DEV_ZALO_PHONE_TOKEN_PREFIX}1`;
+    expect(server.resolveZaloPhone(token)).toMatchObject({ success: true, data: { phone: DEV_ZALO_PROFILE.phone } });
+    expect(server.resolveZaloPhone(token)).toMatchObject({ success: false, error_code: "ZALO_TOKEN_INVALID" });
+    expect(server.resolveZaloPhone("forged")).toMatchObject({ success: false, error_code: "ZALO_TOKEN_INVALID" });
   });
 });

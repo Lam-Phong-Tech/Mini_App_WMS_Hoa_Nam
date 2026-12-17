@@ -38,6 +38,7 @@ export type ApiErrorCode =
   | "FEATURE_DISABLED"
   | "ORDER_NOT_FOUND"
   | "ORDER_NOT_CANCELLABLE"
+  | "ZALO_TOKEN_INVALID"
   | "UPSTREAM_UNAVAILABLE"
   | "INTERNAL_ERROR"
   | "INTERNAL_SERVER_ERROR";
@@ -498,6 +499,11 @@ export interface OrderCancelInput {
 }
 
 /** P6/P7 administrative units (province → ward, no district since 01/07/2025). */
+/** P8 (proposed): phone number behind a one-time Zalo `getPhoneNumber` token. */
+export interface ZaloPhoneDto {
+  phone: string;
+}
+
 export interface LocationDto {
   code: string;
   name: string;

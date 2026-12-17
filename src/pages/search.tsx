@@ -25,6 +25,8 @@ import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalo
 import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
+import { addRecentSearch, readRecentSearches, writeRecentSearches } from "@/catalogue/recent-searches";
+import { CategoryDto, isApiSuccess } from "@/types/public-api";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useProductResults } from "@/hooks/use-product-results";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
@@ -70,6 +72,32 @@ const SearchPage = () => {
       void results.loadMore();
     }
   }, [availability, results.hasMore, results.kind, results.loadedCount, results.loadMore, results.products, results.renderedCount]);
+
+  // "Tìm gần đây": remember searches that found something.
+  const [recentSearches, setRecentSearches] = useState<string[]>(readRecentSearches);
+  useEffect(() => {
+    if (!hasSearch || results.kind !== "success-data") return;
+    setRecentSearches((current) => {
+      const next = addRecentSearch(current, debouncedSearch);
+      if (next !== current) writeRecentSearches(next);
+      return next;
+    });
+  }, [debouncedSearch, hasSearch, results.kind]);
+  // "Gợi ý": the categories with the most published products (real catalogue data).
+  const [suggested, setSuggested] = useState<CategoryDto[]>([]);
+  useEffect(() => {
+    let active = true;
+    void api.getCategories().then((response) => {
+      if (!active || !isApiSuccess(response)) return;
+      setSuggested([...response.data].filter((category) => (category.product_count ?? 1) > 0)
+        .sort((a, b) => (b.product_count ?? 0) - (a.product_count ?? 0)).slice(0, 8));
+    });
+    return () => { active = false; };
+  }, [api]);
+  const runSearch = (term: string) => {
+    setSearchInput(term);
+    navigate(`/search${serializeProductQuery({ ...filters, q: term })}`, { replace: true, animate: false });
+  };
 
   const handleSearchChange = (value: string) => setSearchInput(value);
   const handleCompositionStart = () => setIsComposing(true);
@@ -121,6 +149,16 @@ const SearchPage = () => {
         <h1 id="search-screen-title">Tìm kiếm sản phẩm</h1>
         <p>Tìm theo tên, model hoặc công dụng sản phẩm.</p>
       </section>
+      {!hasSearch && !searchInput.trim() && (recentSearches.length || suggested.length) ? <section className="search-discovery" aria-label="Gợi ý tìm kiếm">
+        {recentSearches.length ? <div>
+          <div className="search-discovery__head"><h2>Tìm gần đây</h2><button type="button" onClick={() => { writeRecentSearches([]); setRecentSearches([]); }}>Xóa</button></div>
+          <ul>{recentSearches.map((term) => <li key={term}><button type="button" onClick={() => runSearch(term)}><UiIcon name="clock" size={15} />{term}</button></li>)}</ul>
+        </div> : null}
+        {suggested.length ? <div>
+          <div className="search-discovery__head"><h2>Gợi ý danh mục</h2></div>
+          <ul>{suggested.map((category) => <li key={category.code}><button type="button" onClick={() => navigate(`/products${serializeProductQuery({ domain: category.domain, category: category.code })}`, { animate: false })}><UiIcon name="search" size={15} />{category.display_name}</button></li>)}</ul>
+        </div> : null}
+      </section> : null}
       {queryPending || isComposing ? <p className="search-pending" role="status">Đang cập nhật kết quả tìm kiếm…</p> : null}
       <section className="search-screen__toolbar">
         <button type="button" onClick={() => setFilterVisible(true)}>

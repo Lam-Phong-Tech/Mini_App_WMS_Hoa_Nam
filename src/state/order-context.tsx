@@ -4,9 +4,11 @@ import { isOrderingLive } from "@/config/ordering";
 import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
+import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, serializeSavedRecipient } from "@/order/saved-recipient";
 import { useAppContext } from "@/state/app-context";
 
-/** Recipient fields typed on the checkout screen. RAM only, never stored. */
+/** Recipient fields typed on the checkout screen. Kept in RAM; stored only
+ * when the customer ticks "Lưu thông tin cho lần đặt sau" (SavedRecipient). */
 export interface CheckoutDraft {
   full_name: string;
   phone: string;
@@ -62,6 +64,12 @@ interface OrderCartContextValue {
    * still be ordered. Returns how many lines were added and skipped.
    */
   reorder: (lines: OrderHistoryLine[]) => Promise<{ added: number; skipped: number }>;
+  /** Opt-in recipient kept on this device, used to pre-fill checkout. */
+  savedRecipient: SavedRecipient | null;
+  rememberRecipient: boolean;
+  setRememberRecipient: (remember: boolean) => void;
+  /** Deletes the stored recipient and clears what it pre-filled. */
+  forgetRecipient: () => void;
 }
 
 const OrderCartContext = createContext<OrderCartContextValue | null>(null);
@@ -90,11 +98,30 @@ const writeHistory = (entries: OrderHistoryEntry[]) => {
   catch { /* the list is a convenience; lookup by code still works */ }
 };
 
+const readSavedRecipient = (): SavedRecipient | null => {
+  try { return typeof window === "undefined" ? null : parseSavedRecipient(window.localStorage.getItem(SAVED_RECIPIENT_STORAGE_KEY)); }
+  catch { return null; }
+};
+const writeSavedRecipient = (value: SavedRecipient | null) => {
+  try {
+    if (typeof window === "undefined") return;
+    if (value) window.localStorage.setItem(SAVED_RECIPIENT_STORAGE_KEY, serializeSavedRecipient(value));
+    else window.localStorage.removeItem(SAVED_RECIPIENT_STORAGE_KEY);
+  } catch { /* opt-in convenience only */ }
+};
+const draftFrom = (saved: SavedRecipient | null): CheckoutDraft => saved ? { ...EMPTY_CHECKOUT_DRAFT, ...saved } : EMPTY_CHECKOUT_DRAFT;
+
 export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const { api, config, usingDevMock } = useAppContext();
   const live = isOrderingLive(config);
   const [lines, setLines] = useState<CartLine[]>(readStoredCart);
-  const [draft, setDraft] = useState<CheckoutDraft>(EMPTY_CHECKOUT_DRAFT);
+  const [savedRecipient, setSavedRecipient] = useState<SavedRecipient | null>(readSavedRecipient);
+  const [rememberRecipient, setRememberRecipient] = useState(() => savedRecipient !== null);
+  const rememberRef = useRef(rememberRecipient);
+  rememberRef.current = rememberRecipient;
+  const [draft, setDraft] = useState<CheckoutDraft>(() => draftFrom(savedRecipient));
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [receipts, setReceipts] = useState<OrderReceipt[]>([]);
   const [history, setHistory] = useState<OrderHistoryEntry[]>(readHistory);
   const phones = useRef(new Map<string, string>());
@@ -139,7 +166,21 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     }));
     linesRef.current = [];
     setLines([]);
-    setDraft((current) => ({ ...EMPTY_CHECKOUT_DRAFT, fulfillment_method: current.fulfillment_method }));
+    const current = draftRef.current;
+    const saved: SavedRecipient | null = rememberRef.current ? {
+      full_name: current.full_name, phone: current.phone, fulfillment_method: current.fulfillment_method,
+      pickup_point_id: current.pickup_point_id, address: current.address, province_code: current.province_code,
+      province_name: current.province_name, ward_name: current.ward_name,
+    } : null;
+    writeSavedRecipient(saved);
+    setSavedRecipient(saved);
+    setDraft(saved ? draftFrom(saved) : { ...EMPTY_CHECKOUT_DRAFT, fulfillment_method: current.fulfillment_method });
+  }, []);
+  const forgetRecipient = useCallback(() => {
+    writeSavedRecipient(null);
+    setSavedRecipient(null);
+    setRememberRecipient(false);
+    setDraft((current) => ({ ...EMPTY_CHECKOUT_DRAFT, fulfillment_method: current.fulfillment_method, requested_date: current.requested_date, time_slot: current.time_slot, note: current.note }));
   }, []);
 
   const phoneFor = useCallback((code: string) => phones.current.get(code) ?? null, []);
@@ -186,7 +227,8 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     lines, count: getCartCount(lines), mockMode: usingDevMock,
     add, updateQuantity, remove, refresh, draft, setDraft, receipts, complete,
     history, phoneFor, rememberLookup, forgetOrder, reorder,
-  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder]);
+    savedRecipient, rememberRecipient, setRememberRecipient, forgetRecipient,
+  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, forgetRecipient]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };
