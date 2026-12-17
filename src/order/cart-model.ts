@@ -202,3 +202,18 @@ export const formatPackConversion = (quantity: number, packSize: number | null |
   ].filter(Boolean).join(" + ");
   return `${parts} · ${conversion.packSize} ${piece}/${PACK_UNIT_LABEL}`;
 };
+
+export interface FreeShippingProgress {
+  threshold: number;
+  /** VND still needed; 0 once the order qualifies. */
+  remaining: number;
+  /** 0–1, for the progress bar. */
+  ratio: number;
+}
+
+/** "Mua thêm X để được miễn phí giao hàng". Null when P1 offers no threshold. */
+export const getFreeShippingProgress = (subtotal: number, freeShippingFrom: number | null | undefined): FreeShippingProgress | null => {
+  if (typeof freeShippingFrom !== "number" || freeShippingFrom <= 0) return null;
+  const remaining = Math.max(0, freeShippingFrom - subtotal);
+  return { threshold: freeShippingFrom, remaining, ratio: Math.min(1, Math.max(0, subtotal / freeShippingFrom)) };
+};

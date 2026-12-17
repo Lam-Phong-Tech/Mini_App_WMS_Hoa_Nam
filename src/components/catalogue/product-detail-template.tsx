@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { OrderAddToCartButton, OrderDetailPurchase } from "@/components/order-controls";
+import { OrderDetailPurchase, OrderStickyBuy } from "@/components/order-controls";
 import { canOrderSellable, getSellable } from "@/order/cart-model";
 import { useOrderCart } from "@/state/order-context";
 
@@ -267,7 +267,7 @@ export const ProductDetailTemplate = ({
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
         </div>
-        {canAddToCart ? <OrderAddToCartButton className="detail-template__request" product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
+        {canAddToCart ? <OrderStickyBuy product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
         <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
       </section>
     </article>

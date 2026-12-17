@@ -1,10 +1,45 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "zmp-ui";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSnackbar } from "zmp-ui";
 
 import { UiIcon } from "@/components/ui-icon";
-import { canOrderSellable, formatPackConversion, formatUnitPrice, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
+import { canOrderSellable, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
+import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
-import { ProductCardDto, VariantDto } from "@/types/public-api";
+import { isApiSuccess, ProductCardDto, VariantDto } from "@/types/public-api";
+
+/**
+ * Adds to the cart and stays on the page, with a "Xem giỏ" shortcut, so a
+ * customer buying several tools is not bounced to the cart after each one.
+ * `buyNow` adds and goes straight to checkout.
+ */
+export const useCartActions = () => {
+  const cart = useOrderCart();
+  const navigate = useNavigate();
+  const { openSnackbar } = useSnackbar();
+  const notify = useCallback((text: string, withCart = true) => openSnackbar({
+    // Typed snackbars draw their icon from a font hosted by Zalo, which may
+    // not load; the plain style reads the same everywhere.
+    text, type: "default", icon: false, duration: 3500,
+    ...(withCart ? { action: { text: "Xem giỏ", close: true, onClick: () => navigate("/cart", { animate: false }) } } : {}),
+  }), [navigate, openSnackbar]);
+  const add = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null) => {
+    if (!cart) return false;
+    if (!cart.add(product, quantity, variant)) {
+      notify(isCartFull(cart.lines, getSellable(product, variant).skuId) ? `Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.` : "Không thể thêm sản phẩm này vào giỏ.", false);
+      return false;
+    }
+    notify(`Đã thêm ${quantity} ${getSellable(product, variant).unit.toLocaleLowerCase("vi")} vào giỏ`);
+    return true;
+  }, [cart, notify]);
+  const buyNow = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null) => {
+    if (!cart) return;
+    // Already in the cart counts as success: go on with what is there.
+    const key = cartLineKey(getSellable(product, variant).skuId);
+    if (cart.add(product, quantity, variant) || cart.lines.some((line) => line.key === key)) navigate("/checkout", { animate: false });
+    else notify(`Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.`, false);
+  }, [cart, navigate, notify]);
+  return cart ? { add, buyNow, notify } : null;
+};
 
 /** App PV price with its selling unit. Shown only while ordering is live. */
 export const OrderPrice = ({ product, variant }: { product: ProductCardDto; variant?: VariantDto | null }) => {
@@ -53,15 +88,52 @@ export const OrderPackHint = ({ quantity, packSize, unit, onChange }: {
 };
 
 /**
- * Card entry point. A card does not know the product's SKU variants, so it
- * opens the detail screen where the exact SKU (chiếc/thùng…) is chosen,
- * instead of guessing an id P2 might reject.
+ * Card quick add. A card does not carry SKU variants, so the product is read
+ * first: one sellable SKU is added straight away; several open the detail
+ * screen to choose the exact SKU (chiếc/thùng…) instead of guessing an id
+ * P2 might reject.
  */
 export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const cart = useOrderCart();
+  const actions = useCartActions();
+  const { api } = useAppContext();
   const navigate = useNavigate();
-  if (!cart || !canOrderSellable(getSellable(product))) return null;
-  return <button type="button" className="order-add-button" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })}><UiIcon name="shoppingCart" size={18} />Chọn mua</button>;
+  const [pending, setPending] = useState(false);
+  if (!cart || !actions || !canOrderSellable(getSellable(product))) return null;
+  const inCart = cart.lines.filter((line) => line.product.product_id === product.product_id).reduce((sum, line) => sum + line.quantity, 0);
+  const openDetail = () => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false });
+  const quickAdd = async () => {
+    setPending(true);
+    const response = await api.getProduct(product.slug);
+    setPending(false);
+    if (!isApiSuccess(response)) { openDetail(); return; }
+    const detail = response.data;
+    const sellable = (detail.variants ?? []).filter((variant) => canOrderSellable(getSellable(detail, variant)));
+    if ((detail.variants?.length ?? 0) > 1) {
+      actions.notify("Chọn quy cách trước khi thêm vào giỏ.", false);
+      openDetail();
+      return;
+    }
+    if (detail.variants?.length === 1 && !sellable.length) { openDetail(); return; }
+    actions.add(detail, 1, sellable[0] ?? null);
+  };
+  return <button type="button" className={`order-add-button${inCart ? " is-in-cart" : ""}`} disabled={pending} aria-busy={pending}
+    aria-label={inCart ? `Thêm 1 ${product.name} (đang có ${inCart} trong giỏ)` : `Thêm ${product.name} vào giỏ`} onClick={() => void quickAdd()}>
+    <UiIcon name={pending ? "loaderCircle" : "plus"} size={18} />{inCart ? <>Thêm <b title="Đang có trong giỏ">{inCart}</b></> : "Thêm vào giỏ"}
+  </button>;
+};
+
+/** "Mua thêm X để được miễn phí giao hàng", from the P1 threshold. */
+export const FreeShippingBar = ({ subtotal, freeShippingFrom, compact = false }: { subtotal: number; freeShippingFrom: number | null | undefined; compact?: boolean }) => {
+  const progress = getFreeShippingProgress(subtotal, freeShippingFrom);
+  if (!progress) return null;
+  const done = progress.remaining === 0;
+  return <div className={`order-freeship${done ? " is-done" : ""}${compact ? " is-compact" : ""}`} role="status">
+    <p><UiIcon name={done ? "checkCircle" : "truck"} size={17} />{done
+      ? <span>Đơn của bạn được <b>miễn phí giao hàng</b></span>
+      : <span>Mua thêm <b>{formatOrderMoney(progress.remaining)}</b> để được miễn phí giao hàng</span>}</p>
+    <span className="order-freeship__track" aria-hidden="true"><i style={{ width: `${Math.round(progress.ratio * 100)}%` }} /></span>
+  </div>;
 };
 
 export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChange, onPreorder, onRequest }: {
@@ -75,8 +147,8 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
   onRequest: () => void;
 }) => {
   const cart = useOrderCart();
-  const navigate = useNavigate();
-  if (!cart) return null;
+  const actions = useCartActions();
+  if (!cart || !actions) return null;
   const sellable = getSellable(product, variant);
   const label = variant?.primary_code ?? product.primary_code ?? product.model ?? product.name;
   if (!sellable.confirmed && sellable.availability === "IN_STOCK") {
@@ -98,21 +170,31 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
     <OrderPrice product={product} variant={variant} />
     <div><span>Số lượng ({sellable.unit.toLocaleLowerCase("vi")})</span><OrderQuantity quantity={quantity} onChange={onQuantityChange} label={label} /></div>
     <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} onChange={onQuantityChange} />
-    <button type="button" className="order-button" disabled={full} onClick={() => { if (cart.add(product, quantity, variant)) navigate("/cart", { animate: false }); }}><UiIcon name="shoppingCart" size={20} />Thêm vào giỏ</button>
+    <div className="order-buy-actions">
+      <button type="button" className="order-button order-button--secondary" disabled={full} onClick={() => actions.add(product, quantity, variant)}><UiIcon name="shoppingCart" size={20} />Thêm vào giỏ</button>
+      <button type="button" className="order-button" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
+    </div>
     {full ? <p>Giỏ tối đa {MAX_CART_LINES} dòng sản phẩm. Hãy bớt một sản phẩm trước khi thêm.</p> : null}
   </section>;
 };
 
-/** Compact "add to cart" for sticky bars; only rendered for sellable SKUs. */
-export const OrderAddToCartButton = ({ product, variant, quantity, className }: {
+/** Detail sticky bar: price summary plus "Thêm vào giỏ" and "Mua ngay". */
+export const OrderStickyBuy = ({ product, variant, quantity }: {
   product: ProductCardDto;
   variant?: VariantDto | null;
   quantity: number;
-  className?: string;
 }) => {
   const cart = useOrderCart();
-  const navigate = useNavigate();
-  if (!cart) return null;
-  const full = isCartFull(cart.lines, getSellable(product, variant).skuId);
-  return <button type="button" className={className} disabled={full} onClick={() => { if (cart.add(product, quantity, variant)) navigate("/cart", { animate: false }); }}>Thêm vào giỏ</button>;
+  const actions = useCartActions();
+  if (!cart || !actions) return null;
+  const sellable = getSellable(product, variant);
+  const full = isCartFull(cart.lines, sellable.skuId);
+  return <div className="order-sticky-buy">
+    <span className="order-sticky-buy__price">
+      <strong>{sellable.unitPrice === null ? "Liên hệ" : formatOrderMoney(sellable.unitPrice * quantity)}</strong>
+      <small>{quantity} {sellable.unit.toLocaleLowerCase("vi")}{sellable.unitPrice !== null && quantity > 1 ? ` × ${formatOrderMoney(sellable.unitPrice)}` : ""}</small>
+    </span>
+    <button type="button" className="order-sticky-buy__add" disabled={full} aria-label="Thêm vào giỏ" onClick={() => actions.add(product, quantity, variant)}><UiIcon name="shoppingCart" size={20} /><span>Thêm</span></button>
+    <button type="button" className="order-sticky-buy__now" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
+  </div>;
 };

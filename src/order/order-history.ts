@@ -14,7 +14,33 @@ export interface OrderHistoryEntry {
   fulfillment_method: FulfillmentMethodCode;
   /** Last status the app saw, for the list; the lookup is authoritative. */
   last_status: PublicOrderStatus;
+  /** What was bought, for "Mua lại". Product references only, no personal data. */
+  lines?: OrderHistoryLine[];
 }
+
+export interface OrderHistoryLine {
+  slug: string;
+  sku_id: string;
+  variant_id: string | null;
+  quantity: number;
+}
+
+const MAX_HISTORY_LINES = 50;
+
+const parseLines = (value: unknown): OrderHistoryLine[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const lines = value.reduce<OrderHistoryLine[]>((result, candidate) => {
+    if (!isRecord(candidate)) return result;
+    const { slug, sku_id, variant_id, quantity } = candidate;
+    if (typeof slug !== "string" || !slug || slug.length > 200) return result;
+    if (typeof sku_id !== "string" || !sku_id || sku_id.length > 100) return result;
+    if (variant_id !== null && typeof variant_id !== "string") return result;
+    if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) return result;
+    result.push({ slug, sku_id, variant_id, quantity });
+    return result;
+  }, []).slice(0, MAX_HISTORY_LINES);
+  return lines.length ? lines : undefined;
+};
 
 export const ORDER_HISTORY_STORAGE_KEY = "hn-order-history-v1";
 export const MAX_ORDER_HISTORY = 30;
@@ -25,7 +51,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export const upsertOrderHistory = (entries: OrderHistoryEntry[], entry: OrderHistoryEntry): OrderHistoryEntry[] =>
-  [entry, ...entries.filter((item) => item.code !== entry.code)]
+  // A lookup refresh carries no product references: keep the ones saved at checkout.
+  [{ ...entry, lines: entry.lines ?? entries.find((item) => item.code === entry.code)?.lines },
+    ...entries.filter((item) => item.code !== entry.code)]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, MAX_ORDER_HISTORY);
 
@@ -40,7 +68,7 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
     const seen = new Set<string>();
     return parsed.entries.reduce<OrderHistoryEntry[]>((entries, candidate) => {
       if (!isRecord(candidate)) return entries;
-      const { code, created_at, total, has_unpriced_items, item_count, first_item, fulfillment_method, last_status } = candidate;
+      const { code, created_at, total, has_unpriced_items, item_count, first_item, fulfillment_method, last_status, lines } = candidate;
       if (typeof code !== "string" || !/^[A-Za-z0-9-]{4,32}$/.test(code) || seen.has(code)) return entries;
       if (typeof created_at !== "string" || Number.isNaN(Date.parse(created_at))) return entries;
       if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) return entries;
@@ -56,6 +84,7 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
         first_item: typeof first_item === "string" ? first_item.slice(0, 120) : "",
         fulfillment_method,
         last_status: STATUSES.includes(last_status as PublicOrderStatus) ? last_status as PublicOrderStatus : "NEW",
+        ...(parseLines(lines) ? { lines: parseLines(lines) } : {}),
       });
       return entries;
     }, []).slice(0, MAX_ORDER_HISTORY);
@@ -65,6 +94,9 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
 };
 
 /* Status presentation ------------------------------------------------------ */
+
+/** "Đang xử lý" tab vs "Đã xong" tab on the orders list. */
+export const isOrderOpen = (status: PublicOrderStatus): boolean => status !== "DONE" && status !== "CANCELLED";
 
 export type OrderStatusTone = "info" | "progress" | "success" | "danger";
 

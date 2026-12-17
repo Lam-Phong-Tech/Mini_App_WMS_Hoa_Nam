@@ -108,3 +108,13 @@ describe("ordering switches", () => {
     expect(isOrderingLive(config(true), false)).toBe(false);
   });
 });
+
+describe("free shipping nudge", () => {
+  it("counts down to the P1 threshold and stops at free", async () => {
+    const { getFreeShippingProgress } = await import("@/order/cart-model");
+    expect(getFreeShippingProgress(1_290_000, 2_000_000)).toEqual({ threshold: 2_000_000, remaining: 710_000, ratio: 0.645 });
+    expect(getFreeShippingProgress(2_500_000, 2_000_000)).toMatchObject({ remaining: 0, ratio: 1 });
+    expect(getFreeShippingProgress(500_000, null)).toBeNull();
+    expect(getFreeShippingProgress(500_000, 0)).toBeNull();
+  });
+});

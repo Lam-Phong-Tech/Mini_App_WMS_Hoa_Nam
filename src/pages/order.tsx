@@ -5,7 +5,7 @@ import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { OrderPackHint, OrderQuantity } from "@/components/order-controls";
+import { FreeShippingBar, OrderPackHint, OrderQuantity } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, toOrderLines } from "@/order/cart-model";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
@@ -64,7 +64,18 @@ const EstimateRows = ({ subtotal, shippingFee, total, hasUnpricedItems, shipping
 export const OrderCartPage = () => {
   const navigate = useNavigate();
   const cart = useOrderCart();
+  const { api } = useAppContext();
   const [priceNotice, setPriceNotice] = useState(false);
+  // Only for the free-shipping nudge; checkout reloads P1 for the real rules.
+  const [freeShippingFrom, setFreeShippingFrom] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    void api.getFulfillmentOptions().then((response) => {
+      const delivery = isApiSuccess(response) && response.data.methods.some((method) => method.code === "DELIVERY" && method.enabled);
+      if (active && delivery && isApiSuccess(response)) setFreeShippingFrom(response.data.free_shipping_from);
+    });
+    return () => { active = false; };
+  }, [api]);
   const refresh = cart?.refresh;
   // Prices and stock can change while a cart waits on the device.
   useEffect(() => { if (refresh) void refresh().then((changed) => setPriceNotice(changed.length > 0)); }, [refresh]);
@@ -93,12 +104,14 @@ export const OrderCartPage = () => {
           </li>)}</ul>
         </section>
         <aside className="order-card order-summary"><h2>Tóm tắt giỏ hàng</h2>
+          <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} />
           <EstimateRows {...estimate} shippingKnown={false} />
           <button type="button" className="order-button" disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục nhận hàng <UiIcon name="arrowRight" size={20} /></button>
           {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi tiếp tục.</p> : null}
           <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận không được lưu lại.</p>
         </aside>
         <div className="order-sticky-bar" aria-hidden="true">
+          <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} compact />
           <div><small>{estimate.hasUnpricedItems ? "Tạm tính (chưa gồm SP liên hệ giá)" : "Tạm tính"}</small><strong>{formatOrderMoney(estimate.subtotal)}</strong></div>
           <button type="button" className="order-button" tabIndex={-1} disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục <UiIcon name="arrowRight" size={18} /></button>
         </div>
@@ -403,6 +416,7 @@ export const OrderCheckoutPage = () => {
           <article className="order-card"><div className="order-section-heading"><h2>Sản phẩm</h2><button type="button" className="order-text-button" disabled={pending} onClick={() => navigate("/cart", { animate: false })}>Sửa giỏ hàng</button></div><ReviewLines lines={cart.lines} /></article>
         </section>}
         <aside className="order-card order-summary"><h2>Tóm tắt đơn hàng</h2>
+          {estimate && options && draft.fulfillment_method === "DELIVERY" ? <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={options.free_shipping_from} /> : null}
           {estimate ? <EstimateRows {...estimate} shippingKnown /> : null}
           {step === 3 ? <>
             <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>Tôi đồng ý để Hoa Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này{config?.privacy_policy_url ? <> (<a href={config.privacy_policy_url} target="_blank" rel="noopener noreferrer">chính sách dữ liệu</a>)</> : null}.</span></label>

@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 
 import { isOrderingLive } from "@/config/ordering";
 import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, updateCartQuantity } from "@/order/cart-model";
-import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
+import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
 import { useAppContext } from "@/state/app-context";
 
@@ -57,6 +57,11 @@ interface OrderCartContextValue {
   /** Remembers a successful lookup: phone in RAM, code/status on the device. */
   rememberLookup: (detail: PublicOrderDetailDto, phone: string) => void;
   forgetOrder: (code: string) => void;
+  /**
+   * "Mua lại": re-reads each product (price, stock, SKU) and adds what can
+   * still be ordered. Returns how many lines were added and skipped.
+   */
+  reorder: (lines: OrderHistoryLine[]) => Promise<{ added: number; skipped: number }>;
 }
 
 const OrderCartContext = createContext<OrderCartContextValue | null>(null);
@@ -130,6 +135,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
       first_item: receipt.lines[0]?.product.name ?? "",
       fulfillment_method: receipt.order.fulfillment_method,
       last_status: receipt.order.status,
+      lines: receipt.lines.map((line) => ({ slug: line.product.slug, sku_id: line.skuId, variant_id: line.variantId, quantity: line.quantity })),
     }));
     linesRef.current = [];
     setLines([]);
@@ -155,11 +161,32 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     setHistory((current) => current.filter((entry) => entry.code !== code));
   }, []);
 
+  const reorder = useCallback(async (orderLines: OrderHistoryLine[]) => {
+    const slugs = Array.from(new Set(orderLines.map((line) => line.slug)));
+    const details = new Map((await Promise.all(slugs.map(async (slug) => {
+      const response = await api.getProduct(slug);
+      return isApiSuccess(response) ? [slug, response.data] as const : null;
+    }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null));
+    let next = linesRef.current;
+    let added = 0;
+    orderLines.forEach((line) => {
+      const product = details.get(line.slug);
+      const variant = line.variant_id ? product?.variants?.find((item) => item.variant_id === line.variant_id) ?? null : null;
+      // A variant that disappeared must not silently become the parent product.
+      if (!product || (line.variant_id && !variant)) return;
+      const updated = addCartLine(next, product, line.quantity, variant);
+      if (updated !== next) { next = updated; added += 1; }
+    });
+    linesRef.current = next;
+    setLines(next);
+    return { added, skipped: orderLines.length - added };
+  }, [api]);
+
   const value = useMemo<OrderCartContextValue>(() => ({
     lines, count: getCartCount(lines), mockMode: usingDevMock,
     add, updateQuantity, remove, refresh, draft, setDraft, receipts, complete,
-    history, phoneFor, rememberLookup, forgetOrder,
-  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete, history, phoneFor, rememberLookup, forgetOrder]);
+    history, phoneFor, rememberLookup, forgetOrder, reorder,
+  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };

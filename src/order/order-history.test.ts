@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getOrderSteps,
+  isOrderOpen,
   MAX_ORDER_HISTORY,
   OrderHistoryEntry,
   parseOrderHistory,
@@ -47,5 +48,22 @@ describe("order history on the device", () => {
   it("uses READY for pickup and SHIPPING for delivery", () => {
     expect(getOrderSteps("DELIVERY")).toEqual(["NEW", "CONFIRMED", "PREPARING", "SHIPPING", "DONE"]);
     expect(getOrderSteps("PICKUP")).toEqual(["NEW", "CONFIRMED", "PREPARING", "READY", "DONE"]);
+  });
+
+  it("keeps the bought lines for Mua lại when a lookup refreshes the entry", () => {
+    const lines = [{ slug: "may-khoan", sku_id: "sku-1", variant_id: null, quantity: 3 }];
+    const placed = upsertOrderHistory([], { ...entry("PV-00009", "2026-01-01T00:00:00.000Z"), lines });
+    const refreshed = upsertOrderHistory(placed, { ...entry("PV-00009", "2026-01-01T00:00:00.000Z"), last_status: "DONE" });
+    expect(refreshed[0]).toMatchObject({ last_status: "DONE", lines });
+    const parsed = parseOrderHistory(serializeOrderHistory(refreshed));
+    expect(parsed[0].lines).toEqual(lines);
+    const damaged = JSON.stringify({ version: 1, entries: [{ ...refreshed[0], lines: [{ slug: "", sku_id: "x", variant_id: null, quantity: 1 }, { slug: "a", sku_id: "b", variant_id: 5, quantity: 1 }] }] });
+    expect(parseOrderHistory(damaged)[0].lines).toBeUndefined();
+  });
+
+  it("splits open and finished orders for the tabs", () => {
+    expect(["NEW", "CONFIRMED", "PREPARING", "SHIPPING", "READY"].every((status) => isOrderOpen(status as never))).toBe(true);
+    expect(isOrderOpen("DONE")).toBe(false);
+    expect(isOrderOpen("CANCELLED")).toBe(false);
   });
 });
