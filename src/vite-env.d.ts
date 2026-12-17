@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_USE_DEV_MOCK?: "true" | "false";
   readonly VITE_ENABLE_ORDERS?: "true" | "false";
   readonly VITE_ENABLE_ORDER_PREVIEW?: "true" | "false";
+  /** Web preview only: keep routes in memory instead of the address bar. */
+  readonly VITE_MEMORY_ROUTER?: "true" | "false";
 }
 
 interface ImportMeta {

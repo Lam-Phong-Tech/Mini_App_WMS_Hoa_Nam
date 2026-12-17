@@ -48,7 +48,8 @@ const Layout = () => {
           <ProductLibraryProvider>
           <QuoteWorkflowProvider>
           <CompareProvider>
-          <ZMPRouter>
+          {/* A web preview hosted under another path (not Zalo) cannot use the browser path. */}
+          <ZMPRouter memoryRouter={import.meta.env.VITE_MEMORY_ROUTER === "true"}>
             <Suspense fallback={<RouteLoading />}>
               <AnimationRoutes>
                 <Route path="/" element={<LaunchPage />}></Route>
