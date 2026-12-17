@@ -16,6 +16,8 @@ export interface QuoteDraftInput {
   note?: string | null;
   consent: boolean;
   privacy_version: string;
+  /** Model codes of out-of-stock products; tagged at the start of the note. */
+  preorder_labels?: string[];
 }
 
 export type QuoteFieldErrors = Record<string, string[]>;
@@ -78,6 +80,23 @@ const normalizeNote = (note: string | null | undefined): string | null => {
   return normalized || null;
 };
 
+const QUOTE_NOTE_MAX = 1_000;
+
+/**
+ * P3 has no "preorder" field, so the request note starts with a fixed tag
+ * that staff (and later a BE parser) can recognise: "[ĐẶT TRƯỚC: A, B]".
+ */
+export const getPreorderTag = (labels: string[] | undefined): string | null => {
+  const unique = Array.from(new Set((labels ?? []).map((label) => label.trim()).filter(Boolean)));
+  return unique.length ? `[ĐẶT TRƯỚC: ${unique.join(", ")}]` : null;
+};
+
+export const tagPreorderNote = (note: string | null, labels: string[] | undefined): string | null => {
+  const tag = getPreorderTag(labels);
+  if (!tag) return note;
+  return note ? `${tag}\n${note}` : tag;
+};
+
 const normalizeQuoteItems = (items: QuoteRequestItemInput[]): QuoteRequestItemInput[] =>
   items
     .map((item) => ({
@@ -103,7 +122,9 @@ export const validateQuoteDraft = (
   const errors: QuoteFieldErrors = {};
   const fullName = draft.full_name.trim();
   const normalizedPhone = normalizeVietnamesePhone(draft.phone);
-  const note = normalizeNote(draft.note);
+  const customerNote = normalizeNote(draft.note);
+  const note = tagPreorderNote(customerNote, draft.preorder_labels);
+  const noteLimit = QUOTE_NOTE_MAX - (note?.length ?? 0) + (customerNote?.length ?? 0);
   const privacyVersion = draft.privacy_version.trim();
   const items = normalizeQuoteItems(draft.items);
   const itemProductIds = new Set<string>();
@@ -123,7 +144,7 @@ export const validateQuoteDraft = (
   if (fullName.length < 1 || fullName.length > 100) errors.full_name = ["Họ tên cần từ 1 đến 100 ký tự."];
   const phoneError = getVietnamesePhoneValidationError(draft.phone);
   if (phoneError) errors.phone = [phoneError];
-  if (note && note.length > 1_000) errors.note = ["Ghi chú tối đa 1.000 ký tự."];
+  if (note && note.length > QUOTE_NOTE_MAX) errors.note = [`Ghi chú tối đa ${noteLimit.toLocaleString("vi-VN")} ký tự.`];
   if (draft.consent !== true) errors.consent = ["Bạn cần đồng ý với chính sách dữ liệu."];
   if (!privacyVersion || privacyVersion.length > 64 || !/^[ -~]+$/.test(privacyVersion)) {
     errors.privacy_version = ["Chính sách dữ liệu chưa sẵn sàng."];

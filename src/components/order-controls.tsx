@@ -60,23 +60,32 @@ export const OrderPackHint = ({ quantity, packSize, unit, onChange }: {
 export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const cart = useOrderCart();
   const navigate = useNavigate();
-  if (!cart || product.availability !== "IN_STOCK") return null;
+  if (!cart || !canOrderSellable(getSellable(product))) return null;
   return <button type="button" className="order-add-button" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })}><UiIcon name="shoppingCart" size={18} />Chọn mua</button>;
 };
 
-export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChange, onPreorder }: {
+export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChange, onPreorder, onRequest }: {
   product: ProductCardDto;
   variant?: VariantDto | null;
   quantity: number;
   onQuantityChange: (quantity: number) => void;
   /** Out-of-stock SKU: leave details through the quote request. */
   onPreorder: () => void;
+  /** Stock status not confirmed by the backend: ask Hoa Nam instead. */
+  onRequest: () => void;
 }) => {
   const cart = useOrderCart();
   const navigate = useNavigate();
   if (!cart) return null;
   const sellable = getSellable(product, variant);
   const label = variant?.primary_code ?? product.primary_code ?? product.model ?? product.name;
+  if (!sellable.confirmed && sellable.availability === "IN_STOCK") {
+    return <section className="order-detail-purchase" aria-label="Yêu cầu đặt hàng">
+      <OrderPrice product={product} variant={variant} />
+      <p>Hoa Nam chưa cập nhật tình trạng hàng của {variant ? `quy cách “${variant.variant_name}”` : "sản phẩm này"} trên app. Gửi yêu cầu để được kiểm tra hàng và báo giá.</p>
+      <button type="button" className="order-button" onClick={onRequest}><UiIcon name="send" size={20} />Gửi yêu cầu đặt hàng</button>
+    </section>;
+  }
   if (!canOrderSellable(sellable)) {
     return <section className="order-detail-purchase" aria-label="Đặt trước">
       <OrderPrice product={product} variant={variant} />

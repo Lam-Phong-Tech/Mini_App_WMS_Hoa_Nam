@@ -133,6 +133,9 @@ export const toPublicPrice = (value: unknown): number | null =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 
 /** Pieces per carton: a whole number of at least 2, otherwise unknown. */
+/** True only when the backend actually stated a stock status. */
+const hasStatedAvailability = (value: unknown): boolean => Boolean(toText(value));
+
 export const toPackSize = (value: unknown): number | null =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 2 && value <= 100000 ? value : null;
 
@@ -252,6 +255,7 @@ const mapVariants = (value: unknown): VariantDto[] =>
       ...(unit ? { unit } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "price") ? { price: toPublicPrice(variant.price) } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "pack_size") ? { pack_size: toPackSize(variant.pack_size) } : {}),
+      ...(hasStatedAvailability(variant.availability) ? {} : { availability_confirmed: false }),
     };
   });
 
@@ -295,6 +299,9 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
     ...(Object.prototype.hasOwnProperty.call(product, "price") ? { price: toPublicPrice(product.price) } : {}),
     ...(toText(product.unit) ? { unit: toText(product.unit) } : {}),
     ...(Object.prototype.hasOwnProperty.call(product, "pack_size") ? { pack_size: toPackSize(product.pack_size) } : {}),
+    // The catalogue keeps its historic IN_STOCK default for display, but a
+    // status the backend never sent cannot open the cart.
+    ...(hasStatedAvailability(product.availability) ? {} : { availability_confirmed: false }),
   };
 };
 

@@ -92,7 +92,17 @@ const QuoteRequestPage = () => {
     retryAttempt.current = null;
   };
 
+  // Out-of-stock picks: live availability, or the "Đặt trước" entry point
+  // (covers a PREORDER SKU of an otherwise IN_STOCK product).
+  const preorderLabels = quoteItems.flatMap((item) => {
+    const product = selectedProducts.products.find((candidate) => candidate.product_id === item.product_id);
+    const snapshot = selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id);
+    const preorder = snapshot?.preorder === true || (product ? isPreorderAvailability(product.availability) : false);
+    const label = product ? getProductModelLabel(product) : snapshot ? getProductModelLabel(snapshot) : null;
+    return preorder && label ? [label] : [];
+  });
   const draft: QuoteDraftInput = {
+    preorder_labels: preorderLabels,
     items: quoteItems,
     full_name: form.full_name,
     phone: form.phone,
@@ -249,6 +259,7 @@ const QuoteRequestPage = () => {
         <button type="button" disabled={submitting} onClick={() => navigate("/selection", { animate: false })}>{quoteItems.length ? "Chỉnh sửa danh sách sản phẩm" : "Chọn sản phẩm"}</button>
         {quoteFieldError(fieldErrors, "items") ? <span className="field-error">{quoteFieldError(fieldErrors, "items")}</span> : null}
       </section>
+      {preorderLabels.length ? <p className="quote-selection-note quote-preorder-note" role="note"><UiIcon name="clock" size={16} /><span>Yêu cầu được ghi nhận là <strong>đặt trước</strong> cho {preorderLabels.join(", ")}. Hoa Nam sẽ liên hệ khi có hàng.</span></p> : null}
       <label>Ghi chú <span className="quote-form__optional">(không bắt buộc)</span><textarea value={form.note} onChange={(event) => update("note", event.target.value)} maxLength={1000} rows={4} disabled={submitting} placeholder="Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn" /><span className="field-hint">{form.note.length}/1.000 ký tự</span>{inputError(fieldErrors, "note") ? <span className="field-error">{inputError(fieldErrors, "note")}</span> : null}</label>
       <section className="quote-privacy-notice" aria-label="Cách Hoa Nam sử dụng thông tin">
         <UiIcon name="info" size={22} />

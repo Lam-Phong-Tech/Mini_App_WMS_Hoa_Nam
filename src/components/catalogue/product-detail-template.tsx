@@ -27,7 +27,8 @@ interface ProductDetailTemplateProps {
   onBack: () => void;
   onOpenGallery: (variantId?: string) => void;
   onOpenProduct: (slug: string) => void;
-  onRequestConsultation: (variantId?: string) => void;
+  /** `preorder` marks a request left for an out-of-stock product or SKU. */
+  onRequestConsultation: (variantId?: string, preorder?: boolean) => void;
   onRequestSpecification: () => void;
   isSaved: boolean;
   onToggleSaved: () => void;
@@ -145,7 +146,7 @@ export const ProductDetailTemplate = ({
         </div>
         {primaryCode ? <p className="detail-template__code">{primaryCode}</p> : null}
         <h1>{getProductDisplayName(product)}</h1>
-        {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} onPreorder={() => onRequestConsultation(selectedVariant?.variant_id)} /> : null}
+        {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} onPreorder={() => onRequestConsultation(selectedVariant?.variant_id, true)} onRequest={() => onRequestConsultation(selectedVariant?.variant_id, false)} /> : null}
         <div className="detail-template__identity-actions">
           <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
             <UiIcon name="heart" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
@@ -266,7 +267,7 @@ export const ProductDetailTemplate = ({
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
         </div>
-        {canAddToCart ? <OrderAddToCartButton className="detail-template__request" product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
+        {canAddToCart ? <OrderAddToCartButton className="detail-template__request" product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
         <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
       </section>
     </article>

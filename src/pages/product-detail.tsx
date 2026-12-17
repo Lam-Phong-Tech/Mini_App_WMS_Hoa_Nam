@@ -72,9 +72,9 @@ const ProductDetailPage = () => {
   const product = detail.product;
   const productReturnPath = createProductReturnPath(location.pathname, location.search);
   const safeBackPath = getSafeReturnPath(location.search) ?? "/products";
-  const requestConsultation = (variantId?: string) => {
+  const requestConsultation = (variantId?: string, preorder = false) => {
     setSelectedItems([{ product_id: product.product_id, variant_id: variantId ?? null, quantity: null }]);
-    rememberSelectedProducts([createProductSelectionSnapshot(product)]);
+    rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), preorder }]);
     navigate("/selection", { animate: false });
   };
   const onToggleCompare = () => {

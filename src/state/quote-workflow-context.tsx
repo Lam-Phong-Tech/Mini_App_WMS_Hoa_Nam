@@ -25,6 +25,8 @@ export interface QuoteProductSnapshot {
   product_id: string;
   name: string;
   model: string | null;
+  /** Chosen through "Đặt trước": the request is tagged so staff can tell. */
+  preorder?: boolean;
 }
 
 interface QuoteWorkflowContextValue {
@@ -67,7 +69,7 @@ const normalizeSnapshot = (snapshot: QuoteProductSnapshot): QuoteProductSnapshot
   const name = snapshot.name.trim();
   if (!productId || !name) return null;
   const model = snapshot.model?.trim() || null;
-  return { product_id: productId, name, model };
+  return { product_id: productId, name, model, ...(snapshot.preorder ? { preorder: true } : {}) };
 };
 
 const QuoteWorkflowContext = createContext<QuoteWorkflowContextValue | null>(null);

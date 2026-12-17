@@ -156,6 +156,8 @@ export interface VariantDto {
   price?: number | null;
   /** Pieces per carton, for showing the carton conversion. `null` = unknown. */
   pack_size?: number | null;
+  /** `false` when the backend sent no stock status (display default only). */
+  availability_confirmed?: boolean;
 }
 
 export interface LinkableItemDto {
@@ -189,6 +191,11 @@ export interface ProductCardDto {
    * (pieces); the warehouse ships cartons, so the app shows the conversion.
    */
   pack_size?: number | null;
+  /**
+   * `false` when the backend sent no stock status: the app still shows the
+   * historic IN_STOCK default but never lets the product into the cart.
+   */
+  availability_confirmed?: boolean;
 }
 
 export interface ProductDetailDto extends ProductCardDto {

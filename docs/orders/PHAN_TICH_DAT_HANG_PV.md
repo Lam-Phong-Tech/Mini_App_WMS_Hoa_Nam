@@ -162,4 +162,9 @@ Chạy thử trên mock: `npx vite --mode order-preview` (`.env.order-preview` �
 
 Đơn vị: đặt theo chiếc, hiện quy đổi thùng ở trang chi tiết, giỏ, màn kiểm tra và biên nhận khi có `pack_size`; nút "+ 1 thùng" cộng đủ số chiếc của 1 thùng. Số gửi P2 vẫn là số chiếc.
 
+Rà soát 17/12/2026 (đã sửa):
+- Yêu cầu đặt trước được gắn `[ĐẶT TRƯỚC: mã]` ở đầu ghi chú P3; form hiện dòng báo "ghi nhận là đặt trước".
+- BE không gửi `availability` → app vẫn hiện "Sẵn hàng" như cũ (không làm đổi danh mục đang chạy) nhưng **không cho vào giỏ**, chỉ cho "Gửi yêu cầu đặt hàng".
+- `SCOPE_LOCK.md` cập nhật phạm vi mới (giá, giỏ, đặt hàng, đơn vị) thay cho ngoại lệ bản DEV mô phỏng.
+
 Chưa làm (giai đoạn 3 – nối BE thật): bật `VITE_ENABLE_ORDERS=true` trên bản build `backend-preview` khi BE triển khai P1/P2 theo `API_CONTRACT_PV_ORDERS.md` và trả `feature_flags.orders=true`; kiểm tra đơn hiện trên WMS; chạy bộ case ổn định (mục 6). Mục "Đơn đã đặt" trong menu chưa có (biên nhận chỉ giữ trong phiên, chờ BE có API tra cứu đơn).

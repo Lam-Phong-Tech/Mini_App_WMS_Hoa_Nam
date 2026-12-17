@@ -1,15 +1,35 @@
-## DEV ORDER PREVIEW EXCEPTION — USER REQUEST 2026-12-16
+## PV ORDERING SCOPE CHANGE — CUSTOMER REQUEST 2026-12-17
 
-The user explicitly requested a DEV-only order UI prototype: illustrative
-prices, product quantities, recipient/delivery information, review, and a
-simulated confirmation. This exception applies only with
-`VITE_ENABLE_ORDER_PREVIEW=true` in the `DEV` environment. It does not authorize
-real sales, financial transactions, shipping, catalogue price publication,
-backend commerce endpoints or changes to the public quote contract below.
+The customer added three requirements to the Product Viewer: order directly in
+the app and push the order to the Hoa Nam system; show what is available in
+stock; let customers leave details for out-of-stock products (preorder). This
+section supersedes the 2026-12-16 DEV order-preview exception and overrides the
+matching lines of `OUT OF SCOPE` below. Details: `docs/orders/PHAN_TICH_DAT_HANG_PV.md`;
+backend contract: `docs/orders/API_CONTRACT_PV_ORDERS.md`.
 
-Every price/fee is marked illustrative. No API writes are made by the order
-prototype. Recipient data, cart and `DEMO-` receipts remain session-memory-only.
-The pre-existing Product Viewer scope below still applies outside this mode.
+Now in scope:
+- Public App PV price (`price` = `app_price`, whole VND; `null` = "Liên hệ báo giá").
+  Never `warehouse_price`, cost or any other internal price.
+- Cart (stored on the device without personal data), checkout and order
+  submission through `GET /public/fulfillment-options` (P1) and
+  `POST /public/orders` (P2) with an `Idempotency-Key`. Totals shown after
+  ordering are the server's; the app total is an estimate.
+- Only `IN_STOCK` SKUs whose status the backend stated can enter the cart.
+  `PREORDER` goes to the existing quote request (P3); its note starts with
+  `[ĐẶT TRƯỚC: <codes>]` because P3 has no preorder field.
+- Units: orders are counted in pieces (the stock-in unit). Cartons (the
+  stock-out unit) are a displayed conversion from `pack_size`; no carton SKUs.
+- Payment on delivery or at the store; delivery or store pickup with a
+  requested date/time slot from P1.
+
+Gating: build flag `VITE_ENABLE_ORDERS=true` (or `VITE_ENABLE_ORDER_PREVIEW=true`
+on DEV with the mock), and at runtime `config.feature_flags.orders === true`.
+With either off, the app is the Product Viewer below with quote requests only.
+
+Still out of scope: online payment; stock quantities or warehouse/location
+data in the app; customer order history, tracking or cancellation (until the
+backend provides a lookup API); Zalo profile permission requests; direct WMS
+access from the Mini App.
 
 ## IN SCOPE
 
@@ -23,7 +43,7 @@ The pre-existing Product Viewer scope below still applies outside this mode.
 
 ## OUT OF SCOPE
 
-- Prices; any inventory quantity or warehouse/location data; cart; checkout; order; payment; order history/tracking; shipping; WMS.
+- Any inventory quantity or warehouse/location data; online payment; order history/tracking; direct WMS access. (Prices, cart, checkout, orders and delivery/pickup moved in scope with ordering, see above.)
 - QR/NFC scanning or generated QR functionality, offline catalogue, native Android/iOS apps, user account/profile/authentication, or Mini App catalogue editing.
 - CRM, ERP, Lead Management, CRM credentials, sales assignment, lead lifecycle, outbox, queue, retry worker, dead-letter queue, notifications/email/SMS, dashboard, export, or lifecycle synchronization.
 - Direct Mini App access to a catalogue database, internal source references, supplier data, internal notes, raw logs, or secrets.

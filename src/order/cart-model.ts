@@ -31,6 +31,8 @@ export interface Sellable {
   unitPrice: number | null;
   packSize: number | null;
   availability: PublicAvailability;
+  /** Stock status explicitly stated by the backend. */
+  confirmed: boolean;
 }
 
 /** Resolves what a customer actually buys: the selected SKU variant, or the
@@ -43,6 +45,7 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   unitPrice: variant.price !== undefined ? variant.price : product.price ?? null,
   packSize: variant.pack_size !== undefined ? variant.pack_size : product.pack_size ?? null,
   availability: variant.availability,
+  confirmed: variant.availability_confirmed !== false && product.availability_confirmed !== false,
 } : {
   skuId: product.product_id,
   variantId: null,
@@ -51,9 +54,11 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   unitPrice: product.price ?? null,
   packSize: product.pack_size ?? null,
   availability: product.availability,
+  confirmed: product.availability_confirmed !== false,
 };
 
-export const canOrderSellable = (sellable: Sellable): boolean => getPurchaseMode(sellable.availability) === "order";
+export const canOrderSellable = (sellable: Sellable): boolean =>
+  sellable.confirmed && getPurchaseMode(sellable.availability) === "order";
 
 export const validCartQuantity = (quantity: number): boolean =>
   Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_CART_QUANTITY;

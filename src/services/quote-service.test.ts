@@ -7,6 +7,7 @@ import {
   getQuoteLimits,
   createQuoteSubmissionGuard,
   getQuoteFingerprint,
+  getPreorderTag,
   getVietnamesePhoneValidationError,
   normalizeVietnamesePhone,
   retryQuoteSubmission,
@@ -204,5 +205,19 @@ describe("G4 quote validation and submission", () => {
     const response = await retryQuoteSubmission(apiWith(create), payload, "key-replay-000001");
     expect(response.success).toBe(true);
     expect(create).toHaveBeenCalledWith(payload, "key-replay-000001");
+  });
+});
+
+describe("preorder requests (P3 has no preorder field)", () => {
+  it("tags the note so staff can tell a preorder from a consultation", () => {
+    expect(getPreorderTag(["DCMY125", " DCMY125 ", "", "D211508"])).toBe("[ĐẶT TRƯỚC: DCMY125, D211508]");
+    expect(validateQuoteDraft({ ...validDraft(), note: "Cần 5 cái", preorder_labels: ["DCMY125"] }).value?.note).toBe("[ĐẶT TRƯỚC: DCMY125]\nCần 5 cái");
+    expect(validateQuoteDraft({ ...validDraft(), note: "", preorder_labels: ["DCMY125"] }).value?.note).toBe("[ĐẶT TRƯỚC: DCMY125]");
+    expect(validateQuoteDraft({ ...validDraft(), note: "Cần 5 cái", preorder_labels: [] }).value?.note).toBe("Cần 5 cái");
+  });
+  it("keeps the tagged note within the 1.000-character API limit", () => {
+    const result = validateQuoteDraft({ ...validDraft(), note: "a".repeat(990), preorder_labels: ["DCMY125"] });
+    expect(result.valid).toBe(false);
+    expect(result.errors.note?.[0]).toBe("Ghi chú tối đa 979 ký tự.");
   });
 });

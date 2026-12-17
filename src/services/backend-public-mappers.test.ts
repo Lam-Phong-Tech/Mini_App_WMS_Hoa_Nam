@@ -209,4 +209,12 @@ describe("public storefront backend mappers", () => {
 
     expect(home.sections[0]).toMatchObject({ kind: "FEATURED_PRODUCTS", title: "Dụng cụ điện" });
   });
+
+  it("never opens ordering for a stock status the backend did not send", () => {
+    const [unstated, stated] = mapBackendProductPage({ items: [backendProduct, { ...backendProduct, id: "stated", availability: "IN_STOCK" }], page_info: { limit: 20, has_more: false, next_cursor: null } }).items;
+    expect(unstated).toMatchObject({ availability: "IN_STOCK", availability_confirmed: false });
+    expect(stated.availability_confirmed).toBeUndefined();
+    expect(mapBackendProductDetail(backendProduct)?.variants?.[0].availability_confirmed).toBe(false);
+  });
 });
+

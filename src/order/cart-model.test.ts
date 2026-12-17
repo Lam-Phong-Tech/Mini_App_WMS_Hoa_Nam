@@ -36,6 +36,13 @@ describe("cart model", () => {
     expect(toOrderLines(lines)).toEqual([{ product_id: "p1", quantity: MAX_CART_QUANTITY, unit_price: 100000 }]);
   });
 
+  it("refuses products whose stock status the backend did not confirm", () => {
+    expect(addCartLine([], product("p1", { availability_confirmed: false }))).toEqual([]);
+    expect(addCartLine([], product("p1"), 1, variant("v1", { availability_confirmed: false }))).toEqual([]);
+    const lines = addCartLine([], product("p1"));
+    expect(refreshCartLines(lines, { items: [product("p1", { availability_confirmed: false })], missing_ids: [] }).lines[0].unavailable).toBe(true);
+  });
+
   it("refuses a new line once the cart holds the maximum", () => {
     let lines: CartLine[] = [];
     for (let index = 0; index < MAX_CART_LINES; index += 1) lines = addCartLine(lines, product(`p${index}`));

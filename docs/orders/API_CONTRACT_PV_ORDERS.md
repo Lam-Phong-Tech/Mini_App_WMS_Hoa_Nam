@@ -65,7 +65,7 @@ Ví dụ: [`product-card-with-price.json`](examples/product-card-with-price.json
 | `price` | number \| null | Giá App PV (`app_price`). `null` nghĩa là chưa công bố, app hiện "Liên hệ". **Không bao giờ** trả `warehouse_price` hay `sale_price1`. |
 | `unit` | string \| null | Đơn vị đặt hàng (đơn vị nhỏ nhất, như lúc nhập kho), ví dụ `"Chiếc"`. Thiếu thì app hiện "Chiếc". |
 | `pack_size` | integer \| null | **Số `unit` trong 1 thùng** (đơn vị xuất kho), ví dụ `24`. Số nguyên ≥ 2; `null` hoặc thiếu = chưa có quy cách thùng, app không hiện quy đổi. |
-| `availability` | `"IN_STOCK"` \| `"PREORDER"` | **Chỉ 2 giá trị này.** Hàng hết phải trả `PREORDER`. Mọi giá trị khác (vd. `OUT_OF_STOCK`) làm app **ẩn hẳn sản phẩm**. |
+| `availability` | `"IN_STOCK"` \| `"PREORDER"` | **Bắt buộc, chỉ 2 giá trị này.** Hàng hết phải trả `PREORDER`. Mọi giá trị khác (vd. `OUT_OF_STOCK`) làm app **ẩn hẳn sản phẩm**. **Thiếu trường** thì app vẫn hiện nhãn "Sẵn hàng" như trước nhưng **không cho đặt hàng** (chỉ cho gửi yêu cầu). |
 | `variants[]` | mảng | Mỗi phần tử là **một SKU bán được**. |
 | `variants[].id` | string | ID SKU. Đây là giá trị app gửi trong `items[].product_id` của P2. |
 | `variants[].variant_label` | string | Tên quy cách, vd. `"4,6 x 300 mm (túi 100 sợi)"`. |
@@ -79,6 +79,8 @@ Ví dụ: [`product-card-with-price.json`](examples/product-card-with-price.json
 - Khách **đặt theo chiếc**: `items[].quantity` của P2 luôn là số `unit` (chiếc), `app_price` là giá **1 chiếc**. P2 không đổi.
 - **Thùng chỉ để quy đổi**: app hiện "52 chiếc = 2 thùng + 4 chiếc lẻ · 24 chiếc/thùng" và nút "+ 1 thùng" (cộng đủ số chiếc của 1 thùng). BE/WMS dùng cùng `pack_size` để quy đổi khi soạn hàng xuất.
 - Không tạo SKU "thùng" riêng. Nếu sau này cần bán giá riêng theo thùng thì mới tính lại (thêm `unit_code` vào P2).
+
+**Yêu cầu đặt trước (P3):** P3 không có trường đánh dấu đặt trước, nên app ghi đầu ghi chú `[ĐẶT TRƯỚC: <mã>, <mã>]` (rồi xuống dòng, sau đó là ghi chú của khách). Tổng ghi chú vẫn ≤ 1.000 ký tự. BE/nhân viên lọc yêu cầu đặt trước theo tiền tố này; nếu BE muốn có trường riêng (vd. `intent: "PREORDER"`) thì báo để app đổi.
 
 **`product_id` trong đơn hàng:**
 - Sản phẩm có `variants`: app gửi `variants[].id`.
