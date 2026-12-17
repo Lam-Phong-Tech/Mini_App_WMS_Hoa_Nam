@@ -29,8 +29,8 @@ const draft = (overrides: Partial<OrderDraft> = {}): OrderDraft => ({
   phone: "0912 345 678",
   fulfillment_method: "DELIVERY",
   address: "25 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
-  province_code: "HN",
-  province_name: "Hà Nội",
+  province_code: "01",
+  province_name: "Thành phố Hà Nội",
   requested_date: "2026-12-19",
   time_slot: "08-12",
   note: "  Gọi trước khi giao  ",
@@ -71,8 +71,8 @@ describe("order draft validation", () => {
       fulfillment_method: "DELIVERY",
       pickup_point_id: null,
       address: "25 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
-      province_code: "HN",
-      province_name: "Hà Nội",
+      province_code: "01",
+      province_name: "Thành phố Hà Nội",
       district_name: null,
       requested_date: "2026-12-19",
       time_slot: "08-12",
@@ -102,6 +102,16 @@ describe("order draft validation", () => {
     expect(Object.keys(errors).sort()).toEqual([
       "address", "consent", "fulfillment_method", "items", "items.0.quantity", "requested_date", "time_slot",
     ]);
+  });
+
+  it("composes a structured delivery address and sends the ward separately", () => {
+    const structured = { structured_address: true, address: "25 Lý Thường Kiệt", ward_name: "Phường Hoàn Kiếm" };
+    const value = validateOrderDraft(draft(structured), options).value!;
+    expect(value.address).toBe("25 Lý Thường Kiệt, Phường Hoàn Kiếm, Thành phố Hà Nội");
+    expect(value.ward_name).toBe("Phường Hoàn Kiếm");
+    const errors = validateOrderDraft(draft({ ...structured, province_code: "", province_name: "", ward_name: "" }), options).errors;
+    expect(errors.province_code).toBeDefined();
+    expect(errors.ward_name).toBeDefined();
   });
 
   it("uses the privacy version from P1, not from the app config", () => {

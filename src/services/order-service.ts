@@ -86,6 +86,14 @@ export interface OrderDraft {
   province_code?: string | null;
   province_name?: string | null;
   district_name?: string | null;
+  /** Ward/commune (2-level administration). */
+  ward_name?: string | null;
+  /**
+   * The checkout collects province + ward + street separately (P6/P7
+   * available): all three are required and `address` is the street only.
+   * Without it `address` is one free-text line, as before.
+   */
+  structured_address?: boolean;
   requested_date: string;
   time_slot?: string | null;
   note?: string | null;
@@ -166,11 +174,20 @@ export const validateOrderDraft = (
   const method = options.methods.find((candidate) => candidate.code === draft.fulfillment_method);
   if (!method?.enabled) add("fulfillment_method", "Cách nhận hàng này hiện không khả dụng.");
 
-  const address = optionalText(draft.address);
+  const street = optionalText(draft.address);
+  const provinceName = optionalText(draft.province_name);
+  const wardName = optionalText(draft.ward_name);
+  const address = draft.structured_address
+    ? [street, wardName, provinceName].filter(Boolean).join(", ") || null
+    : street;
   const pickupPoint = draft.fulfillment_method === "PICKUP"
     ? options.pickup_points.find((point) => point.id === draft.pickup_point_id) ?? null
     : null;
-  if (draft.fulfillment_method === "DELIVERY") {
+  if (draft.fulfillment_method === "DELIVERY" && draft.structured_address) {
+    if (!optionalText(draft.province_code) || !provinceName) add("province_code", "Chọn tỉnh/thành phố.");
+    if (!wardName || wardName.length < 2 || wardName.length > 100) add("ward_name", "Nhập phường/xã.");
+    if (!street || street.length < 5 || street.length > 300) add("address", "Nhập số nhà, tên đường (tối thiểu 5 ký tự).");
+  } else if (draft.fulfillment_method === "DELIVERY") {
     if (!address || address.length < 10 || address.length > 500) {
       add("address", "Nhập địa chỉ đầy đủ từ 10 đến 500 ký tự (số nhà, đường, phường/xã, tỉnh/thành).");
     }
@@ -209,6 +226,7 @@ export const validateOrderDraft = (
     province_code: isDelivery ? optionalText(draft.province_code) : null,
     province_name: isDelivery ? optionalText(draft.province_name) : null,
     district_name: isDelivery ? optionalText(draft.district_name) : null,
+    ...(isDelivery && wardName ? { ward_name: wardName } : {}),
     requested_date: requestedDate,
     time_slot: timeSlot,
     note,

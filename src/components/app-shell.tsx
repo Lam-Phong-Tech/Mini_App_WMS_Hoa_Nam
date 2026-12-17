@@ -36,6 +36,7 @@ const MENU_DESTINATIONS = [
   { label: "So sánh", path: "/compare", icon: "gitCompare" },
   { label: "Yêu cầu nhiều sản phẩm", path: "/selection", icon: "listPlus" },
   { label: "Yêu cầu đã gửi", path: "/requests", icon: "send" },
+  { label: "Đơn hàng của tôi", path: "/orders", icon: "package" },
   { label: "Hướng dẫn", path: "/help", icon: "bookOpen" },
   { label: "Liên hệ", path: "/contact", icon: "phone" },
 ] as const satisfies ReadonlyArray<{ label: string; path: string; icon: UiIconName }>;
@@ -84,7 +85,9 @@ export const AppShell = ({
 }: AppShellProps) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const ordering = useOrderCart() !== null;
+  const orderCart = useOrderCart();
+  const ordering = orderCart !== null;
+  const cartBadge = orderCart?.count ? <output className="hn-nav-badge" aria-label={`${orderCart.count} sản phẩm trong giỏ`}>{orderCart.count > 99 ? "99+" : orderCart.count}</output> : null;
   const { recentIds, savedIds } = useProductLibrary();
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
   const { systemState, refresh } = useAppContext();
@@ -195,7 +198,7 @@ export const AppShell = ({
               {BOTTOM_NAVIGATION.map((item) => (
                 <button key={item.key} type="button" aria-current={activeKey === item.key ? "page" : undefined}
                   onClick={() => navigate(ordering && item.key === "contact" ? "/cart" : item.path, { animate: false })}>
-                  <BottomNavigationIcon itemKey={item.key} ordering={ordering} /><span>{ordering && item.key === "contact" ? "Giỏ hàng" : item.label}</span>
+                  <BottomNavigationIcon itemKey={item.key} ordering={ordering} /><span>{ordering && item.key === "contact" ? "Giỏ hàng" : item.label}</span>{ordering && item.key === "contact" ? cartBadge : null}
                 </button>
               ))}
             </nav>
@@ -306,16 +309,16 @@ export const AppShell = ({
               <section aria-labelledby="hn-menu-help-title">
                 <h3 id="hn-menu-help-title">Hỗ trợ</h3>
                 <div className="hn-menu-dialog__group-grid hn-menu-dialog__group-rows">
-                  {MENU_DESTINATIONS.filter((item) => item.path === "/requests" || item.path === "/help").map((item) => (
+                  {MENU_DESTINATIONS.filter((item) => item.path === "/requests" || item.path === "/help" || (ordering && item.path === "/orders")).map((item) => (
                     <button
                       key={item.path}
                       type="button"
-                      aria-label={item.path === "/requests" ? "Yêu cầu đã gửi" : "Hướng dẫn & câu hỏi"}
+                      aria-label={item.path === "/help" ? "Hướng dẫn & câu hỏi" : item.label}
                       aria-current={location.pathname === item.path ? "page" : undefined}
                       onClick={() => navigateFromMenu(item.path)}
                     >
                       <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
-                      <span>{item.path === "/requests" ? "Yêu cầu đã gửi" : "Hướng dẫn"}</span>
+                      <span>{item.label}</span>
                       <UiIcon className="hn-menu-arrow" name="chevronRight" size={20} />
                     </button>
                   ))}
@@ -343,6 +346,7 @@ export const AppShell = ({
             >
               <BottomNavigationIcon itemKey={item.key} ordering={ordering} />
               <span>{ordering && item.key === "contact" ? "Giỏ hàng" : item.label}</span>
+              {ordering && item.key === "contact" ? cartBadge : null}
             </button>
           ))}
         </nav>

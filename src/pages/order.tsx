@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "zmp-ui";
+import { useNavigate } from "zmp-ui";
 
 import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
@@ -25,7 +25,7 @@ import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { CheckoutDraft, OrderReceipt, useOrderCart } from "@/state/order-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { ApiEnvelope, FulfillmentOptionsDto, isApiSuccess, PublicOrderAcceptedDto, PublicOrderInput } from "@/types/public-api";
+import { ApiEnvelope, FulfillmentOptionsDto, isApiSuccess, LocationDto, PublicOrderAcceptedDto, PublicOrderInput } from "@/types/public-api";
 
 const route: FoundationRoute = { key: "orders", path: "/cart", title: "Đặt hàng", eyebrow: "ĐẶT HÀNG" };
 const lineLabel = (line: CartLine) => line.product.primary_code ?? line.product.model ?? line.product.name;
@@ -98,6 +98,10 @@ export const OrderCartPage = () => {
           {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi tiếp tục.</p> : null}
           <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận không được lưu lại.</p>
         </aside>
+        <div className="order-sticky-bar" aria-hidden="true">
+          <div><small>{estimate.hasUnpricedItems ? "Tạm tính (chưa gồm SP liên hệ giá)" : "Tạm tính"}</small><strong>{formatOrderMoney(estimate.subtotal)}</strong></div>
+          <button type="button" className="order-button" tabIndex={-1} disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục <UiIcon name="arrowRight" size={18} /></button>
+        </div>
       </div>}
     </section>
   </AppShell>;
@@ -105,7 +109,7 @@ export const OrderCartPage = () => {
 
 /* Checkout --------------------------------------------------------------- */
 
-const STEP2_FIELDS = ["full_name", "phone", "fulfillment_method", "pickup_point_id", "address", "province_name", "requested_date", "time_slot", "note"];
+const STEP2_FIELDS = ["full_name", "phone", "fulfillment_method", "pickup_point_id", "address", "province_code", "province_name", "ward_name", "requested_date", "time_slot", "note"];
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const MAX_DATE_OPTIONS = 31;
 
@@ -145,6 +149,9 @@ type OptionsState = { phase: "loading" } | { phase: "error" } | { phase: "ready"
 const FieldError = ({ id, errors }: { id: string; errors: OrderFieldErrors }) =>
   errors[id]?.length ? <p id={`order-${id}-error`} className="order-field-error" role="alert">{errors[id][0]}</p> : null;
 
+const getLimits = (options: FulfillmentOptionsDto) =>
+  options.limits ? { maxItems: options.limits.max_items, maxQuantity: options.limits.max_quantity } : undefined;
+
 export const OrderCheckoutPage = () => {
   const cart = useOrderCart();
   const { api, config } = useAppContext();
@@ -160,6 +167,24 @@ export const OrderCheckoutPage = () => {
   const lastAttempt = useRef<{ payload: PublicOrderInput; key: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  // P6/P7 (proposed): when the province list is unavailable the form falls
+  // back to one free-text address line, so ordering never depends on it.
+  const [provinces, setProvinces] = useState<LocationDto[] | "loading" | "failed">("loading");
+  const [wards, setWards] = useState<LocationDto[]>([]);
+  useEffect(() => {
+    let active = true;
+    void api.getProvinces().then((response) => {
+      if (active) setProvinces(isApiSuccess(response) && response.data.length ? response.data : "failed");
+    });
+    return () => { active = false; };
+  }, [api]);
+  const provinceCode = cart?.draft.province_code ?? "";
+  useEffect(() => {
+    let active = true;
+    setWards([]);
+    if (provinceCode) void api.getWards(provinceCode).then((response) => { if (active && isApiSuccess(response)) setWards(response.data); });
+    return () => { active = false; };
+  }, [api, provinceCode]);
 
   const loadOptions = useCallback(async () => {
     setOptionsState({ phase: "loading" });
@@ -188,7 +213,12 @@ export const OrderCheckoutPage = () => {
     setErrors((current) => { const next = { ...current }; delete next[field]; return next; });
     setFailure(null);
   };
+  const structured = Array.isArray(provinces);
   const toOrderDraft = (): OrderDraft => ({
+    province_code: structured ? draft.province_code : null,
+    province_name: structured ? draft.province_name : null,
+    ward_name: structured ? draft.ward_name : null,
+    structured_address: structured,
     lines: toOrderLines(cart.lines),
     full_name: draft.full_name,
     phone: draft.phone,
@@ -206,7 +236,7 @@ export const OrderCheckoutPage = () => {
     event.preventDefault();
     if (!options) return;
     // Consent is asked on the review step; validate everything else now.
-    const result = validateOrderDraft({ ...toOrderDraft(), consent: true }, options);
+    const result = validateOrderDraft({ ...toOrderDraft(), consent: true }, options, getLimits(options));
     setErrors(result.errors);
     if (!result.valid) { focusFirstError(); return; }
     setStep(3);
@@ -225,7 +255,7 @@ export const OrderCheckoutPage = () => {
       };
       cart.complete(receipt);
       lastAttempt.current = null;
-      navigate(`/orders/${encodeURIComponent(result.data.code)}`, { animate: false, replace: true });
+      navigate(`/orders/${encodeURIComponent(result.data.code)}?placed=1`, { animate: false, replace: true });
       return;
     }
     const action = classifyOrderFailure(result);
@@ -248,7 +278,7 @@ export const OrderCheckoutPage = () => {
 
   const placeOrder = async () => {
     if (!options || pending) return;
-    const result = validateOrderDraft(toOrderDraft(), options);
+    const result = validateOrderDraft(toOrderDraft(), options, getLimits(options));
     if (!result.valid || !result.value) { setErrors(result.errors); return; }
     const attempt = { payload: result.value, key: keys.getKey(result.value) };
     lastAttempt.current = attempt;
@@ -307,9 +337,31 @@ export const OrderCheckoutPage = () => {
           <FieldError id="fulfillment_method" errors={errors} />
 
           {draft.fulfillment_method === "DELIVERY" ? <>
-            <label htmlFor="order-address">Địa chỉ nhận hàng <span aria-hidden="true">*</span></label>
-            <textarea id="order-address" name="address" autoComplete="street-address" rows={3} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" maxLength={500} value={draft.address} required aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} />
-            <FieldError id="address" errors={errors} />
+            {provinces === "loading" ? <p className="order-muted-note" role="status">Đang tải danh sách tỉnh/thành…</p> : null}
+            {structured ? <>
+              <label htmlFor="order-province_code">Tỉnh/Thành phố <span aria-hidden="true">*</span></label>
+              <select id="order-province_code" name="province_code" autoComplete="address-level1" value={draft.province_code} aria-invalid={invalid("province_code")} aria-describedby={describedBy("province_code")} onChange={(event) => {
+                const province = provinces.find((item) => item.code === event.target.value);
+                cart.setDraft({ ...draft, province_code: province?.code ?? "", province_name: province?.name ?? "", ward_name: "" });
+                setErrors((current) => { const next = { ...current }; delete next.province_code; delete next.ward_name; return next; });
+                setFailure(null);
+              }}>
+                <option value="">Chọn tỉnh/thành phố</option>
+                {provinces.map((province) => <option key={province.code} value={province.code}>{province.name}</option>)}
+              </select>
+              <FieldError id="province_code" errors={errors} />
+              <label htmlFor="order-ward_name">Phường/Xã <span aria-hidden="true">*</span></label>
+              <input id="order-ward_name" name="ward_name" list="order-ward-options" autoComplete="address-level2" maxLength={100} disabled={!draft.province_code} placeholder={!draft.province_code ? "Chọn tỉnh/thành phố trước" : wards.length ? "Chọn hoặc nhập phường/xã" : "Nhập tên phường/xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", event.target.value)} />
+              <datalist id="order-ward-options">{wards.map((ward) => <option key={ward.code} value={ward.name} />)}</datalist>
+              <FieldError id="ward_name" errors={errors} />
+              <label htmlFor="order-address">Số nhà, tên đường <span aria-hidden="true">*</span></label>
+              <input id="order-address" name="address" autoComplete="address-line1" placeholder="Ví dụ 12 Lê Lợi" maxLength={300} value={draft.address} aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} />
+              <FieldError id="address" errors={errors} />
+            </> : provinces === "failed" ? <>
+              <label htmlFor="order-address">Địa chỉ nhận hàng <span aria-hidden="true">*</span></label>
+              <textarea id="order-address" name="address" autoComplete="street-address" rows={3} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" maxLength={500} value={draft.address} required aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} />
+              <FieldError id="address" errors={errors} />
+            </> : null}
           </> : <fieldset className="order-delivery" aria-invalid={invalid("pickup_point_id")}><legend>Điểm nhận hàng</legend>
             {options.pickup_points.map((point) => <label key={point.id}>
               <input type="radio" name="pickup_point_id" value={point.id} checked={draft.pickup_point_id === point.id} onChange={() => update("pickup_point_id", point.id)} />
@@ -343,7 +395,7 @@ export const OrderCheckoutPage = () => {
               <div><dt>Người nhận</dt><dd>{draft.full_name}</dd></div>
               <div><dt>Số điện thoại</dt><dd>{draft.phone}</dd></div>
               <div><dt>Nhận hàng</dt><dd>{draft.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : `Tại ${pickupPoint?.name ?? "cửa hàng"}`}</dd></div>
-              <div><dt>{draft.fulfillment_method === "DELIVERY" ? "Địa chỉ" : "Địa chỉ cửa hàng"}</dt><dd>{draft.fulfillment_method === "DELIVERY" ? draft.address : pickupPoint?.address}</dd></div>
+              <div><dt>{draft.fulfillment_method === "DELIVERY" ? "Địa chỉ" : "Địa chỉ cửa hàng"}</dt><dd>{draft.fulfillment_method === "DELIVERY" ? (structured ? [draft.address, draft.ward_name, draft.province_name].map((part) => part.trim()).filter(Boolean).join(", ") : draft.address) : pickupPoint?.address}</dd></div>
               <div><dt>Thời gian</dt><dd>{formatOrderDate(draft.requested_date)}{draft.time_slot ? ` · ${options.time_slots.find((slot) => slot.code === draft.time_slot)?.label ?? ""}` : ""}</dd></div>
               {draft.note ? <div><dt>Ghi chú</dt><dd>{draft.note}</dd></div> : null}
             </dl>
@@ -371,55 +423,3 @@ export const OrderCheckoutPage = () => {
 };
 
 const ReviewLines = ({ lines }: { lines: CartLine[] }) => <ul className="order-review-lines">{lines.map((line) => <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} /><span><b>{lineLabel(line)}</b><span>{getProductDisplayName(line.product)}</span>{line.variantName ? <small>{line.variantName}</small> : null}<small>{formatUnitPrice(line.unitPrice, line.unit)} × {line.quantity} {line.unit.toLocaleLowerCase("vi")}</small>{formatPackConversion(line.quantity, line.packSize, line.unit) ? <small className="order-pack-hint">Quy đổi: {formatPackConversion(line.quantity, line.packSize, line.unit)}</small> : null}</span><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></li>)}</ul>;
-
-/* Result ----------------------------------------------------------------- */
-
-export const OrderResultPage = () => {
-  const cart = useOrderCart();
-  const { config } = useAppContext();
-  const navigate = useNavigate();
-  const { code } = useParams<{ code: string }>();
-  const [copied, setCopied] = useState(false);
-  if (!cart) return <OrderUnavailable />;
-  const receipt = cart.receipts.find((item) => item.order.code === code);
-  const hotline = getPublicHotline(config);
-  const { hotlineHref } = getContactTargets(config);
-  const copyCode = async (value: string) => {
-    try { await navigator.clipboard?.writeText(value); setCopied(true); } catch { setCopied(false); }
-  };
-  return <AppShell route={route}><section className="order-screen" aria-labelledby="order-result-title">
-    <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-result-title">{receipt ? "Đặt hàng thành công" : "Đơn hàng đã đặt"}</h1><p>{receipt ? "Hoa Nam đã nhận đơn và sẽ liên hệ xác nhận." : "Đơn đã đặt trong lần mở app này."}</p></header>
-    {receipt ? <>
-      <section className="order-card order-result"><span className="order-result__icon"><UiIcon name="checkCircle" size={44} /></span>
-        <h2>Mã đơn hàng</h2>
-        <p><strong>{receipt.order.code}</strong> <button type="button" className="order-text-button" onClick={() => void copyCode(receipt.order.code)}>{copied ? "Đã sao chép" : "Sao chép"}</button></p>
-        <p>{receipt.order.created_at ? new Date(receipt.order.created_at).toLocaleString("vi-VN") : null}</p>
-        <p className="order-muted-note">Hãy lưu mã đơn để tra cứu khi liên hệ Hoa Nam. Thông tin này không còn hiển thị khi đóng app.</p>
-        {cart.mockMode ? <p className="order-muted-note">Dữ liệu mẫu DEV: đơn không được gửi tới Hoa Nam.</p> : null}
-      </section>
-      <div className="order-layout"><div className="order-review">
-        <section className="order-card"><h2>Thông tin nhận hàng</h2><dl className="order-shipping-details">
-          <div><dt>Người nhận</dt><dd>{receipt.recipient.full_name} · {receipt.recipient.phone}</dd></div>
-          <div><dt>{receipt.order.fulfillment_method === "DELIVERY" ? "Giao đến" : "Nhận tại"}</dt><dd>{receipt.recipient.place}</dd></div>
-          <div><dt>Thời gian</dt><dd>{formatOrderDate(receipt.order.requested_date)}{receipt.recipient.slotLabel ? ` · ${receipt.recipient.slotLabel}` : ""}</dd></div>
-        </dl></section>
-        <section className="order-card"><h2>Sản phẩm</h2><ReviewLines lines={receipt.lines} /></section>
-      </div>
-      <aside className="order-card order-summary"><h2>Thanh toán</h2>
-        {/* Server totals only: never the app's own estimate. */}
-        <dl className="order-totals">
-          <div><dt>Tiền hàng</dt><dd>{formatOrderMoney(receipt.order.subtotal)}</dd></div>
-          <div><dt>Phí giao hàng</dt><dd>{receipt.order.shipping_fee ? formatOrderMoney(receipt.order.shipping_fee) : "Miễn phí"}</dd></div>
-          <div className="order-totals__total"><dt>Tổng cộng</dt><dd>{formatOrderMoney(receipt.order.total)}</dd></div>
-          {receipt.order.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
-        </dl>
-        <p>{receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</p>
-        <button className="order-button" type="button" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm</button>
-        {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
-      </aside></div>
-    </> : <section className="order-card">
-      {code ? <p>Đơn {code} không còn hiển thị trong lần mở app này. Vui lòng liên hệ Hoa Nam với mã đơn để tra cứu.</p> : null}
-      {cart.receipts.length ? <ul className="order-session-orders">{cart.receipts.map((item) => <li key={item.order.code}><button type="button" onClick={() => navigate(`/orders/${encodeURIComponent(item.order.code)}`, { animate: false })}><span><b>{item.order.code}</b><small>{item.lines.length} dòng sản phẩm</small></span><strong>{formatOrderMoney(item.order.total)}</strong><UiIcon name="arrowRight" size={19} /></button></li>)}</ul> : <OrderEmpty />}
-    </section>}
-  </section></AppShell>;
-};

@@ -2,7 +2,8 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 
 import { isOrderingLive } from "@/config/ordering";
 import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, updateCartQuantity } from "@/order/cart-model";
-import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, VariantDto } from "@/types/public-api";
+import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
+import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
 import { useAppContext } from "@/state/app-context";
 
 /** Recipient fields typed on the checkout screen. RAM only, never stored. */
@@ -11,7 +12,11 @@ export interface CheckoutDraft {
   phone: string;
   fulfillment_method: FulfillmentMethodCode;
   pickup_point_id: string;
+  /** Street and house number when the province/ward pickers are available, else the full address. */
   address: string;
+  province_code: string;
+  province_name: string;
+  ward_name: string;
   requested_date: string;
   time_slot: string;
   note: string;
@@ -20,7 +25,7 @@ export interface CheckoutDraft {
 
 export const EMPTY_CHECKOUT_DRAFT: CheckoutDraft = {
   full_name: "", phone: "", fulfillment_method: "DELIVERY", pickup_point_id: "", address: "",
-  requested_date: "", time_slot: "", note: "", consent: false,
+  province_code: "", province_name: "", ward_name: "", requested_date: "", time_slot: "", note: "", consent: false,
 };
 
 /** What the receipt screen shows after P2 accepted an order (RAM only). */
@@ -45,6 +50,13 @@ interface OrderCartContextValue {
   receipts: OrderReceipt[];
   /** Records an accepted order and empties the cart. */
   complete: (receipt: OrderReceipt) => void;
+  /** Order codes placed or looked up on this device (no personal data). */
+  history: OrderHistoryEntry[];
+  /** Phone used for an order this session (RAM only), to look it up again. */
+  phoneFor: (code: string) => string | null;
+  /** Remembers a successful lookup: phone in RAM, code/status on the device. */
+  rememberLookup: (detail: PublicOrderDetailDto, phone: string) => void;
+  forgetOrder: (code: string) => void;
 }
 
 const OrderCartContext = createContext<OrderCartContextValue | null>(null);
@@ -64,12 +76,24 @@ const writeStoredCart = (lines: CartLine[]) => {
   }
 };
 
+const readHistory = (): OrderHistoryEntry[] => {
+  try { return typeof window === "undefined" ? [] : parseOrderHistory(window.localStorage.getItem(ORDER_HISTORY_STORAGE_KEY)); }
+  catch { return []; }
+};
+const writeHistory = (entries: OrderHistoryEntry[]) => {
+  try { if (typeof window !== "undefined") window.localStorage.setItem(ORDER_HISTORY_STORAGE_KEY, serializeOrderHistory(entries.slice(0, MAX_ORDER_HISTORY))); }
+  catch { /* the list is a convenience; lookup by code still works */ }
+};
+
 export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const { api, config, usingDevMock } = useAppContext();
   const live = isOrderingLive(config);
   const [lines, setLines] = useState<CartLine[]>(readStoredCart);
   const [draft, setDraft] = useState<CheckoutDraft>(EMPTY_CHECKOUT_DRAFT);
   const [receipts, setReceipts] = useState<OrderReceipt[]>([]);
+  const [history, setHistory] = useState<OrderHistoryEntry[]>(readHistory);
+  const phones = useRef(new Map<string, string>());
+  useEffect(() => { writeHistory(history); }, [history]);
   const linesRef = useRef(lines);
   linesRef.current = lines;
 
@@ -96,15 +120,46 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   }, [api]);
   const complete = useCallback((receipt: OrderReceipt) => {
     setReceipts((current) => [receipt, ...current.filter((item) => item.order.code !== receipt.order.code)]);
+    phones.current.set(receipt.order.code, receipt.recipient.phone);
+    setHistory((current) => upsertOrderHistory(current, {
+      code: receipt.order.code,
+      created_at: receipt.order.created_at || new Date().toISOString(),
+      total: receipt.order.total,
+      has_unpriced_items: receipt.order.has_unpriced_items,
+      item_count: receipt.lines.length,
+      first_item: receipt.lines[0]?.product.name ?? "",
+      fulfillment_method: receipt.order.fulfillment_method,
+      last_status: receipt.order.status,
+    }));
     linesRef.current = [];
     setLines([]);
     setDraft((current) => ({ ...EMPTY_CHECKOUT_DRAFT, fulfillment_method: current.fulfillment_method }));
   }, []);
 
+  const phoneFor = useCallback((code: string) => phones.current.get(code) ?? null, []);
+  const rememberLookup = useCallback((detail: PublicOrderDetailDto, phone: string) => {
+    phones.current.set(detail.code, phone);
+    setHistory((current) => upsertOrderHistory(current, {
+      code: detail.code,
+      created_at: detail.created_at,
+      total: detail.total,
+      has_unpriced_items: detail.has_unpriced_items,
+      item_count: detail.items.length,
+      first_item: detail.items[0]?.name ?? "",
+      fulfillment_method: detail.fulfillment_method,
+      last_status: detail.status,
+    }));
+  }, []);
+  const forgetOrder = useCallback((code: string) => {
+    phones.current.delete(code);
+    setHistory((current) => current.filter((entry) => entry.code !== code));
+  }, []);
+
   const value = useMemo<OrderCartContextValue>(() => ({
     lines, count: getCartCount(lines), mockMode: usingDevMock,
     add, updateQuantity, remove, refresh, draft, setDraft, receipts, complete,
-  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete]);
+    history, phoneFor, rememberLookup, forgetOrder,
+  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete, history, phoneFor, rememberLookup, forgetOrder]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };

@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  getOrderSteps,
+  MAX_ORDER_HISTORY,
+  OrderHistoryEntry,
+  parseOrderHistory,
+  serializeOrderHistory,
+  upsertOrderHistory,
+} from "./order-history";
+
+const entry = (code: string, createdAt: string): OrderHistoryEntry => ({
+  code,
+  created_at: createdAt,
+  total: 120000,
+  has_unpriced_items: false,
+  item_count: 2,
+  first_item: "Máy khoan",
+  fulfillment_method: "DELIVERY",
+  last_status: "NEW",
+});
+
+describe("order history on the device", () => {
+  it("keeps the newest order first, replaces by code and caps the list", () => {
+    let entries: OrderHistoryEntry[] = [];
+    for (let i = 0; i < MAX_ORDER_HISTORY + 5; i += 1) {
+      entries = upsertOrderHistory(entries, entry(`PV-${String(i).padStart(5, "0")}`, new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString()));
+    }
+    expect(entries).toHaveLength(MAX_ORDER_HISTORY);
+    expect(entries[0].code).toBe(`PV-${String(MAX_ORDER_HISTORY + 4).padStart(5, "0")}`);
+    const updated = upsertOrderHistory(entries, { ...entries[3], last_status: "DONE" });
+    expect(updated).toHaveLength(MAX_ORDER_HISTORY);
+    expect(updated.filter((item) => item.code === entries[3].code)).toEqual([{ ...entries[3], last_status: "DONE" }]);
+  });
+
+  it("round-trips and drops damaged or duplicated entries", () => {
+    const good = entry("PV-00001", "2026-01-01T00:00:00.000Z");
+    expect(parseOrderHistory(serializeOrderHistory([good]))).toEqual([good]);
+    const raw = JSON.stringify({ version: 1, entries: [good, good, { ...good, code: "x" }, { ...good, code: "PV-2", total: -1 }, { ...good, code: "PV-3", last_status: "LOST" }, null] });
+    // An unknown status falls back to NEW: the next lookup is authoritative.
+    expect(parseOrderHistory(raw)).toEqual([good, { ...good, code: "PV-3", last_status: "NEW" }]);
+    expect(parseOrderHistory("{not json")).toEqual([]);
+    expect(parseOrderHistory(JSON.stringify({ version: 2, entries: [good] }))).toEqual([]);
+    expect(parseOrderHistory(null)).toEqual([]);
+  });
+
+  it("uses READY for pickup and SHIPPING for delivery", () => {
+    expect(getOrderSteps("DELIVERY")).toEqual(["NEW", "CONFIRMED", "PREPARING", "SHIPPING", "DONE"]);
+    expect(getOrderSteps("PICKUP")).toEqual(["NEW", "CONFIRMED", "PREPARING", "READY", "DONE"]);
+  });
+});

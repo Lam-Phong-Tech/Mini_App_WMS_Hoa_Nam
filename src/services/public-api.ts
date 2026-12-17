@@ -19,7 +19,13 @@ import {
   PublicOrderInput,
   QuoteAcceptedDto,
   QuoteRequestInput,
+  LocationDto,
+  OrderCancelInput,
+  OrderLookupInput,
+  PublicOrderDetailDto,
 } from "@/types/public-api";
+import { DevCommerceServer } from "./dev-mock-commerce";
+import { DEV_PROVINCES, DEV_WARDS } from "./dev-locations";
 
 import { createSafeFailure, requestEnvelope } from "./api-client";
 import {
@@ -34,6 +40,8 @@ import {
   mapBackendProductsByIds,
   mapBackendProductPage,
   mapBackendQuoteAccepted,
+  mapBackendLocations,
+  mapBackendOrderDetail,
 } from "./backend-public-mappers";
 
 interface DevFixture {
@@ -162,8 +170,9 @@ const devPreviewFixture: DevFixture = {
     hotline: null,
     zalo_oa: null,
     support_hours: null,
-    privacy_policy_url: null,
-    privacy_version: null,
+    // DEV placeholders so quote/preorder requests can be submitted to the mock.
+    privacy_policy_url: "https://hoanam.example/chinh-sach-du-lieu-dev",
+    privacy_version: "DEV-1",
     quote_request: { max_items: 20, max_quantity: null },
     maintenance: {
       enabled: false,
@@ -173,7 +182,7 @@ const devPreviewFixture: DevFixture = {
     min_supported_app_version: null,
     feature_flags: {
       catalogue_enabled: true,
-      quote_request_enabled: false,
+      quote_request_enabled: true,
       // Lets an ordering build exercise the mock P1/P2 flow; an ordering UI
       // still needs VITE_ENABLE_ORDERS or the DEV preview build switch.
       orders: true,
@@ -245,6 +254,14 @@ export interface PublicApiAdapter {
     input: PublicOrderInput,
     idempotencyKey: string,
   ): Promise<ApiEnvelope<PublicOrderAcceptedDto>>;
+  /** P4 (proposed): order status by code + phone. */
+  lookupOrder(input: OrderLookupInput): Promise<ApiEnvelope<PublicOrderDetailDto>>;
+  /** P5 (proposed): customer cancels while NEW/CONFIRMED. */
+  cancelOrder(code: string, input: OrderCancelInput, idempotencyKey: string): Promise<ApiEnvelope<PublicOrderDetailDto>>;
+  /** P6 (proposed): provinces/cities (34 since 01/07/2025). */
+  getProvinces(): Promise<ApiEnvelope<LocationDto[]>>;
+  /** P7 (proposed): wards of a province. */
+  getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>>;
 }
 
 /** A created order must survive slow mobile networks; the customer retries
@@ -448,6 +465,36 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
       body: JSON.stringify(input),
     }, fetch, ORDER_REQUEST_TIMEOUT_MS), mapBackendOrderAccepted);
   }
+
+  private post(path: string, body: unknown, idempotencyKey?: string): Promise<ApiEnvelope<unknown>> {
+    return requestEnvelope<unknown>(`${this.apiBaseUrl}${path}`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+        "X-Request-ID": createRequestId(),
+      },
+      body: JSON.stringify(body),
+    }, fetch, ORDER_REQUEST_TIMEOUT_MS);
+  }
+
+  // Phone goes in a POST body, never in a URL that proxies and logs keep.
+  lookupOrder(input: OrderLookupInput): Promise<ApiEnvelope<PublicOrderDetailDto>> {
+    return this.mapResponse(this.post("/orders/lookup", input), mapBackendOrderDetail);
+  }
+
+  cancelOrder(code: string, input: OrderCancelInput, idempotencyKey: string): Promise<ApiEnvelope<PublicOrderDetailDto>> {
+    return this.mapResponse(this.post(`/orders/${encodeURIComponent(code)}/cancel`, input, idempotencyKey), mapBackendOrderDetail);
+  }
+
+  getProvinces(): Promise<ApiEnvelope<LocationDto[]>> {
+    return this.mapResponse(this.get("/locations/provinces"), mapBackendLocations);
+  }
+
+  getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>> {
+    return this.mapResponse(this.get(`/locations/provinces/${encodeURIComponent(provinceCode)}/wards`), mapBackendLocations);
+  }
 }
 
 const normalizeDevSearchText = (value: string): string =>
@@ -621,70 +668,41 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
     );
   }
 
-  createQuoteRequest(): Promise<ApiEnvelope<QuoteAcceptedDto>> {
-    return Promise.resolve(createSafeFailure("PRODUCT_NOT_AVAILABLE"));
-  }
+  /** Stand-in commerce backend; see dev-mock-commerce.ts. */
+  private readonly commerce = new DevCommerceServer({
+    products: devPreviewFixture.product_details,
+    options: () => devFulfillmentOptions(),
+    quotePrivacyVersion: "DEV-1",
+    provinces: DEV_PROVINCES,
+    wards: DEV_WARDS,
+  });
 
-  private readonly devOrders = new Map<string, { body: string; order: PublicOrderAcceptedDto }>();
-  private devOrderSequence = 0;
+  createQuoteRequest(input: QuoteRequestInput, idempotencyKey: string): Promise<ApiEnvelope<QuoteAcceptedDto>> {
+    return Promise.resolve(this.commerce.createQuoteRequest(input, idempotencyKey));
+  }
 
   getFulfillmentOptions(): Promise<ApiEnvelope<FulfillmentOptionsDto>> {
-    return Promise.resolve(asSuccess(devFulfillmentOptions()));
+    return Promise.resolve(this.commerce.getFulfillmentOptions());
   }
 
-  /** Mirrors the documented P2 server rules so the app can be built and
-   * tested without the backend. Nothing leaves the device. */
   createOrder(input: PublicOrderInput, idempotencyKey: string): Promise<ApiEnvelope<PublicOrderAcceptedDto>> {
-    const body = JSON.stringify(input);
-    const previous = this.devOrders.get(idempotencyKey);
-    if (previous) {
-      return Promise.resolve(previous.body === body
-        ? asSuccess(previous.order, { idempotent_replay: true })
-        : createSafeFailure("IDEMPOTENCY_CONFLICT"));
-    }
-    const options = devFulfillmentOptions();
-    if (input.consent !== true) return Promise.resolve(createSafeFailure("CONSENT_REQUIRED"));
-    if (input.privacy_version !== options.privacy_version) return Promise.resolve(createSafeFailure("PRIVACY_VERSION_MISMATCH"));
+    return Promise.resolve(this.commerce.createOrder(input, idempotencyKey));
+  }
 
-    const errors: Record<string, string[]> = {};
-    const productsById = new Map(devPreviewFixture.products.map((product) => [product.product_id, product]));
-    let subtotal = 0;
-    let hasUnpricedItems = false;
-    input.items.forEach((item, index) => {
-      const product = productsById.get(item.product_id);
-      if (!product || product.availability !== "IN_STOCK") {
-        errors[`items.${index}.product_id`] = ["Sản phẩm không còn nhận đặt hàng."];
-        return;
-      }
-      if (typeof product.price === "number") subtotal += product.price * item.quantity;
-      else hasUnpricedItems = true;
-    });
-    if (input.requested_date < options.date_from || input.requested_date > options.date_to) {
-      errors.requested_date = ["Ngày nhận hàng nằm ngoài khoảng cho phép."];
-    }
-    if (input.fulfillment_method === "PICKUP" && !options.pickup_points.some((point) => point.id === input.pickup_point_id)) {
-      errors.pickup_point_id = ["Điểm nhận hàng không hợp lệ."];
-    }
-    if (Object.keys(errors).length) return Promise.resolve(createSafeFailure("VALIDATION_FAILED", {}, errors));
+  lookupOrder(input: OrderLookupInput): Promise<ApiEnvelope<PublicOrderDetailDto>> {
+    return Promise.resolve(this.commerce.lookupOrder(input));
+  }
 
-    const shippingFee = input.fulfillment_method === "DELIVERY"
-      && (options.free_shipping_from === null || subtotal < options.free_shipping_from) ? options.shipping_fee : 0;
-    this.devOrderSequence += 1;
-    const order: PublicOrderAcceptedDto = {
-      order_id: `00000000-0000-4000-9000-${String(this.devOrderSequence).padStart(12, "0")}`,
-      code: `PV-DEV-${String(this.devOrderSequence).padStart(5, "0")}`,
-      status: "NEW",
-      fulfillment_method: input.fulfillment_method,
-      requested_date: input.requested_date,
-      time_slot: input.time_slot,
-      subtotal,
-      shipping_fee: shippingFee,
-      total: subtotal + shippingFee,
-      has_unpriced_items: hasUnpricedItems,
-      created_at: new Date().toISOString(),
-    };
-    this.devOrders.set(idempotencyKey, { body, order });
-    return Promise.resolve(asSuccess(order));
+  cancelOrder(code: string, input: OrderCancelInput, idempotencyKey: string): Promise<ApiEnvelope<PublicOrderDetailDto>> {
+    return Promise.resolve(this.commerce.cancelOrder(code, input, idempotencyKey));
+  }
+
+  getProvinces(): Promise<ApiEnvelope<LocationDto[]>> {
+    return Promise.resolve(this.commerce.getProvinces());
+  }
+
+  getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>> {
+    return Promise.resolve(this.commerce.getWards(provinceCode));
   }
 }
 
@@ -695,6 +713,9 @@ const addDays = (isoDate: string, days: number): string => {
 };
 
 /** DEV-only P1 values; the dates follow the device clock like the server. */
+/** DEV catalogue records, for tests of the DEV commerce mock. */
+export const getDevPreviewProductDetails = (): ProductDetailDto[] => devPreviewFixture.product_details;
+
 export const devFulfillmentOptions = (today = new Date().toISOString().slice(0, 10)): FulfillmentOptionsDto => ({
   methods: [{ code: "DELIVERY", enabled: true }, { code: "PICKUP", enabled: true }],
   shipping_fee: 30000,
@@ -716,6 +737,7 @@ export const devFulfillmentOptions = (today = new Date().toISOString().slice(0, 
     maps_url: null,
   }],
   privacy_version: "DEV-1",
+  limits: { max_items: 20, max_quantity: 9999 },
 });
 
 export const createPublicApiAdapter = (

@@ -1,0 +1,255 @@
+# API còn thiếu — bản đề xuất kèm Mock (gửi DEV BE)
+
+Phiên bản: **1.0 (17/12/2026)**. Bổ sung cho [`API_CONTRACT_PV_ORDERS.md`](API_CONTRACT_PV_ORDERS.md) (P1, P2) và P3 `POST /quote-requests` đang chạy thật.
+
+Giao diện mới đã được làm xong trên **mock bám nghiệp vụ**. Mock nằm ở `src/services/dev-mock-commerce.ts`. Nó lưu đơn vào localStorage và tự chuyển trạng thái theo thời gian. BE chỉ cần dựng đúng các đầu API dưới đây, app tự chuyển sang gọi thật mà không phải sửa giao diện.
+
+- Gốc URL: `https://<domain>/api/v1/public`.
+- Envelope, kiểu dữ liệu và header theo **mục 1** của hợp đồng P1/P2. Tiền là số nguyên VND, thời điểm theo ISO 8601, chuỗi rỗng gửi `null`.
+- Bộ kiểm tra dữ liệu mà app dùng nằm ở `src/services/backend-public-mappers.ts` (`mapBackendOrderDetail`, `mapBackendLocations`). Test tương ứng: `src/services/order-detail-mappers.test.ts`.
+
+## 0. Tóm tắt — DEV cần làm gì
+
+| # | API | Loại | Màn hình dùng | Ưu tiên | Không có thì sao |
+|---|---|---|---|---|---|
+| P4 | `POST /orders/lookup` | **Mới** | Đơn hàng của tôi, Chi tiết đơn, tra cứu đơn | **Cao** | Khách chỉ thấy biên nhận lúc đặt, không thấy trạng thái mới |
+| P5 | `POST /orders/{code}/cancel` | **Mới** | Chi tiết đơn → Hủy đơn | **Cao** | Phải ẩn nút hủy, khách gọi hotline |
+| P6 | `GET /locations/provinces` | **Mới** | Thanh toán → Tỉnh/Thành | Trung bình | App tự lùi về một ô địa chỉ tự do |
+| P7 | `GET /locations/provinces/{code}/wards` | **Mới** | Thanh toán → Phường/Xã (gợi ý) | Trung bình | Khách tự gõ tên phường/xã |
+| P1+ | `limits` trong `GET /fulfillment-options` | Bổ sung trường | Giỏ hàng, thanh toán | Trung bình | App không giới hạn trước, chờ BE báo lỗi lúc gửi |
+| P2+ | `ward_name` trong `POST /orders` | Bổ sung trường | Thanh toán | Trung bình | Phường/xã chỉ nằm trong chuỗi `address` |
+| SP | `pack_size`, `availability` (bắt buộc), `price` | Bổ sung trường | Thẻ SP, chi tiết, giỏ | **Cao** | Không quy đổi thùng; trạng thái hàng chưa xác nhận thì **khóa đặt hàng** |
+| P3+ | Nhận diện yêu cầu **đặt trước** | Quy ước | Đặt trước khi hết hàng | Thấp | Sale đọc thẻ `[ĐẶT TRƯỚC: …]` ở đầu ghi chú |
+
+Thứ tự làm đề xuất:
+1. Trường sản phẩm.
+2. P4.
+3. P5.
+4. P1+ và P2+.
+5. P6 và P7.
+
+---
+
+## 1. Trạng thái đơn — dùng chung cho P4, P5
+
+| Mã | Nhãn trên app | Ý nghĩa |
+|---|---|---|
+| `NEW` | Đã tiếp nhận | Đơn vừa tạo, chờ Hoa Nam gọi xác nhận |
+| `CONFIRMED` | Đã xác nhận | Đã gọi xác nhận giá, số lượng, lịch nhận |
+| `PREPARING` | Đang chuẩn bị | Kho đang soạn hàng |
+| `SHIPPING` | Đang giao | Chỉ dùng cho **giao tận nơi** |
+| `READY` | Sẵn sàng nhận | Chỉ dùng cho **nhận tại cửa hàng** |
+| `DONE` | Hoàn tất | Đã giao hoặc khách đã nhận |
+| `CANCELLED` | Đã hủy | Do khách hủy (P5) hoặc do Hoa Nam hủy |
+
+Luồng trạng thái:
+- Giao tận nơi: `NEW → CONFIRMED → PREPARING → SHIPPING → DONE`.
+- Nhận tại cửa hàng: `NEW → CONFIRMED → PREPARING → READY → DONE`.
+- `CANCELLED` có thể xảy ra từ `NEW` hoặc `CONFIRMED`.
+
+**Quy tắc hủy:** khách chỉ được tự hủy khi đơn ở `NEW` hoặc `CONFIRMED`. Từ `PREPARING` trở đi, app ẩn nút hủy, kể cả khi BE trả `can_cancel: true`.
+
+Mock tự chuyển trạng thái để xem thử: sau 2 phút sang `CONFIRMED`, 5 phút sang `PREPARING`, 10 phút sang `SHIPPING` hoặc `READY`, 20 phút sang `DONE`.
+
+---
+
+## 2. P4 — `POST /orders/lookup` (tra cứu đơn)
+
+Tra cứu bằng **mã đơn + số điện thoại đặt hàng**. Đây là cách xác thực duy nhất vì app chưa có đăng nhập.
+
+Dùng **POST** để số điện thoại nằm trong body, không lộ trong URL, log truy cập hay lịch sử trình duyệt.
+
+**Request**
+
+```json
+{ "code": "PV-2612-00001", "phone": "0901234567" }
+```
+
+- `code`: không phân biệt hoa thường, `^[A-Z0-9-]{4,32}$`.
+- `phone`: dạng nội địa `0xxxxxxxxx`. App đã chuẩn hóa `+84` thành `0` trước khi gửi.
+
+**Response 200** (`data` = `PublicOrderDetail`)
+
+```json
+{
+  "order_id": "8a0c…",
+  "code": "PV-2612-00001",
+  "status": "CONFIRMED",
+  "fulfillment_method": "DELIVERY",
+  "requested_date": "2026-12-19",
+  "time_slot": "08-12",
+  "time_slot_label": "Sáng (8:00 – 12:00)",
+  "subtotal": 2580000,
+  "shipping_fee": 30000,
+  "total": 2610000,
+  "has_unpriced_items": false,
+  "created_at": "2026-12-17T08:00:00+07:00",
+  "updated_at": "2026-12-17T08:02:00+07:00",
+  "payment_method": "COD",
+  "recipient_name": "N. V. An",
+  "recipient_phone": "0901***567",
+  "address": "*** Phường Bến Thành, Thành phố Hồ Chí Minh",
+  "province_name": "Thành phố Hồ Chí Minh",
+  "ward_name": "Phường Bến Thành",
+  "pickup_point": null,
+  "note": "Gọi trước khi giao",
+  "items": [
+    { "product_id": "uuid-sku", "name": "Máy khoan pin 20V", "code": "DCPL2045", "variant_name": null,
+      "unit": "Chiếc", "quantity": 2, "unit_price": 1290000, "line_total": 2580000, "pack_size": 6 }
+  ],
+  "history": [
+    { "status": "NEW", "at": "2026-12-17T08:00:00+07:00", "note": null },
+    { "status": "CONFIRMED", "at": "2026-12-17T08:02:00+07:00", "note": "Đã gọi xác nhận" }
+  ],
+  "can_cancel": true,
+  "cancel_reason": null
+}
+```
+
+| Trường | Bắt buộc | Ghi chú |
+|---|---|---|
+| Các trường của P2 (`order_id` … `created_at`) | có | Giống phản hồi 201 của P2 |
+| `payment_method` | có | `COD` khi giao tận nơi, `AT_STORE` khi nhận tại cửa hàng |
+| `recipient_name`, `recipient_phone` | có | **Phải che bớt**, ví dụ `N. V. An` và `0901***567`. Không trả nguyên văn |
+| `address` | không | Che số nhà và đường; chỉ giữ phường/xã và tỉnh/thành |
+| `pickup_point` | khi PICKUP | `{name, address, phone, open_time, close_time, maps_url}`. `maps_url` phải là `https://` |
+| `items` | có, ≥ 1 dòng | Giá **chốt tại lúc đặt**, không phải giá hiện tại. `unit_price: null` nghĩa là sản phẩm chưa có giá |
+| `history` | có (có thể rỗng) | App tự sắp xếp theo `at`. `note` là ghi chú công khai, **không** chứa ghi chú nội bộ |
+| `can_cancel` | có | BE quyết định; app vẫn tự chặn khi trạng thái không phải `NEW`/`CONFIRMED` |
+| `cancel_reason` | không | Nhãn lý do hủy, hiển thị khi `CANCELLED` |
+| `updated_at` | không | Mặc định lấy `created_at` |
+
+App **từ chối cả phản hồi** nếu thiếu một trong các trường sau: `payment_method`, `items`, `recipient_name`, `recipient_phone`.
+
+**Lỗi**
+
+| HTTP | `error_code` | Khi nào | App làm gì |
+|---|---|---|---|
+| 422 | `VALIDATION_FAILED` | Sai định dạng mã hoặc SĐT; `errors.code` / `errors.phone` | Báo lỗi ở ô nhập |
+| 404 | `ORDER_NOT_FOUND` | Không có mã **hoặc** SĐT không khớp | "Không tìm thấy đơn…" |
+| 429 | `RATE_LIMITED` | Quá 5 lần tra sai trong 1 phút (theo IP / thiết bị) | Báo chờ theo `Retry-After` / `meta.retry_after_seconds` |
+
+**Bảo mật (bắt buộc):**
+- Sai mã và sai số điện thoại phải trả **cùng một lỗi**, `ORDER_NOT_FOUND`. Nếu hai trường hợp trả khác nhau, người ngoài có thể dò ra mã đơn nào tồn tại.
+- Có giới hạn số lần tra cứu sai.
+- Không đưa số điện thoại vào log ở dạng rõ.
+
+---
+
+## 3. P5 — `POST /orders/{code}/cancel` (khách tự hủy)
+
+Header bắt buộc `Idempotency-Key` theo quy tắc của P2. App tạo một khóa cho mỗi lần mở form hủy và dùng lại khóa đó khi bấm "Thử lại".
+
+**Request**
+
+```json
+{ "phone": "0901234567", "reason_code": "CHANGED_MIND", "note": null }
+```
+
+| `reason_code` | Nhãn |
+|---|---|
+| `CHANGED_MIND` | Không còn nhu cầu |
+| `WRONG_ITEMS` | Đặt nhầm sản phẩm hoặc số lượng |
+| `WRONG_ADDRESS` | Sai thông tin nhận hàng |
+| `DELIVERY_TIME` | Thời gian nhận không phù hợp |
+| `OTHER` | Lý do khác (app bắt nhập `note`) |
+
+- `note`: tối đa 500 ký tự.
+
+**Response 200:** `PublicOrderDetail` giống P4, với `status: "CANCELLED"`, `can_cancel: false`, `cancel_reason` có nội dung và `history` có thêm mốc `CANCELLED`.
+
+**Lỗi**
+
+| HTTP | `error_code` | Khi nào | App làm gì |
+|---|---|---|---|
+| 422 | `VALIDATION_FAILED` | Thiếu hoặc sai `reason_code`, `note` quá dài | Báo lỗi trong form |
+| 404 | `ORDER_NOT_FOUND` | Sai mã hoặc sai SĐT | Báo lỗi |
+| 409 | `ORDER_NOT_CANCELLABLE` | Đơn đã sang `PREPARING` trở đi, hoặc đã hủy | "Đơn đã được chuẩn bị, vui lòng gọi hotline", rồi tải lại đơn |
+| 409 | `IDEMPOTENCY_CONFLICT` | Cùng khóa nhưng body khác | Tạo khóa mới |
+| 428 | `IDEMPOTENCY_KEY_REQUIRED` | Thiếu khóa | Như 409 |
+
+Gửi lại cùng khóa và cùng body phải trả **đúng kết quả cũ** (200), kèm `meta.idempotent_replay: true`.
+
+Sau khi hủy, BE cần báo cho sale hoặc kho, ví dụ bằng thông báo nội bộ hoặc ZNS. Mock không làm bước này.
+
+---
+
+## 4. P6 / P7 — Danh mục hành chính (sau sáp nhập 01/07/2025)
+
+Áp dụng mô hình **2 cấp: Tỉnh/Thành → Phường/Xã**, đã bỏ cấp quận/huyện. Có 34 tỉnh/thành.
+
+- `GET /locations/provinces` trả `[{ "code": "01", "name": "Thành phố Hà Nội" }, …]`.
+- `GET /locations/provinces/{code}/wards` trả `[{ "code": "26734", "name": "Phường Bến Thành" }, …]`. Mã tỉnh không tồn tại thì trả 404 `RESOURCE_NOT_FOUND`.
+
+Yêu cầu:
+- `code` lấy theo **mã đơn vị hành chính chính thức**. Mock đang dùng mã tạm (`01`, `79`, `48`… và phường `79-DEV-001`), **BE cần xác nhận lại bộ mã**.
+- Nên cache dài, ví dụ `Cache-Control: max-age=86400`.
+- App bỏ các dòng thiếu `code` hoặc `name` và bỏ mã trùng.
+
+App xử lý như sau:
+- Không tải được P6 thì app lùi về **một ô địa chỉ tự do** như cũ, khách vẫn đặt được.
+- Không tải được P7 thì khách **tự gõ** tên phường/xã.
+- P2 kiểm tra `province_code` theo danh sách của P6.
+
+---
+
+## 5. Bổ sung cho API đã có
+
+### 5.1 P1 `GET /fulfillment-options` — thêm `limits`
+
+```json
+"limits": { "max_items": 20, "max_quantity": 9999 }
+```
+
+- `max_items`: số dòng sản phẩm tối đa trong một đơn, từ 1 đến 200.
+- `max_quantity`: số lượng tối đa cho mỗi dòng, tính theo **chiếc**, từ 1 đến 1.000.000.
+- Thiếu `limits` hoặc giá trị sai thì app bỏ qua và chỉ dựa vào lỗi 422 của P2.
+
+### 5.2 P2 `POST /orders` — thêm `ward_name`
+
+- Khi giao tận nơi, app gửi `province_code`, `province_name` và thêm `ward_name` (2–100 ký tự).
+- `address` lúc này là chuỗi đã ghép: `"<số nhà, đường>, <phường/xã>, <tỉnh/thành>"`.
+- BE nên lưu `ward_name` thành cột riêng để xếp tuyến giao.
+- Mock từ chối `province_code` không có trong P6.
+
+### 5.3 Sản phẩm public — `availability`, `pack_size`, `price`
+
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `availability` | `IN_STOCK` \| `PREORDER` \| `OUT_OF_STOCK` | **Bắt buộc gửi.** Không gửi thì app vẫn hiển thị "Sẵn hàng" nhưng **khóa đặt hàng** (`availability_confirmed: false`) |
+| `pack_size` | số nguyên ≥ 2 hoặc `null` | Số chiếc trong 1 thùng. App đặt theo **chiếc**, chỉ hiển thị quy đổi: "2 thùng + 4 chiếc lẻ · 24 chiếc/thùng" |
+| `price` | số nguyên VND hoặc `null` | `null` nghĩa là "Liên hệ"; vẫn đặt được, giá báo khi xác nhận đơn |
+
+Các trường này áp dụng cho cả sản phẩm và từng biến thể SKU.
+
+### 5.4 P3 `POST /quote-requests` — nhận diện đặt trước (tùy chọn)
+
+Khi khách đăng ký đặt trước sản phẩm hết hàng, app gửi P3 với `note` bắt đầu bằng `[ĐẶT TRƯỚC: <mã SP>, …]`.
+
+- BE **không bắt buộc** sửa gì.
+- Nếu muốn lọc riêng, đề xuất thêm trường `intent: "CONSULT" | "PREORDER"`, mặc định `CONSULT`.
+- Mock đã tự gắn `intent` dựa vào thẻ này.
+
+---
+
+## 6. Dữ liệu demo trong Mock
+
+Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/services/dev-mock-commerce.ts`.
+
+| Mã đơn | SĐT | Tình huống |
+|---|---|---|
+| `PV-DEMO-00001` | `0901234567` | Giao tận nơi, tạo 12 phút trước, đang `SHIPPING` (không hủy được) |
+| `PV-DEMO-00002` | `0901234567` | Nhận tại cửa hàng, tạo 26 giờ trước, đã `DONE` |
+| `PV-DEV-xxxxx` | SĐT đã nhập | Đơn khách tự đặt trên app; 2 phút đầu còn hủy được |
+
+Xóa key `hn-dev-mock-commerce-v1` trong localStorage để làm lại từ đầu.
+
+## 7. Checklist nghiệm thu cho BE
+
+- [ ] P4 trả `ORDER_NOT_FOUND` **giống hệt nhau** cho sai mã và sai SĐT; có giới hạn 429.
+- [ ] P4/P5 che tên, SĐT, địa chỉ; `history.note` không lộ ghi chú nội bộ.
+- [ ] P5 chặn hủy từ `PREPARING` trở đi (409); idempotent theo `Idempotency-Key`.
+- [ ] `items` của P4 dùng giá chốt lúc đặt; tổng tiền khớp P2.
+- [ ] P6/P7 dùng mã hành chính chính thức sau 01/07/2025; P2 kiểm tra `province_code`.
+- [ ] Sản phẩm luôn gửi `availability`; có `pack_size` cho hàng xuất theo thùng.
+- [ ] Mọi lỗi trả envelope JSON, không trả trang HTML.

@@ -36,6 +36,8 @@ export type ApiErrorCode =
   | "MAINTENANCE"
   | "SERVICE_UNAVAILABLE"
   | "FEATURE_DISABLED"
+  | "ORDER_NOT_FOUND"
+  | "ORDER_NOT_CANCELLABLE"
   | "UPSTREAM_UNAVAILABLE"
   | "INTERNAL_ERROR"
   | "INTERNAL_SERVER_ERROR";
@@ -378,6 +380,13 @@ export interface FulfillmentOptionsDto {
   checkout_note: string | null;
   pickup_points: PickupPointDto[];
   privacy_version: string;
+  /** Proposed P1 extension; `null` = app defaults (20 lines × 9.999). */
+  limits?: OrderLimitsDto | null;
+}
+
+export interface OrderLimitsDto {
+  max_items: number;
+  max_quantity: number;
 }
 
 export interface PublicOrderItemInput {
@@ -397,6 +406,8 @@ export interface PublicOrderInput {
   province_code: string | null;
   province_name: string | null;
   district_name: string | null;
+  /** Proposed P2 extension (2-level administration since 01/07/2025). */
+  ward_name?: string | null;
   requested_date: string;
   time_slot: string | null;
   note: string | null;
@@ -422,3 +433,73 @@ export interface PublicOrderAcceptedDto {
   has_unpriced_items: boolean;
   created_at: string;
 }
+
+/* Proposed endpoints (mocked until the backend ships them) --------------- */
+
+export type OrderPaymentMethod = "COD" | "AT_STORE";
+
+export interface PublicOrderLineDto {
+  product_id: string;
+  name: string;
+  code: string | null;
+  variant_name: string | null;
+  unit: string;
+  /** Pieces, as ordered. */
+  quantity: number;
+  unit_price: number | null;
+  line_total: number | null;
+  pack_size: number | null;
+}
+
+export interface OrderStatusEventDto {
+  status: PublicOrderStatus;
+  at: string;
+  note: string | null;
+}
+
+export interface OrderPickupPointSummaryDto {
+  name: string;
+  address: string;
+  phone: string | null;
+  open_time: string | null;
+  close_time: string | null;
+  maps_url: string | null;
+}
+
+/** P4 `POST /public/orders/lookup` and P5 cancel response. Personal data is masked. */
+export interface PublicOrderDetailDto extends PublicOrderAcceptedDto {
+  time_slot_label: string | null;
+  payment_method: OrderPaymentMethod;
+  recipient_name: string;
+  recipient_phone: string;
+  address: string | null;
+  province_name: string | null;
+  ward_name: string | null;
+  pickup_point: OrderPickupPointSummaryDto | null;
+  note: string | null;
+  items: PublicOrderLineDto[];
+  history: OrderStatusEventDto[];
+  can_cancel: boolean;
+  cancel_reason: string | null;
+  updated_at: string;
+}
+
+export interface OrderLookupInput {
+  code: string;
+  phone: string;
+}
+
+export type OrderCancelReason = "CHANGED_MIND" | "WRONG_ITEMS" | "WRONG_ADDRESS" | "DELIVERY_TIME" | "OTHER";
+
+export interface OrderCancelInput {
+  phone: string;
+  reason_code: OrderCancelReason;
+  note?: string | null;
+}
+
+/** P6/P7 administrative units (province → ward, no district since 01/07/2025). */
+export interface LocationDto {
+  code: string;
+  name: string;
+}
+

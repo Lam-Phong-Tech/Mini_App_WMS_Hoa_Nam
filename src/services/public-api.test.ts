@@ -20,7 +20,7 @@ describe("DEV public API adapter", () => {
 
     expect(isApiSuccess(config) && config.data.config_version).toBe("DEV-UI-PREVIEW-1");
     expect(isApiSuccess(config) && config.data.feature_flags.catalogue_enabled).toBe(true);
-    expect(isApiSuccess(config) && config.data.feature_flags.quote_request_enabled).toBe(false);
+    expect(isApiSuccess(config) && config.data.feature_flags.quote_request_enabled).toBe(true);
     expect(isApiSuccess(home) && home.data.domains.map((domain) => domain.code)).toEqual([
       "POWER_TOOLS",
       "HAND_TOOLS",
@@ -73,6 +73,7 @@ describe("DEV public API adapter", () => {
     ]);
 
     expect(isApiSuccess(product) ? null : product.error_code).toBe("PRODUCT_NOT_FOUND");
-    expect(isApiSuccess(quote) ? null : quote.error_code).toBe("PRODUCT_NOT_AVAILABLE");
+    // The DEV commerce mock applies P3 rules: an empty request is refused.
+    expect(isApiSuccess(quote) ? null : quote.error_code).toBe("CONSENT_REQUIRED");
   });
 });

@@ -5,6 +5,7 @@ Phiên bản: **1.0 (17/12/2026)** · Nguồn: mock và bộ kiểm tra dữ li�
 Tài liệu này mô tả **chính xác** những gì mini app gửi đi và chấp nhận nhận về. BE trả đúng như dưới đây thì app chạy được ngay, không cần sửa app.
 
 - File JSON mẫu: [`docs/orders/examples/`](examples/). Mỗi file là một phản hồi hoặc request đầy đủ.
+- **API còn thiếu** (tra cứu, hủy đơn, tỉnh/phường, `limits`, `ward_name`): xem [`API_BO_SUNG_MOCK.md`](API_BO_SUNG_MOCK.md). App đã chạy được nhờ mock.
 - Các file mẫu được kiểm bằng test `src/services/order-contract.test.ts`. Test này cho mẫu chạy qua đúng bộ kiểm tra mà app dùng lúc chạy thật, nên tài liệu luôn khớp với code.
 - Gốc URL: `https://<domain>/api/v1/public`.
 

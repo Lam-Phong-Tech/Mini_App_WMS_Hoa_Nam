@@ -7,7 +7,13 @@ import {
   FeatureDto,
   FulfillmentMethodCode,
   FulfillmentOptionsDto,
+  LocationDto,
+  OrderLimitsDto,
+  OrderPaymentMethod,
+  OrderStatusEventDto,
   PickupPointDto,
+  PublicOrderDetailDto,
+  PublicOrderLineDto,
   PickupReadyAfter,
   PublicOrderAcceptedDto,
   PublicOrderStatus,
@@ -621,7 +627,18 @@ export const mapBackendFulfillmentOptions = (value: unknown): FulfillmentOptions
     checkout_note: sanitizePublicText(data.checkout_note),
     pickup_points: pickupPoints,
     privacy_version: privacyVersion,
+    limits: toOrderLimits(data.limits),
   };
+};
+
+const toOrderLimits = (value: unknown): OrderLimitsDto | null => {
+  const limits = toRecord(value);
+  const maxItems = limits.max_items;
+  const maxQuantity = limits.max_quantity;
+  return typeof maxItems === "number" && Number.isSafeInteger(maxItems) && maxItems >= 1 && maxItems <= 200
+    && typeof maxQuantity === "number" && Number.isSafeInteger(maxQuantity) && maxQuantity >= 1 && maxQuantity <= 1_000_000
+    ? { max_items: maxItems, max_quantity: maxQuantity }
+    : null;
 };
 
 /** P2 accepted (201) or idempotent replay (200). */
@@ -651,3 +668,94 @@ export const mapBackendOrderAccepted = (value: unknown): PublicOrderAcceptedDto 
     created_at: toText(data.created_at) ?? "",
   };
 };
+
+/* Proposed endpoints P4–P7 (see docs/orders/API_BO_SUNG_MOCK.md) ----------- */
+
+const toOrderStatus = (value: unknown): PublicOrderStatus | null => {
+  const status = toText(value);
+  return status && ORDER_STATUSES.includes(status as PublicOrderStatus) ? status as PublicOrderStatus : null;
+};
+const toPayment = (value: unknown): OrderPaymentMethod | null =>
+  value === "COD" || value === "AT_STORE" ? value : null;
+
+const mapOrderLine = (value: unknown): PublicOrderLineDto | null => {
+  const line = toRecord(value);
+  const productId = toText(line.product_id);
+  const name = toText(line.name);
+  const quantity = line.quantity;
+  if (!productId || !name || typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) return null;
+  return {
+    product_id: productId,
+    name,
+    code: toText(line.code),
+    variant_name: toText(line.variant_name),
+    unit: toText(line.unit) ?? "Chiếc",
+    quantity,
+    unit_price: toMoney(line.unit_price),
+    line_total: toMoney(line.line_total),
+    pack_size: toPackSize(line.pack_size),
+  };
+};
+
+const mapStatusEvent = (value: unknown): OrderStatusEventDto | null => {
+  const event = toRecord(value);
+  const status = toOrderStatus(event.status);
+  const at = toText(event.at);
+  return status && at && !Number.isNaN(Date.parse(at)) ? { status, at, note: sanitizePublicText(event.note) } : null;
+};
+
+/** P4 lookup / P5 cancel. Rejects anything that cannot be shown safely. */
+export const mapBackendOrderDetail = (value: unknown): PublicOrderDetailDto | null => {
+  const accepted = mapBackendOrderAccepted(value);
+  if (!accepted) return null;
+  const data = toRecord(value);
+  const payment = toPayment(data.payment_method);
+  const items = compactMap(data.items, mapOrderLine);
+  const recipientName = toText(data.recipient_name);
+  const recipientPhone = toText(data.recipient_phone);
+  if (!payment || !items.length || !recipientName || !recipientPhone) return null;
+  const point = isRecord(data.pickup_point) ? data.pickup_point : null;
+  const pointName = point ? toText(point.name) : null;
+  const pointAddress = point ? toText(point.address) : null;
+  const history = compactMap(data.history, mapStatusEvent).sort((a, b) => a.at.localeCompare(b.at));
+  return {
+    ...accepted,
+    time_slot_label: toText(data.time_slot_label),
+    payment_method: payment,
+    recipient_name: recipientName,
+    recipient_phone: recipientPhone,
+    address: toText(data.address),
+    province_name: toText(data.province_name),
+    ward_name: toText(data.ward_name),
+    pickup_point: point && pointName && pointAddress ? {
+      name: pointName,
+      address: pointAddress,
+      phone: toText(point.phone),
+      open_time: toText(point.open_time),
+      close_time: toText(point.close_time),
+      maps_url: toText(point.maps_url)?.startsWith("https://") ? toText(point.maps_url) : null,
+    } : null,
+    note: toText(data.note),
+    items,
+    history,
+    // Only offer cancelling while the server says so and the order is early.
+    can_cancel: toBoolean(data.can_cancel) && (accepted.status === "NEW" || accepted.status === "CONFIRMED"),
+    cancel_reason: toText(data.cancel_reason),
+    updated_at: toText(data.updated_at) ?? accepted.created_at,
+  };
+};
+
+/** P6/P7: `[{ code, name }]`, de-duplicated by code. */
+export const mapBackendLocations = (value: unknown): LocationDto[] | null => {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  return compactMap(value, (candidate) => {
+    const location = toRecord(candidate);
+    const code = toText(location.code);
+    const name = toText(location.name);
+    if (!code || !name || seen.has(code)) return null;
+    seen.add(code);
+    return { code, name };
+  });
+};
+

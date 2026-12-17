@@ -30,7 +30,8 @@ const SearchPage = lazy(() => import("@/pages/search"));
 const QuoteRequestPage = lazy(() => import("@/pages/quote-request"));
 const OrderCartPage = lazy(() => import("@/pages/order").then((module) => ({ default: module.OrderCartPage })));
 const OrderCheckoutPage = lazy(() => import("@/pages/order").then((module) => ({ default: module.OrderCheckoutPage })));
-const OrderResultPage = lazy(() => import("@/pages/order").then((module) => ({ default: module.OrderResultPage })));
+const OrdersPage = lazy(() => import("@/pages/orders").then((module) => ({ default: module.OrdersPage })));
+const OrderDetailPage = lazy(() => import("@/pages/orders").then((module) => ({ default: module.OrderDetailPage })));
 
 const RouteLoading = () => <div className="route-loading" role="status">Đang mở…</div>;
 
@@ -62,8 +63,8 @@ const Layout = () => {
                 <Route path="/selection" element={<ProductSelectionPage />}></Route>
                 <Route path="/cart" element={<OrderCartPage />}></Route>
                 <Route path="/checkout" element={<OrderCheckoutPage />}></Route>
-                <Route path="/orders/:code" element={<OrderResultPage />}></Route>
-                <Route path="/orders" element={<OrderResultPage />}></Route>
+                <Route path="/orders/:code" element={<OrderDetailPage />}></Route>
+                <Route path="/orders" element={<OrdersPage />}></Route>
                 <Route path="/compare" element={<ComparePage />}></Route>
                 <Route path="/help" element={<HelpPage />}></Route>
                 <Route path="/requests" element={<RequestReceiptsPage />}></Route>

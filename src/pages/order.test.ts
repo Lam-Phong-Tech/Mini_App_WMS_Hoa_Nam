@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addCartLine } from "@/order/cart-model";
-import { getDateOptions, OrderCartPage, OrderCheckoutPage, OrderResultPage, reconcileDraft } from "@/pages/order";
+import { getDateOptions, OrderCartPage, OrderCheckoutPage, reconcileDraft } from "@/pages/order";
 import { devFulfillmentOptions } from "@/services/public-api";
-import { EMPTY_CHECKOUT_DRAFT, OrderReceipt } from "@/state/order-context";
+import { EMPTY_CHECKOUT_DRAFT } from "@/state/order-context";
 import { ProductCardDto } from "@/types/public-api";
 
 const { cart, params } = vi.hoisted(() => ({ cart: vi.fn(), params: vi.fn() }));
@@ -32,7 +32,7 @@ describe("order screens", () => {
 
   it("shows a consultation fallback when ordering is off", () => {
     cart.mockReturnValue(null);
-    for (const page of [OrderCartPage, OrderCheckoutPage, OrderResultPage]) {
+    for (const page of [OrderCartPage, OrderCheckoutPage]) {
       const html = renderToStaticMarkup(createElement(page));
       expect(html).toContain("Đặt hàng trực tuyến chưa mở");
       expect(html).toContain("Gửi yêu cầu tư vấn");
@@ -70,26 +70,6 @@ describe("order screens", () => {
     const html = renderToStaticMarkup(createElement(OrderCheckoutPage));
     expect(html).toContain("Đang tải cách nhận hàng");
     expect(html).not.toContain('name="phone"');
-  });
-
-  it("shows server totals on the receipt, not the app estimate", () => {
-    const receipt: OrderReceipt = {
-      order: { order_id: "o1", code: "PV-0001", status: "NEW", fulfillment_method: "DELIVERY", requested_date: "2026-12-18", time_slot: "08-12", subtotal: 4980000, shipping_fee: 30000, total: 5010000, has_unpriced_items: true, created_at: "2026-12-17T08:00:00Z" },
-      lines, recipient: { full_name: "Người nhận", phone: "0901234567", place: "Địa chỉ mẫu", slotLabel: "08:00 – 12:00" },
-    };
-    params.mockReturnValue({ code: "PV-0001" });
-    cart.mockReturnValue(cartValue({ lines: [], receipts: [receipt] }));
-    const html = renderToStaticMarkup(createElement(OrderResultPage));
-    expect(html).toContain("PV-0001");
-    expect(html).toContain("5.010.000");
-    expect(html).toContain("Hoa Nam sẽ báo giá phần này");
-    expect(html).toContain("Người nhận");
-  });
-
-  it("tells the customer when a receipt is no longer in memory", () => {
-    params.mockReturnValue({ code: "PV-9999" });
-    const html = renderToStaticMarkup(createElement(OrderResultPage));
-    expect(html).toContain("Đơn PV-9999 không còn hiển thị");
   });
 });
 
