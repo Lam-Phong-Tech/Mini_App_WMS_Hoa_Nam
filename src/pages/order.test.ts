@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addCartLine } from "@/order/cart-model";
 import { getDateOptions, OrderCartPage, OrderCheckoutPage, reconcileDraft } from "@/pages/order";
 import { devFulfillmentOptions } from "@/services/public-api";
-import { EMPTY_CHECKOUT_DRAFT } from "@/state/order-context";
+import { createCheckoutSession, EMPTY_CHECKOUT_DRAFT } from "@/state/order-context";
 import { ProductCardDto } from "@/types/public-api";
 
 const { cart, params } = vi.hoisted(() => ({ cart: vi.fn(), params: vi.fn() }));
@@ -24,7 +24,8 @@ const unpriced: ProductCardDto = { ...product, product_id: "no-price", slug: "no
 const lines = addCartLine(addCartLine([], product, 2), unpriced, 1);
 const cartValue = (extra: object = {}) => ({
   lines, count: 3, mockMode: false, add: vi.fn(), updateQuantity: vi.fn(), remove: vi.fn(), refresh: vi.fn(async () => []),
-  draft: EMPTY_CHECKOUT_DRAFT, setDraft: vi.fn(), receipts: [], complete: vi.fn(), ...extra,
+  draft: EMPTY_CHECKOUT_DRAFT, setDraft: vi.fn(), receipts: [], complete: vi.fn(),
+  getCheckoutSession: createCheckoutSession, ...extra,
 });
 
 describe("order screens", () => {

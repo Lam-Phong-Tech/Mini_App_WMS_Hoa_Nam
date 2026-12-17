@@ -11,8 +11,6 @@ import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, getL
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import {
   classifyOrderFailure,
-  createOrderIdempotencyKeyTracker,
-  createOrderSubmission,
   estimateOrderTotals,
   isPickupOpenOn,
   OrderDraft,
@@ -289,9 +287,6 @@ export const OrderCheckoutPage = () => {
   const [errors, setErrors] = useState<OrderFieldErrors>({});
   const [failure, setFailure] = useState<OrderFailureAction | null>(null);
   const [pending, setPending] = useState(false);
-  const submission = useRef(createOrderSubmission()).current;
-  const keys = useRef(createOrderIdempotencyKeyTracker()).current;
-  const lastAttempt = useRef<{ payload: PublicOrderInput; key: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // P6/P7 (proposed): when the province list is unavailable the form falls
@@ -332,10 +327,18 @@ export const OrderCheckoutPage = () => {
   }, [options, currentDraft, setDraft]);
 
   const dateOptions = useMemo(() => options && currentDraft ? getDateOptions(options, currentDraft) : [], [options, currentDraft]);
+  // "Mua ngay" skips the cart screen: re-read prices and stock here too.
+  const [priceNotice, setPriceNotice] = useState(false);
+  const refreshCart = cart?.refresh;
+  useEffect(() => { if (refreshCart) void refreshCart().then((changed) => setPriceNotice(changed.length > 0)); }, [refreshCart]);
   const voucherItems = useMemo(() => (cart?.lines ?? []).map((line) => ({ product_id: line.skuId, quantity: line.quantity })), [cart?.lines]);
   const voucher = useVoucher(currentDraft?.voucher_code ?? "", voucherItems, currentDraft?.fulfillment_method ?? "DELIVERY");
 
   if (!cart) return <OrderUnavailable />;
+  // Lives in the cart context, not this screen: leaving checkout after a
+  // timeout must not give the same order a new Idempotency-Key.
+  const session = cart.getCheckoutSession();
+  const { submission, keys } = session;
   const draft = cart.draft;
   const update = <K extends keyof CheckoutDraft>(field: K, value: CheckoutDraft[K]) => {
     cart.setDraft({ ...draft, [field]: value });
@@ -384,7 +387,7 @@ export const OrderCheckoutPage = () => {
         recipient: { full_name: payload.full_name, phone: payload.phone, place, slotLabel: options?.time_slots.find((slot) => slot.code === payload.time_slot)?.label ?? null },
       };
       cart.complete(receipt);
-      lastAttempt.current = null;
+      session.lastAttempt = null;
       navigate(`/orders/${encodeURIComponent(result.data.code)}?placed=1`, { animate: false, replace: true });
       return;
     }
@@ -396,14 +399,14 @@ export const OrderCheckoutPage = () => {
       setErrors(action.fieldErrors);
       if (Object.keys(action.fieldErrors).some((field) => STEP2_FIELDS.includes(field))) { setStep(2); focusFirstError(); }
       if (Object.keys(action.fieldErrors).some((field) => field.startsWith("items"))) void cart.refresh();
-      lastAttempt.current = null;
+      session.lastAttempt = null;
     } else if (action.kind === "consent") {
       cart.setDraft({ ...draft, consent: false });
-      lastAttempt.current = null;
+      session.lastAttempt = null;
       await loadOptions();
     } else if (action.kind === "conflict") {
       keys.forget(payload);
-      lastAttempt.current = null;
+      session.lastAttempt = null;
     }
     // network / unknown / rate-limited keep lastAttempt so "Thử lại" reuses the same key.
   };
@@ -413,14 +416,14 @@ export const OrderCheckoutPage = () => {
     const result = validateOrderDraft(toOrderDraft(), options, getLimits(options));
     if (!result.valid || !result.value) { setErrors(result.errors); return; }
     const attempt = { payload: result.value, key: keys.getKey(result.value) };
-    lastAttempt.current = attempt;
+    session.lastAttempt = attempt;
     setPending(true); setFailure(null);
     try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload); }
     finally { setPending(false); }
   };
 
   const retry = async () => {
-    const attempt = lastAttempt.current;
+    const attempt = session.lastAttempt;
     if (!attempt || pending) return;
     setPending(true); setFailure(null);
     try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload); }
@@ -439,6 +442,7 @@ export const OrderCheckoutPage = () => {
   const estimate = options ? estimateOrderTotals(toOrderLines(cart.lines), draft.fulfillment_method, options, appliedQuote) : null;
   const tierSaving = cart.lines.reduce((sum, line) => sum + getLineTierSaving(line), 0);
   const voucherBlocking = Boolean(draft.voucher_code) && voucher.state.phase !== "applied";
+  const unavailableLines = cart.lines.filter((line) => line.unavailable);
   const pickupPoint = options?.pickup_points.find((point) => point.id === draft.pickup_point_id) ?? null;
   const invalid = (field: string) => Boolean(errors[field]?.length);
   const describedBy = (field: string) => invalid(field) ? `order-${field}-error` : undefined;
@@ -448,6 +452,8 @@ export const OrderCheckoutPage = () => {
       <button type="button" className="order-back" disabled={pending} onClick={() => step === 3 ? setStep(2) : navigate("/cart", { animate: false })}><UiIcon name="arrowLeft" size={19} />{step === 3 ? "Sửa thông tin nhận hàng" : "Quay lại giỏ hàng"}</button>
       <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-checkout-title" ref={headingRef} tabIndex={-1}>{step === 2 ? "Thông tin nhận hàng" : "Kiểm tra đơn hàng"}</h1><p>{step === 2 ? "Nhập người nhận, cách nhận và thời gian nhận hàng." : "Kiểm tra lại trước khi đặt hàng."}</p></header>
       <OrderSteps step={step} />
+      {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền.</p> : null}
+      {unavailableLines.length ? <div className="order-failure" role="alert"><p className="order-field-error">{unavailableLines.map(lineLabel).join(", ")} vừa hết hàng hoặc ngừng bán. Xóa khỏi giỏ trước khi đặt hàng.</p><button type="button" className="order-text-button" onClick={() => navigate("/cart", { animate: false })}>Mở giỏ hàng</button></div> : null}
       {!cart.lines.length ? <OrderEmpty />
         : optionsState.phase === "loading" ? <section className="order-card" role="status" aria-busy="true"><p>Đang tải cách nhận hàng…</p></section>
         : !options ? <section className="order-card" role="alert"><h2>Chưa tải được cách nhận hàng</h2><p>Vui lòng kiểm tra kết nối và thử lại.</p><button type="button" className="order-button" onClick={() => void loadOptions()}>Thử lại</button></section>
@@ -457,7 +463,7 @@ export const OrderCheckoutPage = () => {
           {cart.savedRecipient && draft.full_name === cart.savedRecipient.full_name && draft.phone === cart.savedRecipient.phone
             ? <p className="order-saved-recipient" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền thông tin bạn lưu lần trước.</span><button type="button" className="order-text-button" onClick={() => { cart.forgetRecipient(); setErrors({}); }}>Xóa thông tin đã lưu</button></p>
             : <ZaloAutofill onFill={(values) => {
-              cart.setDraft({ ...draft, ...values });
+              cart.setDraft((current) => ({ ...current, ...values }));
               setErrors((current) => { const next = { ...current }; if (values.full_name) delete next.full_name; if (values.phone) delete next.phone; return next; });
             }} />}
           <label htmlFor="order-full_name">Họ và tên <span aria-hidden="true">*</span></label>
@@ -546,17 +552,17 @@ export const OrderCheckoutPage = () => {
         </section>}
         <aside className="order-card order-summary"><h2>Tóm tắt đơn hàng</h2>
           {estimate && options && draft.fulfillment_method === "DELIVERY" ? <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={options.free_shipping_from} /> : null}
-          <VoucherBox state={voucher.state} disabled={pending} onApply={(code) => { cart.setDraft({ ...draft, voucher_code: code }); setFailure(null); }} onRemove={() => { cart.setDraft({ ...draft, voucher_code: "" }); setFailure(null); }} />
+          <VoucherBox state={voucher.state} disabled={pending} onApply={(code) => { if (code === draft.voucher_code) voucher.recheck(); else cart.setDraft((current) => ({ ...current, voucher_code: code })); setFailure(null); }} onRemove={() => { cart.setDraft((current) => ({ ...current, voucher_code: "" })); setFailure(null); }} />
           {estimate ? <EstimateRows {...estimate} tierSaving={tierSaving} voucherCode={appliedQuote?.code ?? null} shippingDiscount={appliedQuote?.shipping_discount ?? 0} shippingKnown /> : null}
           {step === 3 ? <>
             <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>Tôi đồng ý để Hoa Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này{config?.privacy_policy_url ? <> (<a href={config.privacy_policy_url} target="_blank" rel="noopener noreferrer">chính sách dữ liệu</a>)</> : null}.</span></label>
             <FieldError id="consent" errors={errors} />
             {voucherBlocking ? <p className="order-field-error">{voucher.state.phase === "checking" ? "Đang kiểm tra mã giảm giá…" : "Bỏ mã giảm giá chưa hợp lệ hoặc chọn mã khác trước khi đặt hàng."}</p> : null}
-            <button type="button" className="order-button" disabled={!draft.consent || pending || voucherBlocking} aria-busy={pending} onClick={() => void placeOrder()}>{pending ? "Đang gửi đơn…" : <>Đặt hàng <UiIcon name="check" size={20} /></>}</button>
+            <button type="button" className="order-button" disabled={!draft.consent || pending || voucherBlocking || unavailableLines.length > 0} aria-busy={pending} onClick={() => void placeOrder()}>{pending ? "Đang gửi đơn…" : <>Đặt hàng <UiIcon name="check" size={20} /></>}</button>
           </> : <p className="order-session-note"><UiIcon name="info" size={16} />Bạn còn một bước kiểm tra trước khi đặt hàng.</p>}
           {failure ? <div className="order-failure" role="alert">
             <p className="order-field-error">{failure.message}{failure.retryAfterSeconds ? ` (khoảng ${failure.retryAfterSeconds} giây)` : ""}</p>
-            {(failure.kind === "network" || failure.kind === "unknown" || failure.kind === "rate-limited") && lastAttempt.current ? <button type="button" className="order-button" disabled={pending} onClick={() => void retry()}>Thử lại</button> : null}
+            {(failure.kind === "network" || failure.kind === "unknown" || failure.kind === "rate-limited") && session.lastAttempt ? <button type="button" className="order-button" disabled={pending} onClick={() => void retry()}>Thử lại</button> : null}
             {failure.kind === "disabled" ? <button type="button" className="order-button" onClick={switchToQuote}>Gửi yêu cầu tư vấn</button> : null}
             {failure.kind === "fields" && Object.keys(failure.fieldErrors).some((field) => field.startsWith("items")) ? <button type="button" className="order-text-button" onClick={() => navigate("/cart", { animate: false })}>Kiểm tra giỏ hàng</button> : null}
             {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}

@@ -1,11 +1,30 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { isOrderingLive } from "@/config/ordering";
 import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
-import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
+import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, PublicOrderInput, VariantDto } from "@/types/public-api";
 import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, serializeSavedRecipient } from "@/order/saved-recipient";
 import { useAppContext } from "@/state/app-context";
+import { createOrderIdempotencyKeyTracker, createOrderSubmission } from "@/services/order-service";
+
+/**
+ * Duplicate-order guard for the whole app session (RAM only). It outlives the
+ * checkout screen: a customer who leaves after a timeout and comes back with
+ * the same order resends it under the SAME Idempotency-Key, so the server can
+ * return the order it may already have created instead of making a second.
+ */
+export interface CheckoutSession {
+  submission: ReturnType<typeof createOrderSubmission>;
+  keys: ReturnType<typeof createOrderIdempotencyKeyTracker>;
+  /** Last payload + key sent without a definite answer, for "Thử lại". */
+  lastAttempt: { payload: PublicOrderInput; key: string } | null;
+}
+export const createCheckoutSession = (): CheckoutSession => ({
+  submission: createOrderSubmission(),
+  keys: createOrderIdempotencyKeyTracker(),
+  lastAttempt: null,
+});
 
 /** Recipient fields typed on the checkout screen. Kept in RAM; stored only
  * when the customer ticks "Lưu thông tin cho lần đặt sau" (SavedRecipient). */
@@ -50,7 +69,9 @@ interface OrderCartContextValue {
   /** Re-reads public prices/availability. Returns keys whose price changed. */
   refresh: () => Promise<string[]>;
   draft: CheckoutDraft;
-  setDraft: (draft: CheckoutDraft) => void;
+  setDraft: Dispatch<SetStateAction<CheckoutDraft>>;
+  /** Same object until an order is accepted (see CheckoutSession). */
+  getCheckoutSession: () => CheckoutSession;
   receipts: OrderReceipt[];
   /** Records an accepted order and empties the cart. */
   complete: (receipt: OrderReceipt) => void;
@@ -152,7 +173,10 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     setLines(result.lines);
     return result.priceChanged;
   }, [api]);
+  const checkoutSession = useRef<CheckoutSession>(createCheckoutSession());
+  const getCheckoutSession = useCallback(() => checkoutSession.current, []);
   const complete = useCallback((receipt: OrderReceipt) => {
+    checkoutSession.current = createCheckoutSession();
     setReceipts((current) => [receipt, ...current.filter((item) => item.order.code !== receipt.order.code)]);
     phones.current.set(receipt.order.code, receipt.recipient.phone);
     setHistory((current) => upsertOrderHistory(current, {
@@ -227,10 +251,10 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
 
   const value = useMemo<OrderCartContextValue>(() => ({
     lines, count: getCartCount(lines), mockMode: usingDevMock,
-    add, updateQuantity, remove, refresh, draft, setDraft, receipts, complete,
+    add, updateQuantity, remove, refresh, draft, setDraft, getCheckoutSession, receipts, complete,
     history, phoneFor, rememberLookup, forgetOrder, reorder,
     savedRecipient, rememberRecipient, setRememberRecipient, forgetRecipient,
-  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, forgetRecipient]);
+  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, forgetRecipient]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };

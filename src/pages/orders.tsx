@@ -51,6 +51,8 @@ const describeFailure = (response: ApiEnvelope<unknown>): LookupFailure => {
     case "VALIDATION_FAILED":
     case "VALIDATION_ERROR":
       return { message: "Thông tin tra cứu chưa hợp lệ.", fieldErrors: response.errors ?? {}, retry: false };
+    case "IDEMPOTENCY_CONFLICT":
+      return { message: "Yêu cầu hủy đơn này đã được gửi trước đó. Đóng lại và tra cứu đơn để xem trạng thái mới nhất.", fieldErrors: {}, retry: false };
     case "ORDER_NOT_CANCELLABLE":
       return { message: "Đơn đã được xử lý nên không thể hủy trên app. Vui lòng gọi hotline để được hỗ trợ.", fieldErrors: {}, retry: false };
     default:
@@ -236,7 +238,9 @@ export const receiptToDetail = (receipt: OrderReceipt): PublicOrderDetailDto => 
 const Timeline = ({ detail }: { detail: PublicOrderDetailDto }) => {
   const steps = getOrderSteps(detail.fulfillment_method);
   const reached = new Map(detail.history.map((event) => [event.status, event]));
-  const cancelled = detail.status === "CANCELLED" ? reached.get("CANCELLED") : null;
+  // Cancelled even when the backend sent no CANCELLED event (the time is then unknown).
+  const isCancelled = detail.status === "CANCELLED";
+  const cancelled = isCancelled ? reached.get("CANCELLED") ?? { status: "CANCELLED" as const, at: "", note: null } : null;
   const currentIndex = steps.indexOf(detail.status);
   const lastReached = cancelled ? Math.max(...steps.map((step, index) => reached.has(step) ? index : -1)) : currentIndex;
   return <ol className="order-timeline" aria-label="Tiến trình đơn hàng">
@@ -249,7 +253,7 @@ const Timeline = ({ detail }: { detail: PublicOrderDetailDto }) => {
         <div><b>{ORDER_STATUS_META[step].label}</b>{event ? <small>{formatOrderDateTime(event.at)}{event.note ? ` · ${event.note}` : ""}</small> : null}</div>
       </li>;
     })}
-    {cancelled ? <li className="is-cancelled"><span className="order-timeline__dot"><UiIcon name="x" size={14} /></span><div><b>Đã hủy</b><small>{formatOrderDateTime(cancelled.at)}{cancelled.note ? ` · ${cancelled.note}` : ""}</small></div></li> : null}
+    {cancelled ? <li className="is-cancelled"><span className="order-timeline__dot"><UiIcon name="x" size={14} /></span><div><b>Đã hủy</b>{cancelled.at || cancelled.note ? <small>{cancelled.at ? formatOrderDateTime(cancelled.at) : ""}{cancelled.at && cancelled.note ? " · " : ""}{cancelled.note ?? ""}</small> : null}</div></li> : null}
   </ol>;
 };
 
@@ -261,6 +265,9 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<LookupFailure | null>(null);
+  // After the first send the reason is locked: a retry must resend the exact
+  // same body under the same key, or the server answers with a conflict.
+  const [sent, setSent] = useState(false);
   // One key per cancel intent: a retry after a timeout cannot cancel twice.
   const key = useRef(generateOrderIdempotencyKey());
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -272,7 +279,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
   }, [onClose, pending]);
   const submit = async () => {
     if (!reason || pending) return;
-    setPending(true); setFailure(null);
+    setPending(true); setFailure(null); setSent(true);
     const response = await api.cancelOrder(detail.code, { phone, reason_code: reason, note: note.trim() || null }, key.current);
     setPending(false);
     if (response.success) onDone(response.data);
@@ -283,9 +290,9 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
       <h2 id="cancel-title">Hủy đơn {detail.code}?</h2>
       <p className="order-muted-note">Chọn lý do để Hoa Nam phục vụ bạn tốt hơn. Đơn đã hủy không thể khôi phục.</p>
       <fieldset className="order-delivery" aria-label="Lý do hủy">
-        {CANCEL_REASONS.map(([code, label]) => <label key={code}><input type="radio" name="cancel-reason" value={code} checked={reason === code} disabled={pending} onChange={() => setReason(code)} /><span><b>{label}</b></span></label>)}
+        {CANCEL_REASONS.map(([code, label]) => <label key={code}><input type="radio" name="cancel-reason" value={code} checked={reason === code} disabled={pending || sent} onChange={() => setReason(code)} /><span><b>{label}</b></span></label>)}
       </fieldset>
-      {reason === "OTHER" ? <textarea className="order-sheet__note" rows={3} maxLength={500} value={note} placeholder="Lý do cụ thể (không bắt buộc)" aria-label="Lý do cụ thể" onChange={(event) => setNote(event.target.value)} /> : null}
+      {reason === "OTHER" ? <textarea className="order-sheet__note" rows={3} maxLength={500} value={note} placeholder="Lý do cụ thể (không bắt buộc)" aria-label="Lý do cụ thể" readOnly={sent} onChange={(event) => setNote(event.target.value)} /> : null}
       {failure ? <p className="order-field-error" role="alert">{failure.message}</p> : null}
       <div className="order-sheet__actions">
         <button type="button" className="order-button order-button--secondary" disabled={pending} onClick={onClose}>Giữ đơn</button>

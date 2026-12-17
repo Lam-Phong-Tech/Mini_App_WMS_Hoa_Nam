@@ -155,7 +155,8 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto):
     if (missing.has(id)) return { ...line, unavailable: true };
     const fresh = byId.get(id);
     if (!fresh) return line;
-    if (line.variantId) return { ...line, product: { ...line.product, ...fresh } };
+    // The product is back: a variant line flagged earlier can be ordered again.
+    if (line.variantId) return { ...line, product: { ...line.product, ...fresh }, unavailable: undefined };
     const sellable = getSellable(fresh);
     if (sellable.unitPrice !== getLineBasePrice(line)) priceChanged.push(line.key);
     return priceCartLine({ ...line, product: fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });

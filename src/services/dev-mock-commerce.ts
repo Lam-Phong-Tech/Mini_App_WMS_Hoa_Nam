@@ -34,6 +34,7 @@ import {
   QuoteRequestInput,
   VoucherQuoteDto,
   VoucherQuoteInput,
+  VariantDto,
   ZaloPhoneDto,
 } from "@/types/public-api";
 
@@ -145,6 +146,15 @@ const normalizePhone = (phone: string): string => {
 const normalizeCode = (code: string): string => code.trim().toUpperCase();
 
 const VALID_REASONS = Object.keys(CANCEL_REASON_LABELS) as OrderCancelReason[];
+
+/**
+ * Same rule as the app's getSellable: a variant with its own `price` key uses
+ * its own price and tiers, otherwise the product's.
+ */
+const linePricing = (product: ProductDetailDto | undefined, variant: VariantDto | undefined) =>
+  variant && variant.price !== undefined
+    ? { price: variant.price ?? null, tiers: variant.price_tiers }
+    : { price: product?.price ?? null, tiers: product?.price_tiers };
 
 export interface DevCommerceServerDeps {
   products: ProductDetailDto[];
@@ -311,8 +321,8 @@ export class DevCommerceServer {
         errors[`items.${index}.quantity`] = [`Số lượng từ 1 đến ${limits.max_quantity.toLocaleString("vi-VN")}.`];
         return;
       }
-      const basePrice = variant ? variant.entry.price ?? null : sellable.price ?? null;
-      const price = getTierPrice(basePrice, variant ? variant.entry.price_tiers : sellable.price_tiers, item.quantity);
+      const pricing = linePricing(sellable, variant?.entry);
+      const price = getTierPrice(pricing.price, pricing.tiers, item.quantity);
       items.push({
         product_id: item.product_id,
         name: sellable.name,
@@ -499,10 +509,11 @@ export class DevCommerceServer {
     let subtotal = 0;
     for (const item of input.items) {
       const product = this.deps.products.find((candidate) => candidate.product_id === item.product_id);
-      const variant = this.deps.products.flatMap((candidate) => candidate.variants ?? []).find((entry) => entry.variant_id === item.product_id);
-      const base = variant ? variant.price ?? null : product?.price ?? null;
+      const variant = this.deps.products.flatMap((candidate) => (candidate.variants ?? []).map((entry) => ({ candidate, entry })))
+        .find(({ entry }) => entry.variant_id === item.product_id);
       if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) return fail("VALIDATION_FAILED", { items: ["Số lượng không hợp lệ."] });
-      const price = getTierPrice(base, variant ? variant.price_tiers : product?.price_tiers, item.quantity);
+      const pricing = linePricing(product ?? variant?.candidate, variant?.entry);
+      const price = getTierPrice(pricing.price, pricing.tiers, item.quantity);
       subtotal += price === null ? 0 : price * item.quantity;
     }
     const options = this.deps.options();
