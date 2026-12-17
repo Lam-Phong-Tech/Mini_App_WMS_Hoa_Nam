@@ -22,7 +22,7 @@ import { OrderPreviewBanner } from "@/components/order-preview-controls";
 // the local Vite server. Resolve the public file from the module URL so the
 // image stays on localhost:5173 through ADB reverse, rather than h5.zdn.vn.
 const hoaNamLogoUrl = import.meta.env.DEV
-  ? new URL("../../hoa-nam-logo.png", import.meta.url).href
+  ? new URL("/hoa-nam-logo.png", import.meta.url).href
   : `${import.meta.env.BASE_URL}hoa-nam-logo.png`;
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"];

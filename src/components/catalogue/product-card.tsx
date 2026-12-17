@@ -5,9 +5,9 @@ import {
   getAvailabilityLabel,
   getProductDisplayName,
   isEligiblePublicProduct,
-  isPreorderAvailability,
   visibleText,
 } from "@/catalogue/catalogue-utils";
+import { AVAILABILITY_PRESENTATION } from "@/catalogue/availability-presentation";
 import { ProductCardDto } from "@/types/public-api";
 import { UiIcon } from "@/components/ui-icon";
 import { OrderAddButton, OrderPreviewPrice } from "@/components/order-preview-controls";
@@ -30,7 +30,8 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
 
   const model = visibleText(product.model);
   const primaryCode = visibleText(product.primary_code);
-  const isPreorder = isPreorderAvailability(product.availability);
+  const availability = AVAILABILITY_PRESENTATION[product.availability];
+  const isPreorder = availability.tone === "preorder";
   const isSaved = savedIds.includes(product.product_id.toLowerCase());
   const isCompared = compared.some((item) => item.product_id === product.product_id);
   const onCompare = () => {

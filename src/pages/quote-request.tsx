@@ -11,7 +11,7 @@ import { UiIcon } from "@/components/ui-icon";
 import { useProductDetail } from "@/hooks/use-product-detail";
 import { useLibraryProducts } from "@/hooks/use-library-products";
 import { getFoundationRoute } from "@/routes";
-import { createQuoteIdempotencyKeyTracker, createQuoteSubmissionGuard, QuoteDraftInput, validateQuoteDraft } from "@/services/quote-service";
+import { createQuoteIdempotencyKeyTracker, createQuoteSubmissionGuard, getVietnamesePhoneValidationError, QuoteDraftInput, validateQuoteDraft } from "@/services/quote-service";
 import { useAppContext } from "@/state/app-context";
 import { QuoteRamDraft, useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
@@ -229,7 +229,7 @@ const QuoteRequestPage = () => {
     <form className="quote-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
       <div className="quote-form__heading"><h2>Thông tin liên hệ</h2><p>Các trường có dấu * cần được điền.</p></div>
       <label><span className="field-label">Họ và tên <span className="required-mark" aria-hidden="true">*</span></span><input value={form.full_name} onChange={(event) => update("full_name", event.target.value)} maxLength={100} autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Nhập họ và tên của bạn" />{quoteFieldError(fieldErrors, "full_name") ? <span className="field-error">{quoteFieldError(fieldErrors, "full_name")}</span> : null}</label>
-      <label><span className="field-label">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></span><input type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value.slice(0, 30))} inputMode="tel" autoComplete="tel" maxLength={30} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Nhập số điện thoại liên hệ" />{quoteFieldError(fieldErrors, "phone") ? <span className="field-error">{quoteFieldError(fieldErrors, "phone")}</span> : null}</label>
+      <label><span className="field-label">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></span><input type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value.slice(0, 30))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={30} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Nhập số điện thoại liên hệ" />{quoteFieldError(fieldErrors, "phone") ? <span className="field-error">{quoteFieldError(fieldErrors, "phone")}</span> : null}</label>
       <section className="quote-form__product-picker" aria-labelledby="quote-product-picker-title">
         <div>
           <div className="quote-form__product-picker-copy">

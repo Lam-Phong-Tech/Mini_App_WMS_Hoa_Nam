@@ -17,5 +17,14 @@ describe("UAT_Dev_v6 TC_UI_07 recent products library", () => {
     expect(page).toContain("Danh sách đã lưu vẫn được giữ nguyên.");
     expect(page).not.toContain("window.confirm");
     expect(style).toMatch(/\.library-clear-dialog\s*\{[^}]*position: fixed;[^}]*z-index: 100;/);
+    expect(style).toMatch(/\.library-clear-dialog\s*\{[^}]*align-items: center;/);
+  });
+
+  it("retains the saved-list action with the newer saved-screen layout", () => {
+    expect(page).toContain("Gửi yêu cầu cho danh sách");
+    expect(page).toContain("requestSavedProducts");
+    expect(page).toContain("library-storage-note--saved");
+    expect(page).toContain("library-saved-request");
+    expect(page).toContain("Đã hiển thị {library.products.length} / {library.products.length} sản phẩm");
   });
 });

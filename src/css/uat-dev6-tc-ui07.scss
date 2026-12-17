@@ -42,6 +42,40 @@
   justify-content: space-between;
 }
 
+.library-storage-note--saved {
+  display: block;
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--hn-text-secondary);
+  font-size: 15px;
+  line-height: 1.55;
+  border: 0;
+  border-radius: 14px;
+  background: #eef4f4;
+}
+
+.library-heading__actions--saved {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.library-request {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  color: var(--hn-surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--hn-primary);
+  border-radius: 10px;
+  background: var(--hn-gradient-primary);
+}
+
 .library-clear {
   display: inline-flex;
   align-items: center;
@@ -55,6 +89,33 @@
   line-height: 1.45;
   text-align: center;
 }
+
+.help-support {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px 14px;
+  padding: 20px;
+  border: 1px solid var(--hn-border);
+  border-radius: 16px;
+  background: #eef4f4;
+}
+
+.help-support > svg { margin-top: 2px; color: var(--hn-primary); }
+.help-support h2, .help-support p { margin: 0; }
+.help-support h2 { color: var(--hn-text-primary); font-size: 18px; line-height: 1.35; }
+.help-support p { margin-top: 4px; color: var(--hn-text-secondary); font-size: 14px; line-height: 1.5; }
+.help-support__actions { display: flex; grid-column: 1 / -1; align-items: center; gap: 14px; }
+.help-support__actions .quote-submit {
+  display: inline-flex !important;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  white-space: nowrap;
+}
+.help-support__actions a { display: inline-flex; min-height: 44px; align-items: center; gap: 7px; color: var(--hn-primary); font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 
 .library-empty {
   display: grid;
@@ -111,7 +172,8 @@
   z-index: 100;
   inset: 0;
   display: grid;
-  align-items: end;
+  align-items: center;
+  padding: 20px 16px;
 }
 
 .library-clear-dialog__backdrop {
@@ -129,9 +191,10 @@
   display: grid;
   gap: 18px;
   max-width: 560px;
+  width: min(100%, 560px);
   margin: 0 auto;
   padding: 24px;
-  border-radius: 24px 24px 0 0;
+  border-radius: 24px;
   background: var(--hn-surface);
 }
 
@@ -192,6 +255,11 @@
   }
 
   .library-storage-note--recent {
+    padding: 16px;
+    font-size: 14px;
+  }
+
+  .library-storage-note--saved {
     padding: 16px;
     font-size: 14px;
   }

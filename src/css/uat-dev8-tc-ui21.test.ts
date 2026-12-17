@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { getActiveCatalogueFilterCount } from "@/catalogue/catalogue-filter-utils";
 
 const productList = readFileSync(new URL("../pages/product-list.tsx", import.meta.url), "utf8");
 const sheet = readFileSync(new URL("../components/catalogue/filter-sheet.tsx", import.meta.url), "utf8");
@@ -7,7 +8,9 @@ const style = readFileSync(new URL("./uat-dev8-tc-ui21.scss", import.meta.url), 
 
 describe("UAT_Dev_v8 TC_UI_21 catalogue filtering", () => {
   it("includes stock availability in the toolbar count without adding a duplicate active chip", () => {
-    expect(productList).toContain('Number(availability !== "ALL")');
+    expect(productList).toContain('getActiveCatalogueFilterCount(query, availability)');
+    expect(getActiveCatalogueFilterCount({ domain: "POWER_TOOLS" }, "ALL")).toBe(1);
+    expect(getActiveCatalogueFilterCount({ domain: "POWER_TOOLS" }, "PREORDER")).toBe(2);
     expect(productList).toContain('Number((query.sort ?? "featured") !== "featured")');
     expect(productList).not.toContain('availability === "Sẵn hàng"');
   });

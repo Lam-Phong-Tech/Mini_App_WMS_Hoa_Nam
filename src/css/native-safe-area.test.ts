@@ -6,6 +6,12 @@ const entry = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
 const legacy = readFileSync(new URL("./hoa-nam-theme.scss", import.meta.url), "utf8");
 
 describe("native capsule clearance regression guards", () => {
+  it("keeps native Zalo status and iOS bottom safe areas managed by the SDK", () => {
+    expect(entry).toContain('sdk?.configAppView({');
+    expect(entry).toContain('statusBarType: "normal"');
+    expect(entry).toContain("hideIOSSafeAreaBottom: false");
+    expect(legacy).toContain("--hn-zalo-capsule-clearance: clamp(88px, 23vw, 104px)");
+  });
   it("scopes every new declaration to the native host so browser parity is unaffected", () => {
     const rules = Array.from(native.matchAll(/([^\n{}]+)\{([^{}]*)\}/g));
     expect(rules.length).toBeGreaterThanOrEqual(5);
@@ -48,6 +54,7 @@ describe("native capsule clearance regression guards", () => {
       "@/css/uat-dev6-tc-ui08.scss",
       "@/css/uat-dev6-tc-ui16.scss",
       "@/css/uat-dev6-tc-ui17.scss",
+      "@/css/uat-dev8-tc-ui06.scss",
       "@/css/uat-dev8-tc-ui09.scss",
       "@/css/uat-dev8-tc-ui11.scss",
       "@/css/uat-dev8-tc-ui13.scss",

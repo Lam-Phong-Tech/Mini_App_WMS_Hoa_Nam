@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "zmp-ui";
 
 import {
   createProductReturnPath,
-  countActiveFilters,
   normalizeProductQuery,
   parseProductQuery,
   PRODUCT_PAGE_LIMIT,
@@ -11,7 +10,8 @@ import {
   serializeProductQuery,
   visibleText,
 } from "@/catalogue/catalogue-utils";
-import { getCatalogueCountCopy, getCategoryFilterLabel, getCategoryProductTotal } from "@/catalogue/catalogue-filter-utils";
+import { getActiveCatalogueFilterCount, getCatalogueCountCopy, getCategoryFilterLabel, getCategoryProductTotal } from "@/catalogue/catalogue-filter-utils";
+import { DOMAIN_PRESENTATION } from "@/catalogue/category-presentation";
 import {
   getHomeCategoryCollection,
   getHomeCategoryTitle,
@@ -36,15 +36,15 @@ import { createLoadingState } from "@/state/system-state";
 
 const productsRoute = getFoundationRoute("products");
 const DOMAIN_TITLES = {
-  POWER_TOOLS: "Máy và thiết bị động lực",
-  HAND_TOOLS: "Dụng cụ cầm tay",
-  ACCESSORIES: "Phụ tùng và phụ kiện",
+  POWER_TOOLS: DOMAIN_PRESENTATION.POWER_TOOLS.title,
+  HAND_TOOLS: DOMAIN_PRESENTATION.HAND_TOOLS.title,
+  ACCESSORIES: DOMAIN_PRESENTATION.ACCESSORIES.title,
 } as const;
 
 const DOMAIN_FILTER_LABELS = {
-  POWER_TOOLS: "Máy công cụ",
-  HAND_TOOLS: "Dụng cụ cầm tay",
-  ACCESSORIES: "Phụ kiện",
+  POWER_TOOLS: DOMAIN_PRESENTATION.POWER_TOOLS.tabLabel,
+  HAND_TOOLS: DOMAIN_PRESENTATION.HAND_TOOLS.tabLabel,
+  ACCESSORIES: DOMAIN_PRESENTATION.ACCESSORIES.tabLabel,
 } as const;
 
 export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }) => {
@@ -132,10 +132,8 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
   // Availability is a presentation filter, but it is still a selected filter
   // for the toolbar count.  It must add one here without becoming a duplicate
   // active-filter chip below the stock-state controls.
-  const activeFilterCount = countActiveFilters(query)
-    + Number(Boolean(query.domain))
-    + Number((query.sort ?? "featured") !== "featured")
-    + Number(availability !== "ALL");
+  const activeFilterCount = getActiveCatalogueFilterCount(query, availability)
+    + Number((query.sort ?? "featured") !== "featured");
   const clearAppliedFilters = () => {
     setAvailability("ALL");
     navigate(`/products${serializeProductQuery(normalizeProductQuery({ q: query.q, sort: "featured" }))}`, { replace: true, animate: false });
