@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
 const quote = readFileSync(new URL("../pages/quote-request.tsx", import.meta.url), "utf8");
 const routes = readFileSync(new URL("../routes.ts", import.meta.url), "utf8");
+const support = readFileSync(new URL("../services/floating-support-config.ts", import.meta.url), "utf8");
 
 describe("UAT_Dev_v8 TC_UI_16 header quote action", () => {
-  it("opens the quote form directly from the plane action", () => {
-    expect(shell).toMatch(/aria-label="Chọn sản phẩm để gửi yêu cầu tư vấn"[\s\S]*?navigate\("\/quote\?source=contact", \{ animate: false \}\)/);
-    expect(shell).not.toMatch(/aria-label="Chọn sản phẩm để gửi yêu cầu tư vấn"[\s\S]*?navigate\("\/selection"/);
+  it("moves the direct quote entry from the header into floating support", () => {
+    expect(shell).not.toContain("hn-header-action--quote");
+    expect(support).toContain('route: "/quote?source=contact"');
   });
 
   it("keeps the contact tab active on the direct quote route and renders an empty-product prompt", () => {

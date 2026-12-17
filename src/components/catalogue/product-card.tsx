@@ -10,6 +10,7 @@ import {
 } from "@/catalogue/catalogue-utils";
 import { ProductCardDto } from "@/types/public-api";
 import { UiIcon } from "@/components/ui-icon";
+import { OrderAddButton, OrderPreviewPrice } from "@/components/order-preview-controls";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useCompare } from "@/state/compare-context";
 
@@ -58,6 +59,7 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
           <span className="product-card__identity">{primaryCode ?? model}</span>
         ) : null}
         <strong className="product-card__name">{getProductDisplayName(product)}</strong>
+        <OrderPreviewPrice product={product} />
         <span className="product-card__cta">Xem chi tiết <UiIcon name="arrowRight" size={17} /></span>
       </button>
       <footer className="product-card__actions" aria-label={`Thao tác với ${product.name}`}>
@@ -82,6 +84,7 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
           <span>{isCompared ? "Đã chọn" : "So sánh"}</span>
         </button>
       </footer>
+      <OrderAddButton product={product} />
     </article>
   );
 };

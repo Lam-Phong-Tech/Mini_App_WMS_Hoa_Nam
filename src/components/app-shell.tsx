@@ -15,6 +15,8 @@ import { useProductLibrary } from "@/state/product-library-context";
 import { useAppContext } from "@/state/app-context";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
+import { isOrderPreviewEnabled } from "@/config/order-preview";
+import { OrderPreviewBanner } from "@/components/order-preview-controls";
 
 // In Device mode the document belongs to h5.zdn.vn but this module belongs to
 // the local Vite server. Resolve the public file from the module URL so the
@@ -44,7 +46,7 @@ const BottomNavigationIcon = ({ itemKey }: { itemKey: BottomNavigationKey }) => 
     categories: "grid",
     contact: "phone",
   };
-  return <UiIcon name={iconByItemKey[itemKey]} size={22} strokeWidth={1.8} />;
+  return <UiIcon name={isOrderPreviewEnabled && itemKey === "contact" ? "shoppingCart" : iconByItemKey[itemKey]} size={22} strokeWidth={1.8} />;
 };
 
 interface AppShellProps {
@@ -86,7 +88,7 @@ export const AppShell = ({
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
   const { systemState, refresh } = useAppContext();
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
-  const activeKey = getBottomNavigationKey(location.pathname);
+  const activeKey = isOrderPreviewEnabled && route.key === "order-preview" ? "contact" : getBottomNavigationKey(location.pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);
@@ -165,9 +167,9 @@ export const AppShell = ({
       restoreScrollOnBack
       hideScrollbar
     >
-      <div className="hn-shell hn-theme" ref={shellRef}>
+      <div className={`hn-shell hn-theme${isOrderPreviewEnabled ? " order-preview-host" : ""}`} ref={shellRef}>
         <div className="hn-topbar">
-          <header className="hn-header hn-header--safe-area-top hn-header--zalo-capsule-safe" aria-label="Điều hướng Hoa Nam Tools">
+          <header className="hn-header hn-header--safe-area-top hn-header--zalo-capsule-safe hn-header--centered-brand" aria-label="Điều hướng Hoa Nam Tools">
             <button
               ref={menuButtonRef}
               className="hn-header-action"
@@ -188,19 +190,11 @@ export const AppShell = ({
                 <span className="hn-wordmark__caption">TOOLS</span>
               </span>
             </button>
-            <button
-              className="hn-header-action hn-header-action--quote"
-              type="button"
-              aria-label="Chọn sản phẩm để gửi yêu cầu tư vấn"
-              onClick={() => navigate("/quote?source=contact", { animate: false })}
-            >
-              <UiIcon name="send" size={21} />
-            </button>
             <nav className="hn-desktop-navigation" aria-label="Điều hướng trên máy tính">
               {BOTTOM_NAVIGATION.map((item) => (
                 <button key={item.key} type="button" aria-current={activeKey === item.key ? "page" : undefined}
-                  onClick={() => navigate(item.path, { animate: false })}>
-                  <BottomNavigationIcon itemKey={item.key} /><span>{item.label}</span>
+                  onClick={() => navigate(isOrderPreviewEnabled && item.key === "contact" ? "/cart" : item.path, { animate: false })}>
+                  <BottomNavigationIcon itemKey={item.key} /><span>{isOrderPreviewEnabled && item.key === "contact" ? "Giỏ hàng" : item.label}</span>
                 </button>
               ))}
             </nav>
@@ -235,6 +229,7 @@ export const AppShell = ({
             </button>
           ) : null}
         </div>
+        <OrderPreviewBanner />
         {showCompareNotice && compareNotice ? (
           <aside className="compare-notice" aria-live="polite">
             <p>{compareNotice.message}</p>
@@ -266,7 +261,7 @@ export const AppShell = ({
             <div className="hn-menu-dialog__heading">
               <div>
                 <h2>Tiện ích sản phẩm</h2>
-                <p>Tìm lại sản phẩm và chọn cách nhận tư vấn.</p>
+                <p>{isOrderPreviewEnabled ? "Tìm sản phẩm, giỏ hàng và đơn mô phỏng trong phiên." : "Tìm lại sản phẩm và chọn cách nhận tư vấn."}</p>
               </div>
               <button type="button" aria-label="Đóng menu" onClick={closeMenu}><UiIcon name="x" size={22} /></button>
             </div>
@@ -296,12 +291,12 @@ export const AppShell = ({
                     <button
                       key={item.path}
                       type="button"
-                      aria-label={item.path === "/compare" ? "So sánh sản phẩm" : item.label}
+                      aria-label={item.path === "/compare" ? "So sánh sản phẩm" : isOrderPreviewEnabled ? "Giỏ hàng" : item.label}
                       aria-current={location.pathname === item.path ? "page" : undefined}
                       onClick={() => navigateFromMenu(item.path)}
                     >
                       <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
-                      <span>{item.path === "/compare" ? "So sánh" : item.label}</span>
+                      <span>{item.path === "/compare" ? "So sánh" : isOrderPreviewEnabled ? "Giỏ hàng" : item.label}</span>
                       {item.path === "/compare" && comparisonItems.length ? <output>{comparisonItems.length}/3</output> : null}
                     </button>
                   ))}
@@ -314,12 +309,12 @@ export const AppShell = ({
                     <button
                       key={item.path}
                       type="button"
-                      aria-label={item.path === "/requests" ? "Yêu cầu đã gửi" : "Hướng dẫn & câu hỏi"}
+                      aria-label={item.path === "/requests" ? isOrderPreviewEnabled ? "Đơn mô phỏng" : "Yêu cầu đã gửi" : "Hướng dẫn & câu hỏi"}
                       aria-current={location.pathname === item.path ? "page" : undefined}
                       onClick={() => navigateFromMenu(item.path)}
                     >
                       <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
-                      <span>{item.path === "/requests" ? "Yêu cầu đã gửi" : "Hướng dẫn"}</span>
+                      <span>{item.path === "/requests" ? isOrderPreviewEnabled ? "Đơn mô phỏng" : "Yêu cầu đã gửi" : "Hướng dẫn"}</span>
                       <UiIcon className="hn-menu-arrow" name="chevronRight" size={20} />
                     </button>
                   ))}
@@ -341,11 +336,12 @@ export const AppShell = ({
               onClick={() => {
                 // A highlighted section can contain child routes (quote or
                 // product detail). Its tab must still return to the section.
+                if (isOrderPreviewEnabled && item.key === "contact") { if (location.pathname !== "/cart") navigate("/cart", { animate: false }); return; }
                 if (location.pathname !== item.path) navigate(item.path, { animate: false });
               }}
             >
               <BottomNavigationIcon itemKey={item.key} />
-              <span>{item.label}</span>
+              <span>{isOrderPreviewEnabled && item.key === "contact" ? "Giỏ hàng" : item.label}</span>
             </button>
           ))}
         </nav>

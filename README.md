@@ -15,6 +15,26 @@ npm run build
 
 ## Development
 
+### DEV order UI prototype (not real orders)
+
+```bash
+npm run start:order-preview
+```
+
+Open `http://127.0.0.1:3153/home`. The dedicated `.env.order-preview` mode
+enables illustrative VND product prices, a quantity-editable cart, delivery or
+pickup details, order review and a `DEMO-` confirmation. Catalogue reads use
+the DEV public API; no quote/order POST, payment or shipment is made. Prices
+and the 30,000 VND delivery fee are explicitly labelled demo values.
+
+All recipient details, the cart and simulated orders stay in React RAM and
+disappear on reload/close. The feature requires `VITE_APP_ENV=DEV` and the
+explicit `VITE_ENABLE_ORDER_PREVIEW=true` flag; UAT/Production reject it even
+with the flag. The existing `backend-preview`/Testing flow is unchanged.
+
+Build this isolated prototype with `npm run build:order-preview`. This does
+not publish it or replace any existing Testing/Production version.
+
 ### Using Zalo Mini App Extension
 
 1. Install [Visual Studio Code](https://code.visualstudio.com/download) and [Zalo Mini App Extension](https://mini.zalo.me/docs/dev-tools).

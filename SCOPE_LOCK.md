@@ -1,3 +1,16 @@
+## DEV ORDER PREVIEW EXCEPTION — USER REQUEST 2026-12-16
+
+The user explicitly requested a DEV-only order UI prototype: illustrative
+prices, product quantities, recipient/delivery information, review, and a
+simulated confirmation. This exception applies only with
+`VITE_ENABLE_ORDER_PREVIEW=true` in the `DEV` environment. It does not authorize
+real sales, financial transactions, shipping, catalogue price publication,
+backend commerce endpoints or changes to the public quote contract below.
+
+Every price/fee is marked illustrative. No API writes are made by the order
+prototype. Recipient data, cart and `DEMO-` receipts remain session-memory-only.
+The pre-existing Product Viewer scope below still applies outside this mode.
+
 ## IN SCOPE
 
 - Public Zalo Mini App Product Viewer: no Hoa Nam login, registration, profile, account guard, or profile-permission request.

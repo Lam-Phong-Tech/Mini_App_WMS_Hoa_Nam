@@ -229,6 +229,8 @@ export interface SupportHoursDto {
 
 export interface PublicConfigDto {
   config_version: string;
+  /** Optional public Fanpage target for the floating support widget. */
+  fanpage?: { id: string | null; url: string } | null;
   hotline: ContactPhoneDto | null;
   hotline_fallback?: ContactPhoneDto | null;
   zalo_oa: ZaloOaDto | null;

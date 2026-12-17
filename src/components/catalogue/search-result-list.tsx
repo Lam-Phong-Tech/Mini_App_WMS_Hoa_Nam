@@ -8,6 +8,7 @@ import {
   visibleText,
 } from "@/catalogue/catalogue-utils";
 import { UiIcon } from "@/components/ui-icon";
+import { OrderPreviewPrice } from "@/components/order-preview-controls";
 import { ProductCardDto } from "@/types/public-api";
 
 import { PublicImage } from "./public-image";
@@ -45,6 +46,7 @@ export const SearchResultList = ({ products, returnPath }: SearchResultListProps
               <span className="search-suggestion-results__copy">
                 <strong>{displayName}</strong>
                 {model ? <small>{model}</small> : null}
+                <OrderPreviewPrice product={product} />
               </span>
               <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}>
                 <UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} strokeWidth={2} />

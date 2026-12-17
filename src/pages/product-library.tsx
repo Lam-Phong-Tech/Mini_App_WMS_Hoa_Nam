@@ -13,6 +13,7 @@ import { useProductLibrary } from "@/state/product-library-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { getSystemStateForFailure } from "@/state/system-state";
+import { useOrderPreview } from "@/state/order-preview-context";
 
 export type ProductLibraryPageKind = "recent" | "saved";
 
@@ -33,6 +34,7 @@ const copy: Record<ProductLibraryPageKind, { title: string; description: string;
 
 const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
   const navigate = useNavigate();
+  const orderCart = useOrderPreview();
   const { api, catalogueGeneration } = useAppContext();
   const { recentIds, savedIds, storageAvailable, clearRecent, reconcileMissing } = useProductLibrary();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
@@ -50,6 +52,7 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
     setClearConfirmOpen(false);
   };
   const requestSavedProducts = () => {
+    if (orderCart) { library.products.forEach((product) => orderCart.add(product)); navigate("/cart", { animate: false }); return; }
     setSelectedItems(library.products.map((product) => ({ product_id: product.product_id, variant_id: null, quantity: null })));
     rememberSelectedProducts(library.products.map(createProductSelectionSnapshot));
     navigate("/selection", { animate: false });
@@ -74,7 +77,7 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
       {kind === "saved" && !storageAvailable ? <p className="library-storage-note"><UiIcon name="info" size={16} />Thiết bị đang giới hạn lưu trữ; danh sách chỉ giữ trong phiên mở app này.</p> : null}
       {kind === "saved" && library.products.length ? <section className="library-saved-request" aria-label="Gửi yêu cầu cho danh sách đã lưu">
         <output>{library.products.length} sản phẩm</output>
-        <button type="button" onClick={requestSavedProducts}>Gửi yêu cầu cho danh sách <UiIcon name="arrowRight" size={20} /></button>
+        <button type="button" onClick={requestSavedProducts}>{orderCart ? "Thêm danh sách vào giỏ" : "Gửi yêu cầu cho danh sách"} <UiIcon name="arrowRight" size={20} /></button>
       </section> : null}
       {library.phase === "loading" ? <CatalogueSkeleton cards={2} /> : null}
       {library.failure ? <SystemStatePanel state={getSystemStateForFailure(library.failure)} onRetry={library.reload} /> : null}

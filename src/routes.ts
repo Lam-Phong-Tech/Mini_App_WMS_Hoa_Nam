@@ -14,6 +14,7 @@ export type FoundationRouteKey =
   | "selection"
   | "compare"
   | "requests"
+  | "order-preview"
   | "help"
   | "system-states";
 

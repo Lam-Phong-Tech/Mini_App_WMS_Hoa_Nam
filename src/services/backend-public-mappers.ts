@@ -309,6 +309,7 @@ export const mapBackendConfig = (value: unknown): PublicConfigDto => {
   const supportHours = toRecord(config.support_hours);
   const configuredHotline = toRecord(config.hotline);
   const configuredOa = toRecord(config.zalo_oa);
+  const configuredFanpage = toRecord(config.fanpage);
   const quoteRequest = toRecord(config.quote_request);
   const weekday = toRecord(supportHours.weekday);
   const saturday = toRecord(supportHours.saturday);
@@ -336,6 +337,8 @@ export const mapBackendConfig = (value: unknown): PublicConfigDto => {
   const hotlineTel = toText(configuredHotline.tel) ?? hotlineDisplay;
   const oaUrl = toText(configuredOa.chat_url) ?? toText(contact.zalo_oa_url);
   const oaId = toText(configuredOa.id) ?? toText(contact.zalo_oa_id);
+  const fanpageUrl = toText(configuredFanpage.url) ?? toText(contact.fanpage_url);
+  const fanpageId = toText(configuredFanpage.id) ?? toText(contact.fanpage_id);
   const featureFlags = Object.entries(toRecord(config.feature_flags)).reduce<Record<string, boolean>>(
     (result, [key, enabled]) => ({ ...result, [key]: toBoolean(enabled) }),
     {},
@@ -345,6 +348,7 @@ export const mapBackendConfig = (value: unknown): PublicConfigDto => {
 
   return {
     config_version: toText(config.config_version) ?? toText(config.contract_version) ?? "unknown",
+    fanpage: fanpageUrl ? { id: fanpageId, url: fanpageUrl } : null,
     hotline: hotlineDisplay && hotlineTel ? { display: hotlineDisplay, tel: hotlineTel } : null,
     zalo_oa: oaUrl ? { id: oaId, chat_url: oaUrl } : null,
     support_hours: intervals.length ? { timezone: "Asia/Ho_Chi_Minh", intervals } : null,

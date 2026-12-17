@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { OrderDetailPurchase } from "@/components/order-preview-controls";
+import { useOrderPreview } from "@/state/order-preview-context";
 
 import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { ContactActions } from "@/components/catalogue/contact-actions";
@@ -43,8 +45,8 @@ interface ProductFact {
  *
  * Every product is projected from the public DTO into this same template:
  * gallery → identity → information/specification tabs → related → contacts.
- * It deliberately has no product-specific presentation rules, price, quantity
- * or internal/source metadata.
+ * Prices/quantities are a separate, explicitly gated DEV order prototype;
+ * the public DTO still contains no commercial or internal/source metadata.
  */
 export const ProductDetailTemplate = ({
   product,
@@ -60,9 +62,12 @@ export const ProductDetailTemplate = ({
   isCompared,
   onToggleCompare,
 }: ProductDetailTemplateProps) => {
+  const orderCart = useOrderPreview();
+  const [orderQuantity, setOrderQuantity] = useState(1);
   const variants = useMemo(() => getVisibleVariants(product.variants), [product.variants]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const selectedVariant = variants.find((variant) => variant.variant_id === selectedVariantId) ?? variants[0] ?? null;
+  useEffect(() => setOrderQuantity(1), [product.product_id, selectedVariant?.variant_id]);
   useEffect(() => {
     setSelectedVariantId((current) => variants.some((variant) => variant.variant_id === current) ? current : variants[0]?.variant_id ?? null);
   }, [product.product_id, variants]);
@@ -138,6 +143,7 @@ export const ProductDetailTemplate = ({
         </div>
         {primaryCode ? <p className="detail-template__code">{primaryCode}</p> : null}
         <h1>{getProductDisplayName(product)}</h1>
+        {orderCart ? <OrderDetailPurchase product={product} variantId={selectedVariant?.variant_id} variantName={selectedVariant?.variant_name} quantity={orderQuantity} onQuantityChange={setOrderQuantity} /> : null}
         <div className="detail-template__identity-actions">
           <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
             <UiIcon name="heart" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
@@ -209,7 +215,7 @@ export const ProductDetailTemplate = ({
         ) : null}
         <div className="detail-template__consult-card">
           <span className="detail-template__consult-icon"><UiIcon name="message" size={20} /></span>
-          <p className="detail-template__consult-copy">Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng.</p>
+          <p className="detail-template__consult-copy">{orderCart ? "Đây là bản dev thử đặt hàng. Giá và khả năng cung ứng chỉ mang tính minh họa, không tạo đơn mua hàng thật." : "Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng."}</p>
         </div>
       </section>
 
@@ -258,7 +264,7 @@ export const ProductDetailTemplate = ({
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
         </div>
-        <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>
+        <button type="button" className="detail-template__request" onClick={() => { if (orderCart) orderCart.add(product, orderQuantity, selectedVariant?.variant_id, selectedVariant?.variant_name); onRequestConsultation(selectedVariant?.variant_id); }}>{orderCart ? "Đặt hàng · DEV" : requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>
         <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
       </section>
     </article>
