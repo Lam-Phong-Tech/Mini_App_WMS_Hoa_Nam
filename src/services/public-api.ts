@@ -93,6 +93,9 @@ const DEV_PREVIEW_PRICES: Record<string, number | null> = {
   D053808: 290000, D020501: 190000, D130109: 90000, D211508: null,
 };
 
+/** One out-of-stock sample so the DEV preview shows the preorder path. */
+const DEV_PREVIEW_PREORDER = new Set(["DCMY125"]);
+
 const devPreviewProduct = (index: number, categoryCode: string, content: DevProductContent): ProductDetailDto => {
   const category = devPreviewCategories.find((item) => item.code === categoryCode);
   if (!category) throw new Error(`Unknown DEV preview category: ${categoryCode}`);
@@ -115,7 +118,7 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
       alt: `${content.name} — ảnh mẫu wireframe DEV`,
       sort_order: 0,
     },
-    availability: "IN_STOCK",
+    availability: DEV_PREVIEW_PREORDER.has(content.model) ? "PREORDER" : "IN_STOCK",
     price: DEV_PREVIEW_PRICES[content.model] ?? null,
     unit: "Chiếc",
     updated_at: `2026-08-${String(20 + index).padStart(2, "0")}T08:00:00+07:00`,
