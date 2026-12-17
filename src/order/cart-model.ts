@@ -1,6 +1,7 @@
-import { toPackSize } from "@/services/backend-public-mappers";
+import { toListPrice, toPackSize, toPriceTiers } from "@/services/backend-public-mappers";
 import { DEFAULT_ORDER_LIMITS, getOrderUnit, getPurchaseMode, OrderLineDraft } from "@/services/order-service";
-import { ProductCardDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
+import { PriceTierDto, ProductCardDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
+import { getTierPrice } from "./pricing";
 
 export const MAX_CART_LINES = DEFAULT_ORDER_LIMITS.maxItems;
 export const MAX_CART_QUANTITY = DEFAULT_ORDER_LIMITS.maxQuantity;
@@ -14,8 +15,16 @@ export interface CartLine {
   variantId: string | null;
   variantName: string | null;
   unit: string;
-  /** App PV price as last shown, or null ("Liên hệ"). Never sent to P2. */
+  /**
+   * Price per piece at the current quantity (tier applied), or null
+   * ("Liên hệ"). Display only: P2 prices the order on the server.
+   */
   unitPrice: number | null;
+  /** Price per piece before quantity tiers. Older stored carts lack it. */
+  basePrice?: number | null;
+  /** List price shown struck through, when above the base price. */
+  listPrice?: number | null;
+  priceTiers?: PriceTierDto[];
   quantity: number;
   /** Pieces per carton, only for showing the conversion. Orders stay in `unit`. */
   packSize?: number | null;
@@ -29,6 +38,8 @@ export interface Sellable {
   variantName: string | null;
   unit: string;
   unitPrice: number | null;
+  listPrice: number | null;
+  priceTiers: PriceTierDto[];
   packSize: number | null;
   availability: PublicAvailability;
   /** Stock status explicitly stated by the backend. */
@@ -43,6 +54,8 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   variantName: variant.variant_name,
   unit: getOrderUnit(variant.unit ?? product.unit),
   unitPrice: variant.price !== undefined ? variant.price : product.price ?? null,
+  listPrice: variant.price !== undefined ? variant.list_price ?? null : product.list_price ?? null,
+  priceTiers: variant.price !== undefined ? variant.price_tiers ?? [] : product.price_tiers ?? [],
   packSize: variant.pack_size !== undefined ? variant.pack_size : product.pack_size ?? null,
   availability: variant.availability,
   confirmed: variant.availability_confirmed !== false && product.availability_confirmed !== false,
@@ -52,6 +65,8 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   variantName: null,
   unit: getOrderUnit(product.unit),
   unitPrice: product.price ?? null,
+  listPrice: product.list_price ?? null,
+  priceTiers: product.price_tiers ?? [],
   packSize: product.pack_size ?? null,
   availability: product.availability,
   confirmed: product.availability_confirmed !== false,
@@ -65,27 +80,50 @@ export const validCartQuantity = (quantity: number): boolean =>
 
 export const cartLineKey = (skuId: string): string => skuId.toLowerCase();
 
+/** Base price of a line: older stored carts only had `unitPrice`. */
+export const getLineBasePrice = (line: CartLine): number | null =>
+  line.basePrice !== undefined ? line.basePrice : line.unitPrice;
+
+/** Re-applies quantity tiers after any change to price, tiers or quantity. */
+export const priceCartLine = (line: CartLine): CartLine => {
+  const basePrice = getLineBasePrice(line);
+  return { ...line, basePrice, unitPrice: getTierPrice(basePrice, line.priceTiers, line.quantity) };
+};
+
+/** Money saved by tiers on this line (0 when none apply). */
+export const getLineTierSaving = (line: CartLine): number => {
+  const basePrice = getLineBasePrice(line);
+  return basePrice !== null && line.unitPrice !== null ? (basePrice - line.unitPrice) * line.quantity : 0;
+};
+
+// Empty extras stay undefined so stored carts round-trip unchanged.
+const sellablePricing = (sellable: Sellable) => ({
+  basePrice: sellable.unitPrice,
+  listPrice: sellable.listPrice ?? undefined,
+  priceTiers: sellable.priceTiers.length ? sellable.priceTiers : undefined,
+});
+
 export const addCartLine = (lines: CartLine[], product: ProductCardDto, quantity = 1, variant?: VariantDto | null): CartLine[] => {
   const sellable = getSellable(product, variant);
   if (!validCartQuantity(quantity) || !canOrderSellable(sellable)) return lines;
   const key = cartLineKey(sellable.skuId);
   const existing = lines.find((line) => line.key === key);
   if (existing) {
-    return lines.map((line) => line.key === key ? {
-      ...line, product, unit: sellable.unit, unitPrice: sellable.unitPrice, packSize: sellable.packSize, unavailable: undefined,
+    return lines.map((line) => line.key === key ? priceCartLine({
+      ...line, product, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: undefined,
       quantity: Math.min(MAX_CART_QUANTITY, line.quantity + quantity),
-    } : line);
+    }) : line);
   }
   if (lines.length >= MAX_CART_LINES) return lines;
-  return [...lines, {
+  return [...lines, priceCartLine({
     key, product, quantity,
     skuId: sellable.skuId, variantId: sellable.variantId, variantName: sellable.variantName,
-    unit: sellable.unit, unitPrice: sellable.unitPrice, packSize: sellable.packSize,
-  }];
+    unit: sellable.unit, unitPrice: sellable.unitPrice, ...sellablePricing(sellable), packSize: sellable.packSize,
+  })];
 };
 
 export const updateCartQuantity = (lines: CartLine[], key: string, quantity: number): CartLine[] =>
-  validCartQuantity(quantity) ? lines.map((line) => line.key === key ? { ...line, quantity } : line) : lines;
+  validCartQuantity(quantity) ? lines.map((line) => line.key === key ? priceCartLine({ ...line, quantity }) : line) : lines;
 
 export const getCartCount = (lines: CartLine[]): number => lines.reduce((sum, line) => sum + line.quantity, 0);
 
@@ -119,8 +157,8 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto):
     if (!fresh) return line;
     if (line.variantId) return { ...line, product: { ...line.product, ...fresh } };
     const sellable = getSellable(fresh);
-    if (sellable.unitPrice !== line.unitPrice) priceChanged.push(line.key);
-    return { ...line, product: fresh, unit: sellable.unit, unitPrice: sellable.unitPrice, packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) };
+    if (sellable.unitPrice !== getLineBasePrice(line)) priceChanged.push(line.key);
+    return priceCartLine({ ...line, product: fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });
   });
   return { lines: next, priceChanged };
 };
@@ -144,14 +182,19 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
     const seen = new Set<string>();
     return parsed.lines.reduce<CartLine[]>((lines, candidate) => {
       if (!isRecord(candidate) || !isRecord(candidate.product)) return lines;
-      const { skuId, quantity, unitPrice, unit, variantId, variantName, product, packSize } = candidate;
+      const { skuId, quantity, unitPrice, unit, variantId, variantName, product, packSize, basePrice, listPrice, priceTiers } = candidate;
       if (typeof skuId !== "string" || !skuId || seen.has(cartLineKey(skuId))) return lines;
       if (typeof quantity !== "number" || !validCartQuantity(quantity)) return lines;
       if (unitPrice !== null && (typeof unitPrice !== "number" || !Number.isSafeInteger(unitPrice) || unitPrice < 0)) return lines;
       if (typeof product.product_id !== "string" || typeof product.name !== "string" || typeof product.slug !== "string") return lines;
       if (lines.length >= MAX_CART_LINES) return lines;
       seen.add(cartLineKey(skuId));
-      lines.push({
+      const base = basePrice === null || (typeof basePrice === "number" && Number.isSafeInteger(basePrice) && basePrice >= 0)
+        ? basePrice as number | null
+        : unitPrice as number | null;
+      const tiers = toPriceTiers(priceTiers, base);
+      const list = toListPrice(listPrice, base);
+      lines.push(priceCartLine({
         key: cartLineKey(skuId),
         product: product as unknown as ProductCardDto,
         skuId,
@@ -161,7 +204,10 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
         unitPrice: unitPrice as number | null,
         quantity,
         packSize: toPackSize(packSize),
-      });
+        basePrice: base,
+        ...(list !== null ? { listPrice: list } : {}),
+        ...(tiers.length ? { priceTiers: tiers } : {}),
+      }));
       return lines;
     }, []);
   } catch {

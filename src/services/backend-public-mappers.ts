@@ -17,6 +17,9 @@ import {
   PickupReadyAfter,
   PublicOrderAcceptedDto,
   PublicOrderStatus,
+  PriceTierDto,
+  PromotionDto,
+  VoucherQuoteDto,
   TimeSlotDto,
   HealthVersionDto,
   HomeDto,
@@ -146,6 +149,50 @@ const hasStatedAvailability = (value: unknown): boolean => Boolean(toText(value)
 export const toPackSize = (value: unknown): number | null =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 2 && value <= 100000 ? value : null;
 
+/**
+ * Proposed pricing extras. A list price only counts when it is above the
+ * selling price, and a tier only when it is a real break (at least 2 pieces,
+ * cheaper than the base price). Tiers are sorted and de-duplicated so the app
+ * never shows a "discount" that is not one.
+ */
+export const toListPrice = (value: unknown, price: number | null | undefined): number | null => {
+  const listPrice = toPublicPrice(value);
+  return listPrice !== null && typeof price === "number" && listPrice > price ? listPrice : null;
+};
+
+export const toPriceTiers = (value: unknown, price: number | null | undefined): PriceTierDto[] => {
+  if (!Array.isArray(value) || typeof price !== "number" || price <= 0) return [];
+  const tiers = value.flatMap((candidate): PriceTierDto[] => {
+    if (!candidate || typeof candidate !== "object") return [];
+    const record = candidate as Record<string, unknown>;
+    const min = record.min_quantity;
+    const unitPrice = toPublicPrice(record.unit_price);
+    if (typeof min !== "number" || !Number.isSafeInteger(min) || min < 2 || min > 1_000_000) return [];
+    if (unitPrice === null || unitPrice <= 0 || unitPrice >= price) return [];
+    return [{ min_quantity: min, unit_price: unitPrice }];
+  }).sort((a, b) => a.min_quantity - b.min_quantity);
+  // Keep only breaks that get cheaper as the quantity grows.
+  const result: PriceTierDto[] = [];
+  for (const tier of tiers) {
+    const previous = result[result.length - 1];
+    if (previous && tier.min_quantity === previous.min_quantity) continue;
+    if (previous && tier.unit_price >= previous.unit_price) continue;
+    result.push(tier);
+  }
+  return result.slice(0, 5);
+};
+
+const mapPricingExtras = (record: Record<string, unknown>): { list_price?: number | null; price_tiers?: PriceTierDto[] } => {
+  if (!Object.prototype.hasOwnProperty.call(record, "price")) return {};
+  const price = toPublicPrice(record.price);
+  const listPrice = Object.prototype.hasOwnProperty.call(record, "list_price") ? toListPrice(record.list_price, price) : null;
+  const tiers = toPriceTiers(record.price_tiers, price);
+  return {
+    ...(listPrice !== null ? { list_price: listPrice } : {}),
+    ...(tiers.length ? { price_tiers: tiers } : {}),
+  };
+};
+
 const toDomainCode = (value: unknown): DomainCode | null =>
   DOMAIN_CODES.includes(value as DomainCode) ? value as DomainCode : null;
 
@@ -262,6 +309,7 @@ const mapVariants = (value: unknown): VariantDto[] =>
       ...(unit ? { unit } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "price") ? { price: toPublicPrice(variant.price) } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "pack_size") ? { pack_size: toPackSize(variant.pack_size) } : {}),
+      ...mapPricingExtras(variant),
       ...(hasStatedAvailability(variant.availability) ? {} : { availability_confirmed: false }),
     };
   });
@@ -306,6 +354,7 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
     ...(Object.prototype.hasOwnProperty.call(product, "price") ? { price: toPublicPrice(product.price) } : {}),
     ...(toText(product.unit) ? { unit: toText(product.unit) } : {}),
     ...(Object.prototype.hasOwnProperty.call(product, "pack_size") ? { pack_size: toPackSize(product.pack_size) } : {}),
+    ...mapPricingExtras(product),
     // The catalogue keeps its historic IN_STOCK default for display, but a
     // status the backend never sent cannot open the cart.
     ...(hasStatedAvailability(product.availability) ? {} : { availability_confirmed: false }),
@@ -655,6 +704,8 @@ export const mapBackendOrderAccepted = (value: unknown): PublicOrderAcceptedDto 
   const total = toMoney(data.total);
   if (!orderId || !code || !status || !ORDER_STATUSES.includes(status) || !method || !requestedDate
     || subtotal === null || shippingFee === null || total === null) return null;
+  const discount = toMoney(data.discount);
+  const voucherCode = toText(data.voucher_code);
   return {
     order_id: orderId,
     code,
@@ -664,6 +715,8 @@ export const mapBackendOrderAccepted = (value: unknown): PublicOrderAcceptedDto 
     time_slot: toText(data.time_slot),
     subtotal,
     shipping_fee: shippingFee,
+    ...(discount !== null && discount > 0 && discount <= subtotal ? { discount } : {}),
+    ...(voucherCode ? { voucher_code: voucherCode } : {}),
     total,
     has_unpriced_items: toBoolean(data.has_unpriced_items),
     created_at: toText(data.created_at) ?? "",
@@ -766,3 +819,65 @@ export const mapBackendLocations = (value: unknown): LocationDto[] | null => {
   });
 };
 
+
+const PROMOTION_TONES: PromotionDto["tone"][] = ["primary", "warm", "success"];
+const toIsoInstant = (value: unknown): string | null => {
+  const text = toText(value);
+  return text && !Number.isNaN(Date.parse(text)) ? text : null;
+};
+
+/**
+ * P10: running promotions. Expired rows are dropped here as well as on the
+ * server, so a stale cache never advertises a finished campaign.
+ */
+export const mapBackendPromotions = (value: unknown, now: Date = new Date()): PromotionDto[] | null => {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  return value.flatMap((candidate): PromotionDto[] => {
+    const row = toRecord(candidate);
+    const id = toScalarText(row.id);
+    const title = sanitizePublicText(row.title);
+    if (!id || !title || seen.has(id)) return [];
+    const endsAt = toIsoInstant(row.ends_at);
+    const startsAt = toIsoInstant(row.starts_at);
+    if (endsAt && Date.parse(endsAt) <= now.getTime()) return [];
+    if (startsAt && Date.parse(startsAt) > now.getTime()) return [];
+    seen.add(id);
+    const link = isRecord(row.link) ? row.link : null;
+    const linkDomain = link ? toDomainCode(link.domain) : null;
+    const linkQ = link ? toText(link.q) : null;
+    const linkCategory = link ? toText(link.category) : null;
+    const code = toText(row.voucher_code);
+    const tone = PROMOTION_TONES.includes(row.tone as PromotionDto["tone"]) ? row.tone as PromotionDto["tone"] : "primary";
+    return [{
+      id,
+      title,
+      subtitle: sanitizePublicText(row.subtitle),
+      badge: toText(row.badge),
+      starts_at: startsAt,
+      ends_at: endsAt,
+      voucher_code: code && /^[A-Z0-9-]{3,20}$/.test(code) ? code : null,
+      link: linkDomain || linkQ || linkCategory ? { domain: linkDomain, q: linkQ, category: linkCategory } : null,
+      tone,
+    }];
+  }).slice(0, 6);
+};
+
+/** P11: a voucher priced against the cart. */
+export const mapBackendVoucherQuote = (value: unknown): VoucherQuoteDto | null => {
+  const data = toRecord(value);
+  const code = toText(data.code);
+  const title = sanitizePublicText(data.title);
+  const discount = toMoney(data.discount);
+  const shippingDiscount = toMoney(data.shipping_discount) ?? 0;
+  if (!code || !title || discount === null) return null;
+  if (discount === 0 && shippingDiscount === 0) return null;
+  return {
+    code,
+    title,
+    discount,
+    shipping_discount: shippingDiscount,
+    min_subtotal: toMoney(data.min_subtotal),
+    ends_at: toIsoInstant(data.ends_at),
+  };
+};

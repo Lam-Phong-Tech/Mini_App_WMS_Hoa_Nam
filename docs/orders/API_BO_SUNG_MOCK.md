@@ -23,6 +23,10 @@ Giao diện mới đã được làm xong trên **mock bám nghiệp vụ**. Moc
 | P8 | `POST /zalo/phone` | **Mới** | Thanh toán → "Điền nhanh từ Zalo" | Trung bình | Chỉ điền được họ tên, khách tự gõ SĐT |
 | P9 | Gửi ZNS / tin OA khi đơn đổi trạng thái | **Mới (BE nội bộ)** | Không có màn hình riêng | Trung bình | Khách phải tự mở app để xem trạng thái |
 | — | Khai báo `zalo_oa.id` trong `/config` | Dữ liệu | Màn đặt hàng thành công → "Quan tâm OA" | Trung bình | Ẩn nút "Quan tâm OA" |
+| SP+ | `list_price`, `price_tiers` | Bổ sung trường | Thẻ SP (giá gạch ngang), chi tiết (bảng giá sỉ), giỏ | Trung bình | Không gạch giá, không có giá sỉ theo thùng |
+| P10 | `GET /promotions` | **Mới** | Trang chủ → "Ưu đãi đang diễn ra" | Trung bình | Ẩn khối ưu đãi |
+| P11 | `POST /vouchers/quote` | **Mới** | Kiểm tra đơn → "Mã giảm giá" | Trung bình | Khách vẫn gõ được mã nhưng app báo không kiểm tra được và không cho đặt kèm mã |
+| P2++ | `voucher_code` (gửi), `discount` (trả) trong `POST /orders` | Bổ sung trường | Đặt hàng, chi tiết đơn | Trung bình | Không áp dụng được mã |
 
 Thứ tự làm đề xuất:
 1. Trường sản phẩm.
@@ -274,6 +278,121 @@ Mục đích: khách không phải tự mở app, Hoa Nam chủ động báo cho
 
 App không gọi API nào cho P9.
 
+## 5d. Giá niêm yết và giá sỉ theo số lượng (trường sản phẩm)
+
+Áp dụng cho cả sản phẩm và từng biến thể SKU, cùng chỗ với `price`.
+
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `list_price` | số nguyên VND hoặc `null` | Giá niêm yết, app gạch ngang và tính "−x%". **Chỉ hiển thị khi lớn hơn `price`**; nhỏ hơn hoặc bằng thì app bỏ qua |
+| `price_tiers` | mảng `{ min_quantity, unit_price }` | Giá mỗi **chiếc** khi mua từ `min_quantity` chiếc. Ví dụ thùng 20 chiếc: `[{ "min_quantity": 20, "unit_price": 184300 }, { "min_quantity": 100, "unit_price": 178600 }]` |
+
+Quy tắc với `price_tiers` (app tự lọc nếu sai):
+- `min_quantity` là số nguyên ≥ 2. Nên là bội số của `pack_size` để app hiện "Từ 1 thùng (20 chiếc)".
+- `unit_price` phải **nhỏ hơn** `price` và giảm dần khi số lượng tăng.
+- Tối đa 5 bậc.
+- Đơn vẫn đặt theo **chiếc**. P2 tự tính lại theo bậc; giá app hiển thị chỉ để xem trước.
+
+Hiển thị:
+- Trên thẻ: "Giá sỉ từ 1 thùng (20 chiếc) −3%".
+- Trên chi tiết: bảng các bậc, tô bậc đang áp dụng, cùng gợi ý "Mua thêm 19 chiếc để được giá …" có nút "Lấy 20 chiếc".
+- Trong giỏ: "Đã áp dụng giá sỉ, tiết kiệm …" và "Thêm 80 chiếc để được …".
+
+Không bịa khuyến mãi: app không hiển thị đồng hồ đếm ngược, "chỉ còn X sản phẩm" hay đánh giá giả. Ngày kết thúc chỉ lấy từ `ends_at` thật.
+
+## 5e. P10 — `GET /promotions` (ưu đãi đang chạy)
+
+**Response 200:** mảng, tối đa 6 phần tử. BE chỉ trả chương trình **đang chạy**; app cũng tự lọc theo `starts_at`/`ends_at`.
+
+```json
+[
+  {
+    "id": "promo-hoanam5",
+    "title": "Giảm 5% cho đơn từ 1 triệu",
+    "subtitle": "Nhập mã HOANAM5 khi đặt hàng, giảm tối đa 200.000 ₫.",
+    "badge": "-5%",
+    "starts_at": null,
+    "ends_at": "2026-12-31T16:59:59Z",
+    "voucher_code": "HOANAM5",
+    "link": null,
+    "tone": "primary"
+  },
+  {
+    "id": "promo-carton",
+    "title": "Mua theo thùng, giá tốt hơn",
+    "subtitle": "Dụng cụ cầm tay lấy từ 1 thùng giảm thêm 3%.",
+    "badge": "Giá sỉ",
+    "starts_at": null,
+    "ends_at": null,
+    "voucher_code": null,
+    "link": { "domain": "HAND_TOOLS", "category": null, "q": null },
+    "tone": "warm"
+  }
+]
+```
+
+| Trường | Ghi chú |
+|---|---|
+| `voucher_code` | Có mã thì thẻ hiện nút "Dùng mã …". Mã chỉ gồm `A–Z`, `0–9` và `-`, dài 3–20 ký tự |
+| `link` | Không có mã thì thẻ hiện "Xem sản phẩm", mở danh sách lọc theo `domain`/`category`/`q` |
+| `tone` | `primary` (xanh), `warm` (cam), `success` (xanh lá). Giá trị lạ được hiểu là `primary` |
+| `ends_at` | ISO 8601. App hiện "Đến hết dd/mm"; `null` hiện "Áp dụng thường xuyên" |
+
+`title` và `subtitle` là chữ thuần, không chứa HTML.
+
+## 5f. P11 — `POST /vouchers/quote` (kiểm tra mã giảm giá)
+
+App gọi mỗi khi khách nhập mã, đổi số lượng hoặc đổi cách nhận hàng. BE **tính trên giỏ hàng thật** theo đúng quy tắc của P2 (giá bậc, phí giao, ngưỡng miễn phí giao).
+
+**Request**
+
+```json
+{
+  "code": "HOANAM5",
+  "items": [{ "product_id": "<SKU>", "quantity": 20 }],
+  "fulfillment_method": "DELIVERY"
+}
+```
+
+**Response 200**
+
+```json
+{
+  "code": "HOANAM5",
+  "title": "Giảm 5% đơn từ 1.000.000 ₫ (tối đa 200.000 ₫)",
+  "discount": 188000,
+  "shipping_discount": 0,
+  "min_subtotal": 1000000,
+  "ends_at": "2026-12-31T16:59:59Z"
+}
+```
+
+- `discount` là số tiền giảm trên **tiền hàng**.
+- `shipping_discount` là số tiền phí giao được miễn (chỉ khi `DELIVERY`).
+- Kết quả phải có ít nhất một trong hai giá trị lớn hơn 0.
+
+**Lỗi**
+
+| HTTP | `error_code` | Khi nào | `errors.code[0]` ví dụ |
+|---|---|---|---|
+| 422 | `VALIDATION_FAILED` | Mã sai định dạng, giỏ trống | "Nhập mã giảm giá gồm 3–20 chữ hoặc số." |
+| 422 | `VOUCHER_INVALID` | Không có mã, mã hết hạn hoặc hết lượt | "Mã giảm giá đã hết hạn." |
+| 422 | `VOUCHER_NOT_APPLICABLE` | Chưa đủ điều kiện | "Áp dụng cho đơn từ 1.000.000 ₫ (tạm tính)." / "Mã này chỉ áp dụng khi giao hàng tận nơi." |
+| 429 | `RATE_LIMITED` | Thử mã quá nhiều | Chống dò mã: đề xuất 10 lần/phút/thiết bị |
+
+App hiển thị nguyên văn `errors.code[0]`, nên câu này phải ngắn và dễ hiểu với khách.
+
+### 5.5 P2 `POST /orders` — thêm `voucher_code` và `discount`
+
+- **Request:** thêm `voucher_code` (tùy chọn). App chỉ gửi mã mà P11 vừa chấp nhận.
+- **Response:** thêm `discount` (số nguyên ≥ 0) và `voucher_code`.
+- **Công thức:** `total = subtotal − discount + shipping_fee`. Trong đó:
+  - `subtotal` đã tính theo `price_tiers`;
+  - `shipping_fee` là phí **sau khi** áp mã miễn phí giao.
+- **Mã không còn hợp lệ lúc đặt** (hết hạn, hết lượt, giỏ đổi): trả 422 `VOUCHER_INVALID` hoặc `VOUCHER_NOT_APPLICABLE` kèm `errors.voucher_code`. **Không tạo đơn với giá khác.** App sẽ kiểm tra lại mã và cho khách chọn bỏ mã.
+- P4 (tra cứu) trả `discount` và `voucher_code` giống P2.
+- Mỗi lần dùng mã được tính theo đơn đã tạo. Nếu khách hủy đơn (P5), BE tự hoàn lượt dùng.
+
 ## 6. Dữ liệu demo trong Mock
 
 Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/services/dev-mock-commerce.ts`.
@@ -283,6 +402,16 @@ Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/servic
 | `PV-DEMO-00001` | `0901234567` | Giao tận nơi, tạo 12 phút trước, đang `SHIPPING` (không hủy được) |
 | `PV-DEMO-00002` | `0901234567` | Nhận tại cửa hàng, tạo 26 giờ trước, đã `DONE` |
 | `PV-DEV-xxxxx` | SĐT đã nhập | Đơn khách tự đặt trên app; 2 phút đầu còn hủy được |
+
+**Khuyến mãi và mã giảm giá mẫu:**
+
+| Mã | Điều kiện | Kết quả |
+|---|---|---|
+| `HOANAM5` | Tiền hàng từ 1.000.000 ₫ | Giảm 5%, tối đa 200.000 ₫, làm tròn xuống nghìn |
+| `FREESHIP` | Giao tận nơi, tiền hàng từ 500.000 ₫, đơn còn phí giao | Miễn phí giao |
+| `THANG8` | — | Đã hết hạn, dùng để thử báo lỗi |
+
+Giá sỉ mẫu: các sản phẩm có `pack_size` (D020501, D130109, D053808, DJZ03-6) giảm 3% từ 1 thùng và 6% từ 5 thùng. Giá niêm yết mẫu có ở DCPL2045, DCZC02-26, DDF07-100 và DCPR16351.
 
 "Điền nhanh từ Zalo" ở chế độ DEV trả về **Nguyễn Văn An · 0901234567**, với token dạng `DEV-ZALO-…` dùng được 1 lần.
 
@@ -299,3 +428,8 @@ Xóa key `hn-dev-mock-commerce-v1` trong localStorage để làm lại từ đ�
 - [ ] Mọi lỗi trả envelope JSON, không trả trang HTML.
 - [ ] P8 đổi token phía server bằng secret key; không log token hay SĐT; token dùng lại trả `ZALO_TOKEN_INVALID`.
 - [ ] `/config` trả `zalo_oa.id`; P9 có mẫu ZNS hoặc tin OA cho 4 mốc trạng thái.
+- [ ] `list_price` chỉ gửi khi lớn hơn `price`; `price_tiers` giảm dần, `min_quantity` là bội số `pack_size` với hàng xuất thùng.
+- [ ] P2 tính `subtotal` theo `price_tiers`; `total = subtotal − discount + shipping_fee`.
+- [ ] P11 và P2 dùng **chung một hàm** tính mã; mã không hợp lệ lúc đặt thì trả 422, không tự đổi giá.
+- [ ] P10 chỉ trả chương trình đang chạy, `ends_at` là thời điểm thật; không dùng đếm ngược giả.
+- [ ] P11 có giới hạn tần suất để chống dò mã.

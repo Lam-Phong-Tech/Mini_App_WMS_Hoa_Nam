@@ -3,9 +3,10 @@ import { useNavigate, useSnackbar } from "zmp-ui";
 
 import { UiIcon } from "@/components/ui-icon";
 import { canOrderSellable, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
+import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
-import { isApiSuccess, ProductCardDto, VariantDto } from "@/types/public-api";
+import { isApiSuccess, PriceTierDto, ProductCardDto, VariantDto } from "@/types/public-api";
 
 /**
  * Adds to the cart and stays on the page, with a "Xem giỏ" shortcut, so a
@@ -46,10 +47,71 @@ export const OrderPrice = ({ product, variant }: { product: ProductCardDto; vari
   const cart = useOrderCart();
   if (!cart) return null;
   const sellable = getSellable(product, variant);
+  const percent = getDiscountPercent(sellable.unitPrice, sellable.listPrice);
+  const firstTier = sellable.priceTiers[0];
+  const tierPercent = firstTier ? getDiscountPercent(firstTier.unit_price, sellable.unitPrice) : null;
   return <span className="order-preview-price">
     <strong>{formatUnitPrice(sellable.unitPrice, sellable.unit)}</strong>
+    {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
+    {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ {formatTierThreshold(firstTier, sellable.unit, sellable.packSize).toLocaleLowerCase("vi")} −{tierPercent}%</small> : null}
     {cart.mockMode ? <small>Giá mẫu · DEV</small> : sellable.unitPrice === null ? <small>Hoa Nam sẽ báo giá khi xác nhận đơn</small> : null}
   </span>;
+};
+
+/**
+ * Quantity price breaks on the detail page: every row, the one that applies
+ * now highlighted, and a one-tap jump to the next break.
+ */
+export const OrderPriceTiers = ({ basePrice, tiers, unit, packSize, quantity, onChange }: {
+  basePrice: number | null;
+  tiers: PriceTierDto[];
+  unit: string;
+  packSize?: number | null;
+  quantity: number;
+  onChange: (quantity: number) => void;
+}) => {
+  if (basePrice === null || !tiers.length) return null;
+  const piece = unit.toLocaleLowerCase("vi");
+  const current = getTierPrice(basePrice, tiers, quantity);
+  const next = getNextTier(basePrice, tiers, quantity);
+  const rows = [{ label: `${tiers[0].min_quantity > 2 ? `1–${tiers[0].min_quantity - 1}` : "1"} ${piece}`, price: basePrice, min: 1 },
+    ...tiers.map((tier) => ({ label: formatTierThreshold(tier, unit, packSize), price: tier.unit_price, min: tier.min_quantity }))];
+  return <section className="order-tiers" aria-label="Giá sỉ theo số lượng">
+    <h3><UiIcon name="tag" size={16} />Giá sỉ theo số lượng</h3>
+    <ul>{rows.map((row) => {
+      const active = row.price === current && quantity >= row.min;
+      const percent = getDiscountPercent(row.price, basePrice);
+      return <li key={row.min} className={active ? "is-active" : undefined} aria-current={active ? "true" : undefined}>
+        <span>{row.label}</span>
+        <b>{formatOrderMoney(row.price)}<small>/{piece}</small></b>
+        {percent ? <em>−{percent}%</em> : <em aria-hidden="true" />}
+      </li>;
+    })}</ul>
+    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="order-tiers__nudge">
+      <span>Mua thêm <b>{next.missing} {piece}</b> để được giá {formatOrderMoney(next.tier.unit_price)}/{piece}</span>
+      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Lấy {next.tier.min_quantity} {piece}</button>
+    </p> : null}
+  </section>;
+};
+
+/** Cart line: what the tier saves now, or how far the next one is. */
+export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, onChange }: {
+  basePrice: number | null;
+  unitPrice: number | null;
+  tiers?: PriceTierDto[];
+  unit: string;
+  quantity: number;
+  onChange: (quantity: number) => void;
+}) => {
+  if (basePrice === null || !tiers?.length) return null;
+  const piece = unit.toLocaleLowerCase("vi");
+  const next = getNextTier(basePrice, tiers, quantity);
+  const applied = unitPrice !== null && unitPrice < basePrice;
+  return <div className="order-tier-nudge">
+    {applied ? <span className="order-tier-nudge__applied"><UiIcon name="checkCircle" size={14} />Đã áp dụng giá sỉ, tiết kiệm {formatOrderMoney((basePrice - (unitPrice ?? basePrice)) * quantity)}</span> : null}
+    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <span>Thêm {next.missing} {piece} để được {formatOrderMoney(next.tier.unit_price)}/{piece}
+      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {next.missing}</button></span> : null}
+  </div>;
 };
 
 /** DEV mock only: makes it explicit that nothing is sent to Hoa Nam. */
@@ -170,6 +232,7 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
     <OrderPrice product={product} variant={variant} />
     <div><span>Số lượng ({sellable.unit.toLocaleLowerCase("vi")})</span><OrderQuantity quantity={quantity} onChange={onQuantityChange} label={label} /></div>
     <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} onChange={onQuantityChange} />
+    <OrderPriceTiers basePrice={sellable.unitPrice} tiers={sellable.priceTiers} unit={sellable.unit} packSize={sellable.packSize} quantity={quantity} onChange={onQuantityChange} />
     <div className="order-buy-actions">
       <button type="button" className="order-button order-button--secondary" disabled={full} onClick={() => actions.add(product, quantity, variant)}><UiIcon name="shoppingCart" size={20} />Thêm vào giỏ</button>
       <button type="button" className="order-button" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
@@ -189,10 +252,11 @@ export const OrderStickyBuy = ({ product, variant, quantity }: {
   if (!cart || !actions) return null;
   const sellable = getSellable(product, variant);
   const full = isCartFull(cart.lines, sellable.skuId);
+  const unitPrice = getTierPrice(sellable.unitPrice, sellable.priceTiers, quantity);
   return <div className="order-sticky-buy">
     <span className="order-sticky-buy__price">
-      <strong>{sellable.unitPrice === null ? "Liên hệ" : formatOrderMoney(sellable.unitPrice * quantity)}</strong>
-      <small>{quantity} {sellable.unit.toLocaleLowerCase("vi")}{sellable.unitPrice !== null && quantity > 1 ? ` × ${formatOrderMoney(sellable.unitPrice)}` : ""}</small>
+      <strong>{unitPrice === null ? "Liên hệ" : formatOrderMoney(unitPrice * quantity)}</strong>
+      <small>{quantity} {sellable.unit.toLocaleLowerCase("vi")}{unitPrice !== null && quantity > 1 ? ` × ${formatOrderMoney(unitPrice)}` : ""}{unitPrice !== null && sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? " · giá sỉ" : ""}</small>
     </span>
     <button type="button" className="order-sticky-buy__add" disabled={full} aria-label="Thêm vào giỏ" onClick={() => actions.add(product, quantity, variant)}><UiIcon name="shoppingCart" size={20} /><span>Thêm</span></button>
     <button type="button" className="order-sticky-buy__now" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>

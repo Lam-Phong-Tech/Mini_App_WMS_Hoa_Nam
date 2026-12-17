@@ -24,6 +24,10 @@ import {
   OrderLookupInput,
   PublicOrderDetailDto,
   ZaloPhoneDto,
+  PriceTierDto,
+  PromotionDto,
+  VoucherQuoteDto,
+  VoucherQuoteInput,
 } from "@/types/public-api";
 import { DevCommerceServer } from "./dev-mock-commerce";
 import { DEV_PROVINCES, DEV_WARDS } from "./dev-locations";
@@ -44,6 +48,8 @@ import {
   mapBackendLocations,
   mapBackendOrderDetail,
   mapBackendZaloPhone,
+  mapBackendPromotions,
+  mapBackendVoucherQuote,
 } from "./backend-public-mappers";
 
 interface DevFixture {
@@ -106,6 +112,18 @@ const DEV_PREVIEW_PRICES: Record<string, number | null> = {
 /** Sample pieces-per-carton so the DEV preview shows the carton conversion. */
 const DEV_PREVIEW_PACK_SIZES: Record<string, number> = { D020501: 20, D130109: 24, D053808: 10, "DJZ03-6": 6 };
 
+/** DEV list prices (struck through) — only where above the selling price. */
+const DEV_PREVIEW_LIST_PRICES: Record<string, number> = { DCPL2045: 1490000, "DCZC02-26": 2790000, "DDF07-100": 890000, DCPR16351: 1550000 };
+
+/** DEV carton tiers: from one carton −3%, from five cartons −6%. */
+const devCartonTiers = (model: string): PriceTierDto[] | undefined => {
+  const price = DEV_PREVIEW_PRICES[model];
+  const pack = DEV_PREVIEW_PACK_SIZES[model];
+  if (typeof price !== "number" || !pack) return undefined;
+  const off = (percent: number) => Math.round(price * (100 - percent) / 100 / 100) * 100;
+  return [{ min_quantity: pack, unit_price: off(3) }, { min_quantity: pack * 5, unit_price: off(6) }];
+};
+
 /** One out-of-stock sample so the DEV preview shows the preorder path. */
 const DEV_PREVIEW_PREORDER = new Set(["DCMY125"]);
 
@@ -135,6 +153,8 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
     price: DEV_PREVIEW_PRICES[content.model] ?? null,
     unit: "Chiếc",
     pack_size: DEV_PREVIEW_PACK_SIZES[content.model] ?? null,
+    ...(DEV_PREVIEW_LIST_PRICES[content.model] ? { list_price: DEV_PREVIEW_LIST_PRICES[content.model] } : {}),
+    ...(devCartonTiers(content.model) ? { price_tiers: devCartonTiers(content.model) } : {}),
     updated_at: `2026-08-${String(20 + index).padStart(2, "0")}T08:00:00+07:00`,
     // The fixture itself is labelled DEV-only in its contract and Home notice.
     // Keep the rendered product copy equal to the wireframe so this reusable
@@ -266,6 +286,10 @@ export interface PublicApiAdapter {
   getWards(provinceCode: string): Promise<ApiEnvelope<LocationDto[]>>;
   /** P8 (proposed): exchange a one-time Zalo phone token for the number. */
   resolveZaloPhone(token: string): Promise<ApiEnvelope<ZaloPhoneDto>>;
+  /** P10 (proposed): running promotions for the Home banner. */
+  getPromotions(): Promise<ApiEnvelope<PromotionDto[]>>;
+  /** P11 (proposed): check a voucher against the current cart. */
+  quoteVoucher(input: VoucherQuoteInput): Promise<ApiEnvelope<VoucherQuoteDto>>;
 }
 
 /** A created order must survive slow mobile networks; the customer retries
@@ -503,6 +527,14 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
   resolveZaloPhone(token: string): Promise<ApiEnvelope<ZaloPhoneDto>> {
     return this.mapResponse(this.post("/zalo/phone", { token }), mapBackendZaloPhone);
   }
+
+  getPromotions(): Promise<ApiEnvelope<PromotionDto[]>> {
+    return this.mapResponse(this.get("/promotions"), (data) => mapBackendPromotions(data));
+  }
+
+  quoteVoucher(input: VoucherQuoteInput): Promise<ApiEnvelope<VoucherQuoteDto>> {
+    return this.mapResponse(this.post("/vouchers/quote", input), mapBackendVoucherQuote);
+  }
 }
 
 const normalizeDevSearchText = (value: string): string =>
@@ -715,6 +747,14 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
 
   resolveZaloPhone(token: string): Promise<ApiEnvelope<ZaloPhoneDto>> {
     return Promise.resolve(this.commerce.resolveZaloPhone(token));
+  }
+
+  getPromotions(): Promise<ApiEnvelope<PromotionDto[]>> {
+    return Promise.resolve(this.commerce.getPromotions());
+  }
+
+  quoteVoucher(input: VoucherQuoteInput): Promise<ApiEnvelope<VoucherQuoteDto>> {
+    return Promise.resolve(this.commerce.quoteVoucher(input));
   }
 }
 

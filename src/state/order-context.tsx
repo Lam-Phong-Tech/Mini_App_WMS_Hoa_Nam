@@ -23,6 +23,8 @@ export interface CheckoutDraft {
   time_slot: string;
   note: string;
   consent: boolean;
+  /** Voucher typed or picked at checkout; re-checked with P11 on every change. */
+  voucher_code?: string;
 }
 
 export const EMPTY_CHECKOUT_DRAFT: CheckoutDraft = {

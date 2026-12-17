@@ -10,6 +10,7 @@
  * the device. It is not used by any non-mock build.
  */
 import { CANCEL_REASON_LABELS } from "@/order/order-history";
+import { getTierPrice } from "@/order/pricing";
 import { createSafeFailure } from "@/services/api-client";
 import {
   ApiEnvelope,
@@ -27,8 +28,12 @@ import {
   PublicOrderInput,
   PublicOrderLineDto,
   PublicOrderStatus,
+  FulfillmentMethodCode,
+  PromotionDto,
   QuoteAcceptedDto,
   QuoteRequestInput,
+  VoucherQuoteDto,
+  VoucherQuoteInput,
   ZaloPhoneDto,
 } from "@/types/public-api";
 
@@ -306,7 +311,8 @@ export class DevCommerceServer {
         errors[`items.${index}.quantity`] = [`Số lượng từ 1 đến ${limits.max_quantity.toLocaleString("vi-VN")}.`];
         return;
       }
-      const price = variant ? variant.entry.price ?? null : sellable.price ?? null;
+      const basePrice = variant ? variant.entry.price ?? null : sellable.price ?? null;
+      const price = getTierPrice(basePrice, variant ? variant.entry.price_tiers : sellable.price_tiers, item.quantity);
       items.push({
         product_id: item.product_id,
         name: sellable.name,
@@ -334,8 +340,19 @@ export class DevCommerceServer {
     if (Object.keys(errors).length) return fail("VALIDATION_FAILED", errors);
 
     const subtotal = items.reduce((sum, line) => sum + (line.line_total ?? 0), 0);
-    const shippingFee = input.fulfillment_method === "DELIVERY"
+    const baseShippingFee = input.fulfillment_method === "DELIVERY"
       && (options.free_shipping_from === null || subtotal < options.free_shipping_from) ? options.shipping_fee : 0;
+    let discount = 0;
+    let shippingFee = baseShippingFee;
+    const voucherCode = input.voucher_code ? normalizeCode(input.voucher_code) : null;
+    if (voucherCode) {
+      const priced = this.priceVoucher(voucherCode, subtotal, input.fulfillment_method, baseShippingFee);
+      // The voucher was checked by P11 a moment ago; if it no longer applies
+      // the order is refused so the customer sees the real total first.
+      if ("error" in priced) return fail(priced.error, { voucher_code: [priced.message] });
+      discount = priced.quote.discount;
+      shippingFee = baseShippingFee - priced.quote.shipping_discount;
+    }
     state.sequence += 1;
     const accepted: PublicOrderAcceptedDto = {
       order_id: `00000000-0000-4000-9000-${String(state.sequence).padStart(12, "0")}`,
@@ -346,7 +363,9 @@ export class DevCommerceServer {
       time_slot: input.time_slot,
       subtotal,
       shipping_fee: shippingFee,
-      total: subtotal + shippingFee,
+      ...(discount > 0 ? { discount } : {}),
+      ...(voucherCode ? { voucher_code: voucherCode } : {}),
+      total: subtotal - discount + shippingFee,
       has_unpriced_items: items.some((line) => line.unit_price === null),
       created_at: this.now().toISOString(),
     };
@@ -435,6 +454,64 @@ export class DevCommerceServer {
     return success({ phone: DEV_ZALO_PROFILE.phone });
   }
 
+  /* P10 promotions / P11 voucher ---------------------------------------- */
+
+  getPromotions(): ApiEnvelope<PromotionDto[]> {
+    const now = this.now();
+    return success(devPromotions(now).filter((promotion) => !promotion.ends_at || Date.parse(promotion.ends_at) > now.getTime()));
+  }
+
+  private priceVoucher(code: string, subtotal: number, method: FulfillmentMethodCode, shippingFee: number):
+    { quote: VoucherQuoteDto } | { error: "VOUCHER_INVALID" | "VOUCHER_NOT_APPLICABLE"; message: string } {
+    const now = this.now();
+    const voucher = DEV_VOUCHERS.find((candidate) => candidate.code === code);
+    if (!voucher) return { error: "VOUCHER_INVALID", message: "Mã giảm giá không đúng." };
+    const endsAt = devVoucherEnd(voucher, now);
+    if (endsAt.getTime() <= now.getTime()) return { error: "VOUCHER_INVALID", message: "Mã giảm giá đã hết hạn." };
+    if (voucher.min_subtotal && subtotal < voucher.min_subtotal) {
+      return { error: "VOUCHER_NOT_APPLICABLE", message: `Áp dụng cho đơn từ ${voucher.min_subtotal.toLocaleString("vi-VN")} ₫ (tạm tính).` };
+    }
+    if (voucher.kind === "FREESHIP") {
+      if (method !== "DELIVERY") return { error: "VOUCHER_NOT_APPLICABLE", message: "Mã này chỉ áp dụng khi giao hàng tận nơi." };
+      if (shippingFee === 0) return { error: "VOUCHER_NOT_APPLICABLE", message: "Đơn của bạn đã được miễn phí giao hàng." };
+    }
+    const discount = voucher.kind === "PERCENT"
+      ? Math.min(Math.floor(subtotal * voucher.value / 100 / 1000) * 1000, voucher.max_discount ?? Number.MAX_SAFE_INTEGER)
+      : voucher.kind === "FIXED" ? Math.min(voucher.value, subtotal) : 0;
+    const shippingDiscount = voucher.kind === "FREESHIP" ? Math.min(voucher.value, shippingFee) : 0;
+    return {
+      quote: {
+        code: voucher.code,
+        title: voucher.title,
+        discount,
+        shipping_discount: shippingDiscount,
+        min_subtotal: voucher.min_subtotal,
+        ends_at: endsAt.toISOString(),
+      },
+    };
+  }
+
+  /** P11: price a voucher against the cart, using the same rules as P2. */
+  quoteVoucher(input: VoucherQuoteInput): ApiEnvelope<VoucherQuoteDto> {
+    const code = normalizeCode(input.code ?? "");
+    if (!/^[A-Z0-9-]{3,20}$/.test(code)) return fail("VALIDATION_FAILED", { code: ["Nhập mã giảm giá gồm 3–20 chữ hoặc số."] });
+    if (!input.items.length) return fail("VALIDATION_FAILED", { items: ["Giỏ hàng đang trống."] });
+    let subtotal = 0;
+    for (const item of input.items) {
+      const product = this.deps.products.find((candidate) => candidate.product_id === item.product_id);
+      const variant = this.deps.products.flatMap((candidate) => candidate.variants ?? []).find((entry) => entry.variant_id === item.product_id);
+      const base = variant ? variant.price ?? null : product?.price ?? null;
+      if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) return fail("VALIDATION_FAILED", { items: ["Số lượng không hợp lệ."] });
+      const price = getTierPrice(base, variant ? variant.price_tiers : product?.price_tiers, item.quantity);
+      subtotal += price === null ? 0 : price * item.quantity;
+    }
+    const options = this.deps.options();
+    const shippingFee = input.fulfillment_method === "DELIVERY"
+      && (options.free_shipping_from === null || subtotal < options.free_shipping_from) ? options.shipping_fee : 0;
+    const priced = this.priceVoucher(code, subtotal, input.fulfillment_method, shippingFee);
+    return "error" in priced ? fail(priced.error, { code: [priced.message] }) : success(priced.quote);
+  }
+
   getWards(provinceCode: string): ApiEnvelope<LocationDto[]> {
     if (!this.deps.provinces.some((province) => province.code === provinceCode)) return fail("RESOURCE_NOT_FOUND");
     return success(this.deps.wards[provinceCode] ?? []);
@@ -470,6 +547,71 @@ export class DevCommerceServer {
     return success({ request_id: requestId, status: "RECEIVED" as const });
   }
 }
+
+/* DEV promotions and vouchers (P10/P11). Sample data, not real campaigns. --- */
+
+interface DevVoucher {
+  code: string;
+  title: string;
+  kind: "PERCENT" | "FIXED" | "FREESHIP";
+  value: number;
+  max_discount: number | null;
+  min_subtotal: number | null;
+  /** Days from today until the campaign ends (end of that day, +07:00). */
+  ends_in_days: number;
+}
+
+export const DEV_VOUCHERS: DevVoucher[] = [
+  { code: "HOANAM5", title: "Giảm 5% đơn từ 1.000.000 ₫ (tối đa 200.000 ₫)", kind: "PERCENT", value: 5, max_discount: 200_000, min_subtotal: 1_000_000, ends_in_days: 14 },
+  { code: "FREESHIP", title: "Miễn phí giao hàng đơn từ 500.000 ₫", kind: "FREESHIP", value: 1_000_000, max_discount: null, min_subtotal: 500_000, ends_in_days: 30 },
+  { code: "THANG8", title: "Mã đã kết thúc (để thử báo lỗi)", kind: "FIXED", value: 50_000, max_discount: null, min_subtotal: null, ends_in_days: -1 },
+];
+
+const endOfDayVn = (now: Date, days: number): Date => {
+  // 23:59:59 in Vietnam (UTC+7) on today + `days`.
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  vn.setUTCDate(vn.getUTCDate() + days);
+  vn.setUTCHours(23, 59, 59, 0);
+  return new Date(vn.getTime() - 7 * 3_600_000);
+};
+
+const devVoucherEnd = (voucher: DevVoucher, now: Date): Date => endOfDayVn(now, voucher.ends_in_days);
+
+const devPromotions = (now: Date): PromotionDto[] => [
+  {
+    id: "dev-promo-hoanam5",
+    title: "Giảm 5% cho đơn từ 1 triệu",
+    subtitle: "Nhập mã HOANAM5 khi đặt hàng, giảm tối đa 200.000 ₫.",
+    badge: "-5%",
+    starts_at: null,
+    ends_at: endOfDayVn(now, 14).toISOString(),
+    voucher_code: "HOANAM5",
+    link: null,
+    tone: "primary",
+  },
+  {
+    id: "dev-promo-carton",
+    title: "Mua theo thùng, giá tốt hơn",
+    subtitle: "Dụng cụ cầm tay lấy từ 1 thùng giảm thêm 3%.",
+    badge: "Giá sỉ",
+    starts_at: null,
+    ends_at: null,
+    voucher_code: null,
+    link: { domain: "HAND_TOOLS", q: null, category: null },
+    tone: "warm",
+  },
+  {
+    id: "dev-promo-freeship",
+    title: "Miễn phí giao hàng",
+    subtitle: "Mã FREESHIP cho đơn giao tận nơi từ 500.000 ₫.",
+    badge: "Freeship",
+    starts_at: null,
+    ends_at: endOfDayVn(now, 30).toISOString(),
+    voucher_code: "FREESHIP",
+    link: null,
+    tone: "success",
+  },
+];
 
 /** Sample orders available on every fresh DEV device, for trying lookup. */
 /** What "Điền nhanh từ Zalo" returns in the DEV preview (no Zalo bridge there). */

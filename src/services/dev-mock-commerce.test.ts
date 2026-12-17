@@ -124,4 +124,45 @@ describe("DEV commerce mock", () => {
     expect(server.resolveZaloPhone(token)).toMatchObject({ success: false, error_code: "ZALO_TOKEN_INVALID" });
     expect(server.resolveZaloPhone("forged")).toMatchObject({ success: false, error_code: "ZALO_TOKEN_INVALID" });
   });
+
+  describe("Đợt 3 pricing (P10/P11, tiers, voucher on P2)", () => {
+    const SCREWDRIVER_SET = "00000000-0000-4000-8000-000000000010"; // D020501, 190.000đ, 20/thùng
+
+    it("charges the carton tier price from one carton", () => {
+      const { server } = setup();
+      const created = server.createOrder(order({ items: [{ product_id: SCREWDRIVER_SET, quantity: 20 }] }), "key-tier-aaaaaaaaaaaa");
+      expect(created.success && created.data).toMatchObject({ subtotal: 3_686_000, shipping_fee: 0, total: 3_686_000 });
+      const small = server.createOrder(order({ items: [{ product_id: SCREWDRIVER_SET, quantity: 19 }] }), "key-tier-bbbbbbbbbbbb");
+      expect(small.success && small.data.subtotal).toBe(3_610_000);
+    });
+
+    it("prices vouchers with the same rules as the order", () => {
+      const { server } = setup();
+      const items = [{ product_id: SKU, quantity: 1 }];
+      expect(server.quoteVoucher({ code: "hoanam5", items, fulfillment_method: "DELIVERY" })).toMatchObject({ success: true, data: { code: "HOANAM5", discount: 64_000, shipping_discount: 0 } });
+      expect(server.quoteVoucher({ code: "FREESHIP", items, fulfillment_method: "DELIVERY" })).toMatchObject({ success: true, data: { discount: 0, shipping_discount: 30_000 } });
+      expect(server.quoteVoucher({ code: "FREESHIP", items, fulfillment_method: "PICKUP" }).error_code).toBe("VOUCHER_NOT_APPLICABLE");
+      expect(server.quoteVoucher({ code: "HOANAM5", items: [{ product_id: SCREWDRIVER_SET, quantity: 1 }], fulfillment_method: "DELIVERY" }).error_code).toBe("VOUCHER_NOT_APPLICABLE");
+      expect(server.quoteVoucher({ code: "THANG8", items, fulfillment_method: "DELIVERY" }).error_code).toBe("VOUCHER_INVALID");
+      expect(server.quoteVoucher({ code: "NOPE", items, fulfillment_method: "DELIVERY" }).error_code).toBe("VOUCHER_INVALID");
+    });
+
+    it("applies the voucher on P2 and refuses one that no longer fits", () => {
+      const { server } = setup();
+      const created = server.createOrder(order({ items: [{ product_id: SKU, quantity: 1 }], voucher_code: "HOANAM5" }), "key-vou-aaaaaaaaaaaaa");
+      expect(created.success && created.data).toMatchObject({ subtotal: 1_290_000, discount: 64_000, shipping_fee: 30_000, total: 1_256_000, voucher_code: "HOANAM5" });
+      const shipping = server.createOrder(order({ items: [{ product_id: SKU, quantity: 1 }], voucher_code: "FREESHIP" }), "key-vou-bbbbbbbbbbbbb");
+      expect(shipping.success && shipping.data).toMatchObject({ shipping_fee: 0, total: 1_290_000 });
+      const refused = server.createOrder(order({ items: [{ product_id: SCREWDRIVER_SET, quantity: 1 }], voucher_code: "HOANAM5" }), "key-vou-ccccccccccccc");
+      expect(refused).toMatchObject({ success: false, error_code: "VOUCHER_NOT_APPLICABLE" });
+      expect(refused.errors?.voucher_code?.[0]).toContain("1.000.000");
+    });
+
+    it("lists only running promotions, with their real end date", () => {
+      const { server } = setup();
+      const response = server.getPromotions();
+      expect(response.success && response.data.map((promotion) => promotion.voucher_code)).toEqual(["HOANAM5", null, "FREESHIP"]);
+      expect(response.success && response.data.every((promotion) => !promotion.ends_at || Date.parse(promotion.ends_at) > Date.parse("2026-12-17T08:00:00.000Z"))).toBe(true);
+    });
+  });
 });

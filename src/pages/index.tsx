@@ -15,6 +15,7 @@ import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalo
 import { ProductGrid } from "@/components/catalogue/product-grid";
 import { AppShell } from "@/components/app-shell";
 import { useOrderCart } from "@/state/order-context";
+import { PromotionStrip } from "@/components/promotion-strip";
 import { UiButton } from "@/components/ui-button";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
@@ -232,6 +233,8 @@ const HomePage = () => {
       </section>
 
       {pullToRefresh.pulling ? <p className="pull-refresh-hint" aria-live="polite">Đang tải lại thông tin công khai…</p> : null}
+
+      <PromotionStrip />
 
       <section aria-labelledby="domain-title" className="content-section">
         <div className="section-heading">

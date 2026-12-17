@@ -39,6 +39,8 @@ export type ApiErrorCode =
   | "ORDER_NOT_FOUND"
   | "ORDER_NOT_CANCELLABLE"
   | "ZALO_TOKEN_INVALID"
+  | "VOUCHER_INVALID"
+  | "VOUCHER_NOT_APPLICABLE"
   | "UPSTREAM_UNAVAILABLE"
   | "INTERNAL_ERROR"
   | "INTERNAL_SERVER_ERROR";
@@ -159,6 +161,10 @@ export interface VariantDto {
   price?: number | null;
   /** Pieces per carton, for showing the carton conversion. `null` = unknown. */
   pack_size?: number | null;
+  /** Proposed: list price for this SKU, above `price`. */
+  list_price?: number | null;
+  /** Proposed: quantity price breaks for this SKU. */
+  price_tiers?: PriceTierDto[];
   /** `false` when the backend sent no stock status (display default only). */
   availability_confirmed?: boolean;
 }
@@ -166,6 +172,12 @@ export interface VariantDto {
 export interface LinkableItemDto {
   label: string;
   product_slug?: string | null;
+}
+
+/** "From `min_quantity` pieces, each costs `unit_price`" (whole VND). */
+export interface PriceTierDto {
+  min_quantity: number;
+  unit_price: number;
 }
 
 export interface ProductCardDto {
@@ -194,6 +206,10 @@ export interface ProductCardDto {
    * (pieces); the warehouse ships cartons, so the app shows the conversion.
    */
   pack_size?: number | null;
+  /** Proposed: list ("niêm yết") price shown struck through when above `price`. */
+  list_price?: number | null;
+  /** Proposed: quantity price breaks, e.g. from one carton. Orders still count pieces. */
+  price_tiers?: PriceTierDto[];
   /**
    * `false` when the backend sent no stock status: the app still shows the
    * historic IN_STOCK default but never lets the product into the cart.
@@ -414,6 +430,8 @@ export interface PublicOrderInput {
   note: string | null;
   zalo_user_id?: string | null;
   zalo_name?: string | null;
+  /** Proposed P2 extension: voucher the server re-checks and applies (P11). */
+  voucher_code?: string | null;
   consent: true;
   privacy_version: string;
 }
@@ -430,9 +448,46 @@ export interface PublicOrderAcceptedDto {
   time_slot: string | null;
   subtotal: number;
   shipping_fee: number;
+  /** Proposed: goods discount from a voucher (0 when none). total = subtotal − discount + shipping_fee. */
+  discount?: number;
+  voucher_code?: string | null;
   total: number;
   has_unpriced_items: boolean;
   created_at: string;
+}
+
+/** P10 (proposed): a running promotion for the Home banner. */
+export interface PromotionDto {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  /** Short label on the banner, e.g. "-5%" or "Freeship". */
+  badge: string | null;
+  starts_at: string | null;
+  /** Real end of the campaign; the app shows the date, never a fake countdown. */
+  ends_at: string | null;
+  voucher_code: string | null;
+  /** Where the banner leads: a product query, or nothing. */
+  link: { q?: string | null; domain?: DomainCode | null; category?: string | null } | null;
+  tone: "primary" | "warm" | "success";
+}
+
+/** P11 (proposed): price a voucher against the current cart. */
+export interface VoucherQuoteInput {
+  code: string;
+  items: PublicOrderItemInput[];
+  fulfillment_method: FulfillmentMethodCode;
+}
+
+export interface VoucherQuoteDto {
+  code: string;
+  title: string;
+  /** Goods discount in VND for this cart. */
+  discount: number;
+  /** Shipping fee waived in VND (delivery only). */
+  shipping_discount: number;
+  min_subtotal: number | null;
+  ends_at: string | null;
 }
 
 /* Proposed endpoints (mocked until the backend ships them) --------------- */

@@ -10,6 +10,7 @@ import {
   PublicAvailability,
   PublicOrderAcceptedDto,
   PublicOrderInput,
+  VoucherQuoteDto,
 } from "@/types/public-api";
 
 /* Purchase mode ------------------------------------------------------------ */
@@ -100,6 +101,8 @@ export interface OrderDraft {
   consent: boolean;
   zalo_user_id?: string | null;
   zalo_name?: string | null;
+  /** Only a code P11 has just accepted for this cart. */
+  voucher_code?: string | null;
 }
 
 export interface OrderLimits {
@@ -233,6 +236,7 @@ export const validateOrderDraft = (
     // Optional: sent only when already known, never requested for ordering.
     ...(optionalText(draft.zalo_user_id) ? { zalo_user_id: optionalText(draft.zalo_user_id) } : {}),
     ...(optionalText(draft.zalo_name) ? { zalo_name: optionalText(draft.zalo_name) } : {}),
+    ...(optionalText(draft.voucher_code) ? { voucher_code: optionalText(draft.voucher_code)?.toUpperCase() } : {}),
     consent: true,
     privacy_version: options.privacy_version,
   };
@@ -243,6 +247,9 @@ export const validateOrderDraft = (
 
 export interface OrderEstimate {
   subtotal: number;
+  /** Goods discount from an accepted voucher. */
+  discount: number;
+  /** Shipping after any voucher. */
   shippingFee: number;
   total: number;
   /** Some lines have no public price; the server confirms the real amount. */
@@ -257,6 +264,7 @@ export const estimateOrderTotals = (
   lines: Pick<OrderLineDraft, "quantity" | "unit_price">[],
   method: FulfillmentMethodCode,
   options: Pick<FulfillmentOptionsDto, "shipping_fee" | "free_shipping_from">,
+  voucher?: Pick<VoucherQuoteDto, "discount" | "shipping_discount"> | null,
 ): OrderEstimate => {
   let subtotal = 0;
   let hasUnpricedItems = false;
@@ -264,9 +272,11 @@ export const estimateOrderTotals = (
     if (typeof line.unit_price === "number") subtotal += line.unit_price * line.quantity;
     else hasUnpricedItems = true;
   });
-  const shippingFee = lines.length && method === "DELIVERY"
+  const baseShipping = lines.length && method === "DELIVERY"
     && (options.free_shipping_from === null || subtotal < options.free_shipping_from) ? options.shipping_fee : 0;
-  return { subtotal, shippingFee, total: subtotal + shippingFee, hasUnpricedItems, isEstimate: true };
+  const discount = voucher ? Math.min(voucher.discount, subtotal) : 0;
+  const shippingFee = Math.max(0, baseShipping - (voucher?.shipping_discount ?? 0));
+  return { subtotal, discount, shippingFee, total: subtotal - discount + shippingFee, hasUnpricedItems, isEstimate: true };
 };
 
 /* Submission --------------------------------------------------------------- */
@@ -356,6 +366,9 @@ export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction =>
     case "PRODUCT_NOT_AVAILABLE":
     case "PRODUCT_NOT_FOUND":
       return { ...base, kind: "fields", fieldErrors: failure.errors ?? {}, message: "Một số thông tin chưa hợp lệ hoặc sản phẩm không còn nhận đặt. Vui lòng kiểm tra lại." };
+    case "VOUCHER_INVALID":
+    case "VOUCHER_NOT_APPLICABLE":
+      return { ...base, kind: "fields", fieldErrors: { voucher_code: failure.errors?.voucher_code ?? ["Mã giảm giá không còn áp dụng."] }, message: "Mã giảm giá không còn áp dụng cho đơn này. Hãy bỏ mã hoặc chọn mã khác rồi đặt lại." };
     case "CONSENT_REQUIRED":
     case "PRIVACY_VERSION_MISMATCH":
       return { ...base, kind: "consent", message: "Chính sách dữ liệu vừa được cập nhật. Vui lòng đọc và đồng ý lại để đặt hàng." };

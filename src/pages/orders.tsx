@@ -415,6 +415,7 @@ export const OrderDetailPage = () => {
           <aside className="order-card order-summary"><h2>Thanh toán</h2>
             <dl className="order-totals">
               <div><dt>Tiền hàng</dt><dd>{formatOrderMoney(detail.subtotal)}</dd></div>
+              {detail.discount ? <div className="order-totals__discount"><dt>Mã giảm giá{detail.voucher_code ? ` (${detail.voucher_code})` : ""}</dt><dd>−{formatOrderMoney(detail.discount)}</dd></div> : null}
               <div><dt>Phí giao hàng</dt><dd>{detail.shipping_fee ? formatOrderMoney(detail.shipping_fee) : "Miễn phí"}</dd></div>
               <div className="order-totals__total"><dt>Tổng cộng</dt><dd>{formatOrderMoney(detail.total)}</dd></div>
               {detail.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
