@@ -1,0 +1,14 @@
+{
+  "success": false,
+  "message": "Chính sách dữ liệu đã thay đổi.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0006"
+  },
+  "error_code": "PRIVACY_VERSION_MISMATCH",
+  "errors": {
+    "privacy_version": [
+      "Phiên bản chính sách không còn hiệu lực."
+    ]
+  }
+}

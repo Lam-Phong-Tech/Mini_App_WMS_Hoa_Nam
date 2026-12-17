@@ -1,0 +1,20 @@
+{
+  "id": "3b9f6d2c-8e41-4a7b-b2c5-6a1e0f9d4c21",
+  "slug": "may-van-vit-dcpl2045",
+  "name": "Máy vặn vít dùng pin không chổi than",
+  "model": "DCPL2045",
+  "primary_code": "DCPL2045",
+  "brand": {
+    "code": "DCA",
+    "name": "DCA"
+  },
+  "domain": "POWER_TOOLS",
+  "category": {
+    "code": "DRILL_FASTEN",
+    "name": "Khoan và siết/vặn"
+  },
+  "availability": "IN_STOCK",
+  "price": 1290000,
+  "unit": "Chiếc",
+  "updated_at": "2026-12-17T08:00:00+07:00"
+}

@@ -1,0 +1,14 @@
+{
+  "_http_headers": {
+    "Retry-After": "30"
+  },
+  "success": false,
+  "message": "Quá nhiều yêu cầu, vui lòng thử lại sau.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0008",
+    "retry_after_seconds": 30
+  },
+  "error_code": "RATE_LIMITED",
+  "errors": null
+}

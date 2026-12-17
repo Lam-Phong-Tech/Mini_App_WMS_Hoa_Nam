@@ -1,0 +1,36 @@
+{
+  "id": "5e2a7c9d-4f13-4b68-8c2e-7d9a1f3b5e64",
+  "slug": "day-thit-inox",
+  "name": "Dây thít inox",
+  "model": "DT-300",
+  "domain": "ACCESSORIES",
+  "brand": {
+    "code": "HN",
+    "name": "Hoa Nam"
+  },
+  "category": {
+    "code": "FASTENERS",
+    "name": "Phụ kiện cố định"
+  },
+  "availability": "IN_STOCK",
+  "price": null,
+  "variants": [
+    {
+      "id": "a7c3e5f1-2d94-4b86-9e0a-1f5c7b3d8e42",
+      "variant_label": "Túi 100 sợi",
+      "code": "DT-300-T100",
+      "unit": "Túi",
+      "price": 85000,
+      "availability": "IN_STOCK"
+    },
+    {
+      "id": "c1e5a9f3-6b28-4d71-8f04-3a7c1e5b9d63",
+      "variant_label": "Thùng 50 túi",
+      "code": "DT-300-TH50",
+      "unit": "Thùng",
+      "price": 3950000,
+      "availability": "PREORDER"
+    }
+  ],
+  "updated_at": "2026-12-17T08:00:00+07:00"
+}

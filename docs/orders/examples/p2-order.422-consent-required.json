@@ -1,0 +1,14 @@
+{
+  "success": false,
+  "message": "Cần đồng ý chính sách dữ liệu.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0005"
+  },
+  "error_code": "CONSENT_REQUIRED",
+  "errors": {
+    "consent": [
+      "Bạn cần đồng ý với chính sách dữ liệu."
+    ]
+  }
+}

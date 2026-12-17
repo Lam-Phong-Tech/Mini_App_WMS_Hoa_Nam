@@ -1,0 +1,51 @@
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "methods": [
+      {
+        "code": "DELIVERY",
+        "enabled": true
+      },
+      {
+        "code": "PICKUP",
+        "enabled": true
+      }
+    ],
+    "shipping_fee": 30000,
+    "free_shipping_from": 2000000,
+    "date_from": "2026-12-18",
+    "date_to": "2026-12-31",
+    "time_slots": [
+      {
+        "code": "08-12",
+        "label": "08:00 - 12:00"
+      },
+      {
+        "code": "13-17",
+        "label": "13:00 - 17:00"
+      }
+    ],
+    "checkout_note": "Đơn đặt sau 16:00 sẽ được xử lý vào ngày làm việc tiếp theo.",
+    "pickup_points": [
+      {
+        "id": "6f1c2a4e-1b7d-4c55-9a51-0d2f3b8e7a10",
+        "code": "HN-CG",
+        "name": "Cửa hàng Cầu Giấy",
+        "address": "123 Cầu Giấy, Phường Cầu Giấy, Hà Nội",
+        "phone": "0243 000 0000",
+        "open_days": "1111110",
+        "open_time": "08:00",
+        "close_time": "17:30",
+        "ready_after": "SAME_DAY_4H",
+        "maps_url": "https://maps.google.com/?q=21.03,105.80"
+      }
+    ],
+    "privacy_version": "1.0.0"
+  },
+  "meta": {
+    "request_id": "req-p1-0001"
+  },
+  "error_code": null,
+  "errors": null
+}

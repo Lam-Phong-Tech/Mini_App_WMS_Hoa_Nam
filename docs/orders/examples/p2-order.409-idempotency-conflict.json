@@ -1,0 +1,10 @@
+{
+  "success": false,
+  "message": "Khóa Idempotency-Key đã dùng cho một đơn khác.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0003"
+  },
+  "error_code": "IDEMPOTENCY_CONFLICT",
+  "errors": null
+}

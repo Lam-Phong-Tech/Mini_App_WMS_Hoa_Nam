@@ -1,0 +1,17 @@
+{
+  "success": false,
+  "message": "Thông tin đặt hàng chưa hợp lệ.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0004"
+  },
+  "error_code": "VALIDATION_FAILED",
+  "errors": {
+    "items.0.product_id": [
+      "Sản phẩm không còn nhận đặt hàng."
+    ],
+    "requested_date": [
+      "Ngày nhận hàng nằm ngoài khoảng cho phép."
+    ]
+  }
+}

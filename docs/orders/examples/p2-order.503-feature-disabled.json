@@ -1,0 +1,10 @@
+{
+  "success": false,
+  "message": "Tính năng đặt hàng đang tạm tắt.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0009"
+  },
+  "error_code": "FEATURE_DISABLED",
+  "errors": null
+}

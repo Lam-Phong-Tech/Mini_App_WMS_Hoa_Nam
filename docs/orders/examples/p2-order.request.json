@@ -1,0 +1,33 @@
+{
+  "headers": {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "Idempotency-Key": "pv-0PCedgc3rZBqB4sejonQjZE1ClzbtPeM",
+    "X-Request-ID": "client-mxrvgrq9-2"
+  },
+  "body": {
+    "items": [
+      {
+        "product_id": "3b9f6d2c-8e41-4a7b-b2c5-6a1e0f9d4c21",
+        "quantity": 2
+      },
+      {
+        "product_id": "a7c3e5f1-2d94-4b86-9e0a-1f5c7b3d8e42",
+        "quantity": 1
+      }
+    ],
+    "full_name": "Nguyễn Văn A",
+    "phone": "0912345678",
+    "fulfillment_method": "DELIVERY",
+    "pickup_point_id": null,
+    "address": "25 Lý Thường Kiệt, Hoàn Kiếm",
+    "province_code": "HN",
+    "province_name": "Hà Nội",
+    "district_name": "Hoàn Kiếm",
+    "requested_date": "2026-12-19",
+    "time_slot": "08-12",
+    "note": "Gọi trước khi giao",
+    "consent": true,
+    "privacy_version": "1.0.0"
+  }
+}

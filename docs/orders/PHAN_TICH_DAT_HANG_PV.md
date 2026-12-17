@@ -2,6 +2,8 @@
 
 Ngày: 17/12/2026 · Nhánh mini app: `mini_product` · Tài liệu nguồn: `DANH_SACH_API_DON_HANG_PV.md` (bản có mục **3b – giá `app_price`**; bản cũ dùng `sale_price1` đã bị thay thế).
 
+> Hợp đồng API chuẩn giao cho BE: [`API_CONTRACT_PV_ORDERS.md`](API_CONTRACT_PV_ORDERS.md) (kèm JSON mẫu trong `examples/`).
+
 Mục tiêu giai đoạn này: **luồng đặt hàng thật chạy ổn định, an toàn dữ liệu, không mất đơn, không trùng đơn**. UI/UX làm sau, tái sử dụng giao diện đặt hàng mô phỏng đã có.
 
 ---

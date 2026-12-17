@@ -1,0 +1,22 @@
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "order_id": "9d2e4f6a-3c18-4b57-8a90-2e4f6a8c0b13",
+    "code": "PV-2612-00001",
+    "status": "NEW",
+    "fulfillment_method": "DELIVERY",
+    "requested_date": "2026-12-19",
+    "time_slot": "08-12",
+    "subtotal": 2665000,
+    "shipping_fee": 0,
+    "total": 2665000,
+    "has_unpriced_items": false,
+    "created_at": "2026-12-17T10:15:00+07:00"
+  },
+  "meta": {
+    "request_id": "req-p2-0001"
+  },
+  "error_code": null,
+  "errors": null
+}

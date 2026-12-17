@@ -1,0 +1,10 @@
+{
+  "success": false,
+  "message": "Thiếu header Idempotency-Key.",
+  "data": null,
+  "meta": {
+    "request_id": "req-p2-0007"
+  },
+  "error_code": "IDEMPOTENCY_KEY_REQUIRED",
+  "errors": null
+}
