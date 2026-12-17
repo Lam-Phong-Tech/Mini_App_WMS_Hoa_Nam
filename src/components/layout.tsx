@@ -11,6 +11,7 @@ import { AppProvider } from "@/state/app-context";
 import { ProductLibraryProvider } from "@/state/product-library-context";
 import { QuoteWorkflowProvider } from "@/state/quote-workflow-context";
 import { CompareProvider } from "@/state/compare-context";
+import { NotFoundPage } from "@/pages/not-found";
 import { FloatingSupportWidget } from "@/components/floating-support-widget";
 import { OrderCartProvider } from "@/state/order-context";
 
@@ -72,7 +73,7 @@ const Layout = () => {
                 <Route path="/saved" element={<ProductLibraryPage kind="saved" />}></Route>
                 <Route path="/contact" element={<FoundationScreen routeKey="contact" />}></Route>
                 <Route path="/system" element={<FoundationScreen routeKey="system-states" />}></Route>
-                <Route path="*" element={<FoundationScreen routeKey="system-states" />}></Route>
+                <Route path="*" element={<NotFoundPage />}></Route>
               </AnimationRoutes>
             </Suspense>
             <FloatingSupportWidget />

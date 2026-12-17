@@ -41,3 +41,14 @@ describe("foundation routing", () => {
     expect(getBottomNavigationKey("/contact")).toBe("contact");
   });
 });
+
+describe("active bottom tab with ordering", async () => {
+  const { getActiveNavigationKey } = await import("./routes");
+  it("lights the cart tab only on order screens", () => {
+    expect(getActiveNavigationKey("/contact", true, "contact")).toBe("");
+    expect(getActiveNavigationKey("/quote", true, "quote-request")).toBe("");
+    expect(getActiveNavigationKey("/cart", true, "orders")).toBe("contact");
+    expect(getActiveNavigationKey("/products/x", true, "product-detail")).toBe("categories");
+    expect(getActiveNavigationKey("/contact", false, "contact")).toBe("contact");
+  });
+});

@@ -1,0 +1,22 @@
+import { useNavigate } from "zmp-ui";
+
+import { AppShell } from "@/components/app-shell";
+import { UiIcon } from "@/components/ui-icon";
+import { getFoundationRoute } from "@/routes";
+
+/** Unknown links (old shares, typos) get a clear way back instead of a
+ * misleading "no products" state. */
+export const NotFoundPage = () => {
+  const navigate = useNavigate();
+  return <AppShell route={getFoundationRoute("system-states")}>
+    <section className="order-screen" aria-labelledby="not-found-title">
+      <section className="order-empty">
+        <span><UiIcon name="searchX" size={34} /></span>
+        <h1 id="not-found-title">Không tìm thấy trang</h1>
+        <p>Liên kết có thể đã cũ hoặc bị nhập sai. Bạn có thể quay về trang chủ hoặc tìm sản phẩm.</p>
+        <button type="button" className="order-button" onClick={() => navigate("/home", { animate: false })}>Về trang chủ <UiIcon name="arrowRight" size={20} /></button>
+        <button type="button" className="order-empty__link" onClick={() => navigate("/search", { animate: false })}>Tìm sản phẩm</button>
+      </section>
+    </section>
+  </AppShell>;
+};

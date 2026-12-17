@@ -8,7 +8,7 @@ import {
 } from "react";
 import { Page, useLocation, useNavigate } from "zmp-ui";
 
-import { BOTTOM_NAVIGATION, FoundationRoute, getBottomNavigationKey } from "@/routes";
+import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey } from "@/routes";
 import { ShortcutMenuButton } from "@/components/zalo-engage";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useCompare } from "@/state/compare-context";
@@ -93,7 +93,7 @@ export const AppShell = ({
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
   const { systemState, refresh } = useAppContext();
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
-  const activeKey = ordering && route.key === "orders" ? "contact" : getBottomNavigationKey(location.pathname);
+  const activeKey = getActiveNavigationKey(location.pathname, ordering, route.key);
   const [menuOpen, setMenuOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);

@@ -51,9 +51,9 @@ export const OrderPrice = ({ product, variant }: { product: ProductCardDto; vari
   const firstTier = sellable.priceTiers[0];
   const tierPercent = firstTier ? getDiscountPercent(firstTier.unit_price, sellable.unitPrice) : null;
   return <span className="order-preview-price">
-    <strong>{formatUnitPrice(sellable.unitPrice, sellable.unit)}</strong>
+    <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)}<span className="order-preview-price__unit"> / {sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
     {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
-    {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ {formatTierThreshold(firstTier, sellable.unit, sellable.packSize).toLocaleLowerCase("vi")} −{tierPercent}%</small> : null}
+    {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{tierPercent}% {sellable.packSize && firstTier.min_quantity % sellable.packSize === 0 ? `từ ${firstTier.min_quantity / sellable.packSize} thùng` : `từ ${firstTier.min_quantity} ${sellable.unit.toLocaleLowerCase("vi")}`}</small> : null}
     {cart.mockMode ? <small>Giá mẫu · DEV</small> : sellable.unitPrice === null ? <small>Hoa Nam sẽ báo giá khi xác nhận đơn</small> : null}
   </span>;
 };

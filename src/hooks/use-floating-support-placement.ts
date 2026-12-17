@@ -22,7 +22,7 @@ export const useFloatingSupportPlacement = (routeKey: string) => {
         if (!observed.has(footer)) { resize.observe(footer); observed.add(footer); }
       });
       const blocked = Boolean(activePage?.classList.contains("hn-page--keyboard-open"))
-        || Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]')).some((dialog) => {
+        || Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"], .zaui-sheet-content')).some((dialog) => {
           const rect = dialog.getBoundingClientRect();
           const style = getComputedStyle(dialog);
           return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";

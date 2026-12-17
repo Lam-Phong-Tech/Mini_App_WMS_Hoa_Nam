@@ -34,7 +34,11 @@ const HOME_RECENT_PREVIEW_LIMIT = 4;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
 const HOME_CATALOGUE_SCAN_PAGE_BUDGET = 4;
-const HERO_REFERENCE_DRILL_IMAGE = "https://duc-nguyen98.github.io/WMS_UIUX_HoaNamv2/preview/preview/product-detail-source.png";
+// Bundled with the app: the hero must not depend on a third-party host.
+// Resolved like the header logo so it also loads in Zalo Device mode.
+const HERO_REFERENCE_DRILL_IMAGE = import.meta.env.DEV
+  ? new URL("/hero-drill-720.webp", import.meta.url).href
+  : `${import.meta.env.BASE_URL}hero-drill-720.webp`;
 
 const isProductSectionItem = (
   item: CategoryDto | ProductCardDto,

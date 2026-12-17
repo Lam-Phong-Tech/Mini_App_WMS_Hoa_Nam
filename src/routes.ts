@@ -61,6 +61,17 @@ export const getBottomNavigationKey = (pathname: string): string => {
   return "";
 };
 
+/**
+ * With ordering on, the third tab is the cart: it is active on the order
+ * screens only, never on the contact/quote pages that own it otherwise.
+ */
+export const getActiveNavigationKey = (pathname: string, ordering: boolean, routeKey: string): string => {
+  const key = getBottomNavigationKey(pathname);
+  if (!ordering) return key;
+  if (routeKey === "orders") return "contact";
+  return key === "contact" ? "" : key;
+};
+
 export const getFoundationRoute = (
   key: FoundationRouteKey,
 ): FoundationRoute => {
