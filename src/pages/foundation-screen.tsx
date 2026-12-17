@@ -76,7 +76,7 @@ const screenCopy: Record<FoundationScreenProps["routeKey"], { heading: string; b
   },
   "system-states": {
     heading: "Trạng thái hệ thống",
-    body: "Loading, empty, no-network, API error, rate-limit, maintenance, unavailable và update-required dùng thông điệp an toàn.",
+    body: "Khi đang tải, mất kết nối, bảo trì hoặc tạm thời chưa có dữ liệu, Hoa Nam sẽ hiển thị thông báo rõ ràng và cách xử lý phù hợp.",
   },
 };
 
