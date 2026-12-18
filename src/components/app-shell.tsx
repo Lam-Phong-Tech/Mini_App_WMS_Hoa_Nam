@@ -18,7 +18,6 @@ import { SystemStatePanel } from "@/components/system-state-panel";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { useOrderCart } from "@/state/order-context";
-import { OrderPreviewBanner } from "@/components/order-controls";
 
 // In Device mode the document belongs to h5.zdn.vn but this module belongs to
 // the local Vite server. Resolve the public file from the module URL so the
@@ -236,7 +235,6 @@ export const AppShell = ({
             </button>
           ) : null}
         </div>
-        <OrderPreviewBanner />
         {showCompareNotice && compareNotice ? (
           <aside className="compare-notice" aria-live="polite">
             <p>{compareNotice.message}</p>

@@ -16,7 +16,7 @@ import { ProductGrid } from "@/components/catalogue/product-grid";
 import { AppShell } from "@/components/app-shell";
 import { useOrderCart } from "@/state/order-context";
 import { PromotionStrip } from "@/components/promotion-strip";
-import { UiButton } from "@/components/ui-button";
+import { HomeHeroCarousel } from "@/components/home-hero-carousel";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useLibraryProducts } from "@/hooks/use-library-products";
@@ -31,6 +31,8 @@ const homeRoute = getFoundationRoute("home");
 
 const HOME_CATEGORY_PREVIEW_LIMIT = 4;
 const HOME_RECENT_PREVIEW_LIMIT = 4;
+const HERO_PRODUCT_LIMIT = 3;
+const HOME_SUGGESTION_LIMIT = 6;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
 const HOME_CATALOGUE_SCAN_PAGE_BUDGET = 4;
@@ -47,7 +49,7 @@ const isProductSectionItem = (
 const HomePage = () => {
   const navigate = useNavigate();
   const ordering = useOrderCart() !== null;
-  const { api, phase, home, systemState, usingDevMock, refresh, catalogueGeneration } = useAppContext();
+  const { api, phase, home, systemState, refresh, catalogueGeneration } = useAppContext();
   const { recentIds, reconcileMissing } = useProductLibrary();
   const pullToRefresh = usePullToRefresh(refresh);
   const [apiCategories, setApiCategories] = useState<CategoryDto[]>([]);
@@ -141,24 +143,8 @@ const HomePage = () => {
   if (phase === "loading") {
     return (
       <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-        <section className="hero-card home-hero" aria-busy="true">
-          <div className="hero-art" aria-hidden="true">
-            <span className="hero-sweep" />
-            <span className="hero-arc" />
-            <span className="hero-arc hero-arc--inner" />
-          </div>
-          <div className="hero-copy">
-            <p className="hero-card__eyebrow">DỤNG CỤ CHO MỌI CÔNG VIỆC</p>
-            <h1><span>Tìm đúng dụng cụ.</span><span>Làm tốt công việc.</span></h1>
-            <p>{ordering ? "Xem hàng sẵn có, đặt hàng ngay trên app hoặc đăng ký đặt trước." : "Khám phá sản phẩm phù hợp và xem tình trạng hàng trước khi liên hệ tư vấn."}</p>
-            <UiButton onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></UiButton>
-          </div>
-          <div className="hero-product" aria-hidden="true">
-            <span className="hero-product__crop">
-              <img src={HERO_REFERENCE_DRILL_IMAGE} alt="" draggable={false} />
-            </span>
-            <span className="hero-product__caption">Khoan búa dùng pin <strong>DCZC02-26</strong></span>
-          </div>
+        <section className="hero-carousel home-hero is-loading" aria-busy="true" aria-label="Đang tải banner">
+          <div className="hero-carousel__skeleton" />
         </section>
         <CatalogueSkeleton />
       </AppShell>
@@ -213,28 +199,20 @@ const HomePage = () => {
     retrySource(handToolResults, "HAND_TOOLS");
   };
   const recentProducts = getPublicProducts(recentLibrary.products).slice(0, HOME_RECENT_PREVIEW_LIMIT);
+  // Banner trượt: tối đa 3 sản phẩm nổi bật đang có hàng, ưu tiên sản phẩm đang giảm giá.
+  const heroProducts = getPublicProducts(featuredProducts)
+    .filter((product) => product.availability === "IN_STOCK")
+    .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price)))
+    .slice(0, HERO_PRODUCT_LIMIT);
+  // Lần đầu vào (chưa xem sản phẩm nào): gợi ý sản phẩm thay cho khối trống.
+  const showSuggestions = !recentLibrary.failure && recentLibrary.phase === "ready" && !recentProducts.length;
+  const suggestedProducts = showSuggestions
+    ? getPublicProducts(featuredProducts).filter((product) => !heroProducts.includes(product)).slice(0, HOME_SUGGESTION_LIMIT)
+    : [];
 
   return (
     <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-      <section className="hero-card home-hero">
-        <div className="hero-art" aria-hidden="true">
-          <span className="hero-sweep" />
-          <span className="hero-arc" />
-          <span className="hero-arc hero-arc--inner" />
-        </div>
-        <div className="hero-copy">
-          <p className="hero-card__eyebrow">DỤNG CỤ CHO MỌI CÔNG VIỆC</p>
-          <h1><span>Tìm đúng dụng cụ.</span><span>Làm tốt công việc.</span></h1>
-          <p>{ordering ? "Xem hàng sẵn có, đặt hàng ngay trên app hoặc đăng ký đặt trước." : "Khám phá sản phẩm phù hợp và xem tình trạng hàng trước khi liên hệ tư vấn."}</p>
-          <UiButton onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></UiButton>
-        </div>
-        <div className="hero-product" aria-hidden="true">
-          <span className="hero-product__crop">
-            <img src={HERO_REFERENCE_DRILL_IMAGE} alt="" draggable={false} />
-          </span>
-          <span className="hero-product__caption">Khoan búa dùng pin <strong>DCZC02-26</strong></span>
-        </div>
-      </section>
+      <HomeHeroCarousel products={heroProducts} ordering={ordering} heroImage={HERO_REFERENCE_DRILL_IMAGE} />
 
       {pullToRefresh.pulling ? <p className="pull-refresh-hint" aria-live="polite">Đang tải lại thông tin công khai…</p> : null}
 
@@ -293,14 +271,18 @@ const HomePage = () => {
         <button type="button" onClick={() => navigate("/help", { animate: false })}><UiIcon name="bookOpen" size={19} strokeWidth={2} />Hướng dẫn & câu hỏi</button>
       </section>
 
-      <section className="content-section home-product-section home-recent-section" aria-labelledby="recent-products-title">
+      <section className={`content-section home-product-section home-recent-section${showSuggestions ? " is-suggestion" : ""}`} aria-labelledby="recent-products-title">
         <div className="section-heading home-section-heading">
-          <h2 id="recent-products-title">Sản phẩm vừa xem</h2>
-          <button type="button" onClick={() => navigate("/recent", { animate: false })}>Xem tất cả <UiIcon name="chevronRight" size={20} /></button>
+          <h2 id="recent-products-title">{showSuggestions ? "Gợi ý cho bạn" : "Sản phẩm vừa xem"}</h2>
+          {showSuggestions
+            ? <button type="button" onClick={() => navigate("/products", { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button>
+            : <button type="button" onClick={() => navigate("/recent", { animate: false })}>Xem tất cả <UiIcon name="chevronRight" size={20} /></button>}
         </div>
-        {recentLibrary.phase === "loading" ? <CatalogueSkeleton cards={1} /> : null}
+        {showSuggestions ? <p className="home-section-note"><UiIcon name="clock" size={14} />Sản phẩm bạn xem sẽ được lưu tại đây để mở lại nhanh.</p> : null}
+        {recentLibrary.phase === "loading" ? <CatalogueSkeleton cards={2} /> : null}
         {recentLibrary.failure ? <p className="home-product-status" role="status">Chưa thể tải sản phẩm đã xem. Vui lòng thử lại sau.</p> : null}
-        {!recentLibrary.failure && recentLibrary.phase === "ready" && !recentProducts.length ? <p className="home-product-status">Sản phẩm bạn mở sẽ xuất hiện tại đây.</p> : null}
+        {showSuggestions && !suggestedProducts.length && catalogueLoading ? <CatalogueSkeleton cards={2} /> : null}
+        {showSuggestions && suggestedProducts.length ? <ProductGrid products={suggestedProducts} returnPath="/home" label="Gợi ý cho bạn" loadedCount={suggestedProducts.length} /> : null}
         {recentProducts.length ? <ProductGrid products={recentProducts} returnPath="/home" label="Sản phẩm vừa xem" loadedCount={recentProducts.length} /> : null}
       </section>
 
@@ -327,7 +309,6 @@ const HomePage = () => {
       </section>
 
       {!categoryHighlights.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
-      {usingDevMock ? <p className="dev-fixture-note">DEMO DEV: dữ liệu mẫu chỉ để xem giao diện, không phải Catalogue UAT hoặc Production.</p> : null}
     </AppShell>
   );
 };

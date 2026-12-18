@@ -54,7 +54,7 @@ export const OrderPrice = ({ product, variant }: { product: ProductCardDto; vari
     <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)}<span className="order-preview-price__unit"> / {sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
     {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
     {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{tierPercent}% {sellable.packSize && firstTier.min_quantity % sellable.packSize === 0 ? `từ ${firstTier.min_quantity / sellable.packSize} thùng` : `từ ${firstTier.min_quantity} ${sellable.unit.toLocaleLowerCase("vi")}`}</small> : null}
-    {cart.mockMode ? <small>Giá mẫu · DEV</small> : sellable.unitPrice === null ? <small>Hoa Nam sẽ báo giá khi xác nhận đơn</small> : null}
+    {sellable.unitPrice === null ? <small>Hoa Nam sẽ báo giá khi xác nhận đơn</small> : null}
   </span>;
 };
 
@@ -112,14 +112,6 @@ export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, on
     {next && next.missing <= MAX_CART_QUANTITY - quantity ? <span>Thêm {next.missing} {piece} để được {formatOrderMoney(next.tier.unit_price)}/{piece}
       <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {next.missing}</button></span> : null}
   </div>;
-};
-
-/** DEV mock only: makes it explicit that nothing is sent to Hoa Nam. */
-export const OrderPreviewBanner = () => {
-  const cart = useOrderCart();
-  const navigate = useNavigate();
-  if (!cart?.mockMode) return null;
-  return <aside className="order-preview-banner" aria-label="Chế độ dữ liệu mẫu"><span><b>DEV · DỮ LIỆU MẪU</b><small>Giá và đơn hàng là mẫu, không gửi tới Hoa Nam.</small></span><button type="button" onClick={() => navigate("/cart", { animate: false })}><UiIcon name="shoppingCart" size={20} />Giỏ hàng <output key={cart.count} aria-label="Số lượng trong giỏ">{cart.count}</output></button></aside>;
 };
 
 export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number; onChange: (quantity: number) => void; label: string }) => {
