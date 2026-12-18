@@ -1,0 +1,39 @@
+# Hoa Nam Tools — Zalo Mini App (nhánh `mini_product`)
+
+Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. Trả lời người dùng bằng **tiếng Việt**.
+
+## Dự án
+- Zalo Mini App bán dụng cụ (catalogue + đặt hàng) cho Hoa Nam. Stack: React 18, TypeScript, Vite 5, zmp-ui, zmp-sdk, SCSS, Vitest.
+- Người dùng được phép cập nhật và ghi đè nhánh `mini_product`. Không tạo PR nếu không được yêu cầu.
+- Giữ thương hiệu Hoa Nam (navy/teal). Không bịa đánh giá, đếm ngược hay "sắp hết hàng" giả.
+
+## Nghiệp vụ đã chốt
+- Đặt hàng tính theo **chiếc**; **thùng** chỉ là quy đổi hiển thị (giá sỉ theo bậc thùng).
+- Hàng hết: cho **đặt trước** (preorder). Hiện hàng sẵn có.
+- Backend chưa có API đặt hàng: app chạy trên **mock sát nghiệp vụ** (`src/services/dev-mock-commerce.ts`, lưu localStorage, không gửi về Hoa Nam).
+- Tài liệu API cho DEV backend: `docs/orders/API_CONTRACT_PV_ORDERS.md`, `docs/orders/API_BO_SUNG_MOCK.md`, phân tích: `docs/orders/PHAN_TICH_DAT_HANG_PV.md`.
+
+## Đã làm (mới nhất trên cùng)
+- `7c3713e` bản xem thử web: hiện ảnh sản phẩm, bỏ lỗi đăng nhập Zalo/font bị chặn.
+- `584f601`, `4efe654` lệnh `npm run build:web-preview` (một tệp HTML, router trong bộ nhớ).
+- `536cfd0` 4 điểm nhỏ: icon danh mục không trùng, ô Lưu/So sánh full width, bỏ thẻ trống ở /quote, ẩn nút hỗ trợ nổi ở checkout (thay bằng dòng hỗ trợ).
+- `ada7cca` 8 lỗi logic đặt hàng (chống trùng đơn qua `getCheckoutSession` trong order-context, áp lại mã, dòng hết hàng, điền Zalo, hủy đơn, biến thể, timeline hủy, giá biến thể trong mock).
+- `3afdfcf` rà soát UI (ảnh hero nội bộ, tab dưới, trang 404, giá "/ chiếc").
+- `61eca6b` Đợt 3: ưu đãi (P10), giá niêm yết gạch ngang, giá sỉ theo thùng, mã giảm giá (P11 + `voucher_code` trong P2).
+- `eefd2a7` Đợt 2, `8215d64` Đợt 1, `47bfcf7` theo dõi/hủy đơn, chọn tỉnh/phường.
+
+## Việc còn mở
+- Xem thử trên điện thoại thật của người dùng (Android, adb wifi trong mạng nhà) — cần chạy từ máy tính của họ.
+- Chờ backend dựng API theo hợp đồng trong `docs/orders/`, rồi chuyển `VITE_USE_DEV_MOCK=false`, `VITE_ENABLE_ORDERS=true`.
+
+## Lệnh
+- Kiểm tra: `npm run typecheck`, `npm run lint`, `npm test`, `npx vite build`.
+- Xem thử trên trình duyệt: `npm run start:order-preview` (cổng 3153). Trên Android qua cáp/wifi: `adb reverse tcp:3153 tcp:3153` rồi mở `http://127.0.0.1:3153/home` trong Chrome.
+- Trong Zalo: `npx zmp-cli start --mode order-preview`, chọn Device, quét QR bằng Zalo.
+- Bản một tệp: `npm run build:web-preview` → `web-preview/index.html` (không commit). Bản này đang được đăng làm trang xem thử riêng tư của người dùng trên claude.ai.
+
+## Quy ước mã
+- CSS mới thêm vào cuối `src/css/order-preview.scss` (có test khóa thứ tự import, không thêm tệp CSS mới).
+- `useOrderCart()` trả `null` khi tắt đặt hàng. zmp-sdk chỉ nạp qua `src/services/zalo-runtime.ts`.
+- Ảnh trong `public/` dùng `import.meta.env.DEV ? "/x" : \`${import.meta.env.BASE_URL}x\``.
+- Snackbar: `type: "default", icon: false` (font icon Zalo không tải được ngoài Zalo).
