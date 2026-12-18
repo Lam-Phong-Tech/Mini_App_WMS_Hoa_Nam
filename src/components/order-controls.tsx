@@ -157,6 +157,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const stepperRef = useRef<HTMLDivElement | null>(null);
   const quoteWorkflow = useOptionalQuoteWorkflow();
   if (!cart || !actions) return null;
   const cardSellable = getSellable(product);
@@ -197,6 +198,23 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     actions.add(detail, 1, sellable[0] ?? null);
     flyToCart(buttonRef.current?.closest(".product-card")?.querySelector(".public-image__source"));
   };
+  // Đã có đúng một dòng trong giỏ: thẻ thành bộ tăng/giảm "− số +" để bớt ngay tại chỗ.
+  const cardLines = cart.lines.filter((line) => line.product.product_id === product.product_id);
+  if (cardLines.length === 1) {
+    const line = cardLines[0];
+    const atMax = line.quantity >= MAX_CART_QUANTITY;
+    return <div ref={stepperRef} className="order-card-stepper" role="group" aria-label={`Số lượng ${product.name} trong giỏ`}>
+      <button type="button" aria-label={line.quantity <= 1 ? `Bỏ ${product.name} khỏi giỏ` : `Giảm 1 ${product.name}`}
+        onClick={() => (line.quantity <= 1 ? cart.remove(line.key) : cart.updateQuantity(line.key, line.quantity - 1))}>
+        <UiIcon name={line.quantity <= 1 ? "trash" : "minus"} size={17} />
+      </button>
+      <output aria-live="polite"><b>{line.quantity}</b><small>trong giỏ</small></output>
+      <button type="button" aria-label={`Thêm 1 ${product.name}`} disabled={atMax}
+        onClick={() => { cart.updateQuantity(line.key, line.quantity + 1); flyToCart(stepperRef.current?.closest(".product-card")?.querySelector(".public-image__source")); }}>
+        <UiIcon name="plus" size={17} />
+      </button>
+    </div>;
+  }
   return <button ref={buttonRef} type="button" className={`order-add-button${inCart ? " is-in-cart" : ""}`} disabled={pending} aria-busy={pending}
     aria-label={inCart ? `Thêm 1 ${product.name} (đang có ${inCart} trong giỏ)` : `Thêm ${product.name} vào giỏ`} onClick={() => void quickAdd()}>
     <UiIcon name={pending ? "loaderCircle" : "plus"} size={18} />{inCart ? <>Thêm <b title="Đang có trong giỏ">{inCart}</b></> : "Thêm vào giỏ"}

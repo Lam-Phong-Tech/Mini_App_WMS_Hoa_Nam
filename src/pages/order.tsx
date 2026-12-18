@@ -20,6 +20,8 @@ import {
 } from "@/services/order-service";
 import { DEV_ZALO_PHONE_TOKEN_PREFIX, DEV_ZALO_PROFILE } from "@/services/dev-mock-commerce";
 import { openDeviceDialer } from "@/services/phone-dialer";
+import { loadProvinces, loadWards } from "@/services/address-kit";
+import { LocationPicker } from "@/components/location-picker";
 import { canUseZaloFeatures, getZaloDisplayName, getZaloPhoneToken } from "@/services/zalo-features";
 import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
@@ -254,24 +256,41 @@ const getLimits = (options: FulfillmentOptionsDto) =>
  * token the backend resolves (P8). Each needs the customer's consent in Zalo.
  * The DEV preview has no Zalo bridge, so it uses a sample profile.
  */
-const ZaloAutofill = ({ onFill }: { onFill: (values: { full_name?: string; phone?: string }) => void }) => {
+// Tự điền Zalo chỉ thử một lần mỗi lần mở app: khách từ chối thì không hỏi lại.
+let zaloAutoTried = false;
+
+const ZaloAutofill = ({ onFill, needsFill }: { onFill: (values: { full_name?: string; phone?: string }, onlyEmpty: boolean) => void; needsFill: boolean }) => {
   const cart = useOrderCart();
   const { api } = useAppContext();
-  const [state, setState] = useState<"idle" | "pending" | "partial" | "failed">("idle");
-  if (!cart || (!cart.mockMode && !canUseZaloFeatures())) return null;
-  const fill = async () => {
+  const [state, setState] = useState<"idle" | "pending" | "done" | "partial" | "failed">("idle");
+  const available = Boolean(cart && (cart.mockMode || canUseZaloFeatures()));
+  const fill = async (onlyEmpty: boolean) => {
+    if (!cart) return;
     setState("pending");
     const name = cart.mockMode ? DEV_ZALO_PROFILE.name : await getZaloDisplayName();
     const token = cart.mockMode ? `${DEV_ZALO_PHONE_TOKEN_PREFIX}${Date.now()}` : await getZaloPhoneToken();
     const phoneResponse = token ? await api.resolveZaloPhone(token) : null;
     const phone = phoneResponse && isApiSuccess(phoneResponse) ? phoneResponse.data.phone : null;
-    onFill({ ...(name ? { full_name: name } : {}), ...(phone ? { phone } : {}) });
-    setState(name && phone ? "idle" : name || phone ? "partial" : "failed");
+    onFill({ ...(name ? { full_name: name } : {}), ...(phone ? { phone } : {}) }, onlyEmpty);
+    setState(name && phone ? "done" : name || phone ? "partial" : "failed");
   };
+  // Mặc định tự điền ngay khi vào bước Nhận hàng (Zalo tự hỏi quyền), khách không phải bấm.
+  useEffect(() => {
+    if (!available || !needsFill || zaloAutoTried) return;
+    zaloAutoTried = true;
+    void fill(true);
+  }, [available]);
+  if (!available) return null;
+  if (state === "pending") return <div className="order-zalo-fill is-pending" role="status" aria-live="polite">
+    <span className="order-zalo-fill__logo" aria-hidden="true">Zalo</span>
+    <span><b>Đang lấy thông tin từ Zalo…</b><small>Họ tên và số điện thoại của bạn</small></span>
+    <span className="hn-spinner" aria-hidden="true" />
+  </div>;
+  if (state === "done") return <p className="order-zalo-fill__done" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền họ tên và số điện thoại từ Zalo.</span><button type="button" className="order-text-button" onClick={() => void fill(false)}>Lấy lại</button></p>;
   return <div className="order-zalo-fill">
-    <button type="button" disabled={state === "pending"} aria-busy={state === "pending"} onClick={() => void fill()}>
+    <button type="button" onClick={() => void fill(false)}>
       <span className="order-zalo-fill__logo" aria-hidden="true">Zalo</span>
-      <span><b>{state === "pending" ? "Đang lấy thông tin…" : "Điền nhanh từ Zalo"}</b><small>Họ tên và số điện thoại Zalo của bạn</small></span>
+      <span><b>Điền nhanh từ Zalo</b><small>Họ tên và số điện thoại Zalo của bạn</small></span>
     </button>
     {state === "partial" ? <p role="status">Chỉ lấy được một phần thông tin. Vui lòng nhập phần còn thiếu.</p> : null}
     {state === "failed" ? <p role="status">Chưa lấy được thông tin từ Zalo. Vui lòng nhập tay.</p> : null}
@@ -294,9 +313,10 @@ export const OrderCheckoutPage = () => {
   // back to one free-text address line, so ordering never depends on it.
   const [provinces, setProvinces] = useState<LocationDto[] | "loading" | "failed">("loading");
   const [wards, setWards] = useState<LocationDto[]>([]);
+  const [wardsLoading, setWardsLoading] = useState(false);
   useEffect(() => {
     let active = true;
-    void api.getProvinces().then((response) => {
+    void loadProvinces(() => api.getProvinces()).then((response) => {
       if (active) setProvinces(isApiSuccess(response) && response.data.length ? response.data : "failed");
     });
     return () => { active = false; };
@@ -305,7 +325,12 @@ export const OrderCheckoutPage = () => {
   useEffect(() => {
     let active = true;
     setWards([]);
-    if (provinceCode) void api.getWards(provinceCode).then((response) => { if (active && isApiSuccess(response)) setWards(response.data); });
+    setWardsLoading(Boolean(provinceCode));
+    if (provinceCode) void loadWards(provinceCode, () => api.getWards(provinceCode)).then((response) => {
+      if (!active) return;
+      setWardsLoading(false);
+      if (isApiSuccess(response)) setWards(response.data);
+    });
     return () => { active = false; };
   }, [api, provinceCode]);
 
@@ -463,8 +488,12 @@ export const OrderCheckoutPage = () => {
           <h2>Người nhận</h2>
           {cart.savedRecipient && draft.full_name === cart.savedRecipient.full_name && draft.phone === cart.savedRecipient.phone
             ? <p className="order-saved-recipient" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền thông tin bạn lưu lần trước.</span><button type="button" className="order-text-button" onClick={() => { cart.forgetRecipient(); setErrors({}); }}>Xóa thông tin đã lưu</button></p>
-            : <ZaloAutofill onFill={(values) => {
-              cart.setDraft((current) => ({ ...current, ...values }));
+            : <ZaloAutofill needsFill={!draft.full_name.trim() || !draft.phone.trim()} onFill={(values, onlyEmpty) => {
+              cart.setDraft((current) => ({
+                ...current,
+                ...(values.full_name && (!onlyEmpty || !current.full_name.trim()) ? { full_name: values.full_name } : {}),
+                ...(values.phone && (!onlyEmpty || !current.phone.trim()) ? { phone: values.phone } : {}),
+              }));
               setErrors((current) => { const next = { ...current }; if (values.full_name) delete next.full_name; if (values.phone) delete next.phone; return next; });
             }} />}
           <label htmlFor="order-full_name">Họ và tên <span aria-hidden="true">*</span></label>
@@ -488,19 +517,18 @@ export const OrderCheckoutPage = () => {
             {provinces === "loading" ? <p className="order-muted-note" role="status">Đang tải danh sách tỉnh/thành…</p> : null}
             {structured ? <>
               <label htmlFor="order-province_code">Tỉnh/Thành phố <span aria-hidden="true">*</span></label>
-              <select id="order-province_code" name="province_code" autoComplete="address-level1" value={draft.province_code} aria-invalid={invalid("province_code")} aria-describedby={describedBy("province_code")} onChange={(event) => {
-                const province = provinces.find((item) => item.code === event.target.value);
-                cart.setDraft({ ...draft, province_code: province?.code ?? "", province_name: province?.name ?? "", ward_name: "" });
-                setErrors((current) => { const next = { ...current }; delete next.province_code; delete next.ward_name; return next; });
-                setFailure(null);
-              }}>
-                <option value="">Chọn tỉnh/thành phố</option>
-                {provinces.map((province) => <option key={province.code} value={province.code}>{province.name}</option>)}
-              </select>
+              <LocationPicker id="order-province_code" label="Chọn tỉnh/thành phố" placeholder="Chọn tỉnh/thành phố" items={provinces} value={draft.province_name}
+                invalid={invalid("province_code")} describedBy={describedBy("province_code")} onSelect={(province) => {
+                  cart.setDraft({ ...draft, province_code: province.code, province_name: province.name, ward_name: draft.province_code === province.code ? draft.ward_name : "" });
+                  setErrors((current) => { const next = { ...current }; delete next.province_code; delete next.ward_name; return next; });
+                  setFailure(null);
+                }} />
               <FieldError id="province_code" errors={errors} />
               <label htmlFor="order-ward_name">Phường/Xã <span aria-hidden="true">*</span></label>
-              <input id="order-ward_name" name="ward_name" list="order-ward-options" autoComplete="address-level2" maxLength={100} disabled={!draft.province_code} placeholder={!draft.province_code ? "Chọn tỉnh/thành phố trước" : wards.length ? "Chọn hoặc nhập phường/xã" : "Nhập tên phường/xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", event.target.value)} />
-              <datalist id="order-ward-options">{wards.map((ward) => <option key={ward.code} value={ward.name} />)}</datalist>
+              {wards.length
+                ? <LocationPicker id="order-ward_name" label="Chọn phường/xã" placeholder="Chọn phường/xã" items={wards} value={draft.ward_name}
+                  invalid={invalid("ward_name")} describedBy={describedBy("ward_name")} onSelect={(ward) => update("ward_name", ward.name)} />
+                : <input id="order-ward_name" name="ward_name" autoComplete="address-level2" maxLength={100} disabled={!draft.province_code} placeholder={!draft.province_code ? "Chọn tỉnh/thành phố trước" : wardsLoading ? "Đang tải phường/xã…" : "Nhập tên phường/xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", event.target.value)} />}
               <FieldError id="ward_name" errors={errors} />
               <label htmlFor="order-address">Số nhà, tên đường <span aria-hidden="true">*</span></label>
               <input id="order-address" name="address" autoComplete="address-line1" placeholder="Ví dụ 12 Lê Lợi" maxLength={300} value={draft.address} aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} />

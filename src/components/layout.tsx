@@ -1,4 +1,5 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
+import { RouteProgress } from "@/components/route-progress";
 import {
   AnimationRoutes,
   App,
@@ -16,28 +17,62 @@ import { FloatingSupportWidget } from "@/components/floating-support-widget";
 import { OrderCartProvider } from "@/state/order-context";
 import { MotionProvider } from "@/motion/motion-provider";
 
-const FoundationScreen = lazy(() => import("@/pages/foundation-screen").then((module) => ({ default: module.FoundationScreen })));
-const CategoryPage = lazy(() => import("@/pages/category"));
-const GalleryPage = lazy(() => import("@/pages/gallery"));
-const HomePage = lazy(() => import("@/pages/index"));
-const LaunchPage = lazy(() => import("@/pages/launch").then((module) => ({ default: module.LaunchPage })));
-const ProductDetailPage = lazy(() => import("@/pages/product-detail"));
-const ProductListPage = lazy(() => import("@/pages/product-list"));
-const ProductLibraryPage = lazy(() => import("@/pages/product-library"));
-const ProductSelectionPage = lazy(() => import("@/pages/product-selection"));
-const ComparePage = lazy(() => import("@/pages/compare"));
-const HelpPage = lazy(() => import("@/pages/help"));
-const RequestReceiptsPage = lazy(() => import("@/pages/request-receipts"));
-const SearchPage = lazy(() => import("@/pages/search"));
-const QuoteRequestPage = lazy(() => import("@/pages/quote-request"));
-const OrderCartPage = lazy(() => import("@/pages/order").then((module) => ({ default: module.OrderCartPage })));
-const OrderCheckoutPage = lazy(() => import("@/pages/order").then((module) => ({ default: module.OrderCheckoutPage })));
-const OrdersPage = lazy(() => import("@/pages/orders").then((module) => ({ default: module.OrdersPage })));
-const OrderDetailPage = lazy(() => import("@/pages/orders").then((module) => ({ default: module.OrderDetailPage })));
+// Mỗi trang là một chunk riêng. Nạp sẵn tất cả khi app rảnh để bấm chuyển trang
+// không phải chờ tải mã (trước đây cả màn hình bị thay bằng chữ "Đang mở…").
+const routeLoaders = {
+  FoundationScreen: () => import("@/pages/foundation-screen"),
+  CategoryPage: () => import("@/pages/category"),
+  GalleryPage: () => import("@/pages/gallery"),
+  HomePage: () => import("@/pages/index"),
+  LaunchPage: () => import("@/pages/launch"),
+  ProductDetailPage: () => import("@/pages/product-detail"),
+  ProductListPage: () => import("@/pages/product-list"),
+  ProductLibraryPage: () => import("@/pages/product-library"),
+  ProductSelectionPage: () => import("@/pages/product-selection"),
+  ComparePage: () => import("@/pages/compare"),
+  HelpPage: () => import("@/pages/help"),
+  RequestReceiptsPage: () => import("@/pages/request-receipts"),
+  SearchPage: () => import("@/pages/search"),
+  QuoteRequestPage: () => import("@/pages/quote-request"),
+  OrderCartPage: () => import("@/pages/order"),
+  OrderCheckoutPage: () => import("@/pages/order"),
+  OrdersPage: () => import("@/pages/orders"),
+  OrderDetailPage: () => import("@/pages/orders"),
+};
 
-const RouteLoading = () => <div className="route-loading" role="status">Đang mở…</div>;
+const FoundationScreen = lazy(() => routeLoaders.FoundationScreen().then((module) => ({ default: module.FoundationScreen })));
+const CategoryPage = lazy(() => routeLoaders.CategoryPage());
+const GalleryPage = lazy(() => routeLoaders.GalleryPage());
+const HomePage = lazy(() => routeLoaders.HomePage());
+const LaunchPage = lazy(() => routeLoaders.LaunchPage().then((module) => ({ default: module.LaunchPage })));
+const ProductDetailPage = lazy(() => routeLoaders.ProductDetailPage());
+const ProductListPage = lazy(() => routeLoaders.ProductListPage());
+const ProductLibraryPage = lazy(() => routeLoaders.ProductLibraryPage());
+const ProductSelectionPage = lazy(() => routeLoaders.ProductSelectionPage());
+const ComparePage = lazy(() => routeLoaders.ComparePage());
+const HelpPage = lazy(() => routeLoaders.HelpPage());
+const RequestReceiptsPage = lazy(() => routeLoaders.RequestReceiptsPage());
+const SearchPage = lazy(() => routeLoaders.SearchPage());
+const QuoteRequestPage = lazy(() => routeLoaders.QuoteRequestPage());
+const OrderCartPage = lazy(() => routeLoaders.OrderCartPage().then((module) => ({ default: module.OrderCartPage })));
+const OrderCheckoutPage = lazy(() => routeLoaders.OrderCheckoutPage().then((module) => ({ default: module.OrderCheckoutPage })));
+const OrdersPage = lazy(() => routeLoaders.OrdersPage().then((module) => ({ default: module.OrdersPage })));
+const OrderDetailPage = lazy(() => routeLoaders.OrderDetailPage().then((module) => ({ default: module.OrderDetailPage })));
+
+const preloadRoutes = () => { Object.values(routeLoaders).forEach((load) => { void load().catch(() => undefined); }); };
+
+/** Màn chờ khi một trang chưa tải xong: logo + vòng xoay, hiện mờ dần sau 120ms để không chớp. */
+const RouteLoading = () => <div className="route-loading" role="status" aria-live="polite">
+  <span className="route-loading__mark" aria-hidden="true"><span className="hn-spinner hn-spinner--lg" /></span>
+  <span className="route-loading__text">Đang mở…</span>
+</div>;
 
 const Layout = () => {
+  useEffect(() => {
+    const win = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
+    if (win.requestIdleCallback) win.requestIdleCallback(preloadRoutes, { timeout: 2500 });
+    else window.setTimeout(preloadRoutes, 1200);
+  }, []);
   return (
     // The approved Preview baseline is a light surface.  Do not inherit Zalo's
     // dark theme here because it changes the locked colour contract; controls
@@ -52,6 +87,7 @@ const Layout = () => {
           <CompareProvider>
           {/* A web preview hosted under another path (not Zalo) cannot use the browser path. */}
           <ZMPRouter memoryRouter={import.meta.env.VITE_MEMORY_ROUTER === "true"}>
+            <RouteProgress />
             <Suspense fallback={<RouteLoading />}>
               <AnimationRoutes>
                 <Route path="/" element={<LaunchPage />}></Route>

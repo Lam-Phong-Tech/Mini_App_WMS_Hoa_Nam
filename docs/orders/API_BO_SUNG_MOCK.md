@@ -184,6 +184,16 @@ Sau khi hủy, BE cần báo cho sale hoặc kho, ví dụ bằng thông báo n�
 
 ## 4. P6 / P7 — Danh mục hành chính (sau sáp nhập 01/07/2025)
 
+> **Nguồn dữ liệu: AddressKit (Casso)** — https://addresskit.cas.so, dữ liệu Cục Thống kê, đúng theo thời điểm, không cần khóa API.
+> - `GET https://production.cas.so/address-kit/latest/provinces` → `{ provinces: [{ code, name, administrativeLevel, … }] }` (34 tỉnh/thành)
+> - `GET https://production.cas.so/address-kit/latest/provinces/{code}/communes` → `{ communes: [{ code, name, provinceCode, … }] }`
+>
+> **CORS:** AddressKit chỉ cho tên miền của Casso gọi trực tiếp (kiểm tra 18/12/2026: `addresskit.cas.so`, `localhost:3000`); tên miền Zalo Mini App bị chặn. Vì vậy app đã làm sẵn:
+> 1. Gọi AddressKit qua `VITE_ADDRESS_KIT_URL` (khi chạy thử là proxy `/address-kit-proxy` của Vite).
+> 2. Lỗi thì gọi P6/P7 của backend; P6/P7 lỗi nữa thì khách tự gõ địa chỉ.
+>
+> **Việc của BE (chọn 1):** (a) dựng proxy `GET /address-kit/latest/...` chuyển tiếp nguyên văn tới AddressKit (có cache, dữ liệu chỉ đổi theo nghị quyết) rồi đặt `VITE_ADDRESS_KIT_URL=https://<api>/address-kit`; hoặc (b) P6/P7 đọc từ AddressKit và trả `{ code, name }` như dưới. Mã tỉnh/xã của AddressKit là mã hành chính chính thức, P2 kiểm tra theo bộ mã này.
+
 Áp dụng mô hình **2 cấp: Tỉnh/Thành → Phường/Xã**, đã bỏ cấp quận/huyện. Có 34 tỉnh/thành.
 
 - `GET /locations/provinces` trả `[{ "code": "01", "name": "Thành phố Hà Nội" }, …]`.

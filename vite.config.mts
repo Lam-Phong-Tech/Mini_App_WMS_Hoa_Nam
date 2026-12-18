@@ -46,17 +46,26 @@ export default ({ mode }: { mode: string }) => {
       // from :2999. Proxy non-mock DEV traffic so the iframe never depends on a
       // brittle per-port CORS allowlist. Production builds keep their absolute
       // public API origin and do not use this development-only proxy.
-      ...(apiOrigin && !useDevMock
-        ? {
-            proxy: {
+      proxy: {
+        // AddressKit (danh mục hành chính) chỉ mở CORS cho tên miền của Casso,
+        // nên khi chạy thử app gọi qua máy chủ Vite. Bản Zalo thật dùng proxy
+        // của backend (VITE_ADDRESS_KIT_URL) hoặc API P6/P7.
+        "/address-kit-proxy": {
+          target: "https://production.cas.so",
+          changeOrigin: true,
+          secure: true,
+          rewrite: (path: string) => path.replace(/^\/address-kit-proxy/, "/address-kit"),
+        },
+        ...(apiOrigin && !useDevMock
+          ? {
               "/api": {
                 target: apiOrigin,
                 changeOrigin: true,
                 secure: true,
               },
-            },
-          }
-        : {}),
+            }
+          : {}),
+      },
       fs: {
         allow: [workspaceRoot],
       },

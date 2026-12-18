@@ -1,4 +1,6 @@
 import {
+  ChevronDown,
+  Minus,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -86,6 +88,7 @@ const ICONS = {
   bookmark: Bookmark,
   bookOpen: BookOpen,
   check: Check,
+  chevronDown: ChevronDown,
   checkCircle: CircleCheck,
   helpCircle: CircleHelp,
   chevronLeft: ChevronLeft,
@@ -108,6 +111,7 @@ const ICONS = {
   layers: Layers3,
   listPlus: ListPlus,
   loaderCircle: LoaderCircle,
+  minus: Minus,
   message: MessageCircle,
   menu: Menu,
   package: Package,
