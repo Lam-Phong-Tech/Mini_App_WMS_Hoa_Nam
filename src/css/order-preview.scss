@@ -1422,3 +1422,190 @@
   width: 20px;
   height: 20px;
 }
+
+/* ==========================================================================
+   Đợt 4b — tối ưu cho điện thoại và máy tính bảng
+   Zalo Mini App chỉ chạy trên điện thoại/máy tính bảng, nên dưới 1200px
+   app luôn dùng khung di động: thanh tab dưới, không có hàng menu máy tính.
+   ========================================================================== */
+
+/* Thẻ sản phẩm: giá thẳng hàng với tên (bỏ lề 12px cũ). */
+.hn-shell.hn-theme .product-card__link .order-preview-price {
+  margin: 0 0 4px;
+}
+
+@media (min-width: 701px) and (max-width: 1199px) {
+  /* Ẩn hàng menu kiểu máy tính, giữ thanh tab dưới như trên điện thoại. */
+  [data-host="browser"] .hn-desktop-navigation {
+    display: none !important;
+  }
+
+  [data-host="browser"] .hn-page .hn-bottom-navigation {
+    display: grid;
+  }
+
+  [data-host="browser"] .hn-theme.hn-shell {
+    padding-bottom: 84px;
+  }
+
+  [data-host="browser"] .hn-topbar-search {
+    width: calc(100% - 48px);
+  }
+}
+
+@media (min-width: 600px) {
+  /* Thanh tab dưới: viên nổi giữa màn hình, không kéo dài hết bề ngang. */
+  .hn-page .hn-bottom-navigation {
+    left: 50% !important;
+    right: auto !important;
+    width: min(560px, calc(100% - 48px)) !important;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 24px !important;
+    transform: translateX(-50%);
+    box-shadow: 0 10px 30px rgba(16, 24, 40, 0.14) !important;
+  }
+
+  /* Banner: thấp lại, ảnh máy vừa khung, chữ rộng hơn. */
+  .hn-shell.hn-theme .home-hero.hero-card {
+    min-height: 0;
+    padding: 28px 32px;
+
+    .hero-copy {
+      width: 56% !important;
+      max-width: 56% !important;
+      padding: 0;
+    }
+
+    h1,
+    h1 span {
+      font-size: 28px;
+    }
+
+    .hero-product {
+      right: 16px;
+      bottom: 50%;
+      width: min(40%, 380px);
+      padding: 0;
+      transform: translateY(50%);
+    }
+  }
+
+  /* Danh mục chính: ô thẻ trắng, icon + nhãn nằm ngang, dễ chạm. */
+  .hn-shell.hn-theme .home-category-strip {
+    gap: 12px;
+  }
+
+  .hn-shell.hn-theme .home-category-item {
+    flex-direction: row;
+    min-height: 72px;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 8px 14px 8px 8px;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: var(--app-card-shadow);
+    text-align: left;
+
+    > svg:first-child {
+      width: 52px !important;
+      height: 52px !important;
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--app-tint);
+      box-shadow: none;
+    }
+  }
+
+  /* Lưới sản phẩm: 3 cột trên máy tính bảng dọc, 4 cột khi xoay ngang. */
+  .hn-shell.hn-theme .product-grid:not(.product-grid--virtual) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .hn-shell.hn-theme .product-grid--virtual[data-virtual-columns="3"] .product-grid__virtual-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding-bottom: 16px;
+  }
+
+  .hn-shell.hn-theme .product-card__name {
+    font-size: 15px;
+  }
+
+  .hn-shell.hn-theme .product-card .order-preview-price strong {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .hn-shell.hn-theme .product-grid:not(.product-grid--virtual),
+  .hn-shell.hn-theme .product-grid--virtual[data-virtual-columns="4"] .product-grid__virtual-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .hn-shell.hn-theme .product-grid--virtual[data-virtual-columns="4"] .product-grid__virtual-row {
+    padding-bottom: 16px;
+  }
+}
+
+/* Chi tiết trên máy tính bảng dọc: một cột, ảnh lớn vừa khung. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .hn-theme .product-detail-template .detail-template__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .hn-shell.hn-theme .detail-template__gallery {
+    height: auto;
+    max-height: 460px;
+    padding: 24px;
+  }
+
+  .hn-shell.hn-theme .detail-template__gallery .product-gallery {
+    max-width: 520px;
+  }
+}
+
+/* Chi tiết khi xoay ngang: ảnh vuông bám theo khi cuộn, không kéo dài theo cột phải. */
+@media (min-width: 900px) {
+  .hn-theme .product-detail-template .detail-template__layout {
+    align-items: start;
+  }
+
+  .hn-shell.hn-theme .detail-template__gallery {
+    position: sticky;
+    top: 16px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: calc(100vh - 220px);
+  }
+}
+
+/* Giỏ hàng và thanh toán trên máy tính bảng dọc: hai cột, tóm tắt bên phải. */
+@media (min-width: 680px) and (max-width: 800px) {
+  .hn-theme .order-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+    gap: 16px;
+  }
+
+  .hn-theme .order-summary {
+    position: sticky;
+    top: 16px;
+  }
+
+  .hn-shell.hn-theme .order-sticky-bar {
+    display: none;
+  }
+
+  body:has(.order-sticky-bar) .floating-support {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Nút hỗ trợ nổi tránh thanh tab dạng viên trên máy tính bảng. */
+@media (min-width: 600px) and (max-width: 1199px) {
+  body:has(.hn-bottom-navigation) .floating-support {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}

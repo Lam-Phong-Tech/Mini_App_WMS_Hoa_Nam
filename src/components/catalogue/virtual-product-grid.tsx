@@ -27,11 +27,17 @@ export const VirtualProductGrid = ({ products, returnPath, label, loadedCount }:
   }, []);
 
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 701px)");
-    const updateColumns = () => setColumns(query.matches ? 4 : 2);
+    // Điện thoại 2 cột, máy tính bảng dọc 3 cột, máy tính bảng ngang 4 cột.
+    const tablet = window.matchMedia("(min-width: 600px)");
+    const wide = window.matchMedia("(min-width: 1000px)");
+    const updateColumns = () => setColumns(wide.matches ? 4 : tablet.matches ? 3 : 2);
     updateColumns();
-    query.addEventListener?.("change", updateColumns);
-    return () => query.removeEventListener?.("change", updateColumns);
+    tablet.addEventListener?.("change", updateColumns);
+    wide.addEventListener?.("change", updateColumns);
+    return () => {
+      tablet.removeEventListener?.("change", updateColumns);
+      wide.removeEventListener?.("change", updateColumns);
+    };
   }, []);
 
   const rows = useMemo(() => Array.from(
