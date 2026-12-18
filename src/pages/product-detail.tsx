@@ -75,6 +75,8 @@ const ProductDetailPage = () => {
   const requestConsultation = (variantId?: string, preorder = false) => {
     setSelectedItems([{ product_id: product.product_id, variant_id: variantId ?? null, quantity: null }]);
     rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), preorder }]);
+    // Đặt trước: sản phẩm đã chọn sẵn, vào thẳng form đăng ký.
+    if (preorder) { navigate("/quote", { animate: false }); return; }
     navigate("/selection", { animate: false });
   };
   const onToggleCompare = () => {

@@ -3538,3 +3538,15 @@
    ẩn thanh tab và nút hỗ trợ khi hộp đang mở để nút Giữ/Hủy không bị đè. */
 .hn-shell:has(.order-sheet) .hn-bottom-navigation { visibility: hidden; }
 body:has(.order-sheet) .floating-support { visibility: hidden; }
+
+/* ===== Đợt 11: luồng đặt trước ===== */
+/* Đầu trang form đồng nhất với Đợt 9 (bỏ dòng chữ nhỏ trên tiêu đề). */
+.hn-shell.hn-theme .quote-screen__heading > span { display: none !important; }
+/* Sản phẩm đã hiện ở khối "Sản phẩm của bạn": form chỉ giữ số lượng + nút sửa. */
+.hn-shell.hn-theme .quote-form__selected-summary { display: none !important; }
+.hn-shell.hn-theme .quote-success__code { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; margin: 4px 0; padding: 10px 12px; text-align: left; border: 1px dashed var(--hn-border, #d0d5dd); border-radius: 12px; background: #f8fafc;
+  span { grid-column: 1; color: var(--hn-text-secondary, #667085); font-size: 12px; }
+  strong { grid-column: 1; min-width: 0; overflow-wrap: anywhere; color: var(--hn-text-primary, #101828); font: 600 13px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  button { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; color: var(--hn-primary, #0b5c7a); font: 600 13px/1 inherit; border: 1px solid var(--hn-border, #d0d5dd); border-radius: 999px; background: #fff; }
+}
+.hn-shell.hn-theme .quote-success__more { width: 100%; min-height: 46px; margin-top: 8px; color: var(--hn-primary, #0b5c7a); font-weight: 600; border: 1px solid var(--hn-border, #d0d5dd); border-radius: 12px; background: #fff; }

@@ -50,6 +50,8 @@ const QuoteRequestPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [responseFailure, setResponseFailure] = useState<ApiFailure | null>(null);
   const [acceptedRequestId, setAcceptedRequestId] = useState<string | null>(null);
+  const [acceptedPreorder, setAcceptedPreorder] = useState(false);
+  const [idCopied, setIdCopied] = useState(false);
   const [privacyInfoOpen, setPrivacyInfoOpen] = useState(false);
   const idempotencyKeys = useRef(createQuoteIdempotencyKeyTracker());
   const guard = useRef(createQuoteSubmissionGuard());
@@ -101,6 +103,8 @@ const QuoteRequestPage = () => {
     const label = product ? getProductModelLabel(product) : snapshot ? getProductModelLabel(snapshot) : null;
     return preorder && label ? [label] : [];
   });
+  // Mọi sản phẩm đều là đặt trước (vào từ nút "Đặt trước"): đổi lời cho đúng việc khách đang làm.
+  const preorderFlow = quoteItems.length > 0 && preorderLabels.length === quoteItems.length;
   const draft: QuoteDraftInput = {
     preorder_labels: preorderLabels,
     items: quoteItems,
@@ -138,6 +142,7 @@ const QuoteRequestPage = () => {
             : { product_id: item.product_id, name: "Sản phẩm đã chọn", model: null };
         }),
       });
+      setAcceptedPreorder(preorderFlow);
       setAcceptedRequestId(response.data.request_id);
       return;
     }
@@ -176,10 +181,13 @@ const QuoteRequestPage = () => {
     return <AppShell route={route}>
       <section className="quote-success" aria-live="polite">
         <span className="quote-success__icon"><UiIcon name="check" size={27} strokeWidth={2.5} /></span>
-        <h2>Đã tiếp nhận yêu cầu tư vấn</h2>
-        <p>Mã yêu cầu: <strong>{acceptedRequestId}</strong></p>
+        <h2>{acceptedPreorder ? "Đã đăng ký đặt trước" : "Đã tiếp nhận yêu cầu tư vấn"}</h2>
+        {acceptedPreorder ? <p>Hoa Nam sẽ gọi cho bạn khi có hàng để xác nhận giá và thời gian giao.</p> : null}
+        <div className="quote-success__code"><span>Mã yêu cầu</span><strong>{acceptedRequestId}</strong>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(acceptedRequestId).then(() => setIdCopied(true), () => setIdCopied(false)); }}><UiIcon name={idCopied ? "check" : "copy"} size={15} />{idCopied ? "Đã chép" : "Sao chép"}</button></div>
         <p>Thông tin chỉ được lưu trong lần mở app này. Xóa khỏi màn hình không hủy yêu cầu đã tiếp nhận.</p>
         <button type="button" className="quote-submit" onClick={() => navigate("/requests", { animate: false })}>Xem yêu cầu đã gửi</button>
+        <button type="button" className="quote-success__more" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm</button>
       </section>
     </AppShell>;
   }
@@ -200,11 +208,11 @@ const QuoteRequestPage = () => {
   const isEmptyQuote = quoteItems.length === 0;
   return <AppShell route={route}>
     <section className={`quote-screen${isEmptyQuote ? " quote-screen--empty" : ""}`} aria-labelledby="quote-screen-title">
-      <button type="button" className="quote-screen__back" onClick={() => navigate(returnPath, { animate: false })}><UiIcon name="arrowLeft" size={19} />Quay lại</button>
+      <button type="button" className="quote-screen__back" onClick={() => (preorderFlow ? navigate(-1) : navigate(returnPath, { animate: false }))}><UiIcon name="arrowLeft" size={19} />Quay lại</button>
       <header className="quote-screen__heading">
         <span>TRAO ĐỔI NHU CẦU CỦA BẠN</span>
-        <h1 id="quote-screen-title">Gửi yêu cầu đặt hàng</h1>
-        <p>Chọn sản phẩm và để lại thông tin để nhân viên tư vấn hỗ trợ bạn.</p>
+        <h1 id="quote-screen-title">{preorderFlow ? "Đăng ký đặt trước" : "Gửi yêu cầu đặt hàng"}</h1>
+        <p>{preorderFlow ? "Sản phẩm đang tạm hết hàng. Để lại họ tên và số điện thoại, Hoa Nam sẽ gọi khi có hàng." : "Chọn sản phẩm và để lại thông tin để nhân viên tư vấn hỗ trợ bạn."}</p>
       </header>
       <div className="quote-screen__layout">
       {/* Empty selection: the form's own "Sản phẩm quan tâm" picker already says what to do. */}
@@ -271,7 +279,7 @@ const QuoteRequestPage = () => {
       </section>
       {selectedProducts.phase === "loading" ? <p className="field-hint">Đang kiểm tra sản phẩm đã chọn…</p> : null}
       {selectedProductsUnavailable ? <p className="field-error" role="alert">Một hoặc nhiều sản phẩm đã chọn không còn khả dụng. Hãy sửa danh sách trước khi gửi yêu cầu.</p> : null}
-      <button className="quote-submit" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Đang gửi yêu cầu…" : <><UiIcon name="send" size={21} />Gửi yêu cầu đặt hàng</>}</button>
+      <button className="quote-submit" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Đang gửi yêu cầu…" : preorderFlow ? <><UiIcon name="clock" size={21} />Gửi đăng ký đặt trước</> : <><UiIcon name="send" size={21} />Gửi yêu cầu đặt hàng</>}</button>
     </form>
       </div>
     </section>

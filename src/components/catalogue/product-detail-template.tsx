@@ -267,7 +267,7 @@ export const ProductDetailTemplate = ({
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
         </div>
-        {canAddToCart ? <OrderStickyBuy product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{requestLabel === "Đặt trước" ? "Gửi yêu cầu đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
+        {canAddToCart ? <OrderStickyBuy product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{requestLabel === "Đặt trước" ? "Đăng ký đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
         <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
       </section>
     </article>

@@ -171,7 +171,8 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
       }
       quoteWorkflow.setSelectedItems([{ product_id: product.product_id, variant_id: null, quantity: null }]);
       quoteWorkflow.rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), preorder }]);
-      navigate("/selection", { animate: false });
+      // Đặt trước: sản phẩm đã chọn sẵn, vào thẳng form đăng ký (không qua danh sách chọn).
+      navigate(preorder ? "/quote" : "/selection", { animate: false });
     };
     return <button type="button" className={`order-add-button order-add-button--${preorder ? "preorder" : "request"}`}
       aria-label={preorder ? `Đăng ký đặt trước ${product.name}` : `Gửi yêu cầu đặt ${product.name}`} onClick={onClick}>

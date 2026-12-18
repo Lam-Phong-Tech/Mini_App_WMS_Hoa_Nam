@@ -69,7 +69,7 @@ describe("approved product-detail structure", () => {
   it("adds a desktop product summary while retaining the preorder customer promise", () => {
     const html = renderDetail({ availability: "PREORDER" });
     expect(html).toContain('class="detail-template__conversion-summary"><strong>DC-REAL-99</strong>');
-    expect(html).toContain("Gửi yêu cầu đặt trước");
+    expect(html).toContain("Đăng ký đặt trước");
     expect(html).toContain("lucide-clock-3");
   });
 });
