@@ -25,7 +25,7 @@ export const RELATED_BATCH_SIZE = 2;
 export const VIRTUAL_PRODUCT_THRESHOLD = 80;
 
 const EMPTY_MARKERS = new Set(["", "-", "n/a", "null", "undefined"]);
-const SORTS: ProductSort[] = ["featured", "updated_desc", "name_asc"];
+const SORTS: ProductSort[] = ["featured", "updated_desc", "name_asc", "best_selling"];
 
 export const visibleText = (value: unknown): string | null => {
   if (typeof value !== "string") return null;

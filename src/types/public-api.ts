@@ -7,7 +7,8 @@ export const DOMAIN_CODES = [
 export type DomainCode = (typeof DOMAIN_CODES)[number];
 /** Power-source codes are configured by the public Catalogue, not hardcoded by the Mini App. */
 export type PowerSource = string;
-export type ProductSort = "featured" | "updated_desc" | "name_asc";
+/** `best_selling`: xếp theo số chiếc đã bán 30 ngày gần nhất (API bổ sung P12). */
+export type ProductSort = "featured" | "updated_desc" | "name_asc" | "best_selling";
 /**
  * The only availability states deliberately exposed by the public catalogue.
  * `PREORDER` means the published product may receive a minimal consultation

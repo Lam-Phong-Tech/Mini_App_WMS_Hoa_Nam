@@ -19,20 +19,17 @@ import { PromotionStrip } from "@/components/promotion-strip";
 import { HomeHeroCarousel } from "@/components/home-hero-carousel";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
-import { useLibraryProducts } from "@/hooks/use-library-products";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ProductResultsState, useProductResults } from "@/hooks/use-product-results";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { useProductLibrary } from "@/state/product-library-context";
 import { CategoryDto, ProductCardDto, isApiSuccess } from "@/types/public-api";
 
 const homeRoute = getFoundationRoute("home");
 
 const HOME_CATEGORY_PREVIEW_LIMIT = 4;
-const HOME_RECENT_PREVIEW_LIMIT = 4;
+const HOME_BEST_SELLER_LIMIT = 8;
 const HERO_PRODUCT_LIMIT = 3;
-const HOME_SUGGESTION_LIMIT = 6;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
 const HOME_CATALOGUE_SCAN_PAGE_BUDGET = 4;
@@ -50,7 +47,6 @@ const HomePage = () => {
   const navigate = useNavigate();
   const ordering = useOrderCart() !== null;
   const { api, phase, home, systemState, refresh, catalogueGeneration } = useAppContext();
-  const { recentIds, reconcileMissing } = useProductLibrary();
   const pullToRefresh = usePullToRefresh(refresh);
   const [apiCategories, setApiCategories] = useState<CategoryDto[]>([]);
   const [catalogueAvailability, setCatalogueAvailability] = useState<AvailabilityFilterValue>("ALL");
@@ -61,7 +57,6 @@ const HomePage = () => {
   });
 
   const sections = getVisibleHomeSections(home?.sections);
-  const recentLibrary = useLibraryProducts(api, recentIds, reconcileMissing, catalogueGeneration);
   const catalogueEnabled = phase === "ready" && !systemState;
   const powerToolResults = useProductResults(
     api,
@@ -70,6 +65,16 @@ const HomePage = () => {
     PRODUCT_PAGE_LIMIT,
     PRODUCT_PAGE_LIMIT,
     "home",
+    catalogueGeneration,
+  );
+  // Sản phẩm bán chạy (P12 `sort=best_selling`). Lỗi hoặc rỗng thì ẩn khối.
+  const bestSellerResults = useProductResults(
+    api,
+    { sort: "best_selling", limit: HOME_BEST_SELLER_LIMIT },
+    catalogueEnabled,
+    HOME_BEST_SELLER_LIMIT,
+    HOME_BEST_SELLER_LIMIT,
+    "home-best",
     catalogueGeneration,
   );
   const handToolResults = useProductResults(
@@ -198,18 +203,13 @@ const HomePage = () => {
     retrySource(powerToolResults, "POWER_TOOLS");
     retrySource(handToolResults, "HAND_TOOLS");
   };
-  const recentProducts = getPublicProducts(recentLibrary.products).slice(0, HOME_RECENT_PREVIEW_LIMIT);
+  const bestSellers = getPublicProducts(bestSellerResults.loadedProducts).slice(0, HOME_BEST_SELLER_LIMIT);
+  const bestSellerLoading = bestSellerResults.kind === "idle" || bestSellerResults.kind === "loading";
   // Banner trượt: tối đa 3 sản phẩm nổi bật đang có hàng, ưu tiên sản phẩm đang giảm giá.
   const heroProducts = getPublicProducts(featuredProducts)
     .filter((product) => product.availability === "IN_STOCK")
     .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price)))
     .slice(0, HERO_PRODUCT_LIMIT);
-  // Lần đầu vào (chưa xem sản phẩm nào): gợi ý sản phẩm thay cho khối trống.
-  const showSuggestions = !recentLibrary.failure && recentLibrary.phase === "ready" && !recentProducts.length;
-  const suggestedProducts = showSuggestions
-    ? getPublicProducts(featuredProducts).filter((product) => !heroProducts.includes(product)).slice(0, HOME_SUGGESTION_LIMIT)
-    : [];
-
   return (
     <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
       <HomeHeroCarousel products={heroProducts} ordering={ordering} heroImage={HERO_REFERENCE_DRILL_IMAGE} />
@@ -271,20 +271,16 @@ const HomePage = () => {
         <button type="button" onClick={() => navigate("/help", { animate: false })}><UiIcon name="bookOpen" size={19} strokeWidth={2} />Hướng dẫn & câu hỏi</button>
       </section>
 
-      <section className={`content-section home-product-section home-recent-section${showSuggestions ? " is-suggestion" : ""}`} aria-labelledby="recent-products-title">
-        <div className="section-heading home-section-heading">
-          <h2 id="recent-products-title">{showSuggestions ? "Gợi ý cho bạn" : "Sản phẩm vừa xem"}</h2>
-          {showSuggestions
-            ? <button type="button" onClick={() => navigate("/products", { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button>
-            : <button type="button" onClick={() => navigate("/recent", { animate: false })}>Xem tất cả <UiIcon name="chevronRight" size={20} /></button>}
-        </div>
-        {showSuggestions ? <p className="home-section-note"><UiIcon name="clock" size={14} />Sản phẩm bạn xem sẽ được lưu tại đây để mở lại nhanh.</p> : null}
-        {recentLibrary.phase === "loading" ? <CatalogueSkeleton cards={2} /> : null}
-        {recentLibrary.failure ? <p className="home-product-status" role="status">Chưa thể tải sản phẩm đã xem. Vui lòng thử lại sau.</p> : null}
-        {showSuggestions && !suggestedProducts.length && catalogueLoading ? <CatalogueSkeleton cards={2} /> : null}
-        {showSuggestions && suggestedProducts.length ? <ProductGrid products={suggestedProducts} returnPath="/home" label="Gợi ý cho bạn" loadedCount={suggestedProducts.length} /> : null}
-        {recentProducts.length ? <ProductGrid products={recentProducts} returnPath="/home" label="Sản phẩm vừa xem" loadedCount={recentProducts.length} /> : null}
-      </section>
+      {bestSellerLoading || bestSellers.length ? (
+        <section className="content-section home-product-section home-recent-section home-best-section" aria-labelledby="best-products-title">
+          <div className="section-heading home-section-heading">
+            <h2 id="best-products-title"><span className="home-best-section__icon"><UiIcon name="flame" size={16} strokeWidth={2.2} /></span>Sản phẩm bán chạy</h2>
+            <button type="button" onClick={() => navigate(`/products${serializeProductQuery({ sort: "best_selling" })}`, { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button>
+          </div>
+          {bestSellerLoading ? <CatalogueSkeleton cards={2} /> : null}
+          {bestSellers.length ? <ProductGrid products={bestSellers} returnPath="/home" label="Sản phẩm bán chạy" loadedCount={bestSellers.length} /> : null}
+        </section>
+      ) : null}
 
       <section className="content-section home-product-section home-catalogue-section" aria-labelledby="featured-products-title">
         <div className="section-heading home-section-heading">

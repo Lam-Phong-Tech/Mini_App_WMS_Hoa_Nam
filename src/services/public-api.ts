@@ -124,6 +124,9 @@ const devCartonTiers = (model: string): PriceTierDto[] | undefined => {
   return [{ min_quantity: pack, unit_price: off(3) }, { min_quantity: pack * 5, unit_price: off(6) }];
 };
 
+/** Thứ hạng bán chạy của dữ liệu mẫu (P12 `sort=best_selling`); BE thật xếp theo số chiếc đã bán 30 ngày. */
+const DEV_PREVIEW_SALES_RANK = ["DCPL2045", "DCZC02-26", "D020501", "DDF07-100", "DCSM03-100", "DCPR16351", "D130109", "DJZ03-6"];
+
 /** One out-of-stock sample so the DEV preview shows the preorder path. */
 const DEV_PREVIEW_PREORDER = new Set(["DCMY125"]);
 
@@ -601,6 +604,13 @@ const filterDevProducts = (query: ProductQuery = {}): ProductCardDto[] => {
     }
     if (query.sort === "updated_desc") {
       return second.updated_at.localeCompare(first.updated_at);
+    }
+    if (query.sort === "best_selling") {
+      const rank = (product: ProductCardDto) => {
+        const position = DEV_PREVIEW_SALES_RANK.indexOf(product.model ?? "");
+        return position < 0 ? DEV_PREVIEW_SALES_RANK.length : position;
+      };
+      return rank(first) - rank(second);
     }
     if (normalizedQuery) {
       return getDevSearchRank(first, normalizedQuery) - getDevSearchRank(second, normalizedQuery);

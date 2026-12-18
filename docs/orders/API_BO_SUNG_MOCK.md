@@ -27,6 +27,7 @@ Giao diện mới đã được làm xong trên **mock bám nghiệp vụ**. Moc
 | P10 | `GET /promotions` | **Mới** | Trang chủ → "Ưu đãi đang diễn ra" | Trung bình | Ẩn khối ưu đãi |
 | P11 | `POST /vouchers/quote` | **Mới** | Kiểm tra đơn → "Mã giảm giá" | Trung bình | Khách vẫn gõ được mã nhưng app báo không kiểm tra được và không cho đặt kèm mã |
 | P2++ | `voucher_code` (gửi), `discount` (trả) trong `POST /orders` | Bổ sung trường | Đặt hàng, chi tiết đơn | Trung bình | Không áp dụng được mã |
+| P12 | `GET /products?sort=best_selling` | Bổ sung giá trị `sort` | Trang chủ → "Sản phẩm bán chạy"; Danh sách → "Xem thêm" | Trung bình | Ẩn khối "Sản phẩm bán chạy" |
 
 Thứ tự làm đề xuất:
 1. Trường sản phẩm.
@@ -339,6 +340,22 @@ Không bịa khuyến mãi: app không hiển thị đồng hồ đếm ngược
 | `ends_at` | ISO 8601. App hiện "Đến hết dd/mm"; `null` hiện "Áp dụng thường xuyên" |
 
 `title` và `subtitle` là chữ thuần, không chứa HTML.
+
+## 5e2. P12 — `GET /products?sort=best_selling` (sản phẩm bán chạy)
+
+Dùng lại API danh sách sản phẩm đã có, chỉ thêm một giá trị cho tham số `sort`. Response giữ nguyên dạng trang sản phẩm hiện tại.
+
+**Request mẫu:** `GET /products?sort=best_selling&limit=8`
+
+| Quy tắc | Ghi chú |
+|---|---|
+| Thứ tự | Giảm dần theo **số chiếc đã bán trong 30 ngày gần nhất**, chỉ tính đơn đã giao/hoàn tất (không tính đơn hủy) |
+| Hòa | Xếp tiếp theo thứ tự `featured` hiện có |
+| Lọc | Chỉ sản phẩm công khai; vẫn áp các tham số `domain`, `category`, `q` nếu có |
+| Không có dữ liệu bán | Sản phẩm vẫn trả về, xếp sau các sản phẩm đã bán |
+| Không hỗ trợ | Nếu BE chưa làm, trả lỗi 400 cho `sort` lạ: app tự ẩn khối "Sản phẩm bán chạy" |
+
+App **không** hiển thị số lượng đã bán, chỉ dùng thứ tự. Mock: thứ hạng cố định `DEV_PREVIEW_SALES_RANK` trong `src/services/public-api.ts`.
 
 ## 5f. P11 — `POST /vouchers/quote` (kiểm tra mã giảm giá)
 
