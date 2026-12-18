@@ -3532,3 +3532,9 @@
   grid-template-columns: minmax(0, 1fr) !important;
   min-width: 0;
 }
+
+/* ===== Đợt 10: luồng đặt hàng ===== */
+/* Hộp Hủy đơn nằm trong .hn-page nên lớp phủ không che được thanh tab dưới:
+   ẩn thanh tab và nút hỗ trợ khi hộp đang mở để nút Giữ/Hủy không bị đè. */
+.hn-shell:has(.order-sheet) .hn-bottom-navigation { visibility: hidden; }
+body:has(.order-sheet) .floating-support { visibility: hidden; }

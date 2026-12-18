@@ -61,10 +61,10 @@ const describeFailure = (response: ApiEnvelope<unknown>): LookupFailure => {
 
 /* Lookup form ---------------------------------------------------------------- */
 
-const LookupForm = ({ initialCode = "", onFound, compact = false }: { initialCode?: string; onFound: (detail: PublicOrderDetailDto, phone: string) => void; compact?: boolean }) => {
+const LookupForm = ({ initialCode = "", initialPhone = "", onFound, compact = false }: { initialCode?: string; initialPhone?: string; onFound: (detail: PublicOrderDetailDto, phone: string) => void; compact?: boolean }) => {
   const { api } = useAppContext();
   const [code, setCode] = useState(initialCode);
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<LookupFailure | null>(null);
   const [pending, setPending] = useState(false);
@@ -158,7 +158,7 @@ export const OrdersPage = () => {
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : null} reordering={pending === entry.code} />)}</ul>
             : <div className="order-history-empty"><UiIcon name="packageOpen" size={30} /><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={16} /></button></div>}
         </div>
-        <p className="order-session-note"><UiIcon name="info" size={16} />Thiết bị chỉ lưu mã đơn và sản phẩm đã mua để bạn xem lại, mua lại; số điện thoại cần nhập lại khi mở app lần sau.</p>
+        <p className="order-session-note"><UiIcon name="info" size={16} />Thiết bị chỉ lưu mã đơn và sản phẩm đã mua để bạn xem lại, mua lại; số điện thoại chỉ được nhớ nếu bạn chọn "Lưu thông tin nhận hàng" khi đặt.</p>
       </section>
       <LookupForm onFound={(detail, phone) => { cart.rememberLookup(detail, phone); open(detail.code); }} />
     </div>
@@ -316,7 +316,10 @@ export const OrderDetailPage = () => {
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const receipt = cart?.receipts.find((item) => item.order.code === code) ?? null;
-  const phone = cart?.phoneFor(code) ?? null;
+  // RAM phone from this session first; otherwise the phone the customer chose
+  // to remember at checkout, so reopening an order does not ask again.
+  const savedPhone = cart?.savedRecipient?.phone ?? null;
+  const phone = cart?.phoneFor(code) ?? savedPhone;
   const justPlaced = Boolean(receipt) && new URLSearchParams(location.search).get("placed") === "1";
   const rememberLookup = cart?.rememberLookup;
   const { reorder, pending: reordering } = useReorder();
@@ -374,7 +377,7 @@ export const OrderDetailPage = () => {
     </header>
 
     {state.phase === "loading" ? <section className="order-card" role="status" aria-busy="true"><p>Đang tải đơn hàng…</p></section> : null}
-    {state.phase === "need-phone" ? <LookupForm initialCode={code} compact onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
+    {state.phase === "need-phone" ? <LookupForm initialCode={code} initialPhone={savedPhone ?? ""} compact onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
     {state.phase === "error" ? <section className="order-card" role="alert"><h2>Chưa xem được đơn hàng</h2><p>{state.failure.message}</p>
       {state.failure.retry && phone ? <button type="button" className="order-button" onClick={() => void load(phone)}>Thử lại</button> : <button type="button" className="order-button" onClick={() => setState({ phase: "need-phone" })}>Nhập lại số điện thoại</button>}
     </section> : null}

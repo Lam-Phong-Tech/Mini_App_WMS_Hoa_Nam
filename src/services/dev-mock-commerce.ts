@@ -366,7 +366,7 @@ export class DevCommerceServer {
     state.sequence += 1;
     const accepted: PublicOrderAcceptedDto = {
       order_id: `00000000-0000-4000-9000-${String(state.sequence).padStart(12, "0")}`,
-      code: `PV-DEV-${String(state.sequence).padStart(5, "0")}`,
+      code: `PV-${String(state.sequence).padStart(6, "0")}`,
       status: "NEW",
       fulfillment_method: input.fulfillment_method,
       requested_date: input.requested_date,
@@ -630,6 +630,6 @@ export const DEV_ZALO_PROFILE = { name: "Nguyễn Văn An", phone: "0901234567" 
 export const DEV_ZALO_PHONE_TOKEN_PREFIX = "DEV-ZALO-";
 
 export const DEV_DEMO_LOOKUPS: { code: string; phone: string; method: "DELIVERY" | "PICKUP"; ageMinutes: number }[] = [
-  { code: "PV-DEMO-00001", phone: "0901234567", method: "DELIVERY", ageMinutes: 12 },
-  { code: "PV-DEMO-00002", phone: "0901234567", method: "PICKUP", ageMinutes: 60 * 26 },
+  { code: "PV-900001", phone: "0901234567", method: "DELIVERY", ageMinutes: 12 },
+  { code: "PV-900002", phone: "0901234567", method: "PICKUP", ageMinutes: 60 * 26 },
 ];

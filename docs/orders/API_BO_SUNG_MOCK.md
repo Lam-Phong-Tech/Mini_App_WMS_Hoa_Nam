@@ -416,9 +416,9 @@ Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/servic
 
 | Mã đơn | SĐT | Tình huống |
 |---|---|---|
-| `PV-DEMO-00001` | `0901234567` | Giao tận nơi, tạo 12 phút trước, đang `SHIPPING` (không hủy được) |
-| `PV-DEMO-00002` | `0901234567` | Nhận tại cửa hàng, tạo 26 giờ trước, đã `DONE` |
-| `PV-DEV-xxxxx` | SĐT đã nhập | Đơn khách tự đặt trên app; 2 phút đầu còn hủy được |
+| `PV-900001` | `0901234567` | Giao tận nơi, tạo 12 phút trước, đang `SHIPPING` (không hủy được) |
+| `PV-900002` | `0901234567` | Nhận tại cửa hàng, tạo 26 giờ trước, đã `DONE` |
+| `PV-xxxxxx` | SĐT đã nhập | Đơn khách tự đặt trên app; 2 phút đầu còn hủy được |
 
 **Khuyến mãi và mã giảm giá mẫu:**
 
