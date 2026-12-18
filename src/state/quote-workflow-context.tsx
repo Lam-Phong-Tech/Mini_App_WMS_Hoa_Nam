@@ -141,3 +141,6 @@ export const useQuoteWorkflow = () => {
   if (!context) throw new Error("useQuoteWorkflow must be rendered inside QuoteWorkflowProvider");
   return context;
 };
+
+/** Như useQuoteWorkflow nhưng trả `null` khi không có provider (thẻ sản phẩm dùng lại ở nhiều nơi). */
+export const useOptionalQuoteWorkflow = () => useContext(QuoteWorkflowContext);

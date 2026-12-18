@@ -3268,3 +3268,26 @@
     grid-auto-columns: 47% !important;
   }
 }
+
+/* Đợt 8b — sản phẩm hết hàng: nút "Đặt trước" (cam nhạt, viền) thay cho chân thẻ trống. */
+.hn-shell.hn-theme.order-preview-host .product-card .order-add-button.order-add-button--preorder {
+  color: #b54708 !important;
+  border: 1.5px solid #fdb022 !important;
+  background: #fffaeb !important;
+}
+
+.hn-shell.hn-theme.order-preview-host .product-card .order-add-button.order-add-button--request {
+  color: var(--app-navy, #0c4f6b) !important;
+  border: 1.5px solid var(--app-navy, #0c4f6b) !important;
+  background: #fff !important;
+}
+
+.hn-shell.hn-theme.order-preview-host .product-card .order-add-button:is(.order-add-button--preorder, .order-add-button--request) svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+  opacity: 1 !important;
+}
+
+.hn-shell.hn-theme.order-preview-host .product-card .order-add-button:is(.order-add-button--preorder, .order-add-button--request):active {
+  transform: scale(0.97);
+}

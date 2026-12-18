@@ -7,6 +7,8 @@ import { canOrderSellable, cartLineKey, formatOrderMoney, formatPackConversion, 
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
+import { useOptionalQuoteWorkflow } from "@/state/quote-workflow-context";
+import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { isApiSuccess, PriceTierDto, ProductCardDto, VariantDto } from "@/types/public-api";
 
 /**
@@ -155,7 +157,27 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  if (!cart || !actions || !canOrderSellable(getSellable(product))) return null;
+  const quoteWorkflow = useOptionalQuoteWorkflow();
+  if (!cart || !actions) return null;
+  const cardSellable = getSellable(product);
+  if (!canOrderSellable(cardSellable)) {
+    // Hết hàng (hoặc chưa xác nhận tồn): không để trống chân thẻ. Đặt trước dùng
+    // chung luồng "Đăng ký đặt trước" của trang chi tiết (gửi yêu cầu cho Hoa Nam).
+    const preorder = cardSellable.confirmed || cardSellable.availability !== "IN_STOCK";
+    const onClick = () => {
+      if (!quoteWorkflow) {
+        navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false });
+        return;
+      }
+      quoteWorkflow.setSelectedItems([{ product_id: product.product_id, variant_id: null, quantity: null }]);
+      quoteWorkflow.rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), preorder }]);
+      navigate("/selection", { animate: false });
+    };
+    return <button type="button" className={`order-add-button order-add-button--${preorder ? "preorder" : "request"}`}
+      aria-label={preorder ? `Đăng ký đặt trước ${product.name}` : `Gửi yêu cầu đặt ${product.name}`} onClick={onClick}>
+      <UiIcon name={preorder ? "clock" : "send"} size={17} />{preorder ? "Đặt trước" : "Hỏi hàng"}
+    </button>;
+  }
   const inCart = cart.lines.filter((line) => line.product.product_id === product.product_id).reduce((sum, line) => sum + line.quantity, 0);
   const openDetail = () => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false });
   const quickAdd = async () => {
