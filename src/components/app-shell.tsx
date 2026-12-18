@@ -16,6 +16,7 @@ import { useProductLibrary } from "@/state/product-library-context";
 import { useAppContext } from "@/state/app-context";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
+import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { useOrderCart } from "@/state/order-context";
 import { OrderPreviewBanner } from "@/components/order-controls";
 
@@ -88,7 +89,7 @@ export const AppShell = ({
   const navigate = useNavigate();
   const orderCart = useOrderCart();
   const ordering = orderCart !== null;
-  const cartBadge = orderCart?.count ? <output className="hn-nav-badge" aria-label={`${orderCart.count} sản phẩm trong giỏ`}>{orderCart.count > 99 ? "99+" : orderCart.count}</output> : null;
+  const cartBadge = orderCart?.count ? <output key={orderCart.count} className="hn-nav-badge" aria-label={`${orderCart.count} sản phẩm trong giỏ`}>{orderCart.count > 99 ? "99+" : orderCart.count}</output> : null;
   const { recentIds, savedIds } = useProductLibrary();
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
   const { systemState, refresh } = useAppContext();
@@ -97,6 +98,7 @@ export const AppShell = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);
+  useScrollReveal(shellRef);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuDialogRef = useRef<HTMLDivElement | null>(null);
   const shouldRestoreMenuFocus = useRef(false);

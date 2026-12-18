@@ -1,9 +1,6 @@
-import { useRef } from "react";
-
 import { ProductCardDto } from "@/types/public-api";
 
 import { getPublicProducts, isVirtualProductGridEligible } from "@/catalogue/catalogue-utils";
-import { useProductReveal } from "@/hooks/use-product-reveal";
 
 import { ProductCard } from "./product-card";
 import { VirtualProductGrid } from "./virtual-product-grid";
@@ -18,9 +15,8 @@ interface ProductGridProps {
 
 export const ProductGrid = ({ products, returnPath, label, loadedCount = products.length }: ProductGridProps) => {
   const visibleProducts = getPublicProducts(products);
-  const gridRef = useRef<HTMLDivElement>(null);
   const isVirtual = isVirtualProductGridEligible(loadedCount, visibleProducts.length);
-  useProductReveal(gridRef, visibleProducts.length, !isVirtual);
+  // Hiệu ứng hiện dần khi lướt do useScrollReveal trong AppShell đảm nhận.
   if (!visibleProducts.length) return null;
 
   if (isVirtual) {
@@ -28,7 +24,7 @@ export const ProductGrid = ({ products, returnPath, label, loadedCount = product
   }
 
   return (
-    <div ref={gridRef} className="product-grid" aria-label={label} data-loaded-count={loadedCount}>
+    <div className="product-grid" aria-label={label} data-loaded-count={loadedCount}>
       {visibleProducts.map((product) => (
         <ProductCard key={product.product_id} product={product} returnPath={returnPath} />
       ))}

@@ -27,10 +27,14 @@ export const PublicImage = ({
   const [failed, setFailed] = useState(!url);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [loadRevision, setLoadRevision] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const [measuredFit, setMeasuredFit] = useState<{ url: string; fit: ImageContentFit } | null>(null);
 
   useEffect(() => {
     setFailed(!url);
+    // Ảnh đã có sẵn trong bộ nhớ đệm thì hiện ngay, không chờ hiệu ứng.
+    const image = imageRef.current;
+    setLoaded(Boolean(image?.complete && image.naturalWidth));
   }, [url]);
 
   useEffect(() => {
@@ -103,15 +107,19 @@ export const PublicImage = ({
       aria-hidden="true"
       loading={eager ? "eager" : "lazy"}
       decoding="async"
-      onLoad={trimWhitespace ? () => setLoadRevision((value) => value + 1) : undefined}
+      onLoad={() => {
+        setLoaded(true);
+        if (trimWhitespace) setLoadRevision((value) => value + 1);
+      }}
       onError={() => setFailed(true)}
     />
   );
-  const imageProps = { className: `public-image ${className}` };
+  const loadState = loaded ? "is-loaded" : "is-loading";
+  const imageProps = { className: `public-image ${loadState} ${className}` };
 
   if (!onClick) {
     return <div {...imageProps} role="img" aria-label={visibleText(media?.alt) ?? visibleText(alt) ?? "Hình ảnh sản phẩm"}>{source}</div>;
   }
 
-  return <button type="button" {...imageProps} className={`public-image public-image--button ${className}`} onClick={onClick} aria-label={`Xem ảnh ${visibleText(alt) ?? "sản phẩm"}`}>{source}</button>;
+  return <button type="button" {...imageProps} className={`public-image public-image--button ${loadState} ${className}`} onClick={onClick} aria-label={`Xem ảnh ${visibleText(alt) ?? "sản phẩm"}`}>{source}</button>;
 };

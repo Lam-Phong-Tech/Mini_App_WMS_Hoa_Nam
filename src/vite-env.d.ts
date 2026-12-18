@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_ORDER_PREVIEW?: "true" | "false";
   /** Web preview only: keep routes in memory instead of the address bar. */
   readonly VITE_MEMORY_ROUTER?: "true" | "false";
+  /** Dev mock only: simulated network delay (ms) so loading states show. */
+  readonly VITE_DEV_MOCK_LATENCY_MS?: string;
 }
 
 interface ImportMeta {

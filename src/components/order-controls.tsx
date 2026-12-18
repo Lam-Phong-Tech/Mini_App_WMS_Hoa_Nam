@@ -119,7 +119,7 @@ export const OrderPreviewBanner = () => {
   const cart = useOrderCart();
   const navigate = useNavigate();
   if (!cart?.mockMode) return null;
-  return <aside className="order-preview-banner" aria-label="Chế độ dữ liệu mẫu"><span><b>DEV · DỮ LIỆU MẪU</b><small>Giá và đơn hàng là mẫu, không gửi tới Hoa Nam.</small></span><button type="button" onClick={() => navigate("/cart", { animate: false })}><UiIcon name="shoppingCart" size={20} />Giỏ hàng <output aria-label="Số lượng trong giỏ">{cart.count}</output></button></aside>;
+  return <aside className="order-preview-banner" aria-label="Chế độ dữ liệu mẫu"><span><b>DEV · DỮ LIỆU MẪU</b><small>Giá và đơn hàng là mẫu, không gửi tới Hoa Nam.</small></span><button type="button" onClick={() => navigate("/cart", { animate: false })}><UiIcon name="shoppingCart" size={20} />Giỏ hàng <output key={cart.count} aria-label="Số lượng trong giỏ">{cart.count}</output></button></aside>;
 };
 
 export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number; onChange: (quantity: number) => void; label: string }) => {

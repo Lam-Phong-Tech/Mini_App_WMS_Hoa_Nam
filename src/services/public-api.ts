@@ -631,6 +631,15 @@ const getDevProductPage = (
   return { ...asSuccess(data), page_info: pageInfo };
 };
 
+/**
+ * Độ trễ mạng mô phỏng cho dữ liệu mẫu (chỉ khi đặt VITE_DEV_MOCK_LATENCY_MS),
+ * để bản xem thử hiện khung tải giống khi gọi API thật. Mặc định 0.
+ */
+const DEV_MOCK_LATENCY_MS = Math.max(0, Number(import.meta.env.VITE_DEV_MOCK_LATENCY_MS ?? 0) || 0);
+const withDevLatency = <T>(value: T): Promise<T> => (DEV_MOCK_LATENCY_MS
+  ? new Promise((resolve) => { setTimeout(() => resolve(value), DEV_MOCK_LATENCY_MS); })
+  : Promise.resolve(value));
+
 export class DevMockPublicApiAdapter implements PublicApiAdapter {
   getConfig(): Promise<ApiEnvelope<PublicConfigDto>> {
     return Promise.resolve(asSuccess(devPreviewFixture.config));
@@ -651,7 +660,7 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
   }
 
   getProducts(query?: ProductQuery): Promise<ApiEnvelope<ProductCardDto[]>> {
-    return Promise.resolve(getDevProductPage(filterDevProducts(query), query?.cursor, query?.limit));
+    return withDevLatency(getDevProductPage(filterDevProducts(query), query?.cursor, query?.limit));
   }
 
   getProductsByIds(productIds: string[]): Promise<ApiEnvelope<ProductIdLookupDto>> {
@@ -670,7 +679,7 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
 
   getProduct(slug: string): Promise<ApiEnvelope<ProductDetailDto>> {
     const product = devPreviewFixture.product_details.find((item) => item.slug === slug);
-    return Promise.resolve(product ? asSuccess(product) : createSafeFailure("PRODUCT_NOT_FOUND"));
+    return withDevLatency(product ? asSuccess(product) : createSafeFailure("PRODUCT_NOT_FOUND"));
   }
 
   getRelatedProducts(
@@ -684,7 +693,7 @@ export class DevMockPublicApiAdapter implements PublicApiAdapter {
     const related = devPreviewFixture.products.filter(
       (item) => item.slug !== product.slug && item.domain === product.domain,
     );
-    return Promise.resolve(getDevProductPage(related, cursor, limit));
+    return withDevLatency(getDevProductPage(related, cursor, limit));
   }
 
   getFacets(query?: ProductQuery): Promise<ApiEnvelope<FacetDto[]>> {
