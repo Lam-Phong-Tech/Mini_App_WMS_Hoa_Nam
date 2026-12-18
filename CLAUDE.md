@@ -14,6 +14,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Tài liệu API cho DEV backend: `docs/orders/API_CONTRACT_PV_ORDERS.md`, `docs/orders/API_BO_SUNG_MOCK.md`, phân tích: `docs/orders/PHAN_TICH_DAT_HANG_PV.md`.
 
 ## Đã làm (mới nhất trên cùng)
+- Đợt 4 giao diện kiểu app (CSS cuối `order-preview.scss`, mục "Đợt 4"): nền xám nhạt, thẻ trắng bo 20, đầu trang gọn, banner màu, danh mục ô icon lên đầu, thẻ sản phẩm ảnh nền nhạt + tim nổi, bước đặt hàng dạng chấm, giỏ có stepper viên, nút quay lại tròn trên ảnh chi tiết. Ảnh so sánh trước/sau đã gửi người dùng.
 - `7c3713e` bản xem thử web: hiện ảnh sản phẩm, bỏ lỗi đăng nhập Zalo/font bị chặn.
 - `584f601`, `4efe654` lệnh `npm run build:web-preview` (một tệp HTML, router trong bộ nhớ).
 - `536cfd0` 4 điểm nhỏ: icon danh mục không trùng, ô Lưu/So sánh full width, bỏ thẻ trống ở /quote, ẩn nút hỗ trợ nổi ở checkout (thay bằng dòng hỗ trợ).
