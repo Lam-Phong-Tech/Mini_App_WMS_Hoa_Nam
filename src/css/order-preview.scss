@@ -3550,3 +3550,13 @@ body:has(.order-sheet) .floating-support { visibility: hidden; }
   button { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; color: var(--hn-primary, #0b5c7a); font: 600 13px/1 inherit; border: 1px solid var(--hn-border, #d0d5dd); border-radius: 999px; background: #fff; }
 }
 .hn-shell.hn-theme .quote-success__more { width: 100%; min-height: 46px; margin-top: 8px; color: var(--hn-primary, #0b5c7a); font-weight: 600; border: 1px solid var(--hn-border, #d0d5dd); border-radius: 12px; background: #fff; }
+
+/* ===== Đợt 12: trang chi tiết ===== */
+/* Mã model ngay trên tên, khe giữa tên và danh mục. */
+.hn-shell.hn-theme .detail-template__identity > .detail-template__code { order: 1; margin: 2px 0 2px !important; font-size: 13px !important; font-weight: 700 !important; letter-spacing: .02em; }
+.hn-shell.hn-theme .detail-template__identity > h1 { margin-bottom: 6px !important; }
+/* Thanh mua dính trượt xuống khi khối mua trong trang còn đang hiện. */
+.hn-shell.hn-theme .detail-template__conversion { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+.hn-shell.hn-theme .detail-template__conversion.is-tucked { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+/* Chi tiết đã có thanh mua + khối "Cần tư vấn": ẩn nút hỗ trợ nổi để không đè nút Mua ngay. */
+body:has(.product-detail-template) .floating-support { visibility: hidden; }

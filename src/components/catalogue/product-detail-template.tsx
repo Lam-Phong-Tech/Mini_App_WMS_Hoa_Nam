@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { OrderDetailPurchase, OrderStickyBuy } from "@/components/order-controls";
 import { canOrderSellable, getSellable } from "@/order/cart-model";
 import { useOrderCart } from "@/state/order-context";
@@ -91,6 +91,20 @@ export const ProductDetailTemplate = ({
   const packageContents = visibleText(product.package_contents);
   const category = visibleText(product.category.display_name);
   const primaryCode = visibleText(product.primary_code);
+  // Mã hiển thị dưới nhãn: mã chính, thiếu thì dùng model (khách tìm theo mã này).
+  const codeLabel = primaryCode ?? visibleText(product.model);
+  // Thanh mua dính chỉ hiện khi khối giá/nút mua trong trang đã cuộn khuất,
+  // tránh hai bộ nút "Thêm vào giỏ / Mua ngay" cùng lúc trên màn hình.
+  const identityRef = useRef<HTMLElement>(null);
+  const [buyBoxVisible, setBuyBoxVisible] = useState(true);
+  useEffect(() => {
+    const host = identityRef.current;
+    const target = host?.querySelector(".order-detail-purchase") ?? host;
+    if (!target || typeof IntersectionObserver === "undefined") { setBuyBoxVisible(false); return; }
+    const observer = new IntersectionObserver(([entry]) => setBuyBoxVisible(entry.isIntersecting), { threshold: 0, rootMargin: "-64px 0px -72px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [product.product_id]);
   // The catalogue status is the public customer promise. A PREORDER product
   // must remain PREORDER on Detail even when a backend variant carries a
   // stale/default IN_STOCK value; otherwise entering from the `Đặt trước`
@@ -139,12 +153,12 @@ export const ProductDetailTemplate = ({
       </section>
 
       <div className="detail-template__summary">
-      <section className="detail-template__identity">
+      <section className="detail-template__identity" ref={identityRef}>
         <div className="detail-template__badges">
           <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} />{availabilityLabel}</span>
           <span className="detail-template__domain">{DOMAIN_LABELS[product.domain]}</span>
         </div>
-        {primaryCode ? <p className="detail-template__code">{primaryCode}</p> : null}
+        {codeLabel ? <p className="detail-template__code">{codeLabel}</p> : null}
         <h1>{getProductDisplayName(product)}</h1>
         {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} onPreorder={() => onRequestConsultation(selectedVariant?.variant_id, true)} onRequest={() => onRequestConsultation(selectedVariant?.variant_id, false)} /> : null}
         <div className="detail-template__identity-actions">
@@ -262,7 +276,7 @@ export const ProductDetailTemplate = ({
         </section>
       ) : null}
 
-      <section className="detail-template__conversion" aria-label="Yêu cầu sản phẩm">
+      <section className={`detail-template__conversion${buyBoxVisible ? " is-tucked" : ""}`} aria-label="Yêu cầu sản phẩm">
         <div className="detail-template__conversion-summary">
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
