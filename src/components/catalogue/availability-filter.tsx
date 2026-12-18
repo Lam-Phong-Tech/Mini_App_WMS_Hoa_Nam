@@ -1,3 +1,6 @@
+import { m } from "framer-motion";
+import { useId } from "react";
+
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { AVAILABILITY_PRESENTATION, AvailabilityFilterValue } from "@/catalogue/availability-presentation";
 
@@ -19,7 +22,10 @@ const OPTIONS: Array<{ value: AvailabilityFilterValue; label: string; icon: UiIc
  * product API does not advertise an availability query parameter, so keeping
  * this state outside ProductQuery avoids sending unsupported filters upstream.
  */
-export const AvailabilityFilter = ({ value, onChange }: AvailabilityFilterProps) => (
+export const AvailabilityFilter = ({ value, onChange }: AvailabilityFilterProps) => {
+  // Nền chọn trượt theo lựa chọn (kiểu "animated tabs" của SmoothUI, Framer Motion layoutId).
+  const pillId = `availability-pill-${useId()}`;
+  return (
   <section className="availability-filter" aria-label="Trạng thái hàng">
     <span className="availability-filter__label">Trạng thái hàng</span>
     <div className="availability-filter__options">
@@ -33,11 +39,15 @@ export const AvailabilityFilter = ({ value, onChange }: AvailabilityFilterProps)
             aria-pressed={active}
             onClick={() => onChange(option.value)}
           >
-            {option.value === "ALL" ? null : <UiIcon name={option.icon} size={16} />}
-            {option.label}
+            {active ? <m.span className="availability-filter__pill" layoutId={pillId} aria-hidden="true" /> : null}
+            <span className="availability-filter__text">
+              {option.value === "ALL" ? null : <UiIcon name={option.icon} size={16} />}
+              {option.label}
+            </span>
           </button>
         );
       })}
     </div>
   </section>
-);
+  );
+};

@@ -14,6 +14,7 @@ import { CompareProvider } from "@/state/compare-context";
 import { NotFoundPage } from "@/pages/not-found";
 import { FloatingSupportWidget } from "@/components/floating-support-widget";
 import { OrderCartProvider } from "@/state/order-context";
+import { MotionProvider } from "@/motion/motion-provider";
 
 const FoundationScreen = lazy(() => import("@/pages/foundation-screen").then((module) => ({ default: module.FoundationScreen })));
 const CategoryPage = lazy(() => import("@/pages/category"));
@@ -41,6 +42,7 @@ const Layout = () => {
     // The approved Preview baseline is a light surface.  Do not inherit Zalo's
     // dark theme here because it changes the locked colour contract; controls
     // remain explicitly readable with the shared token theme.
+    <MotionProvider>
     <App theme="light">
       <SnackbarProvider>
         <AppProvider>
@@ -86,6 +88,7 @@ const Layout = () => {
         </AppProvider>
       </SnackbarProvider>
     </App>
+    </MotionProvider>
   );
 };
 export default Layout;

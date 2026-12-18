@@ -17,6 +17,9 @@ import { useAppContext } from "@/state/app-context";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { m } from "framer-motion";
+import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
+import { useScrollEffects } from "@/motion/use-scroll-effects";
 import { useOrderCart } from "@/state/order-context";
 
 // In Device mode the document belongs to h5.zdn.vn but this module belongs to
@@ -98,6 +101,8 @@ export const AppShell = ({
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);
   useScrollReveal(shellRef);
+  useSmoothScroll(shellRef);
+  useScrollEffects(shellRef);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuDialogRef = useRef<HTMLDivElement | null>(null);
   const shouldRestoreMenuFocus = useRef(false);
@@ -246,9 +251,17 @@ export const AppShell = ({
             </button>
           </aside>
         ) : null}
-        <main className="hn-content" onTouchStart={onContentTouchStart} onTouchEnd={onContentTouchEnd}>
+        <m.main
+          className="hn-content"
+          onTouchStart={onContentTouchStart}
+          onTouchEnd={onContentTouchEnd}
+          // Chuyển trang: mờ dần vào (chỉ opacity để thanh dính cố định không bị lệch).
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.32, ease: [0.22, 0.8, 0.24, 1] }}
+        >
           {offlineState ? <SystemStatePanel state={offlineState} onRetry={() => void refresh()} /> : children}
-        </main>
+        </m.main>
       </div>
 
       {menuOpen ? (
@@ -339,13 +352,17 @@ export const AppShell = ({
               type="button"
               className={`hn-bottom-navigation__item${activeKey === item.key ? " is-active" : ""}`}
               aria-current={activeKey === item.key ? "page" : undefined}
+              data-cart-target={ordering && item.key === "contact" ? "" : undefined}
               onClick={() => {
                 // A highlighted section can contain child routes (quote or
                 // product detail). Its tab must still return to the section.
-                if (ordering && item.key === "contact") { if (location.pathname !== "/cart") navigate("/cart", { animate: false }); return; }
+                // Bấm lại tab đang mở: cuộn mượt lên đầu trang (Lenis).
+                if (ordering && item.key === "contact") { if (location.pathname !== "/cart") navigate("/cart", { animate: false }); else smoothScrollTo(0); return; }
                 if (location.pathname !== item.path) navigate(item.path, { animate: false });
+                else smoothScrollTo(0);
               }}
             >
+              {activeKey === item.key ? <m.span className="hn-bottom-navigation__indicator" layoutId="hn-bottom-indicator" aria-hidden="true" /> : null}
               <BottomNavigationIcon itemKey={item.key} ordering={ordering} />
               <span>{ordering && item.key === "contact" ? "Giỏ hàng" : item.label}</span>
               {ordering && item.key === "contact" ? cartBadge : null}

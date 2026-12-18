@@ -1,50 +1,71 @@
 import { RefObject, useEffect } from "react";
 
+import { loadGsap, prefersReducedMotion } from "@/motion/gsap";
+
 /** Khối nội dung được làm hiện dần (trượt lên nhẹ) khi lướt tới. */
 export const REVEAL_SELECTOR = [
   ".product-card",
-  ".home-hero",
   ".home-category-item",
   ".promo-card",
   ".domain-card",
   ".content-section > .section-heading",
+  ".promo-strip__head",
   ".order-card",
   ".order-lines > li",
   ".order-session-orders > li",
   ".detail-template__panel",
   ".detail-template__information",
   ".catalogue-skeleton__card",
+  ".help-steps > li",
+  ".faq-list > *",
 ].join(", ");
 
-const REVEAL_DONE_MS = 900;
-
 /**
- * Hiệu ứng "hiện khi lướt" cho toàn app, chỉ dùng opacity/transform nên không
- * đổi bố cục (an toàn với hàng ảo của TanStack). Nội dung chỉ bị ẩn khi khung
- * đã gắn lớp `hn-reveal-ready`; thiếu IntersectionObserver hoặc người dùng bật
- * giảm chuyển động thì không ẩn gì cả.
+ * Hiệu ứng "hiện khi lướt" cho toàn app.
+ * - IntersectionObserver phát hiện khối đi vào màn hình (chính xác cả trong
+ *   vùng cuộn lồng nhau và hàng ảo của TanStack Virtual).
+ * - GSAP chạy chuyển động: các khối vào cùng lúc được gom thành một nhóm và
+ *   hiện so le (stagger), chỉ dùng opacity/transform nên không đổi bố cục.
+ * Nội dung chỉ bị ẩn khi khung đã gắn lớp `hn-reveal-ready`; thiếu
+ * IntersectionObserver hoặc người dùng bật giảm chuyển động thì không ẩn gì.
  */
 export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof IntersectionObserver === "undefined" || typeof MutationObserver === "undefined") return undefined;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    if (prefersReducedMotion()) return undefined;
 
-    const timers = new Set<number>();
+    let disposed = false;
+    let batchFrame = 0;
+    const pending: HTMLElement[] = [];
+
+    const flush = () => {
+      batchFrame = 0;
+      const batch = pending.splice(0).filter((element) => element.isConnected);
+      if (!batch.length) return;
+      const show = () => batch.forEach((element) => element.removeAttribute("data-reveal"));
+      void loadGsap().then(({ gsap }) => {
+        if (disposed) return show();
+        gsap.set(batch, { autoAlpha: 0, y: 26, transition: "none" });
+        show();
+        gsap.to(batch, {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.7,
+          ease: "power3.out",
+          stagger: { each: 0.07, from: "start" },
+          clearProps: "opacity,visibility,transform,transition",
+        });
+      }).catch(show);
+    };
+
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const element = entry.target as HTMLElement;
-        observer.unobserve(element);
-        element.classList.add("is-revealed");
-        const timer = window.setTimeout(() => {
-          timers.delete(timer);
-          element.removeAttribute("data-reveal");
-          element.classList.remove("is-revealed");
-          element.style.removeProperty("--reveal-delay");
-        }, REVEAL_DONE_MS);
-        timers.add(timer);
+        observer.unobserve(entry.target);
+        pending.push(entry.target as HTMLElement);
       }
+      if (pending.length && !batchFrame) batchFrame = window.requestAnimationFrame(flush);
     }, { rootMargin: "0px 0px -4% 0px", threshold: 0.06 });
 
     const seen = new WeakSet<Element>();
@@ -52,19 +73,16 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
       root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((element) => {
         if (seen.has(element)) return;
         seen.add(element);
-        const siblings = element.parentElement ? Array.from(element.parentElement.children) : [element];
-        const index = Math.max(0, siblings.indexOf(element)) % 4;
-        element.style.setProperty("--reveal-delay", `${index * 70}ms`);
         element.setAttribute("data-reveal", "");
         observer.observe(element);
       });
     };
 
-    let frame = 0;
+    let scanFrame = 0;
     const mutations = new MutationObserver(() => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
+      if (scanFrame) return;
+      scanFrame = window.requestAnimationFrame(() => {
+        scanFrame = 0;
         scan();
       });
     });
@@ -74,15 +92,13 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
     mutations.observe(root, { childList: true, subtree: true });
 
     return () => {
+      disposed = true;
       mutations.disconnect();
       observer.disconnect();
-      if (frame) window.cancelAnimationFrame(frame);
-      timers.forEach((timer) => window.clearTimeout(timer));
+      if (scanFrame) window.cancelAnimationFrame(scanFrame);
+      if (batchFrame) window.cancelAnimationFrame(batchFrame);
       root.classList.remove("hn-reveal-ready");
-      root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((element) => {
-        element.removeAttribute("data-reveal");
-        element.classList.remove("is-revealed");
-      });
+      root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((element) => element.removeAttribute("data-reveal"));
     };
   }, [rootRef]);
 };

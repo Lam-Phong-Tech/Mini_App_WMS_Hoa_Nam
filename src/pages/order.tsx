@@ -26,6 +26,7 @@ import { useAppContext } from "@/state/app-context";
 import { CheckoutDraft, OrderReceipt, useOrderCart } from "@/state/order-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { ApiEnvelope, FulfillmentMethodCode, FulfillmentOptionsDto, isApiSuccess, LocationDto, PublicOrderAcceptedDto, PublicOrderInput, VoucherQuoteDto } from "@/types/public-api";
+import { AnimatedNumber } from "@/motion/animated-number";
 
 const route: FoundationRoute = { key: "orders", path: "/cart", title: "Đặt hàng", eyebrow: "ĐẶT HÀNG" };
 const lineLabel = (line: CartLine) => line.product.primary_code ?? line.product.model ?? line.product.name;
@@ -53,11 +54,11 @@ const OrderEmpty = () => {
 
 const EstimateRows = ({ subtotal, discount = 0, shippingFee, total, hasUnpricedItems, shippingKnown, tierSaving = 0, voucherCode = null, shippingDiscount = 0 }: { subtotal: number; discount?: number; shippingFee: number; total: number; hasUnpricedItems: boolean; shippingKnown: boolean; tierSaving?: number; voucherCode?: string | null; shippingDiscount?: number }) =>
   <dl className="order-totals">
-    <div><dt>Tạm tính</dt><dd>{formatOrderMoney(subtotal)}</dd></div>
+    <div><dt>Tạm tính</dt><dd><AnimatedNumber value={subtotal} format={formatOrderMoney} /></dd></div>
     {tierSaving > 0 ? <div className="order-totals__saving"><dt>Đã gồm giá sỉ</dt><dd>tiết kiệm {formatOrderMoney(tierSaving)}</dd></div> : null}
     {discount > 0 ? <div className="order-totals__discount"><dt>Mã giảm giá{voucherCode ? ` (${voucherCode})` : ""}</dt><dd>−{formatOrderMoney(discount)}</dd></div> : null}
     <div><dt>Phí giao hàng</dt><dd>{shippingKnown ? shippingFee ? formatOrderMoney(shippingFee) : shippingDiscount > 0 ? <span className="order-totals__free">Miễn phí <small>({voucherCode})</small></span> : "Miễn phí" : "Tính ở bước tiếp theo"}</dd></div>
-    <div className="order-totals__total"><dt>Tổng dự kiến</dt><dd>{formatOrderMoney(total)}</dd></div>
+    <div className="order-totals__total"><dt>Tổng dự kiến</dt><dd><AnimatedNumber value={total} format={formatOrderMoney} /></dd></div>
     <p>{hasUnpricedItems ? "Có sản phẩm chưa công bố giá: Hoa Nam sẽ báo giá khi xác nhận đơn. " : ""}Số tiền chính xác được Hoa Nam xác nhận khi tạo đơn. Thanh toán khi nhận hàng.</p>
   </dl>;
 
@@ -195,7 +196,7 @@ export const OrderCartPage = () => {
         </aside>
         <div className="order-sticky-bar" aria-hidden="true">
           <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} compact />
-          <div><small>{estimate.hasUnpricedItems ? "Tạm tính (chưa gồm SP liên hệ giá)" : "Tạm tính"}</small><strong>{formatOrderMoney(estimate.subtotal)}</strong></div>
+          <div><small>{estimate.hasUnpricedItems ? "Tạm tính (chưa gồm SP liên hệ giá)" : "Tạm tính"}</small><strong><AnimatedNumber value={estimate.subtotal} format={formatOrderMoney} /></strong></div>
           <button type="button" className="order-button" tabIndex={-1} disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục <UiIcon name="arrowRight" size={18} /></button>
         </div>
       </div>}

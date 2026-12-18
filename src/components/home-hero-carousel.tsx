@@ -1,3 +1,4 @@
+import { AnimatePresence, m, PanInfo, Variants } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "zmp-ui";
 
@@ -5,9 +6,12 @@ import { createProductDetailPath, getProductDisplayName } from "@/catalogue/cata
 import { PublicImage } from "@/components/catalogue/public-image";
 import { OrderPrice } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
+import { prefersReducedMotion } from "@/motion/gsap";
 import { ProductCardDto } from "@/types/public-api";
 
-const AUTOPLAY_MS = 5000;
+const AUTOPLAY_MS = 4500;
+const SWIPE_DISTANCE = 56;
+const SWIPE_VELOCITY = 420;
 
 interface HomeHeroCarouselProps {
   /** Sản phẩm nổi bật thật từ catalogue (không bịa nhãn "bán chạy"). */
@@ -16,112 +20,186 @@ interface HomeHeroCarouselProps {
   heroImage: string;
 }
 
+/* Trang mới trượt vào từ cạnh; trang cũ lùi sâu (thu nhỏ, mờ) — cảm giác lớp. */
+const slideVariants: Variants = {
+  enter: (direction: number) => ({ x: direction > 0 ? "100%" : "-100%", opacity: 1, scale: 1, zIndex: 2 }),
+  center: {
+    x: 0,
+    opacity: 1,
+    scale: 1,
+    zIndex: 2,
+    transition: { x: { type: "spring", stiffness: 260, damping: 32, mass: 0.9 } },
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? "-28%" : "28%",
+    opacity: 0.35,
+    scale: 0.92,
+    zIndex: 1,
+    transition: { duration: 0.55, ease: [0.22, 0.8, 0.24, 1] },
+  }),
+};
+
+const copyVariants: Variants = {
+  enter: {},
+  center: { transition: { delayChildren: 0.16, staggerChildren: 0.07 } },
+};
+
+const copyItem: Variants = {
+  enter: { opacity: 0, y: 16 },
+  center: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 320, damping: 28 } },
+};
+
+const mediaVariants: Variants = {
+  enter: { opacity: 0, scale: 0.82, x: 36, rotate: -6 },
+  center: { opacity: 1, scale: 1, x: 0, rotate: 0, transition: { type: "spring", stiffness: 200, damping: 22, delay: 0.12 } },
+};
+
 /**
- * Banner trang chủ dạng trượt ngang: một trang giới thiệu Hoa Nam và các
- * trang sản phẩm nổi bật. Ảnh và chữ nằm ở hai cột riêng, không đè lên nhau.
- * Tự chuyển sau 5 giây, dừng khi người dùng chạm hoặc bật giảm chuyển động.
+ * Banner trang chủ dạng trượt (Framer Motion):
+ * - Tự chạy mỗi 4,5 giây, lặp vòng; tạm dừng khi đang vuốt, khi banner khuất
+ *   khỏi màn hình hoặc app chạy nền, rồi tự chạy tiếp.
+ * - Vuốt ngang để đổi trang (kéo có lực đàn hồi), cuộn dọc trang vẫn bình thường.
+ * - Chữ và ảnh ở hai cột riêng, không đè lên nhau.
  */
 export const HomeHeroCarousel = ({ products, ordering, heroImage }: HomeHeroCarouselProps) => {
   const navigate = useNavigate();
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const draggedRef = useRef(false);
+  const [[index, direction], setPage] = useState<[number, number]>([0, 0]);
+  const [dragging, setDragging] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const [reducedMotion] = useState(prefersReducedMotion);
   const slideCount = 1 + products.length;
+  const active = ((index % slideCount) + slideCount) % slideCount;
+  const playing = slideCount > 1 && !dragging && visible && !reducedMotion;
 
-  const goTo = useCallback((index: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const next = (index + slideCount) % slideCount;
-    track.scrollTo({ left: next * track.clientWidth, behavior: "smooth" });
-  }, [slideCount]);
+  const paginate = useCallback((step: number) => {
+    setPage(([current]) => [current + step, step]);
+  }, []);
 
+  // Tự chạy: mỗi lần đổi trang thì hẹn giờ lại từ đầu.
   useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return undefined;
-    let frame = 0;
-    const onScroll = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
-        if (track.clientWidth) setActive(Math.round(track.scrollLeft / track.clientWidth));
-      });
-    };
-    track.addEventListener("scroll", onScroll, { passive: true });
+    if (!playing) return undefined;
+    const timer = window.setTimeout(() => paginate(1), AUTOPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [active, paginate, playing]);
+
+  // Dừng khi banner khuất hoặc app chạy nền (tiết kiệm pin, không "nhảy" trang ngầm).
+  useEffect(() => {
+    const root = rootRef.current;
+    const onVisibility = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    let observer: IntersectionObserver | undefined;
+    if (root && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting && document.visibilityState !== "hidden"), { threshold: 0.35 });
+      observer.observe(root);
+    }
     return () => {
-      track.removeEventListener("scroll", onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", onVisibility);
+      observer?.disconnect();
     };
   }, []);
 
-  useEffect(() => {
-    if (paused || slideCount < 2) return undefined;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const timer = window.setTimeout(() => goTo(active + 1), AUTOPLAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [active, goTo, paused, slideCount]);
+  const onDragEnd = (_event: unknown, info: PanInfo) => {
+    setDragging(false);
+    const swipe = info.offset.x;
+    if (swipe < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) paginate(1);
+    else if (swipe > SWIPE_DISTANCE || info.velocity.x > SWIPE_VELOCITY) paginate(-1);
+    window.setTimeout(() => { draggedRef.current = false; }, 0);
+  };
+
+  const product = active === 0 ? null : products[active - 1];
 
   return (
     <section
+      ref={rootRef}
       className="hero-carousel home-hero"
       aria-roledescription="carousel"
       aria-label="Nổi bật"
-      onTouchStart={() => setPaused(true)}
-      onPointerDown={() => setPaused(true)}
+      onClickCapture={(event) => {
+        // Một cú vuốt không được tính là bấm nút trong trang.
+        if (draggedRef.current) { event.preventDefault(); event.stopPropagation(); }
+      }}
     >
-      <div className="hero-carousel__track" ref={trackRef}>
-        <article className={`hero-slide hero-slide--brand${active === 0 ? " is-active" : ""}`} aria-roledescription="slide" aria-label={`1 / ${slideCount}`}>
-          <div className="hero-slide__copy">
-            <p className="hero-slide__eyebrow">Dụng cụ cho mọi công việc</p>
-            <h1>Tìm đúng dụng cụ.<br />Làm tốt công việc.</h1>
-            <p className="hero-slide__text">{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</p>
-            <button type="button" className="hero-slide__cta" onClick={() => navigate("/products", { animate: false })}>
-              Khám phá sản phẩm <UiIcon name="arrowRight" size={16} />
-            </button>
-          </div>
-          <div className="hero-slide__media" aria-hidden="true">
-            <img src={heroImage} alt="" draggable={false} />
-          </div>
-        </article>
-
-        {products.map((product, index) => (
-          <article
-            key={product.product_id}
-            className={`hero-slide hero-slide--product${active === index + 1 ? " is-active" : ""}`}
+      <div className="hero-carousel__stage">
+        <AnimatePresence initial={false} custom={direction}>
+          <m.article
+            key={index}
+            className={`hero-slide ${product ? "hero-slide--product" : "hero-slide--brand"}`}
             aria-roledescription="slide"
-            aria-label={`${index + 2} / ${slideCount}`}
+            aria-label={`${active + 1} / ${slideCount}`}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            drag={slideCount > 1 ? "x" : false}
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.22}
+            onDragStart={() => { draggedRef.current = true; setDragging(true); }}
+            onDragEnd={onDragEnd}
           >
-            <div className="hero-slide__copy">
-              <p className="hero-slide__eyebrow"><UiIcon name="sparkles" size={13} />Nổi bật · {product.category.display_name}</p>
-              <h2>{getProductDisplayName(product)}</h2>
-              <OrderPrice product={product} />
-              <button
-                type="button"
-                className="hero-slide__cta"
-                onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}
-              >
-                Xem ngay <UiIcon name="arrowRight" size={16} />
-              </button>
-            </div>
-            <div className="hero-slide__media">
-              <PublicImage media={product.cover_media} alt={product.name} eager={index === 0} />
-            </div>
-          </article>
-        ))}
+            <m.div className="hero-slide__copy" variants={copyVariants}>
+              {product ? <>
+                <m.p className="hero-slide__eyebrow" variants={copyItem}><UiIcon name="sparkles" size={13} />Nổi bật · {product.category.display_name}</m.p>
+                <m.h2 variants={copyItem}>{getProductDisplayName(product) ?? product.name}</m.h2>
+                <m.div variants={copyItem}><OrderPrice product={product} /></m.div>
+                <m.button
+                  variants={copyItem}
+                  type="button"
+                  className="hero-slide__cta"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}
+                >
+                  Xem ngay <UiIcon name="arrowRight" size={16} />
+                </m.button>
+              </> : <>
+                <m.p className="hero-slide__eyebrow" variants={copyItem}>Dụng cụ cho mọi công việc</m.p>
+                <m.h1 variants={copyItem}>Tìm đúng dụng cụ.<br />Làm tốt công việc.</m.h1>
+                <m.p className="hero-slide__text" variants={copyItem}>{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</m.p>
+                <m.button
+                  variants={copyItem}
+                  type="button"
+                  className="hero-slide__cta"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => navigate("/products", { animate: false })}
+                >
+                  Khám phá sản phẩm <UiIcon name="arrowRight" size={16} />
+                </m.button>
+              </>}
+            </m.div>
+            <m.div className="hero-slide__media" variants={mediaVariants} aria-hidden={product ? undefined : true}>
+              {product
+                ? <PublicImage media={product.cover_media} alt={product.name} eager />
+                : <img src={heroImage} alt="" draggable={false} />}
+            </m.div>
+          </m.article>
+        </AnimatePresence>
       </div>
 
       {slideCount > 1 ? (
         <div className="hero-carousel__dots" role="tablist" aria-label="Chọn trang banner">
-          {Array.from({ length: slideCount }, (_, index) => (
+          {Array.from({ length: slideCount }, (_, dot) => (
             <button
-              key={index}
+              key={dot}
               type="button"
               role="tab"
-              aria-selected={active === index}
-              aria-label={`Trang ${index + 1}`}
-              className={active === index ? "is-active" : undefined}
-              onClick={() => { setPaused(true); goTo(index); }}
+              aria-selected={active === dot}
+              aria-label={`Trang ${dot + 1}`}
+              className={active === dot ? "is-active" : undefined}
+              onClick={() => { if (dot !== active) setPage(([current]) => [current + dot - active, dot > active ? 1 : -1]); }}
             >
-              <span style={active === index && !paused ? { animationDuration: `${AUTOPLAY_MS}ms` } : undefined} />
+              <span>
+                {active === dot ? (
+                  <m.i
+                    key={`${index}-${playing}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: playing ? 1 : 0.0001 }}
+                    transition={{ duration: playing ? AUTOPLAY_MS / 1000 : 0, ease: "linear" }}
+                  />
+                ) : null}
+              </span>
             </button>
           ))}
         </div>

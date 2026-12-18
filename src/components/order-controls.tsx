@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSnackbar } from "zmp-ui";
 
 import { UiIcon } from "@/components/ui-icon";
+import { flyToCart } from "@/motion/fly-to-cart";
 import { canOrderSellable, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
@@ -153,6 +154,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const { api } = useAppContext();
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   if (!cart || !actions || !canOrderSellable(getSellable(product))) return null;
   const inCart = cart.lines.filter((line) => line.product.product_id === product.product_id).reduce((sum, line) => sum + line.quantity, 0);
   const openDetail = () => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false });
@@ -170,8 +172,9 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     }
     if (detail.variants?.length === 1 && !sellable.length) { openDetail(); return; }
     actions.add(detail, 1, sellable[0] ?? null);
+    flyToCart(buttonRef.current?.closest(".product-card")?.querySelector(".public-image__source"));
   };
-  return <button type="button" className={`order-add-button${inCart ? " is-in-cart" : ""}`} disabled={pending} aria-busy={pending}
+  return <button ref={buttonRef} type="button" className={`order-add-button${inCart ? " is-in-cart" : ""}`} disabled={pending} aria-busy={pending}
     aria-label={inCart ? `Thêm 1 ${product.name} (đang có ${inCart} trong giỏ)` : `Thêm ${product.name} vào giỏ`} onClick={() => void quickAdd()}>
     <UiIcon name={pending ? "loaderCircle" : "plus"} size={18} />{inCart ? <>Thêm <b title="Đang có trong giỏ">{inCart}</b></> : "Thêm vào giỏ"}
   </button>;
@@ -250,7 +253,10 @@ export const OrderStickyBuy = ({ product, variant, quantity }: {
       <strong>{unitPrice === null ? "Liên hệ" : formatOrderMoney(unitPrice * quantity)}</strong>
       <small>{quantity} {sellable.unit.toLocaleLowerCase("vi")}{unitPrice !== null && quantity > 1 ? ` × ${formatOrderMoney(unitPrice)}` : ""}{unitPrice !== null && sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? " · giá sỉ" : ""}</small>
     </span>
-    <button type="button" className="order-sticky-buy__add" disabled={full} aria-label="Thêm vào giỏ" onClick={() => actions.add(product, quantity, variant)}><UiIcon name="shoppingCart" size={20} /><span>Thêm</span></button>
+    <button type="button" className="order-sticky-buy__add" disabled={full} aria-label="Thêm vào giỏ" onClick={() => {
+      actions.add(product, quantity, variant);
+      flyToCart(document.querySelector(".detail-template__gallery .public-image__source"));
+    }}><UiIcon name="shoppingCart" size={20} /><span>Thêm</span></button>
     <button type="button" className="order-sticky-buy__now" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
   </div>;
 };

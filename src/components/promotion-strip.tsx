@@ -54,6 +54,36 @@ export const PromotionStrip = () => {
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [promotions.length]);
+  // Tự chạy: mỗi 4 giây sang ưu đãi kế tiếp (lặp vòng); nghỉ 6 giây sau khi
+  // người dùng tự vuốt, và chỉ chạy khi khối đang hiện trên màn hình.
+  const lastTouchRef = useRef(0);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || promotions.length < 2) return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const touched = () => { lastTouchRef.current = Date.now(); };
+    list.addEventListener("pointerdown", touched, { passive: true });
+    list.addEventListener("touchstart", touched, { passive: true });
+    let inView = true;
+    const observer = typeof IntersectionObserver === "undefined" ? null
+      : new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }, { threshold: 0.5 });
+    observer?.observe(list);
+    const timer = window.setInterval(() => {
+      if (!inView || document.visibilityState === "hidden" || Date.now() - lastTouchRef.current < 6000) return;
+      if (list.scrollWidth <= list.clientWidth + 4) return;
+      const first = list.firstElementChild as HTMLElement | null;
+      if (!first) return;
+      const step = first.offsetWidth + parseFloat(getComputedStyle(list).columnGap || "0");
+      const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 4;
+      list.scrollTo({ left: atEnd ? 0 : list.scrollLeft + step, behavior: "smooth" });
+    }, 4000);
+    return () => {
+      window.clearInterval(timer);
+      observer?.disconnect();
+      list.removeEventListener("pointerdown", touched);
+      list.removeEventListener("touchstart", touched);
+    };
+  }, [promotions.length]);
   if (!cart || !actions || !promotions.length) return null;
 
   const scrollToCard = (index: number) => {
