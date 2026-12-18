@@ -64,6 +64,9 @@ export default ({ mode }: { mode: string }) => {
     resolve: {
       alias: {
         "@": "/src",
+        // Web preview only: no Zalo bridge there, so keep the SDK (and its
+        // automatic native login) out of the single bundle.
+        ...(environment.VITE_MEMORY_ROUTER === "true" ? { "zmp-sdk": "/src/services/zmp-sdk-web-preview.ts" } : {}),
       },
     },
   });

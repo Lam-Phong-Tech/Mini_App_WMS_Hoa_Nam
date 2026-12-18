@@ -170,6 +170,10 @@ describe("catalogue contract presentation", () => {
     expect(getAvailabilityLabel(preorder.availability)).toBe("Đặt trước");
     expect(getPublicProducts([{ ...product("hidden"), availability: "INACTIVE" } as unknown as ProductCardDto])).toEqual([]);
     expect(isPublicMediaUrl("not-a-public-url")).toBe(false);
+    expect(isPublicMediaUrl("./hero-drill-cutout.png")).toBe(true);
+    expect(isPublicMediaUrl("data:image/png;base64,iVBORw0KGgo=")).toBe(true);
+    expect(isPublicMediaUrl("data:text/html;base64,PGgxPg==")).toBe(false);
+    expect(isPublicMediaUrl("http://example.com/a.png")).toBe(false);
     expect(MOBILE_TOUCH_TARGET_PX).toBeGreaterThanOrEqual(44);
     expect(shouldRefreshFromPull(10, 82, true)).toBe(true);
   });

@@ -24,7 +24,9 @@ for (const asset of ["hoa-nam-logo.png", "hero-drill-720.webp", "hero-drill-cuto
   const dataUri = `data:${mime[asset.split(".").pop()]};base64,${read(asset).toString("base64")}`;
   js = js.split(`"./${asset}"`).join(JSON.stringify(dataUri));
 }
-const css = read(style[1]).toString();
+// zmp-ui's icon font is served by Zalo, which the preview cannot load, and no
+// screen of this app draws with it: drop the declaration instead of a blocked request.
+const css = read(style[1]).toString().replace(/@font-face\{[^}]*ZMPIcons[^}]*\}/g, "");
 
 html = html
   .replace(/\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, "")
