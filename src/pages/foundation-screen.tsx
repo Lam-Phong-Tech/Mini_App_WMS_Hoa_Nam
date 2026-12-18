@@ -156,12 +156,14 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
               </button>
             </article>
 
+            {/* Kênh chưa cấu hình thì ẩn hẳn, không hiện thẻ "đang cập nhật" cho khách. */}
+            {hotline && contactTargets.hotlineHref ? (
             <article className="contact-screen__card">
               <div className="contact-screen__card-heading">
                 <UiIcon name="phone" size={24} />
                 <h2>Gọi hotline</h2>
               </div>
-              {hotline && contactTargets.hotlineHref ? (
+              {(
                 <>
                   <div className="contact-screen__phone-row">
                     <a
@@ -201,20 +203,9 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
                     <UiIcon name="phone" size={18} /> Gọi ngay
                   </a>
                 </>
-              ) : <>
-                <span className="contact-screen__unavailable">Hotline đang được cập nhật</span>
-                <p>Kênh gọi chưa có cấu hình công khai.</p>
-              </>}
+              )}
             </article>
-
-            <article className="contact-screen__card">
-              <div className="contact-screen__card-heading">
-                <span className="contact-screen__icon contact-screen__icon--neutral"><UiIcon name="message" size={24} /></span>
-                <h2>Nhắn Zalo OA</h2>
-              </div>
-              <span className="contact-screen__unavailable">Tạm thời chưa khả dụng</span>
-              <p>Bạn vẫn có thể gửi yêu cầu hoặc gọi hotline.</p>
-            </article>
+            ) : null}
           </div>
 
           {supportHours.length ? (

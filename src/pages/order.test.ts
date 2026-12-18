@@ -57,7 +57,7 @@ describe("order screens", () => {
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("đăng ký đặt trước");
     expect(html).toMatch(/<button type="button" class="order-button" disabled="">Tiếp tục nhận hàng/);
-    expect(html).toContain("DỮ LIỆU MẪU DEV");
+    expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
 
   it("renders an empty cart without a checkout action", () => {

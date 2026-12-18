@@ -29,7 +29,7 @@ export const FollowOaCard = () => {
     const ok = native && oaId ? await followZaloOa(oaId) : usingDevMock;
     setPending(false);
     if (ok) { writeFollowed(); setFollowed(true); }
-    openSnackbar({ text: ok ? `Đã quan tâm Hoa Nam${native ? "" : " (mẫu DEV)"}. Bạn sẽ nhận cập nhật đơn qua Zalo.` : "Chưa quan tâm được. Vui lòng thử lại.", type: "default", icon: false, duration: 3500 });
+    openSnackbar({ text: ok ? `Đã quan tâm Hoa Nam. Bạn sẽ nhận cập nhật đơn qua Zalo.` : "Chưa quan tâm được. Vui lòng thử lại.", type: "default", icon: false, duration: 3500 });
   };
   return <section className="order-card zalo-engage" aria-labelledby="zalo-engage-title">
     <span className="zalo-engage__logo" aria-hidden="true">Zalo</span>
@@ -51,7 +51,7 @@ export const ShortcutMenuButton = ({ onDone }: { onDone: () => void }) => {
     onDone();
     openSnackbar({
       text: ok ? "Đã gửi yêu cầu tạo lối tắt. Làm theo hướng dẫn của Zalo để hoàn tất."
-        : canUseZaloFeatures() ? "Thiết bị này chưa hỗ trợ tạo lối tắt." : "Chỉ tạo được lối tắt khi mở app trong Zalo (mẫu DEV).",
+        : canUseZaloFeatures() ? "Thiết bị này chưa hỗ trợ tạo lối tắt." : "Chỉ tạo được lối tắt khi mở app trong Zalo.",
       type: "default", icon: false, duration: 3500,
     });
   };

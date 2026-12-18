@@ -110,6 +110,9 @@ const ProductSelectionPage = () => {
     else setSelectedItems(selectedItems.filter((item) => item.product_id !== product.product_id));
   };
 
+  // Vào từ nút "Đặt trước": mọi sản phẩm đã chọn đều mang cờ đặt trước.
+  const preorderFlow = selectedItems.length > 0 && selectedItems.every((item) =>
+    selectedProductSnapshots.some((snapshot) => snapshot.product_id === item.product_id && snapshot.preorder));
   if (bootstrapPhase === "loading") return <AppShell route={route}><SystemStatePanel state={createLoadingState()} /></AppShell>;
   if (systemState) return <AppShell route={route}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
 
@@ -117,9 +120,13 @@ const ProductSelectionPage = () => {
     <AppShell route={route}>
       <section className="selection-screen" aria-labelledby="selection-screen-title">
         <header className="selection-screen__intro">
-          <button type="button" className="selection-screen__back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={21} />Trang chủ</button>
-          <h1 id="selection-screen-title">Yêu cầu nhiều sản phẩm</h1>
-          <p>Chọn sản phẩm bạn quan tâm, sau đó để lại thông tin để được tư vấn cùng một lần.</p>
+          {preorderFlow
+            ? <button type="button" className="selection-screen__back" onClick={() => navigate(-1)}><UiIcon name="arrowLeft" size={21} />Quay lại</button>
+            : <button type="button" className="selection-screen__back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={21} />Trang chủ</button>}
+          <h1 id="selection-screen-title">{preorderFlow ? "Đăng ký đặt trước" : "Yêu cầu nhiều sản phẩm"}</h1>
+          <p>{preorderFlow
+            ? "Sản phẩm đã được chọn sẵn. Bấm “Tiếp tục” để để lại thông tin, Hoa Nam sẽ liên hệ khi có hàng."
+            : "Chọn sản phẩm bạn quan tâm, sau đó để lại thông tin để được tư vấn cùng một lần."}</p>
         </header>
         <label className="selection-search">
           <UiIcon name="search" size={22} />
@@ -140,7 +147,10 @@ const ProductSelectionPage = () => {
             <button type="button" onClick={() => { setOnlySaved(false); setQuery(""); }}>Xem tất cả sản phẩm</button>
           </section> : null}
           {visibleProducts.length > 0 ? <div className="selection-list" aria-label="Danh sách chọn sản phẩm">
-            {visibleProducts.map((product) => {
+            {(preorderFlow
+              // Đặt trước: sản phẩm đã chọn lên đầu để khách thấy ngay.
+              ? [...visibleProducts].sort((first, second) => Number(selectedItems.some((item) => item.product_id === second.product_id)) - Number(selectedItems.some((item) => item.product_id === first.product_id)))
+              : visibleProducts).map((product) => {
               const checked = selectedIds.has(product.product_id);
               const preorder = isPreorderAvailability(product.availability);
               return <label key={product.product_id} className={`selection-product${checked ? " is-selected" : ""}`}>

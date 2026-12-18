@@ -167,7 +167,7 @@ export const OrderCartPage = () => {
   return <AppShell route={route}>
     <section className="order-screen" aria-labelledby="order-cart-title">
       <button type="button" className="order-back" onClick={() => navigate("/products", { animate: false })}><UiIcon name="arrowLeft" size={19} />Tiếp tục chọn sản phẩm</button>
-      <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-cart-title">Giỏ hàng của bạn</h1><p>Chọn số lượng rồi điền thông tin nhận hàng.</p></header>
+      <header className="order-heading"><span>ĐẶT HÀNG</span><h1 id="order-cart-title">Giỏ hàng của bạn</h1><p>Chọn số lượng rồi điền thông tin nhận hàng.</p></header>
       <OrderSteps step={1} />
       {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại.</p> : null}
       {!cart.lines.length ? <OrderEmpty /> : <div className="order-layout">
@@ -271,7 +271,7 @@ const ZaloAutofill = ({ onFill }: { onFill: (values: { full_name?: string; phone
   return <div className="order-zalo-fill">
     <button type="button" disabled={state === "pending"} aria-busy={state === "pending"} onClick={() => void fill()}>
       <span className="order-zalo-fill__logo" aria-hidden="true">Zalo</span>
-      <span><b>{state === "pending" ? "Đang lấy thông tin…" : "Điền nhanh từ Zalo"}</b><small>Họ tên và số điện thoại Zalo của bạn{cart.mockMode ? " · mẫu DEV" : ""}</small></span>
+      <span><b>{state === "pending" ? "Đang lấy thông tin…" : "Điền nhanh từ Zalo"}</b><small>Họ tên và số điện thoại Zalo của bạn</small></span>
     </button>
     {state === "partial" ? <p role="status">Chỉ lấy được một phần thông tin. Vui lòng nhập phần còn thiếu.</p> : null}
     {state === "failed" ? <p role="status">Chưa lấy được thông tin từ Zalo. Vui lòng nhập tay.</p> : null}
@@ -451,7 +451,7 @@ export const OrderCheckoutPage = () => {
   return <AppShell route={route}>
     <section className="order-screen order-screen--checkout" aria-labelledby="order-checkout-title">
       <button type="button" className="order-back" disabled={pending} onClick={() => step === 3 ? setStep(2) : navigate("/cart", { animate: false })}><UiIcon name="arrowLeft" size={19} />{step === 3 ? "Sửa thông tin nhận hàng" : "Quay lại giỏ hàng"}</button>
-      <header className="order-heading"><span>ĐẶT HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="order-checkout-title" ref={headingRef} tabIndex={-1}>{step === 2 ? "Thông tin nhận hàng" : "Kiểm tra đơn hàng"}</h1><p>{step === 2 ? "Nhập người nhận, cách nhận và thời gian nhận hàng." : "Kiểm tra lại trước khi đặt hàng."}</p></header>
+      <header className="order-heading"><span>ĐẶT HÀNG</span><h1 id="order-checkout-title" ref={headingRef} tabIndex={-1}>{step === 2 ? "Thông tin nhận hàng" : "Kiểm tra đơn hàng"}</h1><p>{step === 2 ? "Nhập người nhận, cách nhận và thời gian nhận hàng." : "Kiểm tra lại trước khi đặt hàng."}</p></header>
       <OrderSteps step={step} />
       {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền.</p> : null}
       {unavailableLines.length ? <div className="order-failure" role="alert"><p className="order-field-error">{unavailableLines.map(lineLabel).join(", ")} vừa hết hàng hoặc ngừng bán. Xóa khỏi giỏ trước khi đặt hàng.</p><button type="button" className="order-text-button" onClick={() => navigate("/cart", { animate: false })}>Mở giỏ hàng</button></div> : null}

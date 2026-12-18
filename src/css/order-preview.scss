@@ -3291,3 +3291,244 @@
 .hn-shell.hn-theme.order-preview-host .product-card .order-add-button:is(.order-add-button--preorder, .order-add-button--request):active {
   transform: scale(0.97);
 }
+
+/* ==========================================================================
+   Đợt 9 — rà soát lỗi lặt vặt UI/UX
+   ========================================================================== */
+
+/* Đầu trang đồng nhất: nút quay lại dạng viên, tiêu đề 22px, mô tả 13px. */
+.hn-shell.hn-theme :is(.selection-screen__intro, .contact-screen__intro, .search-screen__title, .quote-screen__heading, .compare-heading, .help-screen__intro, .library-heading, .order-heading, .catalogue-screen__title) {
+  h1 {
+    margin: 0 0 4px !important;
+    color: var(--app-ink, #101828) !important;
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    letter-spacing: -0.015em;
+  }
+
+  h1 + p {
+    margin: 0 !important;
+    color: #667085 !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+  }
+}
+
+.hn-shell.hn-theme .search-screen__title > span,
+.hn-shell.hn-theme .contact-screen__kicker {
+  display: none !important;
+}
+
+.hn-shell.hn-theme .selection-screen__back {
+  display: inline-flex !important;
+  min-height: 36px !important;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px !important;
+  padding: 0 14px 0 10px !important;
+  color: var(--app-ink, #101828) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--app-line, #e4e7ec) !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.hn-shell.hn-theme .quote-screen__back {
+  margin-bottom: 12px !important;
+}
+
+.hn-shell.hn-theme .quote-screen__heading {
+  margin-bottom: 14px !important;
+}
+
+/* Trang chi tiết: danh mục nằm ngay dưới tên, khối "Công dụng" có lề trong. */
+.hn-shell.hn-theme .detail-template__identity {
+  display: flex !important;
+  flex-direction: column;
+
+  > .detail-template__badges { order: 0; }
+  > h1 { order: 1; }
+  > .detail-template__model { order: 2; }
+  > .order-detail-purchase { order: 3; }
+  > .detail-template__identity-actions { order: 4; }
+}
+
+.hn-shell.hn-theme .detail-template__identity > .detail-template__model {
+  margin: -4px 0 12px !important;
+  padding: 0 !important;
+  color: #667085 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+.hn-shell.hn-theme .detail-template__panel--reference {
+  overflow: hidden;
+  border: 1px solid var(--app-line, #e4e7ec) !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+}
+
+.hn-shell.hn-theme .detail-template__benefits {
+  margin: 0 !important;
+  padding: 16px 18px 6px !important;
+
+  h2 {
+    margin: 0 0 8px !important;
+    font-size: 16px !important;
+  }
+}
+
+.hn-shell.hn-theme .detail-template__consult-card {
+  margin: 8px 12px 12px !important;
+  border-radius: 12px !important;
+}
+
+/* Sản phẩm liên quan: thẻ giống hệt các trang khác (CSS cũ của trang chi tiết đè nhãn). */
+.hn-shell.hn-theme .detail-template__related .product-card {
+  color: inherit;
+
+  .product-card__link,
+  .product-card__save,
+  .order-add-button {
+    overflow: visible;
+    border-radius: 11px;
+  }
+
+  .product-card__link {
+    border: 0 !important;
+    background: transparent !important;
+    color: inherit !important;
+  }
+
+  .public-image {
+    height: auto !important;
+    min-height: 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  .product-card__media .availability-chip {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    color: #344054 !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    border: 1px solid var(--app-line, #e4e7ec) !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.95) !important;
+
+    svg {
+      display: none !important;
+    }
+
+    &::before {
+      display: block !important;
+      width: 6px !important;
+      height: 6px !important;
+      margin: 0 !important;
+      content: "" !important;
+      border-radius: 50%;
+      background: #12b76a !important;
+    }
+  }
+
+  .product-card__media .availability-chip--preorder::before {
+    background: #f79009 !important;
+  }
+
+  .product-card__save {
+    border-radius: 50% !important;
+  }
+}
+
+/* Trang chủ: 3 lối tắt Đã xem / Đã lưu / Hướng dẫn thành lưới đều, không bị cắt. */
+.hn-shell.hn-theme .home-library-links {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible !important;
+
+  button {
+    display: flex !important;
+    min-width: 0;
+    min-height: 64px !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 4px !important;
+    color: var(--app-ink, #101828) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal !important;
+    border: 1px solid var(--app-line, #e4e7ec) !important;
+    border-radius: 14px !important;
+    background: #fff !important;
+
+    svg {
+      flex: none;
+      color: var(--app-navy, #0c4f6b);
+    }
+  }
+}
+
+/* Giỏ hàng: khối miễn phí giao hàng cách dòng Tạm tính. */
+.hn-shell.hn-theme .order-freeship:not(.is-compact) {
+  margin-bottom: 14px !important;
+}
+
+/* Đã lưu trống: không lặp "0 sản phẩm" phía trên thẻ trống. */
+.hn-shell.hn-theme .library-empty-count {
+  display: none !important;
+}
+
+/* Mã giảm giá gợi ý: xuống dòng thay vì tràn khỏi cột tóm tắt (tablet). */
+.hn-shell.hn-theme .order-voucher__chips {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  overflow: visible !important;
+
+  > button {
+    flex: 1 1 140px;
+    min-width: 0;
+    max-width: 100%;
+
+    small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.hn-shell.hn-theme .order-voucher__form {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  button {
+    flex: none;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 16px !important;
+  }
+}
+
+.hn-shell.hn-theme .order-voucher {
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-width: 0;
+}

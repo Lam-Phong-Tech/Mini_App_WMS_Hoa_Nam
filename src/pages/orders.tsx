@@ -10,7 +10,6 @@ import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
 import { CANCEL_REASON_LABELS, formatOrderDateTime, getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry, OrderHistoryLine } from "@/order/order-history";
 import { formatOrderDate } from "@/pages/order";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
-import { DEV_DEMO_LOOKUPS } from "@/services/dev-mock-commerce";
 import { generateOrderIdempotencyKey, toOrderPhone } from "@/services/order-service";
 import { openDeviceDialer } from "@/services/phone-dialer";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
@@ -64,7 +63,6 @@ const describeFailure = (response: ApiEnvelope<unknown>): LookupFailure => {
 
 const LookupForm = ({ initialCode = "", onFound, compact = false }: { initialCode?: string; onFound: (detail: PublicOrderDetailDto, phone: string) => void; compact?: boolean }) => {
   const { api } = useAppContext();
-  const cart = useOrderCart();
   const [code, setCode] = useState(initialCode);
   const [phone, setPhone] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -100,7 +98,6 @@ const LookupForm = ({ initialCode = "", onFound, compact = false }: { initialCod
     {errors.phone ? <p className="order-field-error" role="alert">{errors.phone}</p> : null}
     {failure?.message ? <p className="order-field-error order-lookup__failure" role="alert">{failure.message}</p> : null}
     <button type="submit" className="order-button" disabled={pending} aria-busy={pending}>{pending ? "Đang tra cứu…" : <><UiIcon name="search" size={19} />Tra cứu</>}</button>
-    {cart?.mockMode ? <p className="order-muted-note">Dữ liệu mẫu DEV: thử mã <b>{DEV_DEMO_LOOKUPS[0].code}</b> hoặc <b>{DEV_DEMO_LOOKUPS[1].code}</b> với số <b>{DEV_DEMO_LOOKUPS[0].phone}</b>.</p> : null}
   </form>;
 };
 
@@ -150,7 +147,7 @@ export const OrdersPage = () => {
   const tabs: [OrdersTab, string, number][] = [["open", "Đang xử lý", openCount], ["closed", "Đã xong", cart.history.length - openCount]];
   const shown = cart.history.filter((entry) => isOrderOpen(entry.last_status) === (tab === "open"));
   return <AppShell route={route}><section className="order-screen" aria-labelledby="orders-title">
-    <header className="order-heading"><span>ĐƠN HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span><h1 id="orders-title">Đơn hàng của tôi</h1><p>Theo dõi đơn đang giao và mua lại nhanh các đơn trước.</p></header>
+    <header className="order-heading"><span>ĐƠN HÀNG</span><h1 id="orders-title">Đơn hàng của tôi</h1><p>Theo dõi đơn đang giao và mua lại nhanh các đơn trước.</p></header>
     <div className="order-layout">
       <section className="order-card" aria-labelledby="orders-device-title">
         <h2 id="orders-device-title" className="order-visually-hidden">Đơn trên thiết bị này</h2>
@@ -362,14 +359,13 @@ export const OrderDetailPage = () => {
         {receipt.lines.length > 4 ? <li className="order-success__more">+{receipt.lines.length - 4}</li> : null}</ul>
       <p className="order-success__meta"><span>Mã đơn <b>{receipt.order.code}</b></span><span>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</span></p>
       <p>Hoa Nam sẽ gọi xác nhận đơn trong giờ làm việc. {receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng khi nhận."}</p>
-      {cart.mockMode ? <p className="order-muted-note">Dữ liệu mẫu DEV: đơn không được gửi tới Hoa Nam.</p> : null}
       <div className="order-success__actions">
         <button type="button" className="order-button" onClick={() => document.getElementById("order-status-title")?.scrollIntoView({ behavior: "smooth", block: "center" })}><UiIcon name="truck" size={20} />Theo dõi đơn hàng</button>
         <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm</button>
       </div>
     </section> : null}
     <header className="order-heading order-detail-heading">
-      <span>ĐƠN HÀNG{cart.mockMode ? " · DỮ LIỆU MẪU DEV" : ""}</span>
+      <span>ĐƠN HÀNG</span>
       <h1 id="order-detail-title">{code}</h1>
       <div className="order-detail-heading__actions">
         <button type="button" className="order-chip-button" onClick={() => void copyCode()}><UiIcon name="copy" size={16} />{copied ? "Đã sao chép" : "Sao chép mã"}</button>
