@@ -3905,3 +3905,12 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 .hn-shell.hn-theme .home-resume__thumbs .home-resume__thumb img { position: static !important; width: 100% !important; height: 100% !important; }
 .hn-shell.hn-theme .cart-suggest > h2 { color: var(--b-ink); font-size: 17px; font-weight: 700; }
 .hn-shell.hn-theme .cart-vouchers__title { flex-wrap: wrap; white-space: nowrap; small { white-space: normal; } }
+
+/* ===== Logo đầu trang: logo đậm màu hơn (public/hoa-nam-logo.png, bản gốc ở hoa-nam-logo-original.png), bỏ chữ "TOOLS", cân tỉ lệ logo và chữ. ===== */
+.hn-shell.hn-theme .hn-wordmark { gap: 9px; align-items: center; }
+.hn-shell.hn-theme .hn-wordmark__logo { width: 54px !important; height: 38px !important; flex: 0 0 54px; }
+.hn-shell.hn-theme .hn-wordmark__logo img { width: 54px !important; height: 38px !important; object-fit: contain; filter: none !important; }
+.hn-shell.hn-theme .hn-wordmark__copy { display: flex; align-items: center; }
+.hn-shell.hn-theme .hn-wordmark__name { color: #0b4f6e; font-size: 20px; font-weight: 800; line-height: 1; letter-spacing: .035em; }
+/* Banner: lớp trượt bên trong cũng bo góc, để lớp đang biến đổi không lộ vệt tối ở góc bo của khung ngoài. */
+.hn-shell.hn-theme .home-hero .hero-carousel__stage { border-radius: inherit; }

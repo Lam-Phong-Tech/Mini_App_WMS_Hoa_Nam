@@ -200,7 +200,6 @@ export const AppShell = ({
               </span>
               <span className="hn-wordmark__copy" aria-hidden="true">
                 <span className="hn-wordmark__name">HOA NAM</span>
-                <span className="hn-wordmark__caption">TOOLS</span>
               </span>
             </button>
             <nav className="hn-desktop-navigation" aria-label="Điều hướng trên máy tính">
