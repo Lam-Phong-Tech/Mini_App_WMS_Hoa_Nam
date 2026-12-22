@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { Page, useLocation } from "zmp-ui";
-import { BrandWordmark } from "@/components/brand-wordmark";
+import { BrandLogo } from "@/components/brand-logo";
 import { isNavTransitionActive, setNavPath, useNavigate } from "@/motion/nav";
 
 import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey } from "@/routes";
@@ -23,13 +23,6 @@ import { m } from "framer-motion";
 import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { useScrollEffects } from "@/motion/use-scroll-effects";
 import { useOrderCart } from "@/state/order-context";
-
-// In Device mode the document belongs to h5.zdn.vn but this module belongs to
-// the local Vite server. Resolve the public file from the module URL so the
-// image stays on localhost:5173 through ADB reverse, rather than h5.zdn.vn.
-export const hoaNamLogoUrl = import.meta.env.DEV
-  ? new URL("/hoa-nam-logo.png", import.meta.url).href
-  : `${import.meta.env.BASE_URL}hoa-nam-logo.png`;
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"];
 
@@ -195,13 +188,8 @@ export const AppShell = ({
             >
               <UiIcon name="menu" size={22} />
             </button>
-            <button className="hn-wordmark" type="button" onClick={() => navigate("/home", { animate: false })} aria-label="Hoa Nam Tools, về Trang chủ">
-              <span className="hn-wordmark__logo" aria-hidden="true">
-                <img src={hoaNamLogoUrl} alt="" />
-              </span>
-              <span className="hn-wordmark__copy" aria-hidden="true">
-                <BrandWordmark className="hn-wordmark__type" />
-              </span>
+            <button className="hn-wordmark" type="button" onClick={() => navigate("/home", { animate: false })} aria-label="Hoa Nam, về Trang chủ">
+              <BrandLogo className="hn-wordmark__lockup" decorative />
             </button>
             <nav className="hn-desktop-navigation" aria-label="Điều hướng trên máy tính">
               {BOTTOM_NAVIGATION.map((item) => (
@@ -280,6 +268,7 @@ export const AppShell = ({
           >
             <div className="hn-menu-dialog__heading">
               <div>
+                <BrandLogo className="hn-menu-dialog__brand" decorative />
                 <h2>Tiện ích sản phẩm</h2>
                 <p>{ordering ? "Tìm sản phẩm, xem giỏ hàng và đơn đã đặt." : "Tìm lại sản phẩm và chọn cách nhận tư vấn."}</p>
               </div>

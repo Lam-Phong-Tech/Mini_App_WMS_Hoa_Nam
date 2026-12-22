@@ -16,6 +16,7 @@ import { NotFoundPage } from "@/pages/not-found";
 import { FloatingSupportWidget } from "@/components/floating-support-widget";
 import { OrderCartProvider } from "@/state/order-context";
 import { MotionProvider } from "@/motion/motion-provider";
+import { BrandLogo } from "@/components/brand-logo";
 
 // Mỗi trang là một chunk riêng. Nạp sẵn tất cả khi app rảnh để bấm chuyển trang
 // không phải chờ tải mã (trước đây cả màn hình bị thay bằng chữ "Đang mở…").
@@ -61,9 +62,9 @@ const OrderDetailPage = lazy(() => routeLoaders.OrderDetailPage().then((module) 
 
 const preloadRoutes = () => { Object.values(routeLoaders).forEach((load) => { void load().catch(() => undefined); }); };
 
-/** Màn chờ khi một trang chưa tải xong: logo + vòng xoay, hiện mờ dần sau 120ms để không chớp. */
+/** Màn chờ khi một trang chưa tải xong: logo với dấu chấm cam nhấp nháy, hiện mờ dần sau 120ms để không chớp. */
 const RouteLoading = () => <div className="route-loading" role="status" aria-live="polite">
-  <span className="route-loading__mark" aria-hidden="true"><span className="hn-spinner hn-spinner--lg" /></span>
+  <BrandLogo className="route-loading__logo" decorative />
   <span className="route-loading__text">Đang mở…</span>
 </div>;
 

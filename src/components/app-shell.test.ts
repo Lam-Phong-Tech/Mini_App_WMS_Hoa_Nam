@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 const shell = readFileSync(new URL("./app-shell.tsx", import.meta.url), "utf8");
 
-describe("app shell logo asset", () => {
-  it("resolves the approved logo from the module host for Zalo Device mode", () => {
-    expect(shell).toContain('new URL("/hoa-nam-logo.png", import.meta.url).href');
-    expect(shell).toContain('<img src={hoaNamLogoUrl} alt="" />');
-    expect(shell).not.toContain('<img src="/hoa-nam-logo.png" alt="" />');
+describe("app shell logo", () => {
+  it("draws the brand as inline vector so it needs no image request in Zalo Device mode", () => {
+    expect(shell).toContain('<BrandLogo className="hn-wordmark__lockup" decorative />');
+    expect(shell).toContain('aria-label="Hoa Nam, về Trang chủ"');
+    expect(shell).not.toContain("hoa-nam-logo.png");
   });
 });

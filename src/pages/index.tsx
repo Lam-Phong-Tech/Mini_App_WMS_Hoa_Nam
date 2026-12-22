@@ -13,7 +13,8 @@ import { DOMAIN_PRESENTATION, HOME_CATEGORY_SHORTCUTS } from "@/catalogue/catego
 import { CatalogueSkeleton, EmptyCatalogue } from "@/components/catalogue/catalogue-feedback";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
 import { ProductGrid } from "@/components/catalogue/product-grid";
-import { AppShell, hoaNamLogoUrl } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
+import { BrandLogo, BrandMark } from "@/components/brand-logo";
 import { useOrderCart } from "@/state/order-context";
 import { PromotionStrip } from "@/components/promotion-strip";
 import { HomeHeroCarousel } from "@/components/home-hero-carousel";
@@ -216,7 +217,7 @@ const HomePage = () => {
       <HomeHeroCarousel products={heroProducts} ordering={ordering} heroImage={HERO_REFERENCE_DRILL_IMAGE} />
 
       {/* Kéo để làm mới: huy hiệu logo bám theo tay kéo, đập nhịp trong lúc tải lại. */}
-      <div ref={pullToRefresh.indicatorRef} className={`pull-refresh-badge${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><img src={hoaNamLogoUrl} alt="" /></div>
+      <div ref={pullToRefresh.indicatorRef} className={`pull-refresh-badge${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><BrandMark decorative /></div>
       {pullToRefresh.pulling ? <p className="order-visually-hidden" role="status">Đang tải lại…</p> : null}
 
       <HomeResume />
@@ -310,6 +311,10 @@ const HomePage = () => {
       </section>
 
       {!categoryHighlights.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
+      <footer className="home-brand-foot">
+        <BrandLogo decorative />
+        <p>Dụng cụ cho mọi công việc</p>
+      </footer>
     </AppShell>
   );
 };

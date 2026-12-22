@@ -3584,9 +3584,8 @@ body:has(.product-detail-template) .floating-support { visibility: hidden; }
 .hn-spinner--lg { width: 34px; height: 34px; border-width: 3px; }
 @keyframes hn-spin { to { transform: rotate(360deg); } }
 
-/* Màn chờ khi trang chưa tải mã: logo + vòng xoay, hiện mờ dần sau 120ms (không chớp). */
+/* Màn chờ khi trang chưa tải mã: logo có dấu chấm nhấp nháy, hiện mờ dần sau 120ms (không chớp). */
 .route-loading { display: grid !important; place-content: center; justify-items: center; gap: 12px; min-height: 100dvh; background: var(--hn-bg, #f4f6f8); opacity: 0; animation: hn-fade-in .25s ease .12s forwards; }
-.route-loading__mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: #fff; box-shadow: 0 6px 20px rgba(16, 24, 40, .08); }
 .route-loading__text { color: #667085; font-size: 13px; }
 @keyframes hn-fade-in { to { opacity: 1; } }
 
@@ -3746,11 +3745,8 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 .order-sheet__grab::before { content: ""; position: absolute; top: -14px; left: 50%; width: 40px; height: 4px; border-radius: 4px; background: #d0d5dd; transform: translateX(-50%); }
 .hn-shell.hn-theme .order-sheet__panel { will-change: transform; }
 .pull-refresh-badge { position: fixed; z-index: 30; top: calc(var(--hn-safe-top, 0px) + 18px); left: 50%; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; box-shadow: 0 6px 18px rgba(16, 24, 40, .16); opacity: 0; transform: translate(-50%, 0); pointer-events: none;
-  img { width: 30px; height: 30px; object-fit: contain; }
   &.is-ready { box-shadow: 0 0 0 2px var(--hn-primary, #0f4c6b), 0 6px 18px rgba(16, 24, 40, .16); }
-  &.is-refreshing img { animation: hn-beat .7s ease-in-out infinite; }
 }
-@keyframes hn-beat { 50% { transform: scale(1.18); } }
 
 /* 6. Đặt hàng thành công: dấu tích bật lên, vòng lan, pháo giấy màu thương hiệu (một lần). */
 .hn-shell.hn-theme .order-success { position: relative; overflow: hidden; }
@@ -3782,7 +3778,7 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  .detail-skeleton *, .row-skeleton *, .order-confetti i, .order-success .order-result__icon, .order-success .order-result__icon::after, .order-button[aria-busy="true"]::after, .pull-refresh-badge img, [aria-invalid="true"] { animation: none !important; }
+  .detail-skeleton *, .row-skeleton *, .order-confetti i, .order-success .order-result__icon, .order-success .order-result__icon::after, .order-button[aria-busy="true"]::after, [aria-invalid="true"] { animation: none !important; }
   .order-confetti { display: none; }
   .hn-shell.hn-theme details::details-content { transition: none; }
 }
@@ -3906,17 +3902,41 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 .hn-shell.hn-theme .cart-suggest > h2 { color: var(--b-ink); font-size: 17px; font-weight: 700; }
 .hn-shell.hn-theme .cart-vouchers__title { flex-wrap: wrap; white-space: nowrap; small { white-space: normal; } }
 
-/* ===== Logo đầu trang: logo đậm màu hơn (public/hoa-nam-logo.png, bản gốc ở hoa-nam-logo-original.png), bỏ chữ "TOOLS", cân tỉ lệ logo và chữ. ===== */
-.hn-shell.hn-theme .hn-wordmark { gap: 9px; align-items: center; }
-.hn-shell.hn-theme .hn-wordmark__logo { width: 54px !important; height: 38px !important; flex: 0 0 54px; }
-.hn-shell.hn-theme .hn-wordmark__logo img { width: 54px !important; height: 38px !important; object-fit: contain; filter: none !important; }
-.hn-shell.hn-theme .hn-wordmark__copy { display: flex; align-items: center; }
-.hn-shell.hn-theme .hn-wordmark__name { color: #0b4f6e; font-size: 20px; font-weight: 800; line-height: 1; letter-spacing: .035em; }
 /* Banner: lớp trượt bên trong cũng bo góc, để lớp đang biến đổi không lộ vệt tối ở góc bo của khung ngoài. */
 .hn-shell.hn-theme .home-hero .hero-carousel__stage { border-radius: inherit; }
-/* Chữ thương hiệu vector hai tông (BrandWordmark). */
-.hn-shell.hn-theme .hn-wordmark { gap: 10px; }
-.hn-shell.hn-theme .hn-wordmark__logo, .hn-shell.hn-theme .hn-wordmark__logo img { width: 57px !important; height: 40px !important; flex-basis: 57px; }
-.hn-shell.hn-theme .hn-wordmark__type { display: block; width: auto; height: 17px; overflow: visible; }
-.hn-wordmark__hoa { fill: #0b4f6e; }
-.hn-wordmark__nam { fill: #1186b4; }
+
+/* ===== Logo "hoanam." (BrandLogo/BrandMark, src/components/brand-logo.tsx) ===== */
+.brand-logo { display: block; width: auto; overflow: visible; }
+.brand-logo__hoa { fill: #0b4f6e; }
+.brand-logo__nam { fill: #1186b4; }
+.brand-logo__dot { fill: #f59e0b; }
+.brand-logo--white .brand-logo__hoa { fill: #fff; }
+.brand-logo--white .brand-logo__nam { fill: #bfe6f5; }
+.hn-shell.hn-theme .hn-wordmark { display: grid; place-items: center; min-width: 0; gap: 0; }
+.hn-shell.hn-theme .hn-wordmark__lockup { height: 27px; max-width: 100%; }
+@media (max-width: 380px) { .hn-shell.hn-theme .hn-wordmark__lockup { height: 24px; } }
+/* Dấu chấm cam của logo là tín hiệu "đang tải": nhấp nháy ở màn chờ và khi kéo để tải lại. */
+@keyframes brand-dot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.5); opacity: .45; } }
+.brand-logo__dot { transform-box: fill-box; transform-origin: center; }
+.route-loading__logo { height: 34px; }
+.route-loading__logo .brand-logo__dot { animation: brand-dot .9s ease-in-out infinite; }
+.pull-refresh-badge .brand-logo { width: 27px; height: auto; }
+.pull-refresh-badge.is-refreshing .brand-logo__dot { animation: brand-dot .7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .brand-logo__dot { animation: none !important; } }
+
+/* ===== Đợt D (18): đồng bộ giao diện theo logo "hoanam." (xanh navy, xanh sáng, chấm cam) ===== */
+.hn-page, .hn-menu-layer.hn-theme { --brand-navy: #0b4f6e; --brand-teal: #1186b4; --brand-amber: #f59e0b; --brand-amber-soft: #fff4dc; --brand-amber-ink: #8a4b00; }
+.hn-shell.hn-theme { --b-brand: #0b4f6e; }
+/* Dấu chấm cam là chữ ký: tab đang mở, trang banner đang chiếu, số lượng trong giỏ. */
+.hn-page .hn-bottom-navigation__indicator { top: 3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--brand-amber); }
+.hn-page .hn-nav-badge { color: #3b2300 !important; background: var(--brand-amber) !important; font-weight: 800; }
+.hero-carousel__dots span > i { background: var(--brand-amber); }
+/* Ô biểu tượng tiêu đề mục dùng chung một tông cam nhạt. */
+.hn-shell.hn-theme .home-best-section__icon, .hn-shell.hn-theme .promo-strip__icon { color: var(--brand-amber-ink); background: var(--brand-amber-soft); }
+/* Ô chọn ngày và khung giờ có mũi tên giống ô chọn tỉnh/phường. */
+.hn-shell.hn-theme .order-shipping-form select { padding-right: 42px; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 18px; }
+/* Pháo giấy màn đặt hàng thành công theo bảng màu logo. */
+.order-confetti { @for $i from 1 through 14 { i:nth-child(#{$i}) { --c: #{nth((#0b4f6e, #1186b4, #f59e0b, #5cc3e6, #fbbf24), ($i % 5) + 1)}; } } }
+/* Logo trong menu và chân trang chủ. */
+.hn-menu-dialog__brand { height: 22px; margin-bottom: 14px; }
+.hn-shell.hn-theme .home-brand-foot { order: 99; display: grid; justify-items: center; gap: 8px; padding: 12px 0 8px; .brand-logo { height: 24px; opacity: .9; } p { margin: 0; color: var(--b-ink-3); font-size: 13px; } }

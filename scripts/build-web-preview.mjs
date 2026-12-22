@@ -20,7 +20,7 @@ if (!script || !style) throw new Error("index.html no longer has one script and 
 
 const mime = { png: "image/png", webp: "image/webp" };
 let js = read(script[1]).toString();
-for (const asset of ["hoa-nam-logo.png", "hero-drill-720.webp", "hero-drill-cutout.png"]) {
+for (const asset of ["hero-drill-720.webp", "hero-drill-cutout.png"]) {
   const dataUri = `data:${mime[asset.split(".").pop()]};base64,${read(asset).toString("base64")}`;
   js = js.split(`"./${asset}"`).join(JSON.stringify(dataUri));
 }
@@ -31,6 +31,7 @@ const css = read(style[1]).toString().replace(/@font-face\{[^}]*ZMPIcons[^}]*\}/
 html = html
   .replace(/\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, "")
   .replace(/<link rel="(?:preconnect|dns-prefetch)"[^>]*>\s*/g, "")
+  .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${read("brand/hoanam-icon.svg").toString("base64")}">`)
   .replace(style[0], () => `<style>${css}</style>`)
   .replace(script[0], "")
   .replace("</body>", () => `<script type="module">${js.replace(/<\/script/gi, "<\\/script")}</script>\n</body>`);
