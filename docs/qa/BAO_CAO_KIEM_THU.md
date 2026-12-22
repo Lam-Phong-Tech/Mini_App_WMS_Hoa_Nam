@@ -6,7 +6,7 @@ Bộ kiểm thử tự động 9 lớp theo `FullStack_System_QA_Knowledge_Base_
 
 Lần chạy đầy đủ gần nhất: **111 ca · 99 PASS (1 ca đạt kèm ngoại lệ) · 1 FAIL · 8 BLOCKED · 3 N/A** (bảng theo từng lớp ở mục 8).
 
-- **100 ca đã chạy thật: 99 PASS, 1 FAIL.** Ca FAIL duy nhất là TC_SEC_011: cấu hình nginx trên máy chủ DEV, app không sửa được. TC_SEC_016 (lỗ hổng công cụ build/dev) đạt **kèm một ngoại lệ đã ghi nhận**, nêu ở mục 5.
+- **100 ca đã chạy thật: 99 PASS, 1 FAIL.** Ca FAIL duy nhất là TC_SEC_011: cấu hình nginx trên máy chủ DEV, app không sửa được. TC_SEC_016 (lỗ hổng công cụ build/dev) đạt **kèm một ngoại lệ chủ dự án đã chấp nhận**, nêu ở mục 5.
 - **Mọi ca chạy trên app đều PASS**, gồm ca hồi quy cho 10 lỗi tìm thấy và đã sửa trong đợt này (mục 4). Kèm theo: `tsc`, `eslint`, 371 ca Vitest và `vite build` đều đạt trên bộ công cụ mới (vite 6, vitest 5, zmp-cli 4.0.7).
 - **8 ca BLOCKED, 3 ca N/A**: chưa chạy được hoặc không áp dụng, lý do và người cần chạy ở mục 6.
 
@@ -80,7 +80,7 @@ Lưu ý cho lỗi 10: đây là thay đổi công cụ dùng để build và dep
 
 ### Ngoại lệ đã ghi nhận ở công cụ build (TC_SEC_016)
 
-TC_SEC_016 đạt vì mục high duy nhất còn lại nằm trong danh sách ngoại lệ `scripts/qa/audit-exceptions.json`. Đây là quyết định chấp nhận rủi ro do QA đề xuất; chủ dự án bác được bằng cách xóa mục đó, ca sẽ trượt lại.
+TC_SEC_016 đạt vì mục high duy nhất còn lại nằm trong danh sách ngoại lệ `scripts/qa/audit-exceptions.json`. QA đề xuất và **chủ dự án đã chấp nhận ngày 2026-12-23**. Muốn rút lại: xóa mục đó, ca sẽ trượt lại.
 
 | Gói | Mức | Vì sao chưa vá được | Đường khai thác trong dự án | Khi nào hết hiệu lực |
 | :--- | :--- | :--- | :--- | :--- |
