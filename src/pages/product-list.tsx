@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "zmp-ui";
+import { useLocation } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import {
   createProductReturnPath,

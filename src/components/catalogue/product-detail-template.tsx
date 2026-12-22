@@ -5,6 +5,7 @@ import { useOrderCart } from "@/state/order-context";
 
 import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { ContactActions } from "@/components/catalogue/contact-actions";
+import { DetailTabs } from "@/components/catalogue/detail-tabs";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { UiIcon } from "@/components/ui-icon";
@@ -96,6 +97,7 @@ export const ProductDetailTemplate = ({
   // Thanh mua dính chỉ hiện khi khối giá/nút mua trong trang đã cuộn khuất,
   // tránh hai bộ nút "Thêm vào giỏ / Mua ngay" cùng lúc trên màn hình.
   const identityRef = useRef<HTMLElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
   const [buyBoxVisible, setBuyBoxVisible] = useState(true);
   useEffect(() => {
     const host = identityRef.current;
@@ -138,7 +140,8 @@ export const ProductDetailTemplate = ({
   });
 
   return (
-    <article className="product-detail-template">
+    <article className="product-detail-template" ref={articleRef}>
+      <DetailTabs hostRef={articleRef} resetKey={`${product.product_id}:${relatedProducts.length}`} />
       <button type="button" className="detail-template__back" onClick={onBack}>
         <UiIcon name="chevronLeft" size={19} strokeWidth={2.1} />
         Quay lại sản phẩm

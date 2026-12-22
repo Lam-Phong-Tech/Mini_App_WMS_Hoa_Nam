@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "zmp-ui";
+import { useLocation, useParams } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { getAvailabilityLabel, getProductDisplayName, getVisibleVariants, isEligiblePublicProduct, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";

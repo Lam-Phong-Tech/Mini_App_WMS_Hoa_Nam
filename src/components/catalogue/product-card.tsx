@@ -1,4 +1,4 @@
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import {
   createProductDetailPath,
@@ -43,9 +43,11 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
       <button
         type="button"
         className="product-card__link"
-        onClick={() => {
-          if (onOpen) onOpen(product);
-          else navigate(createProductDetailPath(product.slug, returnPath), { animate: false });
+        onClick={(event) => {
+          if (onOpen) { onOpen(product); return; }
+          // Ảnh thẻ "bay" thành ảnh lớn của trang chi tiết.
+          const image = event.currentTarget.querySelector<HTMLImageElement>(".product-card__media img");
+          navigate.hero(createProductDetailPath(product.slug, returnPath), image, { slug: product.slug, src: image?.currentSrc ?? "", name: getProductDisplayName(product) ?? product.name });
         }}
         aria-label={`Xem ${product.name}`}
       >

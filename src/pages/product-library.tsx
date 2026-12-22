@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ProductGrid } from "@/components/catalogue/product-grid";

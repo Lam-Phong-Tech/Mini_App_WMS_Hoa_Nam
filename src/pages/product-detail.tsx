@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, useLocation, useNavigate, useParams } from "zmp-ui";
+import { Button, useLocation, useParams } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import {
   createProductReturnPath,
@@ -8,7 +9,7 @@ import {
   isEligiblePublicProduct,
 } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
-import { CatalogueFailure, CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { CatalogueFailure, DetailSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ContactActions } from "@/components/catalogue/contact-actions";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
 import { ProductDetailTemplate } from "@/components/catalogue/product-detail-template";
@@ -20,7 +21,7 @@ import { useAppContext } from "@/state/app-context";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useCompare } from "@/state/compare-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
+import { getSystemStateForFailure } from "@/state/system-state";
 
 const detailRoute = getFoundationRoute("product-detail");
 
@@ -46,13 +47,13 @@ const ProductDetailPage = () => {
   }, [detail.product, recordViewed]);
 
   if (phase === "loading") {
-    return <AppShell route={detailRoute} showNavigation={false}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+    return <AppShell route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (systemState) {
     return <AppShell route={detailRoute} showNavigation={false}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
   }
   if (detail.phase === "loading") {
-    return <AppShell route={detailRoute} showNavigation={false}><CatalogueSkeleton cards={2} /></AppShell>;
+    return <AppShell route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) {
     const state = detail.failure

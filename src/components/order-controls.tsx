@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useSnackbar } from "zmp-ui";
+import { useSnackbar } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { UiIcon } from "@/components/ui-icon";
 import { flyToCart } from "@/motion/fly-to-cart";

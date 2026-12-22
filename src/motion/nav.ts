@@ -1,0 +1,74 @@
+import { useCallback } from "react";
+import { flushSync } from "react-dom";
+import { useNavigate as useZmpNavigate } from "zmp-ui";
+
+import { prefersReducedMotion } from "./gsap";
+
+export type NavDirection = "forward" | "back" | "fade";
+
+/** Trang gốc của thanh tab: đổi qua lại chỉ mờ dần, không trượt. */
+const TAB_ROOTS = new Set(["/", "/home", "/categories", "/cart"]);
+/** Luồng đặt hàng đi theo bước dù đường dẫn cùng độ sâu. */
+const STEP_RANK: Record<string, number> = { "/cart": 0, "/checkout": 1 };
+
+export const navDepth = (path: string): number => {
+  const clean = (path.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  if (clean in STEP_RANK) return STEP_RANK[clean];
+  if (TAB_ROOTS.has(clean)) return 0;
+  return clean.split("/").filter(Boolean).length;
+};
+
+/** Đi sâu hơn thì trượt tới, về nông hơn thì trượt lui, ngang hàng thì mờ dần. */
+export const navDirection = (from: string, to: string | number): NavDirection => {
+  if (typeof to === "number") return to < 0 ? "back" : "forward";
+  const delta = navDepth(to) - navDepth(from);
+  return delta > 0 ? "forward" : delta < 0 ? "back" : "fade";
+};
+
+let currentPath = "/";
+/** AppShell báo đường dẫn đang mở (bản xem thử dùng router trong bộ nhớ nên không đọc được từ `window.location`). */
+export const setNavPath = (path: string): void => { currentPath = path; };
+
+type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+
+let active = false;
+/** Trang mới không tự mờ dần lần nữa khi trình duyệt đang chạy chuyển cảnh. */
+export const isNavTransitionActive = (): boolean => active;
+
+interface HeroPreview { slug: string; src: string; name: string }
+let hero: HeroPreview | null = null;
+/** Ảnh và tên của thẻ vừa bấm: trang chi tiết hiện ngay trong lúc chờ dữ liệu. */
+export const getHeroPreview = (slug: string | undefined): HeroPreview | null => (hero && hero.slug === slug ? hero : null);
+
+export const runNavTransition = (direction: NavDirection, update: () => void, source?: Element | null, preview?: HeroPreview): void => {
+  const doc = typeof document === "undefined" ? null : (document as TransitionDocument);
+  if (preview) hero = preview;
+  if (!doc?.startViewTransition || prefersReducedMotion() || active) { update(); return; }
+  const image = source instanceof HTMLElement ? (source.querySelector<HTMLElement>("img") ?? source) : null;
+  const root = doc.documentElement;
+  root.dataset.nav = image ? "hero" : direction;
+  if (image) image.style.viewTransitionName = "hn-hero";
+  active = true;
+  const done = () => { active = false; delete root.dataset.nav; if (image) image.style.viewTransitionName = ""; };
+  try {
+    doc.startViewTransition(() => { flushSync(update); }).finished.then(done, done);
+  } catch { done(); update(); }
+};
+
+type ZmpNavigate = ReturnType<typeof useZmpNavigate>;
+export interface AppNavigate extends ZmpNavigate {
+  /** Mở trang chi tiết với ảnh thẻ "bay" thành ảnh lớn. */
+  hero: (to: string, source: Element | null, preview: HeroPreview) => void;
+}
+
+/** `useNavigate` của zmp-ui kèm chuyển cảnh trượt theo hướng đi (View Transitions; máy cũ lùi về mờ dần). */
+export const useNavigate = (): AppNavigate => {
+  const navigate = useZmpNavigate();
+  return useCallback(Object.assign(
+    ((to: never, options?: never) => runNavTransition(
+      (options as { replace?: boolean } | undefined)?.replace ? "fade" : navDirection(currentPath, to),
+      () => (navigate as (to: never, options?: never) => void)(to, options),
+    )) as ZmpNavigate,
+    { hero: (to: string, source: Element | null, preview: HeroPreview) => runNavTransition("forward", () => navigate(to, { animate: false }), source, preview) },
+  ), [navigate]) as AppNavigate;
+};

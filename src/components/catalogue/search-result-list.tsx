@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import {
   createProductDetailPath,

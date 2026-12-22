@@ -1,6 +1,6 @@
 import { AnimatePresence, m, PanInfo, Variants } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { createProductDetailPath, getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { PublicImage } from "@/components/catalogue/public-image";

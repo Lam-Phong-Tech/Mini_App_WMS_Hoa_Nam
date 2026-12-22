@@ -1,9 +1,12 @@
+import { useSheetDrag } from "@/motion/sheet-drag";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "zmp-ui";
+import { useLocation, useParams } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { OrderAddButton, OrderPrice, useCartActions } from "@/components/order-controls";
+import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { UiIcon } from "@/components/ui-icon";
 import { FollowOaCard } from "@/components/zalo-engage";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
@@ -268,6 +271,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
   // One key per cancel intent: a retry after a timeout cannot cancel twice.
   const key = useRef(generateOrderIdempotencyKey());
   const dialogRef = useRef<HTMLDivElement>(null);
+  const drag = useSheetDrag(() => { if (!pending) onClose(); });
   useEffect(() => {
     dialogRef.current?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !pending) onClose(); };
@@ -284,7 +288,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
   };
   return <div className="order-sheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !pending) onClose(); }}>
     <div className="order-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="cancel-title" tabIndex={-1} ref={dialogRef}>
-      <h2 id="cancel-title">Hủy đơn {detail.code}?</h2>
+      <h2 id="cancel-title" className="order-sheet__grab" {...drag}>Hủy đơn {detail.code}?</h2>
       <p className="order-muted-note">Chọn lý do để Hoa Nam phục vụ bạn tốt hơn. Đơn đã hủy không thể khôi phục.</p>
       <fieldset className="order-delivery" aria-label="Lý do hủy">
         {CANCEL_REASONS.map(([code, label]) => <label key={code}><input type="radio" name="cancel-reason" value={code} checked={reason === code} disabled={pending || sent} onChange={() => setReason(code)} /><span><b>{label}</b></span></label>)}
@@ -355,6 +359,7 @@ export const OrderDetailPage = () => {
   return <AppShell route={route}><section className="order-screen" aria-labelledby="order-detail-title">
     <button type="button" className="order-back" onClick={() => navigate("/orders", { animate: false })}><UiIcon name="arrowLeft" size={19} />Đơn hàng của tôi</button>
     {justPlaced && receipt ? <section className="order-card order-result order-success" role="status">
+      <span className="order-confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <i key={index}></i>)}</span>
       <span className="order-result__icon"><UiIcon name="check" size={34} strokeWidth={3} /></span>
       <h2>Đặt hàng thành công!</h2>
       <ul className="order-success__thumbs" aria-label="Sản phẩm đã đặt">{receipt.lines.slice(0, 4).map((line) =>
@@ -376,7 +381,7 @@ export const OrderDetailPage = () => {
       </div>
     </header>
 
-    {state.phase === "loading" ? <section className="order-card" role="status" aria-busy="true"><p>Đang tải đơn hàng…</p></section> : null}
+    {state.phase === "loading" ? <RowSkeleton rows={3} label="Đang tải đơn hàng" /> : null}
     {state.phase === "need-phone" ? <LookupForm initialCode={code} initialPhone={savedPhone ?? ""} compact onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
     {state.phase === "error" ? <section className="order-card" role="alert"><h2>Chưa xem được đơn hàng</h2><p>{state.failure.message}</p>
       {state.failure.retry && phone ? <button type="button" className="order-button" onClick={() => void load(phone)}>Thử lại</button> : <button type="button" className="order-button" onClick={() => setState({ phase: "need-phone" })}>Nhập lại số điện thoại</button>}

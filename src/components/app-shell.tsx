@@ -6,7 +6,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Page, useLocation, useNavigate } from "zmp-ui";
+import { Page, useLocation } from "zmp-ui";
+import { isNavTransitionActive, setNavPath, useNavigate } from "@/motion/nav";
 
 import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey } from "@/routes";
 import { ShortcutMenuButton } from "@/components/zalo-engage";
@@ -25,7 +26,7 @@ import { useOrderCart } from "@/state/order-context";
 // In Device mode the document belongs to h5.zdn.vn but this module belongs to
 // the local Vite server. Resolve the public file from the module URL so the
 // image stays on localhost:5173 through ADB reverse, rather than h5.zdn.vn.
-const hoaNamLogoUrl = import.meta.env.DEV
+export const hoaNamLogoUrl = import.meta.env.DEV
   ? new URL("/hoa-nam-logo.png", import.meta.url).href
   : `${import.meta.env.BASE_URL}hoa-nam-logo.png`;
 
@@ -88,6 +89,7 @@ export const AppShell = ({
   onSearchSubmit,
 }: AppShellProps) => {
   const location = useLocation();
+  setNavPath(location.pathname);
   const navigate = useNavigate();
   const orderCart = useOrderCart();
   const ordering = orderCart !== null;
@@ -256,7 +258,7 @@ export const AppShell = ({
           onTouchStart={onContentTouchStart}
           onTouchEnd={onContentTouchEnd}
           // Chuyển trang: mờ dần vào (chỉ opacity để thanh dính cố định không bị lệch).
-          initial={{ opacity: 0 }}
+          initial={isNavTransitionActive() ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.32, ease: [0.22, 0.8, 0.24, 1] }}
         >

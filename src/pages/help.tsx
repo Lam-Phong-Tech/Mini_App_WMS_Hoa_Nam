@@ -1,4 +1,4 @@
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { AppShell } from "@/components/app-shell";
 import { UiIcon } from "@/components/ui-icon";

@@ -1,6 +1,7 @@
 import { CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "zmp-ui";
+import { useLocation } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { UiIcon } from "@/components/ui-icon";
 import { useFloatingSupportPlacement } from "@/hooks/use-floating-support-placement";

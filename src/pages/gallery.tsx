@@ -1,4 +1,5 @@
-import { useLocation, useNavigate, useParams } from "zmp-ui";
+import { useLocation, useParams } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { getSafeReturnPath, getVisibleVariants, isEligiblePublicProduct } from "@/catalogue/catalogue-utils";
 import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { useCartActions } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { SafeSystemState, getSystemStateForFailure } from "@/state/system-state";
 import { ApiFailure } from "@/types/public-api";
 
+import { getHeroPreview } from "@/motion/nav";
 import { SystemStatePanel } from "@/components/system-state-panel";
 
 export const CatalogueSkeleton = ({ cards = 4 }: { cards?: number }) => (
@@ -15,6 +16,28 @@ export const CatalogueSkeleton = ({ cards = 4 }: { cards?: number }) => (
         <i></i>
       </div>
     ))}
+  </div>
+);
+
+/** Khung chờ trang chi tiết: đúng bố cục, hiện sẵn ảnh và tên của thẻ vừa bấm. */
+export const DetailSkeleton = ({ slug }: { slug?: string }) => {
+  const preview = getHeroPreview(slug);
+  return <div className="detail-skeleton" aria-label="Đang tải sản phẩm" aria-busy="true">
+    <div className="detail-skeleton__media">{preview?.src ? <img src={preview.src} alt="" /> : null}</div>
+    <div className="detail-skeleton__copy">
+      <i style={{ width: "32%" }}></i>
+      {preview ? <strong>{preview.name}</strong> : <i style={{ width: "86%", height: 22 }}></i>}
+      <i style={{ width: "46%", height: 26 }}></i>
+      <i style={{ width: "100%", height: 44 }}></i>
+      <i style={{ width: "100%", height: 96 }}></i>
+    </div>
+  </div>;
+};
+
+/** Khung chờ dạng dòng (đơn hàng, cách nhận hàng). */
+export const RowSkeleton = ({ rows = 3, label = "Đang tải" }: { rows?: number; label?: string }) => (
+  <div className="row-skeleton" role="status" aria-label={label} aria-busy="true">
+    {Array.from({ length: rows }, (_, index) => <div className="row-skeleton__row" key={index}><span></span><div><i style={{ width: "62%" }}></i><i style={{ width: "38%" }}></i></div></div>)}
   </div>
 );
 

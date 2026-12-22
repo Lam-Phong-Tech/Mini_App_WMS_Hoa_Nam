@@ -1,10 +1,11 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "zmp-ui";
+import { useNavigate } from "@/motion/nav";
 
 import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
+import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, getLineBasePrice, getLineTierSaving, toOrderLines } from "@/order/cart-model";
@@ -498,7 +499,7 @@ export const OrderCheckoutPage = () => {
       {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại tổng tiền.</p> : null}
       {unavailableLines.length ? <div className="order-failure" role="alert"><p className="order-field-error">{unavailableLines.map(lineLabel).join(", ")} vừa hết hàng hoặc ngừng bán. Xóa khỏi giỏ trước khi đặt hàng.</p><button type="button" className="order-text-button" onClick={() => navigate("/cart", { animate: false })}>Mở giỏ hàng</button></div> : null}
       {!cart.lines.length ? <OrderEmpty />
-        : optionsState.phase === "loading" ? <section className="order-card" role="status" aria-busy="true"><p>Đang tải cách nhận hàng…</p></section>
+        : optionsState.phase === "loading" ? <RowSkeleton rows={2} label="Đang tải cách nhận hàng" />
         : !options ? <section className="order-card" role="alert"><h2>Chưa tải được cách nhận hàng</h2><p>Vui lòng kiểm tra kết nối và thử lại.</p><button type="button" className="order-button" onClick={() => void loadOptions()}>Thử lại</button></section>
         : <div className="order-layout">
         {step === 2 ? <form ref={formRef} className="order-card order-shipping-form" onSubmit={review} noValidate aria-label="Thông tin người nhận">

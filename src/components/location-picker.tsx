@@ -1,3 +1,4 @@
+import { useSheetDrag } from "@/motion/sheet-drag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { UiIcon } from "@/components/ui-icon";
 import { LocationDto } from "@/types/public-api";
@@ -30,6 +31,7 @@ export const LocationPicker = ({ id, label, placeholder, items, value, disabled,
   onSelect: (item: LocationDto) => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const drag = useSheetDrag(() => setOpen(false));
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const results = useMemo(() => filterLocations(items, query), [items, query]);
@@ -49,7 +51,7 @@ export const LocationPicker = ({ id, label, placeholder, items, value, disabled,
     </button>
     {open ? <div className="order-sheet order-location-sheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
       <div className="order-sheet__panel" role="dialog" aria-modal="true" aria-label={label}>
-        <header className="order-location-sheet__head">
+        <header className="order-location-sheet__head order-sheet__grab" {...drag}>
           <h2>{label}</h2>
           <button type="button" aria-label="Đóng" onClick={() => setOpen(false)}><UiIcon name="x" size={20} /></button>
         </header>
