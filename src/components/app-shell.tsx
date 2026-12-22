@@ -94,6 +94,8 @@ export const AppShell = ({
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
   const activeKey = getActiveNavigationKey(location.pathname, ordering, route.key);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Trang mới mờ dần vào, trừ khi trình duyệt đang tự chạy hiệu ứng chuyển trang (View Transitions).
+  const [fadeIn] = useState(() => !isNavTransitionActive());
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);
   useScrollReveal(shellRef);
@@ -241,17 +243,14 @@ export const AppShell = ({
             </button>
           </aside>
         ) : null}
-        <m.main
-          className="hn-content"
+        <main
+          // Chuyển trang: mờ dần vào bằng CSS (chỉ opacity để thanh dính cố định không bị lệch).
+          className={`hn-content${fadeIn ? " hn-content--fade" : ""}`}
           onTouchStart={onContentTouchStart}
           onTouchEnd={onContentTouchEnd}
-          // Chuyển trang: mờ dần vào (chỉ opacity để thanh dính cố định không bị lệch).
-          initial={isNavTransitionActive() ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.32, ease: [0.22, 0.8, 0.24, 1] }}
         >
           {offlineState ? <SystemStatePanel state={offlineState} onRetry={() => void refresh()} /> : children}
-        </m.main>
+        </main>
       </div>
 
       {menuOpen ? (

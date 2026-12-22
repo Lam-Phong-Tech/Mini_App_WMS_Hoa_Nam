@@ -9,8 +9,11 @@ const fontSources = stylesheets.flatMap((file) => {
 });
 
 describe("deploy-safe Public Sans font assets", () => {
-  it("keeps all eight font faces as imported relative assets instead of host-root public URLs", () => {
-    expect(fontSources).toHaveLength(8);
+  it("keeps the three variable font faces as imported relative assets instead of host-root public URLs", () => {
+    // The five static .ttf faces were dropped: they added 375 kB of base64 to the
+    // stylesheet and shadowed the variable faces, which cover every weight.
+    expect(fontSources).toHaveLength(3);
+    fontSources.forEach((source) => expect(source.endsWith(".woff2")).toBe(true));
     fontSources.forEach((source) => {
       expect(source.startsWith("../assets/fonts/")).toBe(true);
       expect(source.startsWith("/fonts/")).toBe(false);

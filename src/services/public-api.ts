@@ -148,7 +148,7 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
       type: "IMAGE",
       // The DEV browser preview needs a locally served product asset. Runtime
       // production data continues to supply each approved public media URL.
-      url: import.meta.env.DEV ? "/hero-drill-cutout.png" : `${import.meta.env.BASE_URL}hero-drill-cutout.png`,
+      url: import.meta.env.DEV ? "/hero-drill-cutout.webp" : `${import.meta.env.BASE_URL}hero-drill-cutout.webp`,
       alt: `${content.name} — ảnh mẫu wireframe DEV`,
       sort_order: 0,
     },

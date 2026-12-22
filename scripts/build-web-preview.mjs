@@ -20,7 +20,7 @@ if (!script || !style) throw new Error("index.html no longer has one script and 
 
 const mime = { png: "image/png", webp: "image/webp" };
 let js = read(script[1]).toString();
-for (const asset of ["hero-drill-720.webp", "hero-drill-cutout.png"]) {
+for (const asset of ["hero-drill-720.webp", "hero-drill-cutout.webp"]) {
   const dataUri = `data:${mime[asset.split(".").pop()]};base64,${read(asset).toString("base64")}`;
   js = js.split(`"./${asset}"`).join(JSON.stringify(dataUri));
 }
