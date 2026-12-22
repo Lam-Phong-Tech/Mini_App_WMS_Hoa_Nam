@@ -48,6 +48,7 @@
     "zmp-ui": "latest"
   },
   "devDependencies": {
+    "@types/node": "^22.20.2",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.0",
     "@typescript-eslint/eslint-plugin": "^8.68.0",
@@ -57,13 +58,21 @@
     "cross-env": "^7.0.3",
     "postcss": "^8.4.38",
     "postcss-cli": "^8.3.1",
-    "postcss-preset-env": "^6.7.0",
     "sass": "^1.76.0",
     "tailwindcss": "^3.4.3",
     "typescript": "^5.7.3",
-    "vite": "^5.2.13",
-    "vitest": "^2.1.9",
-    "zmp-cli": "4.0.3",
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2",
+    "zmp-cli": "4.0.7",
     "zmp-vite-plugin": "latest"
+  },
+  "overrides": {
+    "zmp-vite-plugin": {
+      "vite": "$vite"
+    },
+    "localtunnel": {
+      "axios": "^0.34.0"
+    },
+    "basic-ftp": "^6.2.6"
   }
 }

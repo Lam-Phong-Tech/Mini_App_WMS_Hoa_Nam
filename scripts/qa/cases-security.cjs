@@ -239,9 +239,9 @@ module.exports = [
     },
   },
   {
-    id: "TC_SEC_016", layer: L, kind: "Negative", owner: "quyết định nâng cấp công cụ build", name: "Công cụ build/dev (không đi vào bản phát hành) không có lỗ hổng mức cao/nghiêm trọng",
-    pre: "Toàn bộ package-lock.json, tính cả devDependencies (zmp-cli, vite, vitest, postcss).", steps: "1. Chạy npm audit (không --omit=dev)<br>2. Lọc mức high/critical",
-    expected: "0 lỗ hổng high/critical trong chuỗi công cụ phát triển (rủi ro cho máy lập trình viên và CI, không phải cho khách dùng app).",
+    id: "TC_SEC_016", layer: L, kind: "Negative", owner: "nâng cấp công cụ build", name: "Công cụ build/dev (không đi vào bản phát hành) không có lỗ hổng mức cao/nghiêm trọng ngoài ngoại lệ đã ghi nhận",
+    pre: "Toàn bộ package-lock.json, tính cả devDependencies (zmp-cli, vite, vitest). Ngoại lệ có lý do nằm ở scripts/qa/audit-exceptions.json.", steps: "1. Chạy npm audit (không --omit=dev)<br>2. Lọc mức high/critical<br>3. Đối chiếu từng mục với danh sách ngoại lệ còn hiệu lực",
+    expected: "Không còn lỗ hổng high/critical nào ngoài ngoại lệ đã ghi nhận; ngoại lệ tự hết hiệu lực khi gói gốc có bản mới.",
     run: async () => {
       let raw;
       try { raw = execFileSync("npm", ["audit", "--json"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }); }
@@ -250,11 +250,40 @@ module.exports = [
       try { report = JSON.parse(raw); } catch { throw new Blocked("Không gọi được kho npm để tra lỗ hổng từ môi trường này."); }
       if (!report.metadata) throw new Blocked("npm audit không trả kết quả.");
       const count = report.metadata.vulnerabilities;
-      // "fixAvailable: true" ở gói con thường không gỡ được bằng `npm audit fix`: chúng bị gói gốc ghim phiên bản.
-      const serious = Object.values(report.vulnerabilities ?? {}).filter((item) => ["high", "critical"].includes(item.severity));
-      const roots = [...new Set(serious.filter((item) => item.fixAvailable && item.fixAvailable !== true).map((item) => `${item.fixAvailable.name}@${item.fixAvailable.version}`))].sort();
-      expect(count.high + count.critical === 0, `Công cụ build/dev còn ${count.critical} critical, ${count.high} high, ${count.moderate} moderate (thư viện phát hành: 0). Gói gốc cần nâng: ${roots.join(", ") || "xem npm audit"}; các gói còn lại là gói con của chúng. Đây là nâng bản chính hoặc ngoài phiên bản đã ghim của công cụ build/deploy, cần quyết định riêng.`);
-      return "0 high/critical";
+      const vulns = report.vulnerabilities ?? {};
+      const isSerious = (name) => ["high", "critical"].includes(vulns[name]?.severity);
+      // Gói thật sự mang cảnh báo (lá của chuỗi "via"), chỉ tính nhánh mức high/critical.
+      const sources = (name, seen = new Set()) => {
+        if (seen.has(name) || !vulns[name]) return [];
+        seen.add(name);
+        const own = vulns[name].via.some((via) => typeof via !== "string") ? [name] : [];
+        return [...new Set([...own, ...vulns[name].via.filter((via) => typeof via === "string" && isSerious(via)).flatMap((via) => sources(via, seen))])];
+      };
+      const exceptions = JSON.parse(fs.readFileSync(path.join(__dirname, "audit-exceptions.json"), "utf8")).exceptions ?? [];
+      const rank = { low: 1, moderate: 2, high: 3, critical: 4 };
+      const versionOf = (name) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", name, "package.json"), "utf8")).version; } catch { return null; } };
+      const latestOf = (name) => { try { return execFileSync("npm", ["view", name, "version"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 60_000 }).trim(); } catch { return null; } };
+      const notes = [];
+      const covered = new Set();
+      exceptions.forEach((item) => {
+        const found = vulns[item.package];
+        if (!found) { notes.push(`ngoại lệ "${item.package}" không còn cần, xóa được`); return; }
+        const guard = item.valid_while_latest;
+        const installed = guard ? versionOf(guard.package) : null;
+        const latest = guard ? latestOf(guard.package) : null;
+        if (guard && installed !== guard.version) { notes.push(`ngoại lệ "${item.package}" hết hiệu lực: ${guard.package} đang cài ${installed}, ngoại lệ ghi cho ${guard.version}`); return; }
+        if (guard && latest && latest !== guard.version) { notes.push(`ngoại lệ "${item.package}" hết hiệu lực: đã có ${guard.package}@${latest}, hãy nâng lên rồi xét lại`); return; }
+        if (rank[found.severity] > rank[item.max_severity ?? "high"]) { notes.push(`ngoại lệ "${item.package}" không phủ mức ${found.severity}`); return; }
+        const strayNodes = found.nodes.filter((node) => !(item.nodes ?? []).includes(node));
+        if (strayNodes.length) { notes.push(`ngoại lệ "${item.package}" không phủ vị trí ${strayNodes.join(", ")}`); return; }
+        covered.add(item.package);
+        notes.push(`${item.package}@${versionOf(item.package)} (${found.severity})${guard && !latest ? ", chưa kiểm được bản mới của " + guard.package : ""}`);
+      });
+      const open = Object.keys(vulns).filter(isSerious).filter((name) => { const from = sources(name); return !from.length || from.some((source) => !covered.has(source)); });
+      const openSources = [...new Set(open.flatMap((name) => sources(name)).filter((source) => !covered.has(source)))];
+      expect(open.length === 0, `Công cụ build/dev còn lỗ hổng high/critical chưa xử lý ở: ${(openSources.length ? openSources : open).join(", ")} (npm audit: ${count.critical} critical, ${count.high} high, ${count.moderate} moderate; thư viện phát hành: 0). ${notes.length ? "Ghi chú ngoại lệ: " + notes.join("; ") + "." : ""}`);
+      const evidence = `npm audit: ${count.critical} critical, ${count.high} high, ${count.moderate} moderate, ${count.low} low trong ${report.metadata.dependencies?.total ?? "?"} gói. ${covered.size ? `Mọi mục high đều thuộc ngoại lệ đã ghi nhận: ${notes.join("; ")}. Lý do ở scripts/qa/audit-exceptions.json.` : "Không cần ngoại lệ nào."}`;
+      return covered.size ? { evidence, waived: `${covered.size} ngoại lệ` } : evidence;
     },
   },
   {

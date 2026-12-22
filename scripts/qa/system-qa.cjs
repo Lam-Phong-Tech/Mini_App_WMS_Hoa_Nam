@@ -71,8 +71,11 @@ const main = async () => {
     };
     const begun = Date.now();
     try {
-      const evidence = await withTimeout(item.run(t), item.timeoutMs ?? CASE_TIMEOUT_MS, item.id);
-      return { status: "PASS", evidence: String(evidence ?? ""), ms: Date.now() - begun };
+      const outcome = await withTimeout(item.run(t), item.timeoutMs ?? CASE_TIMEOUT_MS, item.id);
+      // Ca có thể trả { evidence, waived }: đạt nhưng dựa trên ngoại lệ đã ghi nhận, phải hiện rõ trong báo cáo.
+      const detailed = outcome !== null && typeof outcome === "object";
+      const evidence = detailed ? outcome.evidence : outcome;
+      return { status: "PASS", evidence: String(evidence ?? ""), ...(detailed && outcome.waived ? { waived: String(outcome.waived) } : {}), ms: Date.now() - begun };
     } catch (error) {
       if (error instanceof lib.Blocked) return { status: "BLOCKED", evidence: error.message, ms: Date.now() - begun };
       await Promise.all(sessions.map((session, index) => session.screenshot(path.join(lib.TMP, `${item.id}-${index}.png`))));
@@ -85,7 +88,7 @@ const main = async () => {
   const report = (item, result) => {
     results.set(item.id, result);
     const mark = { PASS: "✔", FAIL: "✘", BLOCKED: "■", "N/A": "·" }[result.status];
-    console.log(`${mark} ${item.id} ${result.status}${result.ms ? ` (${result.ms}ms)` : ""} ${result.status === "PASS" ? "" : `— ${result.evidence}`}`.trimEnd());
+    console.log(`${mark} ${item.id} ${result.status}${result.ms ? ` (${result.ms}ms)` : ""} ${result.status === "PASS" ? (result.waived ? `(có ${result.waived})` : "") : `— ${result.evidence}`}`.trimEnd());
   };
 
   const parallel = selected.filter((item) => !item.serial);
@@ -113,15 +116,16 @@ const main = async () => {
   Object.values(servers).forEach((server) => server.stop());
 
   const count = (status, layer) => selected.filter((item) => (!layer || item.id.split("_")[1] === layer) && results.get(item.id)?.status === status).length;
-  console.log(`\nTổng: ${selected.length} | PASS ${count("PASS")} | FAIL ${count("FAIL")} | BLOCKED ${count("BLOCKED")} | N/A ${count("N/A")} | ${Math.round((Date.now() - started) / 1000)}s`);
+  const waivedCount = selected.filter((item) => results.get(item.id)?.waived).length;
+  console.log(`\nTổng: ${selected.length} | PASS ${count("PASS")}${waivedCount ? ` (${waivedCount} ca có ngoại lệ)` : ""} | FAIL ${count("FAIL")} | BLOCKED ${count("BLOCKED")} | N/A ${count("N/A")} | ${Math.round((Date.now() - started) / 1000)}s`);
 
   if (!onlyLayers && !onlyIds && args.report !== "false") {
     const outDir = path.join(lib.ROOT, "docs", "qa");
     fs.mkdirSync(outDir, { recursive: true });
     const rows = selected.map((item) => ({ owner: item.owner, id: item.id, layer: item.layer, kind: item.kind, name: item.name, pre: item.pre, steps: item.steps, expected: item.expected, ...results.get(item.id) }));
-    fs.writeFileSync(path.join(outDir, "ket-qua-kiem-thu.json"), `${JSON.stringify({ generated_at: new Date().toISOString(), backend: lib.BACKEND_ORIGIN, results: rows.map(({ id, status, evidence, ms }) => ({ id, status, evidence, ms })) }, null, 2)}\n`);
+    fs.writeFileSync(path.join(outDir, "ket-qua-kiem-thu.json"), `${JSON.stringify({ generated_at: new Date().toISOString(), backend: lib.BACKEND_ORIGIN, results: rows.map(({ id, status, evidence, waived, ms }) => ({ id, status, ...(waived ? { waived } : {}), evidence, ms })) }, null, 2)}\n`);
     const cell = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(/\n/g, "<br>");
-    const statusCell = (status, owner) => ({ PASS: "`[x] PASS`", FAIL: owner ? `\`[ ] FAIL\` (chờ ${owner})` : "`[ ] FAIL`", BLOCKED: "`[ ] BLOCKED`", "N/A": "`N/A`" }[status]);
+    const statusCell = (status, owner, waived) => ({ PASS: waived ? `\`[x] PASS\` (có ${waived})` : "`[x] PASS`", FAIL: owner ? `\`[ ] FAIL\` (chờ ${owner})` : "`[ ] FAIL`", BLOCKED: "`[ ] BLOCKED`", "N/A": "`N/A`" }[status]);
     const lines = [];
     lines.push("| Lớp | Tổng | PASS | FAIL | BLOCKED | N/A |", "| :--- | ---: | ---: | ---: | ---: | ---: |");
     LAYERS.forEach(([code, title]) => {
@@ -129,11 +133,12 @@ const main = async () => {
       lines.push(`| ${title} | ${total} | ${count("PASS", code)} | ${count("FAIL", code)} | ${count("BLOCKED", code)} | ${count("N/A", code)} |`);
     });
     lines.push(`| **Tổng** | **${selected.length}** | **${count("PASS")}** | **${count("FAIL")}** | **${count("BLOCKED")}** | **${count("N/A")}** |`, "");
+    if (waivedCount) lines.push(`Trong số PASS có ${waivedCount} ca đạt kèm ngoại lệ đã ghi nhận: ${rows.filter((row) => row.waived).map((row) => row.id).join(", ")}.`, "");
     LAYERS.forEach(([code, title]) => {
       const layerRows = rows.filter((row) => row.id.split("_")[1] === code);
       if (!layerRows.length) return;
       lines.push(`### ${title}`, "", "| Test ID | Tầng hệ thống | Phân loại | Tên kịch bản | Điều kiện & Dữ liệu mẫu | Các bước thực hiện | Kết quả mong đợi | Trạng thái |", "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |");
-      layerRows.forEach((row) => lines.push(`| ${row.id} | ${cell(row.layer)} | ${cell(row.kind)} | ${cell(row.name)} | ${cell(row.pre)} | ${cell(row.steps)} | ${cell(row.expected)} | ${statusCell(row.status, row.owner)} |`));
+      layerRows.forEach((row) => lines.push(`| ${row.id} | ${cell(row.layer)} | ${cell(row.kind)} | ${cell(row.name)} | ${cell(row.pre)} | ${cell(row.steps)} | ${cell(row.expected)} | ${statusCell(row.status, row.owner, row.waived)} |`));
       lines.push("", "<details><summary>Bằng chứng / số đo của lớp này</summary>", "");
       layerRows.forEach((row) => lines.push(`- **${row.id}** (${row.status}): ${cell(row.evidence) || "—"}`));
       lines.push("", "</details>", "");

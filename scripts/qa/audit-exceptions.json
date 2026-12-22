@@ -1,0 +1,13 @@
+{
+  "ghi_chu": "Ngoại lệ đã ghi nhận cho TC_SEC_016 (npm audit toàn bộ, tính cả công cụ build/dev). Chỉ thêm mục khi không có cách vá và đã đánh giá đường khai thác. Xóa một mục thì ca kiểm thử trượt lại cho tới khi lỗ hổng được vá. Mỗi mục tự hết hiệu lực khi gói nêu ở valid_while_latest có bản phát hành mới.",
+  "exceptions": [
+    {
+      "package": "tar",
+      "nodes": ["node_modules/tar"],
+      "max_severity": "high",
+      "valid_while_latest": { "package": "zmp-cli", "version": "4.0.7" },
+      "recorded": "2026-12-22",
+      "reason": "tar 7.5.24 là gói con của zmp-cli-core 1.1.8 (đi kèm zmp-cli 4.0.7, bản mới nhất của Zalo). Dòng 7.x không có bản vá; tar 8 đổi giao diện lập trình (tar.x trả về Promise thay vì luồng) nên ép lên 8 làm hỏng zmp-cli. zmp-cli-core chỉ dùng tar khi tải mẫu dự án mới từ GitHub, và đã tự lọc chỉ giải nén tệp/thư mục thường (bỏ symlink, hardlink). Dự án này không chạy lệnh tạo dự án. Rủi ro còn lại: máy lập trình viên bị treo/đầy bộ nhớ nếu tải phải tệp nén độc hại từ GitHub khi tạo dự án mới."
+    }
+  ]
+}
