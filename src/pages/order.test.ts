@@ -13,7 +13,7 @@ vi.mock("@/state/order-context", async (importOriginal) => ({ ...(await importOr
 vi.mock("@/state/app-context", () => ({ useAppContext: () => ({ api: { getFulfillmentOptions: vi.fn(() => new Promise(() => undefined)) }, config: null }) }));
 vi.mock("@/state/quote-workflow-context", () => ({ useQuoteWorkflow: () => ({ setSelectedItems: vi.fn(), rememberSelectedProducts: vi.fn() }) }));
 vi.mock("@/components/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => createElement("main", null, children) }));
-vi.mock("zmp-ui", () => ({ useNavigate: () => vi.fn(), useParams: params }));
+vi.mock("zmp-ui", () => ({ useNavigate: () => vi.fn(), useParams: params, useSnackbar: () => ({ openSnackbar: vi.fn() }) }));
 
 const product: ProductCardDto = {
   product_id: "ui-test", slug: "ui-test", name: "Khoan thử nghiệm", primary_code: "DCZC02-26", brand: { code: "TEST", display_name: "Test" },

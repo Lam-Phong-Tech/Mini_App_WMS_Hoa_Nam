@@ -5,7 +5,7 @@ import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge } from "@/components/order-controls";
+import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, getLineBasePrice, getLineTierSaving, toOrderLines } from "@/order/cart-model";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
@@ -51,7 +51,8 @@ const OrderUnavailable = () => {
 
 const OrderEmpty = () => {
   const navigate = useNavigate();
-  return <section className="order-empty"><span><UiIcon name="shoppingCart" size={34} /></span><h2>Giỏ hàng đang trống</h2><p>Chọn sản phẩm và số lượng để đặt hàng.</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button></section>;
+  return <section className="order-empty"><span><UiIcon name="shoppingCart" size={34} /></span><h2>Giỏ hàng đang trống</h2><p>Chọn sản phẩm và số lượng để đặt hàng.</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
+    <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/orders", { animate: false })}><UiIcon name="truck" size={19} />Đơn hàng của tôi</button></section>;
 };
 
 const EstimateRows = ({ subtotal, discount = 0, shippingFee, total, hasUnpricedItems, shippingKnown, tierSaving = 0, voucherCode = null, shippingDiscount = 0 }: { subtotal: number; discount?: number; shippingFee: number; total: number; hasUnpricedItems: boolean; shippingKnown: boolean; tierSaving?: number; voucherCode?: string | null; shippingDiscount?: number }) =>
@@ -144,10 +145,19 @@ const VoucherBox = ({ state, disabled, onApply, onRemove }: { state: VoucherStat
 
 /* Cart ------------------------------------------------------------------- */
 
+/** Dòng hỗ trợ thay nút hỗ trợ nổi ở giỏ và thanh toán (nút nổi che giá và nút xóa). */
+const OrderHelpLine = ({ hotline, hotlineHref }: { hotline: ReturnType<typeof getPublicHotline>; hotlineHref: ReturnType<typeof getContactTargets>["hotlineHref"] }) => {
+  const navigate = useNavigate();
+  return <p className="order-help-line"><UiIcon name="headset" size={16} />Cần hỗ trợ khi đặt hàng? {hotline && hotlineHref
+    ? <a href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}>Gọi {hotline.display}</a>
+    : <button type="button" onClick={() => navigate("/contact", { animate: false })}>Liên hệ Hoa Nam</button>}</p>;
+};
+
 export const OrderCartPage = () => {
   const navigate = useNavigate();
   const cart = useOrderCart();
-  const { api } = useAppContext();
+  const actions = useCartActions();
+  const { api, config } = useAppContext();
   const [priceNotice, setPriceNotice] = useState(false);
   // Only for the free-shipping nudge; checkout reloads P1 for the real rules.
   const [freeShippingFrom, setFreeShippingFrom] = useState<number | null>(null);
@@ -163,43 +173,50 @@ export const OrderCartPage = () => {
   // Prices and stock can change while a cart waits on the device.
   useEffect(() => { if (refresh) void refresh().then((changed) => setPriceNotice(changed.length > 0)); }, [refresh]);
   if (!cart) return <OrderUnavailable />;
+  const hotline = getPublicHotline(config);
+  const { hotlineHref } = getContactTargets(config);
   const blocked = cart.lines.some((line) => line.unavailable);
+  const openProduct = (line: CartLine) => navigate(`/products/${encodeURIComponent(line.product.slug)}`, { animate: false });
   const estimate = estimateOrderTotals(toOrderLines(cart.lines.filter((line) => !line.unavailable)), "PICKUP", { shipping_fee: 0, free_shipping_from: null });
   const tierSaving = cart.lines.filter((line) => !line.unavailable).reduce((sum, line) => sum + getLineTierSaving(line), 0);
+  const freeShipping = freeShippingFrom !== null && estimate.subtotal >= freeShippingFrom;
   return <AppShell route={route}>
-    <section className="order-screen" aria-labelledby="order-cart-title">
+    <section className="order-screen order-screen--cart" aria-labelledby="order-cart-title">
       <button type="button" className="order-back" onClick={() => navigate("/products", { animate: false })}><UiIcon name="arrowLeft" size={19} />Tiếp tục chọn sản phẩm</button>
-      <header className="order-heading"><span>ĐẶT HÀNG</span><h1 id="order-cart-title">Giỏ hàng của bạn</h1><p>Chọn số lượng rồi điền thông tin nhận hàng.</p></header>
-      <OrderSteps step={1} />
+      <header className="order-heading"><span>ĐẶT HÀNG</span><h1 id="order-cart-title">Giỏ hàng của bạn</h1>{cart.lines.length ? <p>Chọn số lượng rồi điền thông tin nhận hàng.</p> : null}</header>
+      {cart.lines.length ? <OrderSteps step={1} /> : null}
       {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại.</p> : null}
       {!cart.lines.length ? <OrderEmpty /> : <div className="order-layout">
-        <section className="order-card" aria-label="Sản phẩm trong giỏ"><div className="order-section-heading"><h2>Sản phẩm đã chọn</h2><span>{cart.lines.length} dòng</span></div>
-          <ul className="order-lines">{cart.lines.map((line) => <li key={line.key} className={line.unavailable ? "is-unavailable" : undefined}>
-            <PublicImage media={line.product.cover_media} alt={line.product.name} className="order-lines__image" />
+        <section className="order-card" aria-label="Sản phẩm trong giỏ"><div className="order-section-heading"><h2>Sản phẩm đã chọn</h2><span>{cart.lines.length} sản phẩm</span></div>
+          <ul className="order-lines order-lines--cart">{cart.lines.map((line) => <li key={line.key} className={line.unavailable ? "is-unavailable" : undefined}>
+            <button type="button" className="order-lines__photo" aria-label={`Xem ${getProductDisplayName(line.product)}`} onClick={() => openProduct(line)}><PublicImage media={line.product.cover_media} alt="" className="order-lines__image" /></button>
             <div className="order-lines__copy">
               <small>{lineLabel(line)}{line.variantName ? ` · ${line.variantName}` : ""}</small>
-              <h3>{getProductDisplayName(line.product)}</h3>
+              <h3><button type="button" className="order-lines__name" onClick={() => openProduct(line)}>{getProductDisplayName(line.product)}</button></h3>
               <strong>{formatUnitPrice(line.unitPrice, line.unit)}</strong>
-              {line.unavailable ? <p className="order-field-error" role="alert">Sản phẩm vừa hết hàng hoặc ngừng bán. Hãy xóa khỏi giỏ hoặc <button type="button" className="order-text-button" onClick={() => navigate(`/products/${encodeURIComponent(line.product.slug)}`, { animate: false })}>đăng ký đặt trước</button>.</p>
-                : <><OrderQuantity quantity={line.quantity} label={lineLabel(line)} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />
+              {line.unavailable ? <p className="order-field-error" role="alert">Sản phẩm vừa hết hàng hoặc ngừng bán. Hãy xóa khỏi giỏ hoặc <button type="button" className="order-text-button" onClick={() => openProduct(line)}>đăng ký đặt trước</button>.</p>
+                : <><div className="order-lines__row"><OrderQuantity quantity={line.quantity} label={lineLabel(line)} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />
+                  <strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></div>
                   <OrderPackHint quantity={line.quantity} packSize={line.packSize} unit={line.unit} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />
                   <OrderTierNudge basePrice={getLineBasePrice(line)} unitPrice={line.unitPrice} tiers={line.priceTiers} unit={line.unit} quantity={line.quantity} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} /></>}
             </div>
-            <div className="order-lines__end"><button type="button" aria-label={`Xóa ${lineLabel(line)} khỏi giỏ`} onClick={() => cart.remove(line.key)}><UiIcon name="trash" size={19} /></button><strong>{line.unitPrice === null ? "Liên hệ" : formatOrderMoney(line.unitPrice * line.quantity)}</strong></div>
+            <button type="button" className="order-lines__remove" aria-label={`Xóa ${lineLabel(line)} khỏi giỏ`} onClick={() => actions?.remove(line)}><UiIcon name="trash" size={18} /></button>
           </li>)}</ul>
         </section>
         <aside className="order-card order-summary"><h2>Tóm tắt giỏ hàng</h2>
           <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} />
-          <EstimateRows {...estimate} tierSaving={tierSaving} shippingKnown={false} />
+          <EstimateRows {...estimate} tierSaving={tierSaving} shippingKnown={freeShipping} />
           <p className="order-session-note order-session-note--promo"><UiIcon name="ticket" size={16} />Có mã giảm giá? Nhập ở bước tiếp theo.</p>
           <button type="button" className="order-button" disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục nhận hàng <UiIcon name="arrowRight" size={20} /></button>
           {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi tiếp tục.</p> : null}
           <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận chỉ được lưu khi bạn chọn.</p>
+          <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />
         </aside>
-        <div className="order-sticky-bar" aria-hidden="true">
-          <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} compact />
+        {/* Điện thoại dùng thanh này, máy tính bảng dùng nút trong Tóm tắt: CSS chỉ hiện một nút. */}
+        <div className="order-sticky-bar">
+          {blocked ? <p className="order-sticky-bar__blocked">Bỏ sản phẩm hết hàng khỏi giỏ để tiếp tục.</p> : <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} compact />}
           <div><small>{estimate.hasUnpricedItems ? "Tạm tính (chưa gồm SP liên hệ giá)" : "Tạm tính"}</small><strong><AnimatedNumber value={estimate.subtotal} format={formatOrderMoney} /></strong></div>
-          <button type="button" className="order-button" tabIndex={-1} disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục <UiIcon name="arrowRight" size={18} /></button>
+          <button type="button" className="order-button" disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục <UiIcon name="arrowRight" size={18} /></button>
         </div>
       </div>}
     </section>
@@ -597,7 +614,7 @@ export const OrderCheckoutPage = () => {
             {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
           </div> : null}
           {/* The floating support button is hidden here (it covered the totals), so offer help inline. */}
-          {!failure ? <p className="order-help-line"><UiIcon name="headset" size={16} />Cần hỗ trợ khi đặt hàng? {hotline && hotlineHref ? <a href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}>Gọi {hotline.display}</a> : <button type="button" onClick={() => navigate("/contact", { animate: false })}>Liên hệ Hoa Nam</button>}</p> : null}
+          {!failure ? <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} /> : null}
         </aside>
       </div>}
     </section>

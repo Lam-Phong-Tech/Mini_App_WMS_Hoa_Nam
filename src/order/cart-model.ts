@@ -125,6 +125,12 @@ export const addCartLine = (lines: CartLine[], product: ProductCardDto, quantity
 export const updateCartQuantity = (lines: CartLine[], key: string, quantity: number): CartLine[] =>
   validCartQuantity(quantity) ? lines.map((line) => line.key === key ? priceCartLine({ ...line, quantity }) : line) : lines;
 
+/** Undo of a removal: puts the line back where it was, never twice. */
+export const restoreCartLine = (lines: CartLine[], line: CartLine, index: number): CartLine[] =>
+  lines.some((item) => item.key === line.key) || lines.length >= MAX_CART_LINES
+    ? lines
+    : [...lines.slice(0, index), line, ...lines.slice(index)];
+
 export const getCartCount = (lines: CartLine[]): number => lines.reduce((sum, line) => sum + line.quantity, 0);
 
 export const isCartFull = (lines: CartLine[], skuId: string): boolean =>

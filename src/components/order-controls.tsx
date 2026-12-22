@@ -3,7 +3,7 @@ import { useNavigate, useSnackbar } from "zmp-ui";
 
 import { UiIcon } from "@/components/ui-icon";
 import { flyToCart } from "@/motion/fly-to-cart";
-import { canOrderSellable, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
+import { canOrderSellable, CartLine, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
@@ -42,7 +42,17 @@ export const useCartActions = () => {
     if (cart.add(product, quantity, variant) || cart.lines.some((line) => line.key === key)) navigate("/checkout", { animate: false });
     else notify(`Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.`, false);
   }, [cart, navigate, notify]);
-  return cart ? { add, buyNow, notify } : null;
+  // Bỏ khỏi giỏ xong luôn cho hoàn tác: chạm nhầm thùng rác không mất dòng hàng.
+  const remove = useCallback((line: CartLine) => {
+    if (!cart) return;
+    const index = cart.lines.findIndex((item) => item.key === line.key);
+    cart.remove(line.key);
+    openSnackbar({
+      text: `Đã bỏ ${line.product.primary_code ?? line.product.model ?? line.product.name} khỏi giỏ`, type: "default", icon: false, duration: 5000,
+      action: { text: "Hoàn tác", close: true, onClick: () => cart.restore(line, Math.max(0, index)) },
+    });
+  }, [cart, openSnackbar]);
+  return cart ? { add, buyNow, remove, notify } : null;
 };
 
 /** App PV price with its selling unit. Shown only while ordering is live. */
@@ -119,12 +129,18 @@ export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, on
 
 export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number; onChange: (quantity: number) => void; label: string }) => {
   const [text, setText] = useState(String(quantity));
+  const [overMax, setOverMax] = useState(false);
   useEffect(() => setText(String(quantity)), [quantity]);
-  return <div className="order-quantity" role="group" aria-label={`Số lượng ${label}`}>
+  const commit = () => {
+    // Gõ quá mức tối đa: đưa về mức tối đa và nói rõ, thay vì lặng lẽ trả số cũ.
+    if (Number(text) > MAX_CART_QUANTITY) { setOverMax(true); onChange(MAX_CART_QUANTITY); setText(String(MAX_CART_QUANTITY)); return; }
+    setText(String(quantity));
+  };
+  return <><div className="order-quantity" role="group" aria-label={`Số lượng ${label}`}>
     <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}>−</button>
-    <input type="number" inputMode="numeric" min={1} max={MAX_CART_QUANTITY} step={1} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = event.target.value; setText(value); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onBlur={() => setText(String(quantity))} />
+    <input type="number" inputMode="numeric" min={1} max={MAX_CART_QUANTITY} step={1} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = event.target.value; setText(value); setOverMax(false); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={commit} />
     <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}>+</button>
-  </div>;
+  </div>{overMax ? <small className="order-quantity__max" role="status">Tối đa {MAX_CART_QUANTITY.toLocaleString("vi-VN")} mỗi sản phẩm</small> : null}</>;
 };
 
 /**
@@ -205,7 +221,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     const atMax = line.quantity >= MAX_CART_QUANTITY;
     return <div ref={stepperRef} className="order-card-stepper" role="group" aria-label={`Số lượng ${product.name} trong giỏ`}>
       <button type="button" aria-label={line.quantity <= 1 ? `Bỏ ${product.name} khỏi giỏ` : `Giảm 1 ${product.name}`}
-        onClick={() => (line.quantity <= 1 ? cart.remove(line.key) : cart.updateQuantity(line.key, line.quantity - 1))}>
+        onClick={() => (line.quantity <= 1 ? actions.remove(line) : cart.updateQuantity(line.key, line.quantity - 1))}>
         <UiIcon name={line.quantity <= 1 ? "trash" : "minus"} size={17} />
       </button>
       <output aria-live="polite"><b>{line.quantity}</b><small>trong giỏ</small></output>

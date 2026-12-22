@@ -1,7 +1,7 @@
 import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { isOrderingLive } from "@/config/ordering";
-import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, updateCartQuantity } from "@/order/cart-model";
+import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, PublicOrderInput, VariantDto } from "@/types/public-api";
 import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, serializeSavedRecipient } from "@/order/saved-recipient";
@@ -66,6 +66,8 @@ interface OrderCartContextValue {
   add: (product: ProductCardDto, quantity?: number, variant?: VariantDto | null) => boolean;
   updateQuantity: (key: string, quantity: number) => void;
   remove: (key: string) => void;
+  /** "Hoàn tác": puts a removed line back at its place. */
+  restore: (line: CartLine, index: number) => void;
   /** Re-reads public prices/availability. Returns keys whose price changed. */
   refresh: () => Promise<string[]>;
   draft: CheckoutDraft;
@@ -163,6 +165,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   }, []);
   const updateQuantity = useCallback((key: string, quantity: number) => setLines((current) => updateCartQuantity(current, key, quantity)), []);
   const remove = useCallback((key: string) => setLines((current) => current.filter((line) => line.key !== key)), []);
+  const restore = useCallback((line: CartLine, index: number) => setLines((current) => restoreCartLine(current, line, index)), []);
   const refresh = useCallback(async () => {
     const ids = Array.from(new Set(linesRef.current.map((line) => line.product.product_id)));
     if (!ids.length) return [];
@@ -251,10 +254,10 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
 
   const value = useMemo<OrderCartContextValue>(() => ({
     lines, count: getCartCount(lines), mockMode: usingDevMock,
-    add, updateQuantity, remove, refresh, draft, setDraft, getCheckoutSession, receipts, complete,
+    add, updateQuantity, remove, restore, refresh, draft, setDraft, getCheckoutSession, receipts, complete,
     history, phoneFor, rememberLookup, forgetOrder, reorder,
     savedRecipient, rememberRecipient, setRememberRecipient, forgetRecipient,
-  }), [lines, usingDevMock, add, updateQuantity, remove, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, forgetRecipient]);
+  }), [lines, usingDevMock, add, updateQuantity, remove, restore, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, forgetRecipient]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };

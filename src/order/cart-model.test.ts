@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { orderingBuildAllowed, isOrderingLive } from "@/config/ordering";
 import {
   addCartLine, formatPackConversion, getPackConversion, CartLine, getCartCount, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY,
-  parseStoredCart, refreshCartLines, serializeCart, toOrderLines, updateCartQuantity,
+  parseStoredCart, refreshCartLines, restoreCartLine, serializeCart, toOrderLines, updateCartQuantity,
 } from "@/order/cart-model";
 import { ProductCardDto, PublicConfigDto, VariantDto } from "@/types/public-api";
 
@@ -116,5 +116,15 @@ describe("free shipping nudge", () => {
     expect(getFreeShippingProgress(2_500_000, 2_000_000)).toMatchObject({ remaining: 0, ratio: 1 });
     expect(getFreeShippingProgress(500_000, null)).toBeNull();
     expect(getFreeShippingProgress(500_000, 0)).toBeNull();
+  });
+});
+
+describe("restoreCartLine (Hoàn tác)", () => {
+  const item = (key: string) => ({ key } as unknown as CartLine);
+  it("puts a removed line back at its place and never twice", () => {
+    const rest = [item("a"), item("c")];
+    const restored = restoreCartLine(rest, item("b"), 1);
+    expect(restored.map((line) => line.key)).toEqual(["a", "b", "c"]);
+    expect(restoreCartLine(restored, item("b"), 0)).toBe(restored);
   });
 });
