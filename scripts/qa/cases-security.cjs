@@ -239,6 +239,25 @@ module.exports = [
     },
   },
   {
+    id: "TC_SEC_016", layer: L, kind: "Negative", owner: "quyết định nâng cấp công cụ build", name: "Công cụ build/dev (không đi vào bản phát hành) không có lỗ hổng mức cao/nghiêm trọng",
+    pre: "Toàn bộ package-lock.json, tính cả devDependencies (zmp-cli, vite, vitest, postcss).", steps: "1. Chạy npm audit (không --omit=dev)<br>2. Lọc mức high/critical",
+    expected: "0 lỗ hổng high/critical trong chuỗi công cụ phát triển (rủi ro cho máy lập trình viên và CI, không phải cho khách dùng app).",
+    run: async () => {
+      let raw;
+      try { raw = execFileSync("npm", ["audit", "--json"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }); }
+      catch (error) { raw = error.stdout; }
+      let report;
+      try { report = JSON.parse(raw); } catch { throw new Blocked("Không gọi được kho npm để tra lỗ hổng từ môi trường này."); }
+      if (!report.metadata) throw new Blocked("npm audit không trả kết quả.");
+      const count = report.metadata.vulnerabilities;
+      // "fixAvailable: true" ở gói con thường không gỡ được bằng `npm audit fix`: chúng bị gói gốc ghim phiên bản.
+      const serious = Object.values(report.vulnerabilities ?? {}).filter((item) => ["high", "critical"].includes(item.severity));
+      const roots = [...new Set(serious.filter((item) => item.fixAvailable && item.fixAvailable !== true).map((item) => `${item.fixAvailable.name}@${item.fixAvailable.version}`))].sort();
+      expect(count.high + count.critical === 0, `Công cụ build/dev còn ${count.critical} critical, ${count.high} high, ${count.moderate} moderate (thư viện phát hành: 0). Gói gốc cần nâng: ${roots.join(", ") || "xem npm audit"}; các gói còn lại là gói con của chúng. Đây là nâng bản chính hoặc ngoài phiên bản đã ghim của công cụ build/deploy, cần quyết định riêng.`);
+      return "0 high/critical";
+    },
+  },
+  {
     id: "TC_SEC_013", layer: L, kind: "Negative", name: "Máy chủ DEV thật: có giới hạn tần suất và từ chối thân yêu cầu quá lớn",
     pre: "Máy chủ DEV thật.", steps: "1. Đọc header X-RateLimit-* của GET<br>2. POST /orders với thân 2 MB (không có khóa hợp lệ nên chắc chắn bị từ chối)",
     expected: "Có X-RateLimit-Limit/Remaining; thân quá lớn bị từ chối bằng 4xx (413/400/422/428), không 5xx, không treo.",
