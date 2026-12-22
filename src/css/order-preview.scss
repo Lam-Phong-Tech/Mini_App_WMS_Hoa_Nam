@@ -3914,3 +3914,9 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 .hn-shell.hn-theme .hn-wordmark__name { color: #0b4f6e; font-size: 20px; font-weight: 800; line-height: 1; letter-spacing: .035em; }
 /* Banner: lớp trượt bên trong cũng bo góc, để lớp đang biến đổi không lộ vệt tối ở góc bo của khung ngoài. */
 .hn-shell.hn-theme .home-hero .hero-carousel__stage { border-radius: inherit; }
+/* Chữ thương hiệu vector hai tông (BrandWordmark). */
+.hn-shell.hn-theme .hn-wordmark { gap: 10px; }
+.hn-shell.hn-theme .hn-wordmark__logo, .hn-shell.hn-theme .hn-wordmark__logo img { width: 57px !important; height: 40px !important; flex-basis: 57px; }
+.hn-shell.hn-theme .hn-wordmark__type { display: block; width: auto; height: 17px; overflow: visible; }
+.hn-wordmark__hoa { fill: #0b4f6e; }
+.hn-wordmark__nam { fill: #1186b4; }

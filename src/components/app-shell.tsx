@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { Page, useLocation } from "zmp-ui";
+import { BrandWordmark } from "@/components/brand-wordmark";
 import { isNavTransitionActive, setNavPath, useNavigate } from "@/motion/nav";
 
 import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey } from "@/routes";
@@ -199,7 +200,7 @@ export const AppShell = ({
                 <img src={hoaNamLogoUrl} alt="" />
               </span>
               <span className="hn-wordmark__copy" aria-hidden="true">
-                <span className="hn-wordmark__name">HOA NAM</span>
+                <BrandWordmark className="hn-wordmark__type" />
               </span>
             </button>
             <nav className="hn-desktop-navigation" aria-label="Điều hướng trên máy tính">
