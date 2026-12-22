@@ -5,12 +5,12 @@ import { useNavigate } from "@/motion/nav";
 
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { OrderAddButton, OrderPrice, useCartActions } from "@/components/order-controls";
+import { OrderAddButton, OrderPrice, useReorder } from "@/components/order-controls";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { UiIcon } from "@/components/ui-icon";
 import { FollowOaCard } from "@/components/zalo-engage";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
-import { CANCEL_REASON_LABELS, formatOrderDateTime, getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry, OrderHistoryLine } from "@/order/order-history";
+import { CANCEL_REASON_LABELS, formatOrderDateTime, getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry } from "@/order/order-history";
 import { formatOrderDate } from "@/pages/order";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import { generateOrderIdempotencyKey, toOrderPhone } from "@/services/order-service";
@@ -105,24 +105,6 @@ const LookupForm = ({ initialCode = "", initialPhone = "", onFound, compact = fa
 };
 
 /* Orders list ---------------------------------------------------------------- */
-
-/** "Mua lại": adds what can still be ordered, then opens the cart. */
-const useReorder = () => {
-  const cart = useOrderCart();
-  const actions = useCartActions();
-  const navigate = useNavigate();
-  const [pending, setPending] = useState<string | null>(null);
-  const reorder = async (code: string, lines: OrderHistoryLine[]) => {
-    if (!cart || !actions || pending) return;
-    setPending(code);
-    const result = await cart.reorder(lines);
-    setPending(null);
-    if (!result.added) { actions.notify("Các sản phẩm trong đơn này hiện không còn nhận đặt hàng.", false); return; }
-    if (result.skipped) actions.notify(`Đã thêm ${result.added} sản phẩm. ${result.skipped} sản phẩm hiện hết hàng hoặc ngừng bán.`, false);
-    navigate("/cart", { animate: false });
-  };
-  return { reorder, pending };
-};
 
 const HistoryItem = ({ entry, onOpen, onReorder, reordering }: { entry: OrderHistoryEntry; onOpen: () => void; onReorder: (() => void) | null; reordering: boolean }) =>
   <li className="order-history-card">

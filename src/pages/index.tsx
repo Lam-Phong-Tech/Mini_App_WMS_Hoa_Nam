@@ -19,6 +19,7 @@ import { PromotionStrip } from "@/components/promotion-strip";
 import { HomeHeroCarousel } from "@/components/home-hero-carousel";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
+import { HomeResume } from "@/components/home-resume";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ProductResultsState, useProductResults } from "@/hooks/use-product-results";
 import { getFoundationRoute } from "@/routes";
@@ -217,6 +218,8 @@ const HomePage = () => {
       {/* Kéo để làm mới: huy hiệu logo bám theo tay kéo, đập nhịp trong lúc tải lại. */}
       <div ref={pullToRefresh.indicatorRef} className={`pull-refresh-badge${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><img src={hoaNamLogoUrl} alt="" /></div>
       {pullToRefresh.pulling ? <p className="order-visually-hidden" role="status">Đang tải lại…</p> : null}
+
+      <HomeResume />
 
       <PromotionStrip />
 

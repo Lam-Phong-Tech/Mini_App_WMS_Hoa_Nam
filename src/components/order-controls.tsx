@@ -7,6 +7,7 @@ import { flyToCart } from "@/motion/fly-to-cart";
 import { canOrderSellable, CartLine, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
+import { OrderHistoryLine } from "@/order/order-history";
 import { useOrderCart } from "@/state/order-context";
 import { useOptionalQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
@@ -167,6 +168,24 @@ export const OrderPackHint = ({ quantity, packSize, unit, onChange }: {
  * screen to choose the exact SKU (chiếc/thùng…) instead of guessing an id
  * P2 might reject.
  */
+/** "Mua lại": adds what can still be ordered, then opens the cart. */
+export const useReorder = () => {
+  const cart = useOrderCart();
+  const actions = useCartActions();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState<string | null>(null);
+  const reorder = async (code: string, lines: OrderHistoryLine[]) => {
+    if (!cart || !actions || pending) return;
+    setPending(code);
+    const result = await cart.reorder(lines);
+    setPending(null);
+    if (!result.added) { actions.notify("Các sản phẩm trong đơn này hiện không còn nhận đặt hàng.", false); return; }
+    if (result.skipped) actions.notify(`Đã thêm ${result.added} sản phẩm. ${result.skipped} sản phẩm hiện hết hàng hoặc ngừng bán.`, false);
+    navigate("/cart", { animate: false });
+  };
+  return { reorder, pending };
+};
+
 export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const cart = useOrderCart();
   const actions = useCartActions();

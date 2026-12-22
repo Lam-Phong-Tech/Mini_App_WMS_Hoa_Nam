@@ -6,6 +6,8 @@ import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { ProductCard } from "@/components/catalogue/product-card";
+import { useRelatedProducts } from "@/hooks/use-product-detail";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, getLineBasePrice, getLineTierSaving, toOrderLines } from "@/order/cart-model";
@@ -28,7 +30,7 @@ import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { CheckoutDraft, OrderReceipt, useOrderCart } from "@/state/order-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { ApiEnvelope, FulfillmentMethodCode, FulfillmentOptionsDto, isApiSuccess, LocationDto, PublicOrderAcceptedDto, PublicOrderInput, VoucherQuoteDto } from "@/types/public-api";
+import { ApiEnvelope, FulfillmentMethodCode, FulfillmentOptionsDto, isApiSuccess, LocationDto, PromotionDto, PublicOrderAcceptedDto, PublicOrderInput, VoucherQuoteDto } from "@/types/public-api";
 import { AnimatedNumber } from "@/motion/animated-number";
 
 const route: FoundationRoute = { key: "orders", path: "/cart", title: "Đặt hàng", eyebrow: "ĐẶT HÀNG" };
@@ -154,6 +156,44 @@ const OrderHelpLine = ({ hotline, hotlineHref }: { hotline: ReturnType<typeof ge
     : <button type="button" onClick={() => navigate("/contact", { animate: false })}>Liên hệ Hoa Nam</button>}</p>;
 };
 
+/** Ví mã ở giỏ: chọn sẵn một mã đang chạy (P10); mã được kiểm tra thật ở bước đặt hàng (P11). */
+const CartVouchers = () => {
+  const cart = useOrderCart();
+  const { api } = useAppContext();
+  const [promotions, setPromotions] = useState<PromotionDto[]>([]);
+  useEffect(() => {
+    let active = true;
+    api.getPromotions().then((response) => { if (active && isApiSuccess(response)) setPromotions(response.data.filter((item) => item.voucher_code)); }, () => undefined);
+    return () => { active = false; };
+  }, [api]);
+  if (!cart) return null;
+  const chosen = cart.draft.voucher_code;
+  if (!promotions.length) return <p className="order-session-note order-session-note--promo"><UiIcon name="ticket" size={16} />Có mã giảm giá? Nhập ở bước tiếp theo.</p>;
+  return <div className="cart-vouchers">
+    <p className="cart-vouchers__title"><UiIcon name="ticket" size={16} />Mã giảm giá<small>{chosen ? "Kiểm tra và trừ tiền ở bước sau" : "Chọn một mã để dùng cho đơn này"}</small></p>
+    <ul>{promotions.map((item) => {
+      const selected = chosen === item.voucher_code;
+      return <li key={item.id}><button type="button" aria-pressed={selected} className={selected ? "is-selected" : undefined}
+        onClick={() => cart.setDraft({ ...cart.draft, voucher_code: selected ? "" : item.voucher_code as string })}>
+        <b>{item.voucher_code}</b><small>{item.title}</small>{selected ? <UiIcon name="check" size={16} /> : null}
+      </button></li>;
+    })}</ul>
+  </div>;
+};
+
+/** Gợi ý thêm cho đơn: sản phẩm liên quan tới món đầu giỏ, chưa có trong giỏ. */
+const CartSuggestions = ({ lines }: { lines: CartLine[] }) => {
+  const { api } = useAppContext();
+  const related = useRelatedProducts(api, lines.find((line) => !line.unavailable)?.product.slug);
+  const inCart = new Set(lines.map((line) => line.product.product_id));
+  const products = related.products.filter((product) => !inCart.has(product.product_id) && product.availability === "IN_STOCK").slice(0, 6);
+  if (!products.length) return null;
+  return <section className="cart-suggest" aria-labelledby="cart-suggest-title">
+    <h2 id="cart-suggest-title">Gợi ý thêm cho đơn này</h2>
+    <div className="cart-suggest__list">{products.map((product) => <ProductCard key={product.product_id} product={product} returnPath="/cart" />)}</div>
+  </section>;
+};
+
 export const OrderCartPage = () => {
   const navigate = useNavigate();
   const cart = useOrderCart();
@@ -207,12 +247,13 @@ export const OrderCartPage = () => {
         <aside className="order-card order-summary"><h2>Tóm tắt giỏ hàng</h2>
           <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} />
           <EstimateRows {...estimate} tierSaving={tierSaving} shippingKnown={freeShipping} />
-          <p className="order-session-note order-session-note--promo"><UiIcon name="ticket" size={16} />Có mã giảm giá? Nhập ở bước tiếp theo.</p>
+          <CartVouchers />
           <button type="button" className="order-button" disabled={blocked} onClick={() => navigate("/checkout", { animate: false })}>Tiếp tục nhận hàng <UiIcon name="arrowRight" size={20} /></button>
           {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi tiếp tục.</p> : null}
           <p className="order-session-note"><UiIcon name="info" size={16} />Giỏ hàng được lưu trên thiết bị này. Thông tin người nhận chỉ được lưu khi bạn chọn.</p>
           <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />
         </aside>
+        <CartSuggestions lines={cart.lines} />
         {/* Điện thoại dùng thanh này, máy tính bảng dùng nút trong Tóm tắt: CSS chỉ hiện một nút. */}
         <div className="order-sticky-bar">
           {blocked ? <p className="order-sticky-bar__blocked">Bỏ sản phẩm hết hàng khỏi giỏ để tiếp tục.</p> : <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={freeShippingFrom} compact />}
