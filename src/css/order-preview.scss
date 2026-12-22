@@ -3788,3 +3788,66 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 }
 /* ZaUI giữ trang cũ thêm một nhịp khi đổi trang không hiệu ứng: ẩn ngay để ảnh chụp chuyển cảnh chỉ có trang mới. */
 .zaui-routes-item[class*="zaui-routes-no-animation-exit"] { display: none !important; }
+
+/* ===== Đợt B (16): nền tảng thị giác — một thang chữ, một kiểu thẻ, bớt khung lồng khung ===== */
+.hn-shell.hn-theme {
+  --b-ink: #101828; --b-ink-2: #475467; --b-ink-3: #667085; --b-line: #eceef2; --b-fill: #f2f4f7;
+  --b-brand: #0c4f6b; --b-brand-soft: #e7f1f5;
+  --b-radius-card: 16px; --b-radius-ctl: 12px;
+  /* Viền tóc + bóng rất nhạt thay cho khung 1px xám: thẻ nổi nhẹ, không thô, không "nhựa". */
+  --b-card: 0 0 0 1px rgba(16, 24, 40, .045), 0 1px 2px rgba(16, 24, 40, .04), 0 6px 16px -8px rgba(16, 24, 40, .08);
+}
+
+/* 1. Đầu trang gọn: nút menu không nền, ô tìm dạng viên 44px. */
+.hn-shell.hn-theme .hn-header { min-height: 52px; padding-top: calc(2px + var(--hn-safe-top)); padding-bottom: 2px; }
+.hn-shell.hn-theme .hn-header .hn-header-action { width: 40px; height: 40px; min-height: 40px; border-radius: 12px; background: transparent; }
+.hn-shell.hn-theme .hn-topbar-search { min-height: 44px !important; height: 44px; margin-bottom: 10px; border: 0 !important; border-radius: 999px !important; background: var(--b-fill) !important; box-shadow: none !important; }
+.hn-shell.hn-theme .hn-topbar { box-shadow: 0 1px 0 var(--b-line); }
+
+/* 2. Thang chữ: tiêu đề trang 22/700, tiêu đề mục 17/700, chữ phụ 13. */
+.hn-shell.hn-theme :is(.section-heading, .promo-strip__head, .order-card, .order-summary, .detail-template__information, .detail-template__related, .detail-template__block, .content-section) > h2,
+.hn-shell.hn-theme :is(.section-heading, .home-section-heading, .promo-strip__head) h2 { color: var(--b-ink); font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
+.hn-shell.hn-theme .hn-content h1 { color: var(--b-ink); font-weight: 700; letter-spacing: -.015em; }
+.hn-shell.hn-theme .hn-content { gap: 22px; }
+
+/* 3. Một kiểu thẻ cho toàn app. */
+.hn-shell.hn-theme :is(.product-card, .order-card, .order-summary, .promo-card, .detail-template__panel, .detail-template__information, .order-empty, .system-state, .detail-skeleton__copy, .row-skeleton__row, .search-result-card) { border-color: transparent !important; box-shadow: var(--b-card) !important; }
+.hn-shell.hn-theme :is(.order-card, .order-summary) { border-radius: var(--b-radius-card); }
+
+/* 4. Thẻ sản phẩm: ảnh nền phẳng sáng, nút thêm dạng nền nhạt (không còn bức tường nút đậm). */
+.hn-shell.hn-theme .product-card { padding: 6px 6px 10px; }
+.hn-shell.hn-theme .product-card__media { background: radial-gradient(60% 54% at 50% 52%, #fff 0%, rgba(255, 255, 255, 0) 100%), #eff2f5 !important; }
+.hn-shell.hn-theme .product-card__media .availability-chip { border: 0 !important; background: rgba(255, 255, 255, .92) !important; box-shadow: 0 1px 2px rgba(16, 24, 40, .08); }
+.hn-shell.hn-theme .product-card__save { border: 0 !important; background: rgba(255, 255, 255, .92) !important; box-shadow: 0 1px 2px rgba(16, 24, 40, .08); }
+.hn-shell.hn-theme .product-card .order-add-button:not(.order-add-button--preorder):not(.order-add-button--ask) { color: var(--b-brand) !important; border: 0 !important; background: var(--b-brand-soft) !important; box-shadow: none !important; transition: background .15s ease, color .15s ease, transform .1s ease;
+  &:active { color: #fff !important; background: var(--b-brand) !important; transform: scale(.97); }
+}
+.hn-shell.hn-theme .product-card .order-add-button { min-height: 38px !important; border-radius: 10px; }
+
+/* 5. Trang chủ: bỏ khối nhóm trùng với "Danh mục chính"; ba lối tắt thành một hàng viên gọn. */
+.hn-shell.hn-theme .hn-page--home .content-section:has(> .domain-grid) { display: none; }
+.hn-shell.hn-theme .home-library-links { display: flex !important; gap: 8px; overflow-x: auto; margin-inline: -16px; padding: 2px 16px; scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+  > button { display: inline-flex !important; flex: 0 0 auto; flex-direction: row !important; align-items: center; gap: 6px; min-height: 40px !important; height: 40px; padding: 0 14px !important; color: var(--b-ink-2); font-size: 13px; font-weight: 600; white-space: nowrap; border: 0 !important; border-radius: 999px !important; background: #fff !important; box-shadow: var(--b-card) !important; }
+  > button svg { color: var(--b-brand); }
+}
+.hn-shell.hn-theme .home-category-item > svg { border: 0 !important; background: #fff !important; box-shadow: var(--b-card); }
+
+/* 6. Trang chi tiết: ảnh trên nền trắng không viền, Lưu/So sánh không khung. */
+.hn-shell.hn-theme .detail-template__gallery { border: 0 !important; background: #fff !important; box-shadow: var(--b-card); }
+.hn-shell.hn-theme .detail-template__identity-actions { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; gap: 8px;
+  > button { min-height: 40px; color: var(--b-ink-2); border: 0 !important; border-radius: 999px !important; background: #fff !important; box-shadow: var(--b-card); }
+}
+
+/* 7. Nút và ô nhập thống nhất. */
+.hn-shell.hn-theme .order-button { border-radius: var(--b-radius-ctl); font-weight: 700; box-shadow: none; }
+.hn-shell.hn-theme .order-button:not(.order-button--secondary):not(:disabled) { border-color: var(--b-brand); background: var(--b-brand); }
+.hn-shell.hn-theme .order-button--secondary { color: var(--b-brand); border-color: #d5dde3; background: #fff; }
+.hn-shell.hn-theme :is(.order-screen, .order-sheet) :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select, .order-location-field) { border-color: #dfe3e8; border-radius: var(--b-radius-ctl); background-color: #fff; transition: border-color .15s ease, box-shadow .15s ease;
+  &:focus, &:focus-visible { border-color: var(--b-brand); outline: 0; box-shadow: 0 0 0 3px rgba(12, 79, 107, .14); }
+}
+.hn-shell.hn-theme .order-quantity input:focus { box-shadow: none; }
+.hn-page--home .content-section:has(> .domain-grid) { display: none !important; }
+.hn-shell.hn-theme .product-card .order-add-button:not(.order-add-button--preorder):not(.order-add-button--ask) svg { color: inherit !important; stroke: currentColor !important; }
+/* Điện thoại: thanh dính đã có thanh miễn phí ship, bỏ bản trùng trong Tóm tắt giỏ. */
+@media (max-width: 679px) { .hn-shell.hn-theme .order-screen--cart .order-summary > .order-freeship { display: none; } }
