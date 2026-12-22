@@ -4057,3 +4057,14 @@ body:has(.compare-actions) .floating-support { display: none; }
   }
   button.is-active { width: 36px; background: transparent; &::before { width: 20px; background: var(--b-brand); } }
 }
+
+/* ===== Kiểm thử hệ thống (21): lỗi tìm thấy khi chạy scripts/qa ===== */
+/* Hàng lối tắt trang chủ: luật cũ bị ghi đè nên nút thứ ba bị cắt, không vuốt tới được. */
+.hn-shell.hn-theme .home-library-links { overflow-x: auto !important; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+/* Bảng tổng tiền: <dl> chỉ chứa các cặp dt/dd, dòng ghi chú nằm ngoài (đúng chuẩn trợ năng). */
+.order-totals > dl { display: grid; gap: 14px; margin: 0;
+  > div { display: flex; align-items: start; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.5; }
+}
+/* Tấm chọn/hộp Hủy đơn: thanh tab dưới nằm ngoài .hn-shell nên luật cũ (.hn-shell:has) không còn khớp,
+   thanh tab đè lên hai nút "Giữ đơn" / "Hủy đơn" và khách không xác nhận hủy được. */
+body:has(.order-sheet) .hn-bottom-navigation { visibility: hidden; }

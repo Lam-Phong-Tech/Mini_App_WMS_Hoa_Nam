@@ -117,7 +117,8 @@ export const getOrderSteps = (method: FulfillmentMethodCode): PublicOrderStatus[
 export const formatOrderDateTime = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+  // Giờ Việt Nam cố định: khách và cửa hàng đọc cùng một mốc dù máy đặt múi giờ khác.
+  return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
 };
 
 export const CANCEL_REASON_LABELS: Record<OrderCancelReason, string> = {

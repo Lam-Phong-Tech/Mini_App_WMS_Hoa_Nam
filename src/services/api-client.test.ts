@@ -74,4 +74,42 @@ describe("API envelope boundary", () => {
     expect(isApiSuccess(result)).toBe(false);
     expect(isApiSuccess(result) ? null : result.error_code).toBe("IDEMPOTENCY_CONFLICT");
   });
+  it("keeps the deadline while the body is still streaming", async () => {
+    // Headers arrive at once; the payload never does. Without a deadline on the
+    // body the caller would wait forever on a half-open connection.
+    const result = await requestEnvelope<never>(
+      "https://public.example/api/v1/public/orders",
+      { method: "POST" },
+      async (_url, init) => ({
+        status: 201,
+        headers: new Headers(),
+        json: () => new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+        }),
+      }) as unknown as Response,
+      30,
+    );
+
+    expect(isApiSuccess(result)).toBe(false);
+    expect(isApiSuccess(result) ? null : result.error_code).toBe("UPSTREAM_UNAVAILABLE");
+    // Unknown outcome: the order flow must retry with the same Idempotency-Key.
+    expect(result.meta.transport_error).toBe(true);
+  });
+
+  it("reads Retry-After from the header when the failure body omits it", async () => {
+    const body = { success: false, message: "Quá nhiều yêu cầu.", data: null, meta: { request_id: "req-1" }, error_code: "RATE_LIMITED", errors: null };
+    const fromHeader = await requestEnvelope<never>(
+      "https://public.example/api/v1/public/orders",
+      {},
+      async () => new Response(JSON.stringify(body), { status: 429, headers: { "Retry-After": "30" } }),
+    );
+    expect(fromHeader.meta.retry_after_seconds).toBe(30);
+
+    const fromBody = await requestEnvelope<never>(
+      "https://public.example/api/v1/public/orders",
+      {},
+      async () => new Response(JSON.stringify({ ...body, meta: { retry_after_seconds: 45 } }), { status: 429, headers: { "Retry-After": "30" } }),
+    );
+    expect(fromBody.meta.retry_after_seconds).toBe(45);
+  });
 });

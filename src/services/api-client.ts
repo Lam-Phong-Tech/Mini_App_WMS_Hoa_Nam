@@ -93,9 +93,8 @@ export const requestEnvelope = async <T>(
       ...(controller ? { signal: controller.signal } : {}),
     });
   } catch {
-    return createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true });
-  } finally {
     if (timeout) clearTimeout(timeout);
+    return createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true });
   }
 
   const retryAfter = response.headers.get("Retry-After");
@@ -107,10 +106,17 @@ export const requestEnvelope = async <T>(
   try {
     const body: unknown = await response.json();
     if (isApiEnvelope<T>(body)) {
-      return body.success ? body : { ...body, meta: { ...body.meta, transport_error: false } };
+      // A gateway (nginx limit_req) may state the wait only in the Retry-After
+      // header; the body's own meta wins when it carries the value.
+      return body.success ? body : { ...body, meta: { ...fallbackMeta, ...body.meta, transport_error: false } };
     }
   } catch {
-    // The app intentionally replaces malformed/non-JSON upstream responses with a safe state.
+    // The deadline covers the body too: headers can arrive while the payload
+    // stalls. That outcome is unknown, exactly like a dropped connection.
+    if (controller?.signal.aborted) return createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true });
+    // Otherwise the app replaces malformed/non-JSON upstream responses with a safe state.
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 
   return createSafeFailure(errorCodeForStatus(response.status), fallbackMeta);

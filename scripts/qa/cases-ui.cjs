@@ -1,0 +1,497 @@
+/* Lớp 1: UI/UX & Frontend. */
+"use strict";
+
+const { expect, flows, measure, Blocked } = require("./lib.cjs");
+
+const L = "UI";
+const DETAIL = "/products/dev-preview-dczc02-26";
+const SCREENS = ["/home", "/categories", "/products", DETAIL, "/cart", "/checkout", "/orders", "/search", "/help", "/contact", "/saved", "/quote?source=contact"];
+
+const overflowSweep = async (t, sizes) => {
+  const found = [];
+  for (const [width, height] of sizes) {
+    const session = await t.open({ width, height });
+    await flows.addFirstInStock(session);
+    for (const route of SCREENS) {
+      await session.go(route);
+      const overflow = await measure.overflowX(session.page);
+      if (overflow > 1) found.push(`${width}px ${route}: tràn ngang ${overflow}px`);
+    }
+    expect(!session.pageErrors.length, `Lỗi JS ở ${width}px: ${session.pageErrors[0]}`);
+    await session.close();
+  }
+  expect(!found.length, found.join("; "));
+  return `${sizes.map(([width, height]) => `${width}×${height}`).join(", ")} × ${SCREENS.length} màn: không tràn ngang, không lỗi JS`;
+};
+
+module.exports = [
+  {
+    id: "TC_UI_001", layer: L, kind: "Positive", env: "mock", name: "Hiển thị đúng trên điện thoại nhỏ tới lớn",
+    pre: "Giỏ có 1 sản phẩm. Khung 320, 360, 390, 430px.", steps: "1. Mở lần lượt 12 màn chính ở từng bề rộng<br>2. Đo độ tràn ngang của trang và vùng cuộn",
+    expected: "Không màn nào cuộn ngang, không lỗi JS.",
+    run: (t) => overflowSweep(t, [[320, 568], [360, 740], [390, 844], [430, 932]]),
+  },
+  {
+    id: "TC_UI_002", layer: L, kind: "Positive", env: "mock", name: "Hiển thị đúng trên máy tính bảng và khi xoay ngang",
+    pre: "Khung 768×1024, 1024×768 và điện thoại xoay ngang 844×390.", steps: "1. Mở 12 màn chính<br>2. Đo độ tràn ngang",
+    expected: "Không tràn ngang, không lỗi JS.",
+    run: (t) => overflowSweep(t, [[768, 1024], [1024, 768], [844, 390]]),
+  },
+  {
+    id: "TC_UI_003", layer: L, kind: "Edge", env: "mock", name: "Nút chính không bị cắt chữ ở màn 320px",
+    pre: "Khung 320×568, giỏ có 1 sản phẩm.", steps: "1. Mở danh sách, chi tiết, giỏ, thanh toán<br>2. Đo từng nút chính: nằm trọn trong màn và chữ không bị cắt",
+    expected: "Mọi nút chính nằm trọn bề ngang màn hình, chữ hiện đủ.",
+    run: async (t) => {
+      const session = await t.open({ width: 320, height: 568 });
+      await flows.addFirstInStock(session);
+      const problems = [];
+      for (const [route, selector] of [["/products", ".order-add-button, .order-card-stepper"], [DETAIL, ".order-detail-purchase .order-button, .order-detail-purchase button"], ["/cart", ".order-sticky-bar .order-button"], ["/checkout", '.order-shipping-form button[type="submit"]:not(.order-button--secondary)']]) {
+        await session.go(route);
+        const bad = await session.page.evaluate((query) => [...document.querySelectorAll(query)].filter((element) => element.getBoundingClientRect().width > 0).flatMap((element) => {
+          const box = element.getBoundingClientRect();
+          const clipped = element.scrollWidth > element.clientWidth + 1;
+          return box.left < -0.5 || box.right > window.innerWidth + 0.5 || clipped ? [`${(element.textContent || element.className).trim().slice(0, 24)} (${Math.round(box.left)}–${Math.round(box.right)}${clipped ? ", chữ bị cắt" : ""})`] : [];
+        }), selector);
+        if (bad.length) problems.push(`${route}: ${bad.join(", ")}`);
+      }
+      expect(!problems.length, problems.join("; "));
+      return "4 màn, mọi nút chính nằm trọn trong 320px";
+    },
+  },
+  {
+    id: "TC_UI_004", layer: L, kind: "Edge", env: "mock", name: "Vùng an toàn: tai thỏ và thanh Home không che nội dung",
+    pre: "Giả lập vùng an toàn trên 47px, dưới 34px (iPhone có Dynamic Island).", steps: "1. Đặt biến vùng an toàn<br>2. Mở trang chủ, chi tiết, giỏ<br>3. Đo nút menu, thanh tab dưới, thanh mua dính",
+    expected: "Nút đầu trang nằm dưới vùng tai thỏ; thanh tab và nút mua nằm trên thanh Home.",
+    run: async (t) => {
+      const session = await t.open({ initScript: () => {
+        const apply = () => {
+          const style = document.createElement("style");
+          style.textContent = ":root, body, .hn-shell, .hn-theme, .hn-page { --hn-safe-top: 47px !important; --hn-safe-bottom: 34px !important; }";
+          document.head.appendChild(style);
+        };
+        if (document.head) apply(); else document.addEventListener("DOMContentLoaded", apply);
+      } });
+      await flows.addFirstInStock(session);
+      await session.go("/home");
+      const home = await session.page.evaluate(() => {
+        const menu = document.querySelector(".hn-header-action").getBoundingClientRect();
+        const tabs = [...document.querySelectorAll(".hn-bottom-navigation__item")].map((item) => item.getBoundingClientRect().bottom);
+        return { menuTop: Math.round(menu.top), tabBottom: Math.round(Math.max(...tabs)), height: window.innerHeight };
+      });
+      expect(home.menuTop >= 47, `Nút menu ở y=${home.menuTop}, lấn vùng tai thỏ 47px`);
+      expect(home.tabBottom <= home.height - 34 + 1, `Thanh tab chạm thanh Home: đáy ${home.tabBottom}/${home.height}`);
+      await session.go("/cart");
+      const cart = await session.page.evaluate(() => {
+        const button = document.querySelector(".order-sticky-bar .order-button");
+        return button ? Math.round(button.getBoundingClientRect().bottom) : null;
+      });
+      expect(cart !== null && cart <= home.height - 34 + 1, `Nút Tiếp tục ở giỏ chạm thanh Home: đáy ${cart}/${home.height}`);
+      return `menu y=${home.menuTop}, đáy thanh tab ${home.tabBottom}/${home.height}, đáy nút giỏ ${cart}`;
+    },
+  },
+  {
+    id: "TC_UI_005", layer: L, kind: "Edge", env: "mock", name: "Logo không đè nút hệ thống của Zalo (viên ⋯ ✕)",
+    pre: "Giả lập máy chủ Zalo (data-host=zalo) ở 320, 360, 390px.", steps: "1. Bật chế độ Zalo<br>2. Đo mép phải logo so với vùng viên nút Zalo (~100px bên phải)",
+    expected: "Logo kết thúc trước vùng nút Zalo, không bị cắt.",
+    run: async (t) => {
+      const notes = [];
+      for (const width of [320, 360, 390]) {
+        const session = await t.open({ width, height: 700 });
+        await session.go("/home");
+        await session.page.evaluate(() => { document.documentElement.dataset.host = "zalo"; });
+        await session.page.waitForTimeout(300);
+        const box = await session.page.evaluate(() => {
+          const logo = document.querySelector(".hn-wordmark__lockup").getBoundingClientRect();
+          return { left: Math.round(logo.left), right: Math.round(logo.right), width: window.innerWidth };
+        });
+        expect(box.left >= 44, `${width}px: logo đè nút menu (trái ${box.left})`);
+        expect(box.right <= box.width - 96, `${width}px: logo lấn vùng nút Zalo (phải ${box.right}/${box.width})`);
+        notes.push(`${width}px: ${box.left}–${box.right}`);
+        await session.close();
+      }
+      return notes.join("; ");
+    },
+  },
+  {
+    id: "TC_UI_006", layer: L, kind: "Edge", env: "mock", name: "Bàn phím ảo không che ô đang nhập và nút gửi",
+    pre: "Màn 390×844, bàn phím mở làm vùng nhìn còn 390×420.", steps: "1. Mở bước Nhận hàng<br>2. Thu vùng nhìn còn 420px (bàn phím mở)<br>3. Chạm ô Ghi chú<br>4. Cuộn tới nút Kiểm tra đơn hàng",
+    expected: "Ô đang nhập nằm trong vùng nhìn, không bị thanh dính/thanh tab che; nút gửi cuộn tới được và bấm được.",
+    run: async (t) => {
+      const session = await t.open();
+      await flows.addFirstInStock(session);
+      await flows.openCheckout(session);
+      await session.page.setViewportSize({ width: 390, height: 420 });
+      await session.page.locator("#order-note").tap();
+      await session.page.waitForTimeout(500);
+      await session.page.locator("#order-note").scrollIntoViewIfNeeded();
+      const field = await measure.isTopmost(session.page, "#order-note");
+      expect(field?.visible && field.topmost, `Ô ghi chú bị che hoặc ngoài vùng nhìn: ${JSON.stringify(field)}`);
+      const SUBMIT = '.order-shipping-form button[type="submit"]:not(.order-button--secondary)';
+      await session.page.locator(SUBMIT).scrollIntoViewIfNeeded();
+      const submit = await measure.isTopmost(session.page, SUBMIT);
+      expect(submit?.visible && submit.topmost, `Nút gửi bị che khi bàn phím mở: ${JSON.stringify(submit)}`);
+      return `ô ghi chú y=${field.top}–${field.bottom}/420, nút gửi y=${submit.top}–${submit.bottom}/420, đều bấm được`;
+    },
+  },
+  {
+    id: "TC_UI_007", layer: L, kind: "Positive", env: "mock", name: "Có khung chờ (skeleton) khi tải lâu hơn 300ms",
+    pre: "Máy chủ mẫu trễ 350ms.", steps: "1. Mở danh sách, chi tiết, trang chủ<br>2. Theo dõi khung chờ từ lúc trang bắt đầu chạy<br>3. Chờ dữ liệu về",
+    expected: "Khung chờ hiện trong lúc tải, biến mất khi có dữ liệu; không có màn trắng.",
+    run: async (t) => {
+      // Ghi lại từ trước khi trang chạy: khung chờ có xuất hiện không và trong bao lâu.
+      const session = await t.open({
+        initScript: () => {
+          window.__skeleton = {};
+          const watch = () => {
+            for (const selector of [".catalogue-skeleton", ".detail-skeleton", ".row-skeleton"]) {
+              const entry = (window.__skeleton[selector] ??= { first: null, last: null });
+              if (document.querySelector(selector)) { entry.first ??= performance.now(); entry.last = performance.now(); }
+            }
+            requestAnimationFrame(watch);
+          };
+          requestAnimationFrame(watch);
+        },
+      });
+      const seen = [];
+      for (const [route, skeleton, content] of [["/products", ".catalogue-skeleton", ".product-card"], [DETAIL, ".detail-skeleton", ".order-detail-purchase"], ["/home", ".catalogue-skeleton", ".product-card"]]) {
+        await session.page.goto(session.url(route), { waitUntil: "commit" });
+        await session.page.waitForSelector(content, { timeout: 15_000 });
+        const entry = await session.page.evaluate((selector) => window.__skeleton[selector], skeleton);
+        expect(entry?.first !== null, `${route}: không thấy khung chờ ${skeleton}`);
+        const shownFor = Math.round(entry.last - entry.first);
+        expect(shownFor >= 150, `${route}: khung chờ chỉ lóe ${shownFor}ms`);
+        const left = await session.page.locator(skeleton).count();
+        expect(left === 0, `${route}: khung chờ còn lại sau khi có dữ liệu`);
+        seen.push(`${route} ${shownFor}ms`);
+      }
+      return `khung chờ hiện rồi được thay bằng dữ liệu ở ${seen.join(", ")}`;
+    },
+  },
+  {
+    id: "TC_UI_008", layer: L, kind: "Negative", env: "mock", name: "Bấm đúp nút Đặt hàng chỉ tạo một đơn",
+    pre: "Đã tới bước Xác nhận, đã tích đồng ý.", steps: "1. Bấm Đặt hàng hai lần liên tiếp trong cùng một nhịp<br>2. Chờ màn thành công<br>3. Đếm đơn trong máy chủ mẫu và trong lịch sử",
+    expected: "Đúng 1 đơn được tạo; nút khóa trong lúc gửi.",
+    run: async (t) => {
+      const session = await t.open();
+      await flows.addFirstInStock(session);
+      await flows.openCheckout(session);
+      await flows.fillRecipient(session);
+      await flows.review(session);
+      await session.page.locator(".order-acknowledge input").check();
+      await session.page.evaluate(() => {
+        const button = [...document.querySelectorAll("button.order-button")].find((item) => /^Đặt hàng/.test(item.textContent.trim()));
+        button.click(); button.click(); button.click();
+      });
+      await session.page.waitForSelector(".order-success", { timeout: 15_000 });
+      const created = Object.keys((await session.mockServer()).orderKeys).length;
+      const history = await session.history();
+      expect(created === 1, `Máy chủ mẫu ghi ${created} khóa đơn (mong đợi 1)`);
+      expect(history.length === 1, `Lịch sử có ${history.length} đơn (mong đợi 1)`);
+      return "3 lần bấm liên tiếp → 1 khóa chống trùng, 1 đơn trong lịch sử";
+    },
+  },
+  {
+    id: "TC_UI_009", layer: L, kind: "Negative", env: "mock", name: "Bấm đúp Thêm vào giỏ không sinh dòng trùng",
+    pre: "Giỏ trống, mở danh sách.", steps: "1. Bấm Thêm vào giỏ hai lần liên tiếp trên cùng một thẻ<br>2. So số trên huy hiệu với dữ liệu lưu",
+    expected: "Chỉ một dòng cho sản phẩm; số lượng bằng số lần chạm được nhận (1–2); huy hiệu khớp dữ liệu.",
+    run: async (t) => {
+      const session = await t.open();
+      await session.go("/products");
+      const button = session.page.locator(".order-add-button:not(.order-add-button--preorder)").first();
+      await button.waitFor();
+      await button.dblclick({ delay: 20 }).catch(() => undefined);
+      await session.page.waitForTimeout(900);
+      const lines = await session.cartLines();
+      const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+      const badge = Number((await session.page.locator("[data-cart-target]").first().innerText().catch(() => "")).replace(/\D/g, "") || 0);
+      expect(lines.length === 1, `Giỏ có ${lines.length} dòng (mong đợi 1)`);
+      expect(quantity >= 1 && quantity <= 2, `Số lượng ${quantity} ngoài khoảng 1–2`);
+      expect(badge === quantity, `Huy hiệu ${badge} khác dữ liệu ${quantity}`);
+      return `1 dòng, số lượng ${quantity}, huy hiệu ${badge}`;
+    },
+  },
+  {
+    id: "TC_UI_010", layer: L, kind: "Negative", env: "mock", name: "Bấm đúp Gửi đăng ký đặt trước chỉ tạo một yêu cầu",
+    pre: "Sản phẩm tạm hết, mở form đặt trước.", steps: "1. Điền họ tên, số điện thoại, đồng ý<br>2. Gửi form hai lần liên tiếp<br>3. Đếm yêu cầu trong máy chủ mẫu",
+    expected: "Đúng 1 yêu cầu được ghi; hiện mã yêu cầu.",
+    run: async (t) => {
+      const session = await t.open();
+      await session.go("/products");
+      const preorder = session.page.locator(".order-add-button--preorder").first();
+      await preorder.scrollIntoViewIfNeeded();
+      await preorder.click();
+      await session.page.waitForSelector(".quote-submit", { timeout: 10_000 });
+      await session.page.locator(".quote-form input").first().fill("Trần Thị Bình");
+      await session.page.locator('.quote-form input[type="tel"]').fill("0912345678");
+      for (const box of await session.page.locator('.quote-form input[type="checkbox"]').all()) await box.check({ force: true });
+      await session.page.evaluate(() => { const form = document.querySelector(".quote-form"); form.requestSubmit(); form.requestSubmit(); });
+      await session.page.waitForSelector(".quote-success", { timeout: 15_000 });
+      const created = Object.keys((await session.mockServer()).quoteKeys).length;
+      expect(created === 1, `Máy chủ mẫu ghi ${created} yêu cầu (mong đợi 1)`);
+      return `2 lần gửi → 1 yêu cầu, mã ${(await session.page.locator(".quote-success__code strong").innerText()).trim()}`;
+    },
+  },
+  {
+    id: "TC_UI_011", layer: L, kind: "Positive", env: "mock", name: "Quay lại giữ đúng vị trí cuộn, không thoát nhầm",
+    pre: "Danh sách sản phẩm đã cuộn xuống.", steps: "1. Từ Trang chủ sang Danh mục → Tất cả sản phẩm<br>2. Cuộn xuống, mở một sản phẩm<br>3. Bấm quay lại của máy hai lần",
+    expected: "Về lại danh sách đúng vị trí đã cuộn; lần quay lại tiếp theo về màn trước, không ra trang trắng.",
+    run: async (t) => {
+      const session = await t.open();
+      await session.go("/home");
+      await session.page.locator(".hn-bottom-navigation__item").nth(1).click();
+      await session.settle();
+      await session.go("/products");
+      await session.page.waitForSelector(".product-card");
+      const card = session.page.locator(".product-card__link").nth(6);
+      await card.scrollIntoViewIfNeeded();
+      await session.page.waitForTimeout(500);
+      const before = await session.page.evaluate(() => document.querySelector(".hn-page").scrollTop);
+      expect(before > 200, `Danh sách chưa cuộn (${before}px)`);
+      await card.click();
+      await session.page.waitForSelector(".order-detail-purchase", { timeout: 10_000 });
+      await session.page.goBack();
+      await session.page.waitForSelector(".product-card", { timeout: 10_000 });
+      await session.page.waitForTimeout(900);
+      const after = await session.page.evaluate(() => document.querySelector(".hn-page").scrollTop);
+      expect(Math.abs(after - before) <= 80, `Vị trí cuộn ${before} → ${after}`);
+      await session.page.goBack();
+      await session.page.waitForTimeout(900);
+      const alive = await session.page.locator(".hn-shell").count();
+      expect(alive === 1 && !session.pageErrors.length, "Quay lại lần hai làm app trắng hoặc lỗi");
+      return `cuộn ${before}px → quay lại còn ${after}px; quay lại tiếp vẫn trong app`;
+    },
+  },
+  {
+    id: "TC_UI_012", layer: L, kind: "Edge", env: "mock", name: "Máy bật Dark Mode vẫn đọc được",
+    pre: "Hệ điều hành ở chế độ tối.", steps: "1. Mở trang chủ, thanh toán<br>2. Đo màu nền trang, màu chữ, nền ô nhập",
+    expected: "App giữ giao diện sáng nhất quán: nền sáng, chữ tối, ô nhập nền trắng (không bị trình duyệt đảo màu).",
+    run: async (t) => {
+      const session = await t.open({ colorScheme: "dark" });
+      await flows.addFirstInStock(session);
+      await flows.openCheckout(session);
+      const colors = await session.page.evaluate(() => {
+        const luminance = (color) => { const [r, g, b] = color.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+        const input = getComputedStyle(document.querySelector("#order-full_name"));
+        return { page: luminance(getComputedStyle(document.querySelector(".hn-page")).backgroundColor), text: luminance(getComputedStyle(document.querySelector("h1")).color), input: luminance(input.backgroundColor), inputText: luminance(input.color) };
+      });
+      expect(colors.page > 0.85 && colors.input > 0.9, `Nền bị tối: ${JSON.stringify(colors)}`);
+      expect(colors.text < 0.3 && colors.inputText < 0.3, `Chữ bị nhạt: ${JSON.stringify(colors)}`);
+      return `độ sáng nền ${colors.page.toFixed(2)}, ô nhập ${colors.input.toFixed(2)}, chữ ${colors.text.toFixed(2)}`;
+    },
+  },
+  {
+    id: "TC_UI_013", layer: L, kind: "Edge", env: "mock", name: "Tôn trọng cài đặt Giảm chuyển động",
+    pre: "Máy bật Giảm chuyển động.", steps: "1. Mở trang chủ, chờ 7 giây<br>2. Kiểm tra banner và nội dung",
+    expected: "Banner không tự chạy; nội dung hiện đủ ngay, không lỗi.",
+    run: async (t) => {
+      const session = await t.open({ reducedMotion: "reduce" });
+      await session.go("/home");
+      const dot = () => session.page.evaluate(() => [...document.querySelectorAll(".hero-carousel__dots button")].findIndex((item) => item.classList.contains("is-active")));
+      const first = await dot();
+      await session.page.waitForTimeout(7000);
+      const last = await dot();
+      const opacity = await session.page.evaluate(() => getComputedStyle(document.querySelector(".hn-content")).opacity);
+      expect(first === last, `Banner vẫn tự chuyển (${first} → ${last})`);
+      expect(opacity === "1" && !session.pageErrors.length, "Nội dung chưa hiện đủ hoặc có lỗi");
+      return `banner đứng ở trang ${first + 1} sau 7 giây`;
+    },
+  },
+  {
+    id: "TC_UI_014", layer: L, kind: "Edge", env: "http", name: "Tên sản phẩm dài (dữ liệu thật) không vỡ thẻ",
+    pre: "Dữ liệu thật từ máy chủ DEV, tên tới 60+ ký tự. Khung 320px.", steps: "1. Mở danh sách sản phẩm với dữ liệu thật<br>2. Đo chiều cao tên và bề ngang thẻ",
+    expected: "Tên cắt gọn tối đa 2 dòng; nội dung không tràn khỏi thẻ.",
+    run: async (t) => {
+      const session = await t.open({ width: 320, height: 568, fakeApi: true });
+      await session.go("/products");
+      await session.page.waitForSelector(".product-card", { timeout: 12_000 });
+      const report = await session.page.evaluate(() => [...document.querySelectorAll(".product-card")].map((card) => {
+        const name = card.querySelector("h2, h3, .product-card__name");
+        const style = name ? getComputedStyle(name) : null;
+        return { lines: name ? Math.round(name.getBoundingClientRect().height / parseFloat(style.lineHeight)) : 0, overflow: card.scrollWidth - card.clientWidth, length: name?.textContent.length ?? 0 };
+      }));
+      expect(report.length >= 10, `Chỉ có ${report.length} thẻ`);
+      const bad = report.filter((item) => item.lines > 2 || item.overflow > 1);
+      expect(!bad.length, `${bad.length} thẻ vỡ: ${JSON.stringify(bad[0])}`);
+      return `${report.length} thẻ dữ liệu thật, tên dài nhất ${Math.max(...report.map((item) => item.length))} ký tự, tối đa 2 dòng`;
+    },
+  },
+  {
+    id: "TC_UI_015", layer: L, kind: "Negative", env: "http", name: "Ảnh sản phẩm lỗi tải hiện khung thay thế",
+    pre: "Máy chủ ảnh bị chặn (mất mạng tới CDN ảnh).", steps: "1. Mở danh sách và chi tiết với dữ liệu thật<br>2. Kiểm tra từng ảnh",
+    expected: "Không có biểu tượng ảnh vỡ; mỗi ảnh lỗi được thay bằng khung \"chưa có hình\"; app không lỗi.",
+    run: async (t) => {
+      const session = await t.open({ fakeApi: true });
+      await session.go("/products");
+      await session.page.waitForSelector(".product-card", { timeout: 12_000 });
+      await session.page.waitForTimeout(2500);
+      const state = await session.page.evaluate(() => {
+        const images = [...document.querySelectorAll(".product-card img")].filter((image) => image.getBoundingClientRect().top < window.innerHeight);
+        return { broken: images.filter((image) => image.complete && image.naturalWidth === 0 && getComputedStyle(image).visibility !== "hidden" && getComputedStyle(image).opacity !== "0").length, fallbacks: document.querySelectorAll(".public-image--fallback").length };
+      });
+      expect(state.broken === 0, `${state.broken} ảnh vỡ còn hiện`);
+      expect(state.fallbacks > 0, "Không thấy khung thay thế nào");
+      expect(!session.pageErrors.length, `Lỗi JS: ${session.pageErrors[0]}`);
+      return `${state.fallbacks} khung thay thế, 0 ảnh vỡ`;
+    },
+  },
+  {
+    id: "TC_UI_016", layer: L, kind: "Positive", env: "mock", name: "Trợ năng: không lỗi nghiêm trọng (axe-core, WCAG 2.1 AA)",
+    pre: "Cần gói axe-core. 10 màn chính.", steps: "1. Chạy axe-core trên từng màn<br>2. Lọc lỗi mức serious/critical",
+    expected: "0 lỗi serious/critical (tương phản, nhãn, vai trò, tên nút).",
+    run: async (t) => {
+      let axePath;
+      try { axePath = require.resolve("axe-core/axe.min.js"); } catch { throw new Blocked("Chưa cài axe-core (npm i -D axe-core hoặc đặt NODE_PATH)."); }
+      const session = await t.open();
+      await flows.addFirstInStock(session);
+      const found = [];
+      for (const route of ["/home", "/products", DETAIL, "/cart", "/checkout", "/orders", "/search", "/help", "/contact", "/quote?source=contact"]) {
+        await session.go(route, 1200);
+        await session.page.addScriptTag({ path: axePath });
+        const violations = await session.page.evaluate(async () => (await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa"] })).violations.filter((item) => ["serious", "critical"].includes(item.impact)).map((item) => `${item.id}×${item.nodes.length} (${item.nodes[0].target.join(" ").slice(0, 70)})`));
+        if (violations.length) found.push(`${route}: ${violations.join(", ")}`);
+      }
+      expect(!found.length, found.join("; "));
+      return "10 màn, 0 lỗi serious/critical";
+    },
+  },
+  {
+    id: "TC_UI_017", layer: L, kind: "Positive", env: "mock", name: "Vùng chạm đủ lớn (tối thiểu 24×24, nút chính ≥ 44)",
+    pre: "Khung 390px, 6 màn chính.", steps: "1. Với mỗi nút/đường dẫn/ô nhập đang thấy, thử chạm 4 điểm cách tâm 11px<br>2. Đo chiều cao nút chính",
+    expected: "Mọi điểm thử đều trúng đúng phần tử (WCAG 2.2 mục 2.5.8); nút hành động chính cao ≥ 44px.",
+    run: async (t) => {
+      const session = await t.open();
+      await flows.addFirstInStock(session);
+      const small = [];
+      for (const route of ["/home", "/products", DETAIL, "/cart", "/checkout", "/orders"]) {
+        await session.go(route, 800);
+        const bad = await session.page.evaluate(() => {
+          const interactive = [...document.querySelectorAll('button, a[href], select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, [role="button"], [role="tab"]')];
+          return interactive.flatMap((element) => {
+            const box = element.getBoundingClientRect();
+            if (box.width === 0 || box.top < 110 || box.bottom > window.innerHeight - 90 || element.disabled) return [];
+            if (element.closest("p") && element.tagName === "A") return [];
+            const cx = box.left + box.width / 2;
+            const cy = box.top + box.height / 2;
+            const centre = document.elementFromPoint(cx, cy);
+            if (!centre || !(centre === element || element.contains(centre))) return [];
+            const miss = [[-11, 0], [11, 0], [0, -11], [0, 11]].filter(([dx, dy]) => {
+              const hit = document.elementFromPoint(cx + dx, cy + dy);
+              return !(hit && (hit === element || element.contains(hit) || hit.closest("label")?.contains(element)));
+            }).length;
+            return miss ? [`${(element.getAttribute("aria-label") || element.textContent || element.className).trim().slice(0, 22)} ${Math.round(box.width)}×${Math.round(box.height)}`] : [];
+          });
+        });
+        if (bad.length) small.push(`${route}: ${[...new Set(bad)].slice(0, 4).join(", ")}`);
+      }
+      expect(!small.length, small.join("; "));
+      await session.go("/cart");
+      const primary = await session.page.evaluate(() => Math.round(document.querySelector(".order-sticky-bar .order-button").getBoundingClientRect().height));
+      expect(primary >= 44, `Nút Tiếp tục cao ${primary}px`);
+      return `6 màn: mọi vùng chạm ≥ 24×24; nút chính cao ${primary}px`;
+    },
+  },
+  {
+    id: "TC_UI_018", layer: L, kind: "Positive", env: "mock", name: "Menu là hộp thoại đúng chuẩn: giữ focus, Esc để đóng",
+    pre: "Trang chủ.", steps: "1. Mở menu<br>2. Kiểm tra focus nằm trong menu<br>3. Nhấn Esc",
+    expected: "Menu có role=dialog, focus nằm trong menu, Esc đóng menu và trả focus về nút mở.",
+    run: async (t) => {
+      const session = await t.open();
+      await session.go("/home");
+      await session.page.locator(".hn-header-action").first().click();
+      await session.page.waitForSelector('.hn-menu-dialog[role="dialog"]', { timeout: 5000 });
+      await session.page.waitForTimeout(500);
+      const inside = await session.page.evaluate(() => Boolean(document.activeElement?.closest(".hn-menu-dialog")));
+      expect(inside, "Focus không nằm trong menu sau khi mở");
+      await session.page.keyboard.press("Escape");
+      await session.page.waitForTimeout(600);
+      expect(await session.page.locator(".hn-menu-dialog").count() === 0, "Esc không đóng menu");
+      const back = await session.page.evaluate(() => Boolean(document.activeElement?.closest(".hn-header-action")));
+      expect(back, "Focus không trở về nút menu");
+      return "role=dialog, focus trong menu, Esc đóng và trả focus";
+    },
+  },
+  {
+    id: "TC_UI_019", layer: L, kind: "Negative", env: "mock", name: "Đường dẫn không tồn tại hiện trang 404 có lối về",
+    pre: "Đường dẫn /khong-co-trang-nay và /products/khong-ton-tai.", steps: "1. Mở đường dẫn sai<br>2. Bấm nút về trang chủ",
+    expected: "Hiện thông báo không tìm thấy kèm nút quay về; không màn trắng, không lỗi JS.",
+    run: async (t) => {
+      const session = await t.open();
+      await session.go("/khong-co-trang-nay");
+      expect(await session.page.locator(".hn-empty").count() > 0, "Không có màn 404");
+      await session.go("/products/khong-ton-tai-xyz", 800);
+      const text = await session.page.locator(".hn-content").innerText();
+      expect(/không tìm thấy|không còn|chưa có|không khả dụng/i.test(text), `Chi tiết sai slug không báo rõ: ${text.slice(0, 80)}`);
+      expect(!session.pageErrors.length, `Lỗi JS: ${session.pageErrors[0]}`);
+      return "404 trang và 404 sản phẩm đều có thông báo + lối về";
+    },
+  },
+  {
+    id: "TC_UI_020", layer: L, kind: "Positive", env: "mock", name: "Trạng thái trống có hướng dẫn bước tiếp theo",
+    pre: "Người dùng mới, chưa có dữ liệu.", steps: "1. Mở giỏ, đơn hàng, đã lưu, đã xem, yêu cầu đã gửi, tìm từ khóa vô nghĩa",
+    expected: "Mỗi màn có biểu tượng, câu giải thích và ít nhất một nút hành động.",
+    run: async (t) => {
+      const session = await t.open();
+      const missing = [];
+      for (const route of ["/cart", "/orders", "/saved", "/recent", "/requests", "/products?q=zzzzqqq"]) {
+        await session.go(route, 600);
+        const ok = await session.page.evaluate(() => [...document.querySelectorAll(".hn-empty__icon")].some((icon) => icon.parentElement.querySelector("button, a") && icon.parentElement.textContent.trim().length > 10));
+        if (!ok) missing.push(route);
+      }
+      expect(!missing.length, `Thiếu trạng thái trống chuẩn ở: ${missing.join(", ")}`);
+      return "6 màn trống đều có biểu tượng + nút hành động";
+    },
+  },
+  {
+    id: "TC_UI_021", layer: L, kind: "Positive", env: "mock", name: "Lưới sản phẩm đổi số cột theo màn hình",
+    pre: "Khung 390, 768, 1024px.", steps: "1. Mở danh sách ở từng bề rộng<br>2. Đếm số cột của hàng đầu",
+    expected: "Điện thoại 2 cột, tablet dọc 3 cột, tablet ngang 4 cột.",
+    run: async (t) => {
+      const got = [];
+      for (const [width, height, columns] of [[390, 844, 2], [768, 1024, 3], [1024, 768, 4]]) {
+        const session = await t.open({ width, height });
+        await session.go("/products");
+        await session.page.waitForSelector(".product-card");
+        // offsetTop là vị trí bố cục, không bị lệch bởi hiệu ứng hiện dần (transform) lúc thẻ vừa xuất hiện.
+        const count = await session.page.evaluate(() => { const cards = [...document.querySelectorAll(".product-card")]; return cards.filter((card) => card.offsetTop === cards[0].offsetTop).length; });
+        expect(count === columns, `${width}px: ${count} cột (mong đợi ${columns})`);
+        got.push(`${width}px=${count}`);
+        await session.close();
+      }
+      return got.join(", ");
+    },
+  },
+  {
+    id: "TC_UI_022", layer: L, kind: "Positive", env: "dist", serial: true, name: "Chuyển động mượt (đo trên bản build)",
+    pre: "Bản build thật, máy thử giảm tốc CPU 4 lần (tương đương điện thoại tầm trung).", steps: "1. Mở trang chủ<br>2. Trong 4 giây vừa cuộn vừa để banner tự chuyển<br>3. Đo khoảng cách giữa các khung hình và tác vụ dài",
+    expected: "Khung hình trung vị ≤ 20ms (≈ 60fps trong phòng thử), không có tác vụ nào chặn luồng chính quá 200ms.",
+    run: async (t) => {
+      const session = await t.open();
+      const client = await session.context.newCDPSession(session.page);
+      await session.go("/home", 1500);
+      await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      const result = await session.page.evaluate(() => new Promise((resolve) => {
+        const frames = []; const long = [];
+        new PerformanceObserver((list) => list.getEntries().forEach((entry) => long.push(Math.round(entry.duration)))).observe({ entryTypes: ["longtask"] });
+        const scroller = document.querySelector(".hn-page");
+        let last = performance.now(); const start = last;
+        const tick = (now) => {
+          frames.push(now - last); last = now;
+          scroller.scrollTop = Math.abs(Math.sin((now - start) / 700)) * 900;
+          if (now - start < 4000) requestAnimationFrame(tick);
+          else { frames.sort((a, b) => a - b); resolve({ median: frames[Math.floor(frames.length / 2)], p95: frames[Math.floor(frames.length * 0.95)], frames: frames.length, longest: Math.max(0, ...long) }); }
+        };
+        requestAnimationFrame(tick);
+      }));
+      await client.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      expect(result.median <= 20, `Khung hình trung vị ${result.median.toFixed(1)}ms`);
+      expect(result.longest <= 200, `Có tác vụ dài ${result.longest}ms`);
+      return `${result.frames} khung trong 4s, trung vị ${result.median.toFixed(1)}ms, p95 ${result.p95.toFixed(1)}ms, tác vụ dài nhất ${result.longest}ms (CPU chậm 4×)`;
+    },
+  },
+  {
+    id: "TC_UI_023", layer: L, kind: "Edge", name: "Trên Zalo thật: vùng an toàn, bàn phím iOS, vuốt mép để quay lại",
+    pre: "iPhone có Dynamic Island + Android, mở Mini App trong Zalo.", steps: "1. Mở app trong Zalo<br>2. Nhập form thanh toán với bàn phím thật<br>3. Vuốt mép trái để quay lại ở từng màn",
+    expected: "Không bị che bởi tai thỏ/thanh Home/bàn phím; vuốt quay lại về màn trước, không thoát app.",
+    blocked: "Cần máy thật có Zalo. Phòng thử chỉ giả lập được (TC_UI_004, 005, 006, 011 đã đạt).",
+  },
+];

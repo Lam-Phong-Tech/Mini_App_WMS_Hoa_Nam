@@ -787,7 +787,10 @@ const addDays = (isoDate: string, days: number): string => {
 /** DEV catalogue records, for tests of the DEV commerce mock. */
 export const getDevPreviewProductDetails = (): ProductDetailDto[] => devPreviewFixture.product_details;
 
-export const devFulfillmentOptions = (today = new Date().toISOString().slice(0, 10)): FulfillmentOptionsDto => ({
+/** Ngày hôm nay theo giờ Việt Nam (UTC+7): 00:00–07:00 sáng ở VN vẫn là "hôm qua" theo UTC. */
+export const vietnamToday = (now = Date.now()): string => new Date(now + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+export const devFulfillmentOptions = (today = vietnamToday()): FulfillmentOptionsDto => ({
   methods: [{ code: "DELIVERY", enabled: true }, { code: "PICKUP", enabled: true }],
   shipping_fee: 30000,
   free_shipping_from: 2000000,

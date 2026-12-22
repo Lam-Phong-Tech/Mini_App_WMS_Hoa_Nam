@@ -59,14 +59,16 @@ const OrderEmpty = () => {
 };
 
 const EstimateRows = ({ subtotal, discount = 0, shippingFee, total, hasUnpricedItems, shippingKnown, tierSaving = 0, voucherCode = null, shippingDiscount = 0 }: { subtotal: number; discount?: number; shippingFee: number; total: number; hasUnpricedItems: boolean; shippingKnown: boolean; tierSaving?: number; voucherCode?: string | null; shippingDiscount?: number }) =>
-  <dl className="order-totals">
+  <div className="order-totals">
+    <dl>
     <div><dt>Tạm tính</dt><dd><AnimatedNumber value={subtotal} format={formatOrderMoney} /></dd></div>
     {tierSaving > 0 ? <div className="order-totals__saving"><dt>Đã gồm giá sỉ</dt><dd>tiết kiệm {formatOrderMoney(tierSaving)}</dd></div> : null}
     {discount > 0 ? <div className="order-totals__discount"><dt>Mã giảm giá{voucherCode ? ` (${voucherCode})` : ""}</dt><dd>−{formatOrderMoney(discount)}</dd></div> : null}
     <div><dt>Phí giao hàng</dt><dd>{shippingKnown ? shippingFee ? formatOrderMoney(shippingFee) : shippingDiscount > 0 ? <span className="order-totals__free">Miễn phí <small>({voucherCode})</small></span> : "Miễn phí" : "Tính ở bước tiếp theo"}</dd></div>
     <div className="order-totals__total"><dt>Tổng dự kiến</dt><dd><AnimatedNumber value={total} format={formatOrderMoney} /></dd></div>
+    </dl>
     <p>{hasUnpricedItems ? "Có sản phẩm chưa công bố giá: Hoa Nam sẽ báo giá khi xác nhận đơn. " : ""}Số tiền chính xác được Hoa Nam xác nhận khi tạo đơn. Thanh toán khi nhận hàng.</p>
-  </dl>;
+  </div>;
 
 /* Voucher (P11) ------------------------------------------------------------ */
 

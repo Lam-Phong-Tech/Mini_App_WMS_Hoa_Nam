@@ -156,6 +156,25 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => { writeStoredCart(lines); }, [lines]);
 
+  // Hai tab/cửa sổ cùng mở: giỏ và lịch sử đơn theo bản mới nhất thay vì tab cũ
+  // ghi đè lên (đặt xong ở tab này thì tab kia không còn giữ giỏ cũ để đặt lần nữa).
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key === null || event.key === CART_STORAGE_KEY) {
+        const next = readStoredCart();
+        if (serializeCart(next) !== serializeCart(linesRef.current)) {
+          linesRef.current = next;
+          setLines(next);
+        }
+      }
+      if (event.key === null || event.key === ORDER_HISTORY_STORAGE_KEY) setHistory(readHistory());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const add = useCallback((product: ProductCardDto, quantity = 1, variant?: VariantDto | null) => {
     const next = addCartLine(linesRef.current, product, quantity, variant);
     if (next === linesRef.current) return false;

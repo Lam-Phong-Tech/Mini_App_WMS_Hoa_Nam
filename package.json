@@ -32,7 +32,8 @@
     "build": "zmp-cli build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src --max-warnings=0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "qa:system": "node scripts/qa/system-qa.cjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.10",
