@@ -121,8 +121,8 @@ const CategoryPage = () => {
             </section>
           ) : null}
           {categoryState.kind === "success-empty" ? (
-            <section className="category-browser__empty" aria-live="polite">
-              <span><UiIcon name="packageOpen" size={26} /></span>
+            <section className="category-browser__empty hn-empty" aria-live="polite">
+              <span className="hn-empty__icon"><UiIcon name="packageOpen" size={26} /></span>
               <h3>Chưa có danh mục để hiển thị</h3>
               <p>{selectedDomain === "ACCESSORIES"
                 ? "Liên hệ để được tư vấn phụ kiện phù hợp với dụng cụ của bạn."
@@ -136,8 +136,8 @@ const CategoryPage = () => {
       {categoryState.kind === "loading" ? <CatalogueSkeleton /> : null}
       {categoryState.failure ? <CatalogueFailure failure={categoryState.failure} onRetry={categoryState.reload} /> : null}
       {categoryState.kind === "success-empty" ? <>
-        <section className="category-browser__empty">
-          <span><UiIcon name="packageOpen" size={26} /></span>
+        <section className="category-browser__empty hn-empty">
+          <span className="hn-empty__icon"><UiIcon name="packageOpen" size={26} /></span>
           <h3>Chưa có danh mục để hiển thị</h3>
           <p>{selectedDomain === "ACCESSORIES"
             ? "Liên hệ để được tư vấn phụ kiện phù hợp với dụng cụ của bạn."

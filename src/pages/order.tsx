@@ -42,8 +42,8 @@ const OrderUnavailable = () => {
   const navigate = useNavigate();
   return <AppShell route={route}><section className="order-screen" aria-labelledby="order-unavailable-title">
     <button type="button" className="order-back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} />Trang chủ</button>
-    <section className="order-empty order-empty--unavailable">
-      <span><UiIcon name="shoppingCart" size={34} /></span>
+    <section className="order-empty order-empty--unavailable hn-empty">
+      <span className="hn-empty__icon"><UiIcon name="shoppingCart" size={34} /></span>
       <h1 id="order-unavailable-title">Đặt hàng trực tuyến chưa mở</h1>
       <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
       <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn <UiIcon name="arrowRight" size={20} /></button>
@@ -54,7 +54,7 @@ const OrderUnavailable = () => {
 
 const OrderEmpty = () => {
   const navigate = useNavigate();
-  return <section className="order-empty"><span><UiIcon name="shoppingCart" size={34} /></span><h2>Giỏ hàng đang trống</h2><p>Chọn sản phẩm và số lượng để đặt hàng.</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
+  return <section className="order-empty hn-empty"><span className="hn-empty__icon"><UiIcon name="shoppingCart" size={34} /></span><h2>Giỏ hàng đang trống</h2><p>Chọn sản phẩm và số lượng để đặt hàng.</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
     <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/orders", { animate: false })}><UiIcon name="truck" size={19} />Đơn hàng của tôi</button></section>;
 };
 

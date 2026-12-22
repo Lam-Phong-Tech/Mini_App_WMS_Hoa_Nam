@@ -17,7 +17,6 @@ import {
 import {
   CatalogueFailure,
   CatalogueSkeleton,
-  EmptyCatalogue,
   InfiniteLoadTrigger,
 } from "@/components/catalogue/catalogue-feedback";
 import { FilterSheet } from "@/components/catalogue/filter-sheet";
@@ -135,6 +134,14 @@ const SearchPage = () => {
   // reference shows “(1)” when only Sẵn hàng or Đặt trước is active.
   const activeFilterCount = countActiveFilters(query) + Number(Boolean(query.domain)) + Number(availability !== "ALL");
   const queryPending = !isComposing && searchInput !== debouncedSearch;
+  // Không có kết quả: nếu đang lọc thì gỡ lọc trước (giữ từ khóa), không thì xóa từ khóa.
+  const hasFilters = activeFilterCount > 0;
+  const clearFilters = () => {
+    const next = normalizeProductQuery({ q: searchInput });
+    setAvailability("ALL");
+    setFilters(next);
+    navigate(`/search${serializeProductQuery(next)}`, { replace: true, animate: false });
+  };
   const hasMoreResults = results.renderedCount < results.loadedCount || results.hasMore;
   // The count beside the filter control describes the currently visible stock
   // state.  The approved Preorder example reads “2 sản phẩm”, not the total
@@ -172,7 +179,19 @@ const SearchPage = () => {
       {results.kind === "loading" ? <CatalogueSkeleton /> : null}
       {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}
       {hasSearch && results.kind === "success-empty" ? (
-        <EmptyCatalogue title="Không tìm thấy sản phẩm" message="Kiểm tra lại model, mã hàng hoặc thử từ khóa ngắn hơn." onRetry={() => void results.reload()} />
+        <section className="search-none hn-empty" aria-live="polite">
+          <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>
+          <h2>Không tìm thấy “{visibleText(debouncedSearch)}”</h2>
+          <p>{hasFilters ? "Thử bỏ bộ lọc, hoặc kiểm tra lại model, mã hàng." : "Kiểm tra lại model, mã hàng hoặc thử từ khóa ngắn hơn."}</p>
+          {hasFilters
+            ? <button type="button" onClick={clearFilters}>Bỏ bộ lọc</button>
+            : <button type="button" onClick={() => runSearch("")}>Xóa từ khóa</button>}
+          <button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem tất cả sản phẩm</button>
+          {suggested.length ? <div className="search-none__suggest">
+            <h3>Thử xem theo danh mục</h3>
+            <ul>{suggested.slice(0, 6).map((category) => <li key={category.code}><button type="button" className="hn-empty__chip" onClick={() => navigate(`/products${serializeProductQuery({ domain: category.domain, category: category.code })}`, { animate: false })}>{category.display_name}</button></li>)}</ul>
+          </div> : null}
+        </section>
       ) : null}
       {hasProducts && visibleProducts.length ? <SearchResultList products={visibleProducts} returnPath={returnPath} /> : null}
       {hasProducts && !visibleProducts.length ? <p className="catalogue-filter-empty" role="status">{isLoadingAvailability ? "Đang tìm thêm sản phẩm theo trạng thái đã chọn…" : "Chưa có sản phẩm phù hợp với trạng thái hàng đã chọn."}</p> : null}

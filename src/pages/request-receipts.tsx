@@ -26,8 +26,8 @@ const RequestReceiptsPage = () => {
       </header>
       <p className="requests-screen__privacy">Để giữ riêng tư thông tin liên hệ, danh sách này không được lưu trên thiết bị. Khi tải lại hoặc đóng trang, thông tin sẽ không còn hiển thị tại đây. Hãy lưu mã yêu cầu để liên hệ tư vấn khi cần.</p>
       <div className="requests-screen__count" role="status">{receipts.length} yêu cầu</div>
-      {!receipts.length ? <section className="requests-screen__empty" aria-labelledby="requests-empty-title">
-        <UiIcon name="send" size={20} strokeWidth={2} />
+      {!receipts.length ? <section className="requests-screen__empty hn-empty" aria-labelledby="requests-empty-title">
+        <span className="hn-empty__icon"><UiIcon name="send" size={20} strokeWidth={2} /></span>
         <h2 id="requests-empty-title">Chưa có yêu cầu để xem lại</h2>
         <p>Yêu cầu xuất hiện tại đây sau khi được tiếp nhận thành công trong lần mở trang này.</p>
         <button type="button" className="requests-screen__select" onClick={selectProducts}>Chọn sản phẩm để gửi yêu cầu <UiIcon name="arrowRight" size={20} strokeWidth={2} /></button>

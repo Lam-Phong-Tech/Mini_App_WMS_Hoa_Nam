@@ -25,8 +25,8 @@ export const SystemStatePanel = ({ state, onRetry }: SystemStatePanelProps) => {
   const hotlineHref = state.kind === "no-network" ? toTelHref(getOfflineHotline(config).tel) : null;
   const canRetry = Boolean(onRetry) && state.kind !== "maintenance" && state.kind !== "update-required";
 
-  return <section className={`system-state system-state--${state.kind}`} aria-live="polite">
-    {state.kind === "loading" ? <Spinner /> : <span className="system-state__icon"><UiIcon name={STATE_ICONS[state.kind]} size={20} /></span>}
+  return <section className={`system-state system-state--${state.kind}${state.kind === "loading" ? "" : " hn-empty"}`} aria-live="polite">
+    {state.kind === "loading" ? <Spinner /> : <span className="system-state__icon hn-empty__icon"><UiIcon name={STATE_ICONS[state.kind]} size={20} /></span>}
     <h2>{state.title}</h2>
     <p>{state.message}</p>
     {state.retryAfterSeconds ? (

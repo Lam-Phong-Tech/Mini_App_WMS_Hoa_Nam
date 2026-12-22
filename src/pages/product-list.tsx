@@ -178,8 +178,8 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
 
       {results.kind === "loading" ? <CatalogueSkeleton /> : null}
       {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}
-      {results.kind === "success-empty" && !hasMore ? <section className="catalogue-empty-category" aria-label="Danh mục chưa có sản phẩm">
-        <span><UiIcon name="searchX" size={28} /></span>
+      {results.kind === "success-empty" && !hasMore ? <section className="catalogue-empty-category hn-empty" aria-label="Danh mục chưa có sản phẩm">
+        <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>
         <h2>Chưa tìm thấy sản phẩm phù hợp</h2>
         <p>Thử từ khóa khác hoặc xóa bộ lọc để xem thêm sản phẩm.</p>
         <div>

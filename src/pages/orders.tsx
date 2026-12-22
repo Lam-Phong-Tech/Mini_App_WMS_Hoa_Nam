@@ -28,8 +28,8 @@ const StatusBadge = ({ status }: { status: PublicOrderStatus }) =>
 
 const Unavailable = () => {
   const navigate = useNavigate();
-  return <AppShell route={route}><section className="order-screen"><section className="order-empty order-empty--unavailable">
-    <span><UiIcon name="package" size={34} /></span>
+  return <AppShell route={route}><section className="order-screen"><section className="order-empty order-empty--unavailable hn-empty">
+    <span className="hn-empty__icon"><UiIcon name="package" size={34} /></span>
     <h1>Đặt hàng trực tuyến chưa mở</h1>
     <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
     <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn</button>
@@ -141,7 +141,7 @@ export const OrdersPage = () => {
         <div id="orders-panel" role="tabpanel" aria-labelledby={`orders-tab-${tab}`}>
           {shown.length ? <ul className="order-history">{shown.map((entry) => <HistoryItem key={entry.code} entry={entry} onOpen={() => open(entry.code)}
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : null} reordering={pending === entry.code} />)}</ul>
-            : <div className="order-history-empty"><UiIcon name="packageOpen" size={30} /><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={16} /></button></div>}
+            : <div className="order-history-empty"><span className="hn-empty__icon hn-empty__icon--sm"><UiIcon name="packageOpen" size={30} /></span><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={16} /></button></div>}
         </div>
         <p className="order-session-note"><UiIcon name="info" size={16} />Thiết bị chỉ lưu mã đơn và sản phẩm đã mua để bạn xem lại, mua lại; số điện thoại chỉ được nhớ nếu bạn chọn "Lưu thông tin nhận hàng" khi đặt.</p>
       </section>

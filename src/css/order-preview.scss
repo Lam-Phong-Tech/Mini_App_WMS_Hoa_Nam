@@ -3940,3 +3940,85 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 /* Logo trong menu và chân trang chủ. */
 .hn-menu-dialog__brand { height: 22px; margin-bottom: 14px; }
 .hn-shell.hn-theme .home-brand-foot { order: 99; display: grid; justify-items: center; gap: 8px; padding: 12px 0 8px; .brand-logo { height: 24px; opacity: .9; } p { margin: 0; color: var(--b-ink-3); font-size: 13px; } }
+
+/* ===== Đợt E (19): màn phụ đồng bộ theo nhận diện mới ===== */
+/* Một kiểu "trạng thái trống" (.hn-empty) cho giỏ trống, đã lưu, đã xem, yêu cầu, 404, lỗi tải, không có kết quả. */
+.hn-shell.hn-theme .hn-empty { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; justify-items: center; align-content: start; gap: 0 !important; min-height: 0 !important; margin-inline: 0; padding: 32px 20px 24px !important; text-align: center; border: 0 !important; border-radius: var(--b-radius-card) !important; background: #fff !important; box-shadow: var(--b-card) !important; }
+.hn-shell.hn-theme .hn-empty__icon { position: relative; display: grid !important; place-items: center; width: 64px !important; height: 64px !important; margin: 0 0 16px !important; padding: 0 !important; color: var(--b-brand) !important; border: 0 !important; border-radius: 50% !important; background: var(--b-brand-soft) !important;
+  svg { width: 28px !important; height: 28px !important; color: inherit !important; }
+  /* Chấm cam của logo ở góc biểu tượng. */
+  &::after { content: ""; position: absolute; right: 0; bottom: 2px; box-sizing: content-box; width: 10px; height: 10px; border: 3px solid #fff; border-radius: 50%; background: var(--brand-amber, #f59e0b); }
+}
+.hn-shell.hn-theme .hn-empty__icon--sm { width: 48px !important; height: 48px !important; margin-bottom: 6px !important;
+  svg { width: 22px !important; height: 22px !important; }
+  &::after { width: 8px; height: 8px; border-width: 2px; }
+}
+.hn-shell.hn-theme .hn-empty > :is(h1, h2, h3) { max-width: 100%; margin: 0 0 6px !important; color: var(--b-ink) !important; font-size: 18px !important; font-weight: 700 !important; line-height: 1.3 !important; letter-spacing: 0 !important; overflow-wrap: anywhere; }
+.hn-shell.hn-theme .hn-empty > p { max-width: 34ch; margin: 0 !important; color: var(--b-ink-2) !important; font-size: 14px !important; font-weight: 400 !important; line-height: 1.5 !important; }
+.hn-shell.hn-theme .hn-empty > div { display: grid; justify-items: center; width: 100%; margin: 0; padding: 0; }
+/* Nút chính, nút phụ, liên kết chữ. */
+.hn-shell.hn-theme .hn-empty :is(button, a):not(.order-empty__link, .order-button--secondary, .requests-screen__hotline, .system-state__hotline, .hn-empty__link, .hn-empty__chip) { display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; width: min(100%, 300px) !important; min-height: 46px !important; margin: 20px 0 0 !important; padding: 0 20px !important; color: #fff !important; font-size: 15px !important; font-weight: 700 !important; line-height: 1.2 !important; border: 0 !important; border-radius: var(--b-radius-ctl) !important; background: var(--b-brand) !important; box-shadow: none !important;
+  svg { width: 18px; height: 18px; color: inherit !important; }
+  &:active { background: #083b54 !important; }
+}
+.hn-shell.hn-theme .hn-empty .order-button--secondary { width: min(100%, 300px) !important; min-height: 46px !important; margin: 10px 0 0 !important; }
+.hn-shell.hn-theme .hn-empty :is(.order-empty__link, .requests-screen__hotline, .system-state__hotline, .hn-empty__link) { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; width: auto !important; min-height: 44px !important; margin: 6px 0 -8px !important; padding: 0 12px !important; color: var(--b-brand) !important; font-size: 14px !important; font-weight: 600 !important; text-decoration: none; border: 0 !important; background: transparent !important; box-shadow: none !important;
+  &:disabled { color: var(--b-ink-3) !important; opacity: .6; }
+}
+.hn-shell.hn-theme .hn-empty .system-state__hint { margin-top: 6px !important; font-size: 13px !important; }
+/* Ô trống trong tab Đơn hàng: bản gọn, không nền thẻ. */
+.hn-shell.hn-theme .order-history-empty { gap: 4px; border-color: #dfe3e8; }
+/* Tìm kiếm không có kết quả: gợi ý danh mục thật ngay bên dưới. */
+.hn-shell.hn-theme .search-none__suggest { margin-top: 22px !important; padding-top: 18px !important; border-top: 1px solid var(--b-line);
+  h3 { margin: 0 0 10px; color: var(--b-ink-2); font-size: 13px; font-weight: 600; }
+  ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+}
+.hn-shell.hn-theme .hn-empty__chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; color: var(--b-ink); font: inherit; font-size: 13px; font-weight: 600; border: 1px solid #dfe3e8; border-radius: 999px; background: #fff; }
+/* Đầu trang: nút quay lại dạng viên ở mọi màn phụ; bỏ số đếm "0 …" khi danh sách trống. */
+.hn-shell.hn-theme .requests-screen__back { display: inline-flex !important; width: auto !important; min-height: 36px !important; align-items: center; justify-self: start; gap: 6px; margin: 0 0 12px !important; padding: 0 14px 0 10px !important; color: var(--b-ink) !important; font-size: 13px !important; font-weight: 600 !important; text-decoration: none !important; border: 1px solid var(--app-line, #e4e7ec) !important; border-radius: 999px !important; background: #fff !important;
+  svg { width: 18px; height: 18px; color: inherit !important; }
+}
+.hn-shell.hn-theme .requests-screen__heading h1 { margin: 0 0 4px !important; font-size: 22px !important; line-height: 1.25 !important; }
+.hn-shell.hn-theme .requests-screen__heading p { margin: 0 !important; color: var(--b-ink-3) !important; font-size: 13px !important; line-height: 1.5 !important; }
+.hn-shell.hn-theme .requests-screen__privacy { font-size: 13px !important; line-height: 1.5 !important; }
+.hn-shell.hn-theme .requests-screen__count:has(+ .requests-screen__empty), .hn-shell.hn-theme .library-heading__actions--recent:not(:has(.library-clear)) { display: none !important; }
+/* Thẻ "Bạn cần hỗ trợ thêm?" ở Hướng dẫn: cùng kiểu chữ và biểu tượng. */
+.hn-shell.hn-theme .help-support__icon { display: grid; place-items: center; width: 48px; height: 48px; color: var(--b-brand); border-radius: 50%; background: var(--b-brand-soft); svg { width: 22px; height: 22px; } }
+.hn-shell.hn-theme .help-support__copy h2 { margin: 0 0 4px !important; color: var(--b-ink) !important; font-size: 18px !important; font-weight: 700 !important; line-height: 1.3 !important; }
+.hn-shell.hn-theme .help-support__copy p { margin: 0 !important; color: var(--b-ink-2) !important; font-size: 14px !important; line-height: 1.5 !important; }
+/* Mọi ô chọn có cùng mũi tên (so sánh, bộ lọc, ngày nhận). */
+.hn-shell.hn-theme .compare-picker select, .filter-select-field select { padding-right: 42px !important; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 14px center !important; background-size: 18px !important; }
+/* Tấm "Lọc và sắp xếp": tiêu đề cùng cỡ các tấm khác, nhãn nhóm cùng kiểu, nút Áp dụng không xuống dòng. */
+.hn-shell.hn-theme .filter-sheet__heading { padding: 8px 4px 16px !important; align-items: center; column-gap: 12px;
+  h2 { color: var(--b-ink); font-size: 20px !important; font-weight: 700 !important; line-height: 1.25; }
+  p { margin-top: 2px !important; color: var(--b-ink-3) !important; font-size: 13px !important; line-height: 1.5; }
+  button { width: 40px !important; height: 40px !important; color: var(--b-ink-2); border: 0 !important; border-radius: 50% !important; background: var(--b-fill) !important; svg { width: 20px; height: 20px; } }
+}
+.hn-shell.hn-theme .filter-group h3, .hn-shell.hn-theme .filter-select-field > span { color: var(--b-ink) !important; font-size: 14px !important; font-weight: 600 !important; }
+.hn-shell.hn-theme .filter-sheet__footer { grid-template-columns: auto minmax(0, 1fr) !important;
+  button { min-height: 48px !important; padding: 0 16px !important; font-size: 15px !important; font-weight: 700 !important; white-space: nowrap; border-radius: var(--b-radius-ctl) !important; }
+}
+.hn-shell.hn-theme .filter-sheet__clear { color: var(--b-brand) !important; border: 1px solid #dfe3e8 !important; background: #fff !important; }
+.hn-shell.hn-theme .filter-sheet__apply { color: #fff !important; border: 0 !important; background: var(--b-brand) !important; box-shadow: none !important; }
+/* Form "Gửi yêu cầu" / "Đăng ký đặt trước": cùng cỡ nhãn, ô nhập và nút với form thanh toán. */
+.hn-shell.hn-theme .quote-form label { color: var(--b-ink) !important; font-size: 14px !important; font-weight: 600 !important; }
+.hn-shell.hn-theme .quote-form .field-label { font-size: 14px !important; font-weight: 600 !important; }
+.hn-shell.hn-theme .quote-form :is(input:not([type="checkbox"]):not([type="radio"]), textarea) { font-size: 15px !important; font-weight: 400 !important; border-color: #dfe3e8 !important; border-radius: var(--b-radius-ctl) !important; }
+.hn-shell.hn-theme .quote-form input:not([type="checkbox"]):not([type="radio"]) { height: 48px !important; min-height: 48px !important; padding: 0 14px !important; }
+.hn-shell.hn-theme .quote-form textarea { padding: 12px 14px !important; }
+.hn-shell.hn-theme .quote-form__optional { color: var(--b-ink-3); font-size: 12px !important; font-weight: 400 !important; }
+.hn-shell.hn-theme .quote-form .field-hint { color: var(--b-ink-3); font-size: 12px !important; font-weight: 400 !important; }
+.hn-shell.hn-theme .quote-form__heading h2, .hn-shell.hn-theme .quote-screen h2 { font-size: 17px !important; font-weight: 700 !important; }
+.hn-shell.hn-theme .quote-form__heading p { color: var(--b-ink-3) !important; font-size: 13px !important; }
+.hn-shell.hn-theme .quote-form__product-picker h3 { font-size: 14px !important; font-weight: 600 !important; }
+.hn-shell.hn-theme .quote-form__product-picker output { color: var(--b-ink-3) !important; font-size: 13px !important; font-weight: 400 !important; }
+.hn-shell.hn-theme .quote-form__picker-empty { font-size: 13px !important; }
+.hn-shell.hn-theme .quote-form__product-picker > button { min-height: 44px !important; padding: 0 16px !important; font-size: 14px !important; font-weight: 700 !important; border-radius: var(--b-radius-ctl) !important; }
+.hn-shell.hn-theme .quote-privacy-notice :is(p, .privacy-link) { font-size: 13px !important; line-height: 1.5 !important; }
+.hn-shell.hn-theme .quote-submit { min-height: 48px !important; font-size: 15px !important; font-weight: 700 !important; border-radius: var(--b-radius-ctl) !important; background: var(--b-brand) !important; box-shadow: none !important; }
+.hn-shell.hn-theme .quote-screen__heading { margin-top: 0 !important; }
+/* So sánh: khi đã có nút "Thêm vào giỏ / Tư vấn" thì ẩn nút hỗ trợ nổi (đè lên nút đó), giống giỏ hàng và trang chi tiết. */
+body:has(.compare-actions) .floating-support { display: none; }
+/* Đã lưu: hàng "n sản phẩm + Thêm danh sách vào giỏ" cùng kiểu nút phẳng với phần còn lại. */
+.hn-shell.hn-theme .library-saved-request output { color: var(--b-ink-3) !important; font-size: 13px !important; font-weight: 400 !important; }
+.hn-shell.hn-theme .library-saved-request button { min-height: 44px !important; padding: 0 16px !important; font-size: 14px !important; font-weight: 700 !important; border-radius: var(--b-radius-ctl) !important; background: var(--b-brand) !important; box-shadow: none !important; }

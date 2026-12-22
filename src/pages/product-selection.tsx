@@ -141,8 +141,8 @@ const ProductSelectionPage = () => {
           {selectionLoading ? <CatalogueSkeleton cards={2} /> : null}
           {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => setReloadToken((current) => current + 1)} /> : null}
           {usesHomeFallback ? <p className="library-storage-note"><UiIcon name="info" size={16} />Danh sách đang dùng các sản phẩm có nhóm hợp lệ từ Catalogue công khai.</p> : null}
-          {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="selection-empty" role="status">
-            <UiIcon name="search" size={24} />
+          {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="selection-empty hn-empty" role="status">
+            <span className="hn-empty__icon"><UiIcon name="searchX" size={24} /></span>
             <h2>{onlySaved && !savedProducts.products.length ? "Bạn chưa lưu sản phẩm nào" : "Không tìm thấy sản phẩm phù hợp"}</h2>
             <button type="button" onClick={() => { setOnlySaved(false); setQuery(""); }}>Xem tất cả sản phẩm</button>
           </section> : null}

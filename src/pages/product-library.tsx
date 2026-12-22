@@ -60,7 +60,7 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
 
   return (
     <AppShell route={route}>
-      {kind === "recent" ? <button className="library-back" type="button" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} /> Trang chủ</button> : null}
+      <button className="library-back" type="button" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} /> Trang chủ</button>
       <section className={`library-heading library-heading--${kind}`}>
         <div>
           {kind === "recent" ? <p className="info-card__eyebrow">THƯ VIỆN CỦA BẠN</p> : null}
@@ -81,16 +81,16 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
       </section> : null}
       {library.phase === "loading" ? <CatalogueSkeleton cards={2} /> : null}
       {library.failure ? <SystemStatePanel state={getSystemStateForFailure(library.failure)} onRetry={library.reload} /> : null}
-      {kind === "recent" && isReadyEmpty ? <section className="library-empty" aria-label="Chưa có sản phẩm đã xem">
-        <UiIcon name="package" size={32} />
+      {kind === "recent" && isReadyEmpty ? <section className="library-empty hn-empty" aria-label="Chưa có sản phẩm đã xem">
+        <span className="hn-empty__icon"><UiIcon name="clock" size={32} /></span>
         <h2>Bạn chưa xem sản phẩm nào</h2>
         <p>Mở một sản phẩm trong danh mục để bắt đầu.</p>
         <button type="button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
       </section> : null}
       {kind === "saved" && isReadyEmpty ? <>
         <p className="library-empty-count" role="status">0 sản phẩm</p>
-        <section className="library-empty library-empty--saved" aria-label="Chưa có sản phẩm đã lưu">
-          <UiIcon name="package" size={22} />
+        <section className="library-empty library-empty--saved hn-empty" aria-label="Chưa có sản phẩm đã lưu">
+          <span className="hn-empty__icon"><UiIcon name="heart" size={22} /></span>
           <h2>Bạn chưa lưu sản phẩm nào</h2>
           <p>Chạm “Lưu” trên sản phẩm để tìm lại tại đây.</p>
           <button type="button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
