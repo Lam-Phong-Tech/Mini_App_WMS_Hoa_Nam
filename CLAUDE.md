@@ -53,7 +53,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Kiểm thử hệ thống: `npm run qa:system` (ghi lại bảng kết quả trong `docs/qa/BAO_CAO_KIEM_THU.md`).
 - Xem thử trên trình duyệt: `npm run start:order-preview` (cổng 3153). Trên Android qua cáp/wifi: `adb reverse tcp:3153 tcp:3153` rồi mở `http://127.0.0.1:3153/home` trong Chrome.
 - Trong Zalo: `npx zmp-cli start --mode order-preview`, chọn Device, quét QR bằng Zalo.
-- Bản một tệp: `npm run build:web-preview` → `web-preview/index.html` (không commit). Bản này đang được đăng làm trang xem thử riêng tư của người dùng trên claude.ai.
+- Bản một tệp: `npm run build:web-preview` → `web-preview/index.html` (không commit), kèm `web-preview/frame/` = trang khung máy (`scripts/web-preview-frame.html`: Galaxy S25 Ultra 412 × 891 mặc định, S25, Tab S9; thanh trạng thái, cụm nút Zalo góc trên phải, thu nhỏ cho vừa, nút Toàn màn hình; màn hẹp ≤ 560px tự bỏ khung) + `app.html`. Trang xem thử riêng tư của người dùng trên claude.ai dùng hai tệp trong `web-preview/frame/` (`index.html` + `app.html`).
 
 ## Quy ước mã
 - CSS mới thêm vào cuối `src/css/order-preview.scss` (có test khóa thứ tự import, không thêm tệp CSS mới).

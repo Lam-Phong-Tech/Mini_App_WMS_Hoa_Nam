@@ -41,3 +41,11 @@ mkdirSync(target, { recursive: true });
 writeFileSync(join(target, "index.html"), html);
 rmSync(out, { recursive: true, force: true });
 console.log(`web-preview/index.html: ${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MB`);
+
+// Bản có khung máy (Galaxy S25 Ultra, S25, Tab S9): trang khung nạp app.html đặt cạnh nó
+// trong một iframe, nên app nhận đúng bề rộng màn hình của máy được chọn.
+const frame = join(target, "frame");
+mkdirSync(frame, { recursive: true });
+writeFileSync(join(frame, "app.html"), html);
+writeFileSync(join(frame, "index.html"), readFileSync(join(root, "scripts", "web-preview-frame.html")));
+console.log("web-preview/frame/: index.html (khung máy) + app.html");
