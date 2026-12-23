@@ -14,7 +14,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Tài liệu API cho DEV backend: `docs/orders/API_CONTRACT_PV_ORDERS.md`, `docs/orders/API_BO_SUNG_MOCK.md`, phân tích: `docs/orders/PHAN_TICH_DAT_HANG_PV.md`.
 
 ## Đã làm (mới nhất trên cùng)
-- **Hướng A "Showroom sáng" / 35** (người dùng chọn; CSS mục "Showroom sáng (35)", cuối `order-preview.scss`): nền tối chỉ còn ở banner trang chủ và ảnh trang chi tiết, mọi màn khác nền sáng, đầu trang gọn; `useHeaderTone` đổi đầu trang và thanh trạng thái Zalo tối/sáng theo nền phía sau.
+- **Hướng A "Showroom sáng" / 35** (người dùng chọn; bản thử Zalo 77; CSS mục "Showroom sáng (35)", cuối `order-preview.scss`): nền tối chỉ còn ở banner trang chủ và ảnh trang chi tiết, mọi màn khác nền sáng, đầu trang gọn; `useHeaderTone` đổi đầu trang và thanh trạng thái Zalo tối/sáng theo nền phía sau.
   - Trang chủ: banner có thông số lớn (`useKeySpecs`: tải máy đang hiện, máy kế tiếp sau 2 giây để không vượt 10 lần gọi API lúc mở), ô tìm (`HomeSearch`) kèm nút quét mã chỉ hiện trong Zalo (`scanZaloCode` + `getScanDestination`: chỉ mở trang sản phẩm hoặc tìm kiếm, không bao giờ mở trang web lạ), bán chạy một thẻ lớn + hai cột.
   - `MiniCart` (tải riêng, ngoài gói khởi động) nằm trên thanh tab ở trang chủ, danh mục, danh sách, tìm kiếm, đã lưu, đã xem.
   - Đặt hàng **một màn**: `/cart` và `/checkout` cùng mở `OrderCartPage`; người nhận, thời gian nhận (kèm ghi chú), mã giảm giá là từng dòng, bấm "Đổi" mở tấm trượt. Nút chính dùng `aria-disabled` (không `disabled`) để bấm vào vẫn đưa khách tới chỗ còn thiếu. Số lượng 1 thì nút − đổi thành thùng rác.
