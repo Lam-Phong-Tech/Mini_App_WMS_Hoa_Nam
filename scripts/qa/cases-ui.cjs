@@ -1016,4 +1016,64 @@ module.exports = [
       return `${checks} lượt đo không vỡ`;
     },
   },
+  {
+    id: "TC_UI_034", layer: L, kind: "Edge", env: "mock", name: "Không nút hay chữ nào nằm dưới viên nút ⋯ ✕ của Zalo, ở mọi màn và mọi hộp thoại",
+    pre: "Giả lập Zalo (data-host=zalo) ở 320, 390, 820px. Vùng viên nút: 106px mép phải, cao 48px (Zalo vẽ cách mép 16px, rộng ~89px, cao 32px).", steps: "1. Mở từng màn, đầu trang và sau khi cuộn<br>2. Mở menu, bộ lọc, ảnh lớn, chọn model, quyền riêng tư, xóa lịch sử, mã giảm giá, hủy đơn<br>3. Dò mọi nút và chữ trong vùng viên nút",
+    expected: "Vùng viên nút trống (trừ nền mờ sau hộp thoại); nút đóng của app không nằm sát nút đóng của Zalo.",
+    run: async (t) => {
+      let checks = 0;
+      await Promise.all([[320, 568], [390, 760], [820, 1180]].map(async ([width, height]) => {
+        const session = await t.open({ width, height, reducedMotion: "reduce" });
+        const { page } = session;
+        const check = async (label) => {
+          const bad = await page.evaluate(() => {
+            document.documentElement.dataset.host = "zalo";
+            const left = innerWidth - 106, bottom = 48, found = new Set();
+            for (const node of document.querySelectorAll("button, a, input, h1, h2, h3, p, span, strong, img, svg")) {
+              if (/backdrop/.test(node.getAttribute("class") ?? "")) continue;
+              const control = node.matches("button, a, input");
+              if (!control && !node.matches("img, svg") && ![...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim())) continue;
+              const box = node.getBoundingClientRect();
+              if (box.width < 3 || box.height < 3) continue;
+              const x = (Math.max(box.left, left) + Math.min(box.right, innerWidth)) / 2, y = (Math.max(box.top, 0) + Math.min(box.bottom, bottom)) / 2;
+              if (Math.min(box.right, innerWidth) - Math.max(box.left, left) < 3 || Math.min(box.bottom, bottom) - Math.max(box.top, 0) < 3) continue;
+              const top = document.elementFromPoint(x, y);
+              if (top && (node === top || node.contains(top))) found.add(`${node.tagName} "${(node.getAttribute("aria-label") || node.textContent).trim().slice(0, 30)}"`);
+            }
+            return [...found];
+          });
+          checks += 1;
+          expect(!bad.length, `${width}px ${label}: nằm dưới viên nút Zalo: ${bad.join(", ")}`);
+        };
+        for (const route of [...SCREENS, `${DETAIL}/gallery`, "/compare", "/requests", "/recent", "/selection"]) {
+          await session.go(route, 600);
+          await check(route);
+          await page.evaluate(() => { document.querySelector(".hn-page").scrollTop = 600; });
+          await page.waitForTimeout(150);
+          await check(`${route} (đã cuộn)`);
+        }
+        const open = async (route, label, target) => {
+          await session.go(route, 600);
+          await target().click();
+          await page.waitForTimeout(500);
+          await check(label);
+        };
+        await open("/categories", "menu", () => page.locator('button[aria-label="Mở menu"]'));
+        await open("/products", "bộ lọc", () => page.locator(".filter-button").first());
+        await open(DETAIL, "ảnh lớn", () => page.locator(".detail-template__zoom"));
+        await open("/compare", "chọn model", () => page.getByRole("button", { name: /Thêm|Chọn/ }).first());
+        await open("/recent", "xóa lịch sử", () => page.getByRole("button", { name: /Xóa/ }).first());
+        await open("/quote?source=contact", "quyền riêng tư", () => page.getByRole("button", { name: /dữ liệu|thông tin/i }).first());
+        await flows.addFirstInStock(session);
+        await open("/cart", "mã giảm giá", () => page.locator(".voucher-row").first());
+        const code = await flows.orderPickup(session);
+        await flows.openOrder(session, code);
+        await page.getByRole("button", { name: "Hủy đơn" }).click();
+        await page.waitForTimeout(500);
+        await check("hủy đơn");
+        await session.close();
+      }));
+      return `${checks} lượt đo, vùng viên nút luôn trống`;
+    },
+  },
 ];

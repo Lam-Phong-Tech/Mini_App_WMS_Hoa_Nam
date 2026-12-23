@@ -5346,3 +5346,17 @@ html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"
   .hn-shell.hn-theme.hn-stage .support-head.support-head .support-head__machine { width: 104%; height: 190px; align-self: start; }
 }
 .hn-shell.hn-theme.hn-stage .quote-screen output { color: var(--st-muted) !important; }
+
+/* ==========================================================================
+   Viên nút "⋯ ✕" của Zalo (32)
+   Zalo luôn vẽ viên nút này đè lên góc trên phải mọi màn: cách mép phải 16px, rộng ~89px, cao 32px
+   (đo từ ảnh trong tài liệu Zalo). Bảng và hộp thoại phải bắt đầu bên dưới dải 60px,
+   nếu không nút đóng của app nằm sát nút đóng của Zalo và khách bấm nhầm là thoát app.
+   ========================================================================== */
+.hn-menu-layer.hn-theme .hn-menu-dialog { max-height: calc(100% - 60px - env(safe-area-inset-top, 0px)) !important; }
+@media (max-width: 700px) {
+  .product-gallery-modal,
+  .compare-add-modal,
+  .quote-privacy-modal { padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important; }
+  .product-gallery-modal .product-gallery--full { max-height: 100%; overflow-y: auto; }
+}
