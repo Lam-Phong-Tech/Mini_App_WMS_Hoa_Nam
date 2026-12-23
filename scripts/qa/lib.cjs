@@ -76,6 +76,8 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 
 /** Bản build chạy dưới /zapps/<APP_ID>/ như trong Zalo (ZMPRouter đặt basename theo APP_ID). */
 const DIST_BASE = "/zapps/qa";
+/** Tệp đóng gói nằm ở địa chỉ khác với trang, như h5.zadn.vn/zapps/<app>/<bản>/ của Zalo. */
+const DIST_FILES = "/zadn/zapps/qa/1";
 
 /** Build bản thật (máy chủ mẫu, không trễ giả) rồi phục vụ tĩnh có gzip như CDN/Zalo. */
 const startDist = async (port) => {
@@ -84,16 +86,13 @@ const startDist = async (port) => {
     cwd: ROOT, env: { ...process.env, VITE_DEV_MOCK_LATENCY_MS: "0" }, stdio: "ignore",
   });
   const server = http.createServer((request, response) => {
-    const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname).replace(new RegExp(`^${DIST_BASE}`), "");
-    // Tệp tĩnh được tham chiếu tương đối ("./assets/…"): khi mở thẳng một đường dẫn sâu thì bỏ dần thư mục đầu cho tới khi gặp tệp.
-    const isFile = (candidate) => candidate.startsWith(outDir) && fs.existsSync(candidate) && !fs.statSync(candidate).isDirectory();
-    const parts = pathname.split("/").filter(Boolean);
-    let file = path.join(outDir, "index.html");
-    for (let skip = 0; skip < parts.length; skip += 1) {
-      const candidate = path.join(outDir, ...parts.slice(skip));
-      if (isFile(candidate)) { file = candidate; break; }
-    }
-    const body = fs.readFileSync(file);
+    const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname);
+    // Như Zalo thật: đường dẫn của trang luôn trả khung trang (hoặc 404 nếu hỏi tệp), tệp chỉ có ở DIST_FILES.
+    const inFiles = pathname.startsWith(`${DIST_FILES}/`);
+    const file = inFiles ? path.join(outDir, pathname.slice(DIST_FILES.length)) : path.join(outDir, "index.html");
+    const found = inFiles ? file.startsWith(outDir) && fs.existsSync(file) && !fs.statSync(file).isDirectory() : !/\.(webp|png|svg|js|css|json|woff2?|ttf|ico)$/.test(pathname);
+    if (!found) { response.writeHead(404); response.end(); return; }
+    const body = inFiles ? fs.readFileSync(file) : Buffer.from(fs.readFileSync(file, "utf8").replace('lang="vi"', 'lang="en"').replaceAll('"./assets/', `"${DIST_FILES}/assets/`).replace(/<link rel="icon"[^>]*>/, ""));
     const type = MIME[path.extname(file)] ?? "application/octet-stream";
     const compress = /text|javascript|json|svg/.test(type);
     response.writeHead(200, { "Content-Type": type, ...(compress ? { "Content-Encoding": "gzip" } : {}), "Cache-Control": "no-store" });

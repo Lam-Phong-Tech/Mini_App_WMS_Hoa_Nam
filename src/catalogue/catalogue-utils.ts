@@ -1,3 +1,4 @@
+import { isPackagedImage } from "@/catalogue/machine-images";
 import {
   CategoryDto,
   DOMAIN_CODES,
@@ -39,7 +40,7 @@ export const isPublicMediaUrl = (value: unknown): value is string => {
 
   // The app's own bundled files: root paths, and "./" paths from a build
   // with a relative base (Zalo Device and the web preview).
-  if (text.startsWith("/") || text.startsWith("./")) return true;
+  if (text.startsWith("/") || text.startsWith("./") || isPackagedImage(text)) return true;
   // Pictures embedded in the single-file web preview.
   if (/^data:image\/(?:png|jpeg|webp|gif);base64,/.test(text)) return true;
 

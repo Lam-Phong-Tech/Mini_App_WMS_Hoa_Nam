@@ -68,6 +68,8 @@ if (!window.APP_CONFIG) {
 // measurements are not shifted by a guessed Android fallback.
 const isZaloHost = isZaloNativeHost();
 
+// Zalo dùng khung trang riêng (lang="en"), không dùng index.html của app.
+document.documentElement.lang = "vi";
 document.documentElement.dataset.host = isZaloHost ? "zalo" : "browser";
 // ZMP's local wrapper paints its own status bar/capsule over the iframe.
 // Reserve that DEV-only chrome without treating the browser as a native SDK.

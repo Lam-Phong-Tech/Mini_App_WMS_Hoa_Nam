@@ -1076,4 +1076,32 @@ module.exports = [
       return `${checks} lượt đo, vùng viên nút luôn trống`;
     },
   },
+  {
+    id: "TC_UI_035", layer: L, kind: "Positive", env: "dist", name: "Bản đóng gói chạy trong khung trang của Zalo vẫn hiện đủ ảnh máy ở mọi màn",
+    pre: "Bản build; trang ở /zapps/<app>/, tệp ở địa chỉ khác như h5.zadn.vn của Zalo; khung trang của Zalo thay index.html.", steps: "1. Mở trang chủ, danh mục, danh sách, chi tiết, hỗ trợ<br>2. Kiểm mọi ảnh và mọi tệp trả về",
+    expected: "Mọi ảnh hiện, không tệp nào 404, trang khai báo tiếng Việt.",
+    run: async (t) => {
+      const session = await t.open({ reducedMotion: "reduce" });
+      const { page } = session;
+      const missing = [];
+      page.on("response", (response) => { if (response.status() >= 400) missing.push(response.url()); });
+      let images = 0;
+      for (const route of ["/home", "/categories", "/products", DETAIL, "/contact"]) {
+        await session.go(route, 900);
+        await page.waitForSelector("img", { timeout: 12_000 });
+        const state = await page.evaluate(async () => {
+          const list = [...document.images];
+          list.forEach((image) => { image.loading = "eager"; });
+          await Promise.all(list.map((image) => (image.complete ? null : new Promise((done) => { image.onload = image.onerror = done; }))));
+          return { lang: document.documentElement.lang, total: list.length, broken: list.filter((image) => !image.naturalWidth).map((image) => image.src), fallback: document.querySelectorAll(".public-image--fallback").length };
+        });
+        expect(state.total > 0 && !state.broken.length && !state.fallback, `${route}: ảnh không tải được: ${JSON.stringify(state)}`);
+        expect(state.lang === "vi", `${route}: lang=${state.lang}`);
+        images += state.total;
+      }
+      expect(!missing.length, `Tệp 404: ${missing.slice(0, 5).join(", ")}`);
+      await session.close();
+      return `${images} ảnh hiện đủ, không tệp nào 404`;
+    },
+  },
 ];

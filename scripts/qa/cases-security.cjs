@@ -148,7 +148,13 @@ module.exports = [
       const hits = files.filter((file) => /\.(js|css|html|json)$/.test(file)).flatMap((file) => { const match = fs.readFileSync(file, "utf8").match(secret); return match ? [`${path.basename(file)}: ${match[0].slice(0, 30)}`] : []; });
       expect(!hits.length, `Nghi là bí mật: ${hits.join("; ")}`);
       expect(!files.some((file) => file.endsWith(".map")), "Có source map");
-      const envFiles = fs.readdirSync(ROOT).filter((name) => /^\.env/.test(name));
+      // zmp-cli ghi mã đăng nhập vào .env trên máy triển khai: tệp đó không được nằm trong kho mã, giá trị không được lọt vào bản build.
+      const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\n");
+      expect(!tracked.includes(".env"), ".env (chứa mã đăng nhập Zalo) đang nằm trong kho mã");
+      const local = path.join(ROOT, ".env");
+      const token = fs.existsSync(local) ? fs.readFileSync(local, "utf8").match(/^ZMP_TOKEN=["']?([^"'\s]+)/m)?.[1] : null;
+      expect(!token || !files.some((file) => fs.readFileSync(file).includes(token)), "Mã đăng nhập Zalo lọt vào bản build");
+      const envFiles = tracked.filter((name) => /^\.env/.test(name));
       const sensitive = envFiles.flatMap((name) => fs.readFileSync(path.join(ROOT, name), "utf8").split("\n").filter((line) => /^\s*[A-Z0-9_]*(SECRET|PASSWORD|PRIVATE|TOKEN|API_KEY)[A-Z0-9_]*\s*=\s*\S+/.test(line)).map((line) => `${name}: ${line.split("=")[0]}`));
       expect(!sensitive.length, `Biến nhạy cảm trong .env: ${sensitive.join(", ")}`);
       return `${files.length} tệp build + ${envFiles.length} tệp .env: không có bí mật, không có .map`;

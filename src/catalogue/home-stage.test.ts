@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getStageHeadline, getVisibleHomeJobs, HOME_JOBS } from "@/catalogue/home-stage";
 import { getKeySpecs } from "@/catalogue/key-specs";
-import { isCutoutImage, MACHINE_IMAGES } from "@/catalogue/machine-images";
+import { isCutoutImage, MACHINE_IMAGES, resolvePackagedAsset } from "@/catalogue/machine-images";
 import type { CategoryDto, ProductCardDto, ProductDetailDto } from "@/types/public-api";
 
 const category = (code: string) => ({ code, name: code }) as unknown as CategoryDto;
@@ -24,6 +24,13 @@ describe("Sân khấu tối", () => {
   it("mọi ảnh máy khai báo đều có tệp", () => {
     for (const code of Object.keys(MACHINE_IMAGES)) expect(existsSync(`public/machines/${code}.webp`), code).toBe(true);
     for (const job of HOME_JOBS) expect(MACHINE_IMAGES[job.image]).toBeTruthy();
+  });
+
+  it("trong Zalo, ảnh đóng gói tính theo vị trí tệp mã chứ không theo địa chỉ trang", () => {
+    expect(resolvePackagedAsset("./machines/DCPL2045.webp", "https://h5.zadn.vn/zapps/1/72/assets/index.abc.module.js"))
+      .toBe("https://h5.zadn.vn/zapps/1/72/machines/DCPL2045.webp");
+    expect(resolvePackagedAsset("data:image/webp;base64,AAAA", "about:srcdoc")).toBe("data:image/webp;base64,AAAA");
+    expect(resolvePackagedAsset("/machines/DCPL2045.webp", "http://localhost/src/a.ts")).toBe("/machines/DCPL2045.webp");
   });
 
   it("chỉ ảnh đóng gói cùng app được đặt thẳng lên nền tối", () => {
