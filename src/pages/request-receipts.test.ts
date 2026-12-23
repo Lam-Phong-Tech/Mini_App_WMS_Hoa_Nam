@@ -7,7 +7,7 @@ import RequestReceiptsPage from "@/pages/request-receipts";
 const { mockWorkflow, mockApp } = vi.hoisted(() => ({ mockWorkflow: vi.fn(), mockApp: vi.fn() }));
 vi.mock("@/state/quote-workflow-context", () => ({ useQuoteWorkflow: mockWorkflow }));
 vi.mock("@/state/app-context", () => ({ useAppContext: mockApp }));
-vi.mock("@/components/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => createElement("main", null, children) }));
+vi.mock("@/components/app-shell", () => ({ AppShell: ({ title, titleId, children }: { title: string; titleId: string; children: ReactNode }) => createElement("main", null, createElement("h1", { id: titleId }, title), children) }));
 vi.mock("zmp-ui", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/services/phone-dialer", () => ({ openDeviceDialer: vi.fn() }));
 

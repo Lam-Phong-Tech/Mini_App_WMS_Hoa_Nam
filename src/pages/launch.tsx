@@ -20,7 +20,7 @@ export const LaunchPage = () => {
   }, [navigate, phase, systemState]);
 
   return (
-    <AppShell route={launchRoute} showNavigation={false}>
+    <AppShell route={launchRoute} showNavigation={false} title="Hoa Nam">
       <SystemStatePanel
         state={phase === "loading" ? createLoadingState() : systemState ?? createLoadingState()}
         onRetry={phase === "ready" && systemState ? () => void refresh() : undefined}

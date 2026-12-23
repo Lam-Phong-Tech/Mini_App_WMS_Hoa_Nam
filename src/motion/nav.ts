@@ -29,7 +29,7 @@ let currentPath = "/";
 /** AppShell báo đường dẫn đang mở (bản xem thử dùng router trong bộ nhớ nên không đọc được từ `window.location`). */
 export const setNavPath = (path: string): void => { currentPath = path; };
 
-type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
 let active = false;
 /** Trang mới không tự mờ dần lần nữa khi trình duyệt đang chạy chuyển cảnh. */
@@ -62,7 +62,10 @@ export const runNavTransition = (direction: NavDirection, update: () => void, so
   active = true;
   const done = () => { active = false; delete root.dataset.nav; if (image) image.style.viewTransitionName = ""; };
   try {
-    doc.startViewTransition(() => { flushSync(update); }).finished.then(done, done);
+    const transition = doc.startViewTransition(() => { flushSync(update); });
+    // Trình duyệt bỏ hiệu ứng (trang ẩn, chuyển tiếp quá nhanh) thì `ready` cũng hỏng: màn mới vẫn hiện, không phải lỗi.
+    transition.ready.catch(() => undefined);
+    transition.finished.then(done, done);
   } catch { done(); update(); }
 };
 
@@ -82,4 +85,14 @@ export const useNavigate = (): AppNavigate => {
     )) as ZmpNavigate,
     { hero: (to: string, source: Element | null, preview: HeroPreview) => runNavTransition("forward", () => navigate(to, { animate: false }), source, preview) },
   ), [navigate]) as AppNavigate;
+};
+
+/** Nút "Quay lại" trên đầu trang: về đúng màn vừa rời; mở thẳng bằng liên kết thì về `fallback`. */
+export const useBack = (fallback: string): (() => void) => {
+  const navigate = useNavigate();
+  return useCallback(() => {
+    const index = (typeof window === "undefined" ? null : window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (index > 0) navigate(-1);
+    else navigate(fallback, { animate: false });
+  }, [fallback, navigate]);
 };

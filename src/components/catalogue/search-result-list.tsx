@@ -11,7 +11,8 @@ import {
   visibleText,
 } from "@/catalogue/catalogue-utils";
 import { UiIcon } from "@/components/ui-icon";
-import { OrderPrice } from "@/components/order-controls";
+import { OrderAddButton, OrderPrice } from "@/components/order-controls";
+import { useOrderCart } from "@/state/order-context";
 import { ProductCardDto } from "@/types/public-api";
 
 import { PublicImage } from "./public-image";
@@ -22,7 +23,7 @@ interface SearchResultListProps {
 }
 
 const SEARCH_ROW_ESTIMATE = 112;
-const SEARCH_ROW_GAP = 10;
+const SEARCH_ROW_GAP = 0;
 
 /** Một dòng kết quả: ảnh, tên, mã và trạng thái hàng. */
 const SearchResultRow = ({ product, returnPath, style, measureRef, index }: {
@@ -40,11 +41,12 @@ const SearchResultRow = ({ product, returnPath, style, measureRef, index }: {
   const model = visibleText(product.primary_code) ?? visibleText(product.model);
   const isPreorder = isPreorderAvailability(product.availability);
 
+  const ordering = useOrderCart() !== null;
+
   return (
+    <div className="search-row" ref={measureRef} data-index={index} style={style}>
     <button
-      ref={measureRef}
-      data-index={index}
-      style={style}
+      className="search-row__open"
       type="button"
       onClick={() => navigate(createProductDetailPath(product.slug, returnPath), { animate: false })}
       aria-label={`Xem ${product.name}`}
@@ -55,11 +57,14 @@ const SearchResultRow = ({ product, returnPath, style, measureRef, index }: {
         {model ? <small>{model}</small> : null}
         <OrderPrice product={product} />
       </span>
-      <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}>
+      {/* Bật đặt hàng: nút "+" hoặc "Đặt trước" bên phải đã nói tình trạng hàng. */}
+      {ordering ? null : <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}>
         <UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} strokeWidth={2} />
         {getAvailabilityLabel(product.availability)}
-      </span>
+      </span>}
     </button>
+    <OrderAddButton product={product} />
+    </div>
   );
 };
 

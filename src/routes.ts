@@ -82,6 +82,8 @@ export const getBottomNavigationKey = (pathname: string): string => {
 export const getActiveNavigationKey = (pathname: string, ordering: boolean, routeKey: string): string => {
   const key = getBottomNavigationKey(pathname);
   if (!ordering) return key;
+  // Đơn hàng mở từ tab Hỗ trợ; giỏ và thanh toán dùng chung khóa "orders" nhưng thuộc tab Giỏ hàng.
+  if (pathname.startsWith("/orders")) return "support";
   if (routeKey === "orders") return "cart";
   if (routeKey === "contact" || routeKey === "help" || routeKey === "requests") return "support";
   return key === "contact" ? "" : key;

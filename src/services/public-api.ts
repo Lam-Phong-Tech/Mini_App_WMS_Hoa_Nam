@@ -197,7 +197,11 @@ const devPreviewFixture: DevFixture = {
     config_version: "DEV-UI-PREVIEW-1",
     hotline: null,
     zalo_oa: null,
-    support_hours: null,
+    // Cùng lịch với /config trên DEV để bản xem thử có trạng thái "đang làm việc / ngoài giờ".
+    support_hours: { timezone: "Asia/Ho_Chi_Minh", intervals: [
+      { days: ["MON", "TUE", "WED", "THU", "FRI"], opens_at: "08:00", closes_at: "17:30" },
+      { days: ["SAT"], opens_at: "08:00", closes_at: "12:00" },
+    ] },
     // DEV placeholders so quote/preorder requests can be submitted to the mock.
     privacy_policy_url: "https://hoanam.example/chinh-sach-du-lieu-dev",
     privacy_version: "DEV-1",

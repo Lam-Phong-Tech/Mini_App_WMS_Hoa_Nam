@@ -40,30 +40,23 @@ const HelpPage = () => {
   const { config } = useAppContext();
   const hotline = getOfflineHotline(config);
 
-  return <AppShell route={route}>
+  return <AppShell route={route} title="Hướng dẫn" titleId="help-screen-title"
+    onBack={() => (ordering ? navigate("/contact", { animate: false }) : navigate("/home", { animate: false }))}>
     <section className="help-screen" aria-labelledby="help-screen-title">
-      <header className="help-screen__intro">
-        {/* Bật đặt hàng: trang này nằm dưới tab "Hỗ trợ", nút quay lại về đó. */}
-        <button className="help-screen__back" type="button" onClick={() => (ordering ? navigate("/contact", { animate: false }) : navigate("/home", { animate: false }))}>
-          <UiIcon name="arrowLeft" size={21} /> {ordering ? "Hỗ trợ" : "Trang chủ"}
-        </button>
-        <h1 id="help-screen-title">Hướng dẫn &amp; câu hỏi thường gặp</h1>
-        <p>{ordering ? "Đặt hàng sản phẩm còn hàng, đăng ký đặt trước sản phẩm tạm hết." : "Tìm sản phẩm, gửi nhu cầu và kết nối với Hoa Nam."}</p>
-      </header>
-
+      <h2>{ordering ? "Đặt hàng trong 3 bước" : "Gửi yêu cầu trong 3 bước"}</h2>
       <ol className="help-steps" aria-label={ordering ? "Ba bước đặt hàng" : "Ba bước gửi yêu cầu tư vấn"}>
-        {(ordering ? ["Thêm sản phẩm và chọn số lượng", "Điền thông tin nhận hàng", "Kiểm tra và đặt hàng"] : steps).map((step, index) => <li key={step}><span>{index + 1}</span><strong>{step}</strong></li>)}
+        {(ordering ? ["Thêm máy vào giỏ và chọn số lượng", "Điền thông tin nhận hàng", "Kiểm tra lại và đặt hàng"] : steps).map((step, index) => <li key={step}><span>{index + 1}</span><strong>{step}</strong></li>)}
       </ol>
 
+      <h2>Câu hỏi hay gặp</h2>
       <section className="faq-list" aria-label="Câu hỏi thường gặp">
         {(ordering ? orderQuestions : questions).map(([title, text]) => <details key={title}>
-          <summary><span>{title}</span><UiIcon name="chevronRight" size={22} /></summary>
+          <summary><span>{title}</span><UiIcon name="chevronDown" size={20} /></summary>
           <p>{text}</p>
         </details>)}
       </section>
 
       <aside className="help-support" aria-label="Hỗ trợ thêm">
-        <span className="help-support__icon"><UiIcon name="bookOpen" size={28} /></span>
         <div className="help-support__copy">
           <h2>Bạn cần hỗ trợ thêm?</h2>
           <p>Gửi sản phẩm quan tâm hoặc trao đổi trực tiếp với nhân viên tư vấn.</p>

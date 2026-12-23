@@ -157,7 +157,7 @@ const HomePage = () => {
 
   if (phase === "loading") {
     return (
-      <AppShell stage route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
+      <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
         <section className="hero-carousel home-hero is-loading" aria-busy="true" aria-label="Đang tải banner">
           <div className="hero-carousel__skeleton" />
         </section>
@@ -168,7 +168,7 @@ const HomePage = () => {
 
   if (systemState) {
     return (
-      <AppShell stage route={homeRoute}>
+      <AppShell route={homeRoute}>
         <div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div>
       </AppShell>
     );
@@ -214,7 +214,7 @@ const HomePage = () => {
     .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price)))
     .slice(0, HERO_PRODUCT_LIMIT);
   return (
-    <AppShell stage route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
+    <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
       <HomeHeroCarousel products={heroProducts} ordering={ordering} />
 
       {/* Kéo để làm mới: huy hiệu logo bám theo tay kéo, đập nhịp trong lúc tải lại. */}

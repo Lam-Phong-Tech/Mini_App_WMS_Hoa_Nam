@@ -20,18 +20,19 @@ const GalleryPage = () => {
   const { api, phase, systemState, refresh } = useAppContext();
   const detail = useProductDetail(api, slug);
 
-  if (phase === "loading") return <AppShell route={galleryRoute}><SystemStatePanel state={createLoadingState()} /></AppShell>;
-  if (systemState) return <AppShell route={galleryRoute}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
-  if (detail.phase === "loading") return <AppShell route={galleryRoute}><CatalogueSkeleton cards={1} /></AppShell>;
-  if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) return <AppShell route={galleryRoute}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm hiện không khả dụng", message: "Không thể mở media của sản phẩm này." }} onRetry={() => void detail.reload()} /></AppShell>;
+  const goBack = () => navigate(getSafeReturnPath(location.search) ?? (slug ? `/products/${slug}` : "/products"), { animate: false });
+
+  if (phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+  if (systemState) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+  if (detail.phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><CatalogueSkeleton cards={1} /></AppShell>;
+  if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm hiện không khả dụng", message: "Không thể mở media của sản phẩm này." }} onRetry={() => void detail.reload()} /></AppShell>;
 
   const requestedVariantId = new URLSearchParams(location.search).get("variant_id");
   const selectedVariant = getVisibleVariants(detail.product.variants).find((variant) => variant.variant_id === requestedVariantId) ?? null;
-  const returnPath = getSafeReturnPath(location.search) ?? `/products/${detail.product.slug}`;
 
   return (
-    <AppShell route={galleryRoute} showNavigation={false}>
-      <ProductGallery product={detail.product} variant={selectedVariant} galleryMode onClose={() => navigate(returnPath, { animate: false })} />
+    <AppShell route={galleryRoute} showNavigation={false} title="Hình ảnh" onBack={goBack}>
+      <ProductGallery product={detail.product} variant={selectedVariant} galleryMode onClose={goBack} />
     </AppShell>
   );
 };

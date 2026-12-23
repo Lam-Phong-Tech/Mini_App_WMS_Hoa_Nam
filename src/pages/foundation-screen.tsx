@@ -3,7 +3,7 @@ import { Button } from "zmp-ui";
 import { useNavigate } from "zmp-ui";
 
 import { AppShell } from "@/components/app-shell";
-import { SupportHub } from "@/components/support-hub";
+import { SupportBody, SupportHead } from "@/components/support-hub";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { FoundationRouteKey, getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
@@ -118,9 +118,10 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
     return () => window.clearTimeout(timer);
   }, [copyFeedback]);
 
+  const stageTitle = routeKey !== "contact" ? copy.heading : ordering ? "Hỗ trợ" : "Liên hệ & tư vấn";
   if (phase === "loading") {
     return (
-      <AppShell route={route}>
+      <AppShell route={route} title={stageTitle}>
         <SystemStatePanel state={createLoadingState()} />
       </AppShell>
     );
@@ -128,7 +129,7 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
 
   if (systemState) {
     return (
-      <AppShell route={route}>
+      <AppShell route={route} title={stageTitle}>
         <SystemStatePanel state={systemState} onRetry={() => void refresh()} />
       </AppShell>
     );
@@ -137,8 +138,8 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   // Bật đặt hàng: đây là trang của tab "Hỗ trợ" (thay nút hỗ trợ nổi).
   if (routeKey === "contact" && ordering) {
     return (
-      <AppShell route={route}>
-        <SupportHub config={config} />
+      <AppShell route={route} head={<SupportHead config={config} />}>
+        <SupportBody config={config} />
       </AppShell>
     );
   }
@@ -155,13 +156,8 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
     };
     const supportHours = config?.support_hours?.intervals ?? [];
     return (
-      <AppShell route={route}>
+      <AppShell route={route} title={stageTitle} titleId="contact-screen-title" subtitle="Chọn cách kết nối phù hợp với bạn.">
         <section className="contact-screen" aria-labelledby="contact-screen-title">
-          <header className="contact-screen__intro">
-            <div className="contact-screen__kicker"><UiIcon name="message" size={20} /><span>KẾT NỐI VỚI HOA NAM</span></div>
-            <h1 id="contact-screen-title">Liên hệ & tư vấn</h1>
-            <p>Chọn cách kết nối phù hợp với bạn.</p>
-          </header>
 
           <div className="contact-screen__methods" aria-label="Kênh liên hệ">
             <article className="contact-screen__card contact-screen__card--primary">
@@ -264,9 +260,8 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   }
 
   return (
-    <AppShell route={route}>
+    <AppShell route={route} title={copy.heading}>
       <section className="info-card">
-        <h2>{copy.heading}</h2>
         <p>{copy.body}</p>
         {routeKey === "categories" ? (
           <Button variant="primary" onClick={() => navigate("/products", { animate: false })}>Mở danh sách</Button>

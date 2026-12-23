@@ -1,6 +1,7 @@
 import {
   KeyboardEvent,
   ReactNode,
+  Ref,
   TouchEventHandler,
   useEffect,
   useRef,
@@ -56,19 +57,20 @@ interface AppShellProps {
   route: FoundationRoute;
   children: ReactNode;
   showNavigation?: boolean;
-  /** Trang "sân khấu tối": đầu trang navy đậm, logo trắng, không có ô tìm riêng. */
-  stage?: boolean;
-  /** Có thì nút trái đầu trang là "Quay lại" (chỉ dùng với `stage`). */
+  /** Có thì nút trái đầu trang là "Quay lại"; không có thì là nút Tìm (trang Danh mục: nút Menu). */
   onBack?: () => void;
+  /** Tiêu đề trên nền tối; nội dung trang nằm trong tấm trắng bên dưới. */
+  title?: ReactNode;
+  titleId?: string;
+  titleRef?: Ref<HTMLHeadingElement>;
+  subtitle?: ReactNode;
+  /** Phần thêm dưới tiêu đề, vẫn trên nền tối: ô tìm, thanh tiến độ… */
+  headExtra?: ReactNode;
+  /** Thay cả khối tiêu đề (màn Hỗ trợ, đặt hàng thành công). */
+  head?: ReactNode;
   scrollKey?: string;
   onContentTouchStart?: TouchEventHandler<HTMLElement>;
   onContentTouchEnd?: TouchEventHandler<HTMLElement>;
-  searchValue?: string;
-  onSearchChange?: (value: string) => void;
-  onSearchKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
-  onSearchCompositionStart?: () => void;
-  onSearchCompositionEnd?: () => void;
-  onSearchSubmit?: () => void;
 }
 
 /**
@@ -79,17 +81,16 @@ export const AppShell = ({
   route,
   children,
   showNavigation = true,
-  stage = false,
   onBack,
+  title,
+  titleId,
+  titleRef,
+  subtitle,
+  headExtra,
+  head,
   scrollKey,
   onContentTouchStart,
   onContentTouchEnd,
-  searchValue = "",
-  onSearchChange,
-  onSearchKeyDown,
-  onSearchCompositionStart,
-  onSearchCompositionEnd,
-  onSearchSubmit,
 }: AppShellProps) => {
   const location = useLocation();
   setNavPath(location.pathname);
@@ -114,11 +115,11 @@ export const AppShell = ({
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuDialogRef = useRef<HTMLDivElement | null>(null);
   const shouldRestoreMenuFocus = useRef(false);
-  // The locked Preview keeps its discovery affordance in the topbar. Search
-  // reuses that same surface and places its Back control inside the field.
-  const showTopbarSearch = !stage && (route.key === "home" || route.key === "categories" || route.key === "products" || route.key === "search");
-  // Thanh trạng thái của Zalo đổi màu theo đầu trang, không để lộ một vạch trắng trên nền tối.
-  useEffect(() => { setNativeHeaderTone(stage ? "dark" : "light"); }, [stage]);
+  // Mọi màn dùng chung đầu trang tối: thanh trạng thái của Zalo đổi màu theo.
+  useEffect(() => { setNativeHeaderTone("dark"); }, []);
+  // Danh mục có sẵn ô tìm ngay dưới tiêu đề nên nút trái mở menu tiện ích.
+  const showsMenu = !onBack && route.key === "categories";
+  const hasHead = head !== undefined || title !== undefined;
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -183,20 +184,17 @@ export const AppShell = ({
   return (
     <Page
       name={scrollKey ?? route.key}
-      className={`hn-page hn-page--${route.key}${stage ? " hn-page--stage" : ""}${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
+      className={`hn-page hn-page--${route.key} hn-page--stage${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
       resetScroll
       restoreScrollOnBack
       hideScrollbar
     >
-      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""}${stage ? " hn-stage" : ""}`} ref={shellRef}>
+      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""} hn-stage`} ref={shellRef}>
         <div className="hn-topbar">
           <header className="hn-header hn-header--safe-area-top hn-header--zalo-capsule-safe hn-header--centered-brand" aria-label="Điều hướng Hoa Nam Tools">
-            {stage ? <button className="hn-header-action hn-header-action--stage" type="button" aria-label={onBack ? "Quay lại" : "Tìm sản phẩm"}
-              onClick={() => (onBack ? onBack() : navigate("/search", { animate: false }))}>
-              <UiIcon name={onBack ? "chevronLeft" : "search"} size={22} />
-            </button> : <button
+            {showsMenu ? <button
               ref={menuButtonRef}
-              className="hn-header-action"
+              className="hn-header-action hn-header-action--stage"
               type="button"
               aria-label="Mở menu"
               aria-expanded={menuOpen}
@@ -204,6 +202,9 @@ export const AppShell = ({
               onClick={() => setMenuOpen(true)}
             >
               <UiIcon name="menu" size={22} />
+            </button> : <button className="hn-header-action hn-header-action--stage" type="button" aria-label={onBack ? "Quay lại" : "Tìm sản phẩm"}
+              onClick={() => (onBack ? onBack() : navigate("/search", { animate: false }))}>
+              <UiIcon name={onBack ? "chevronLeft" : "search"} size={22} />
             </button>}
             <button className="hn-wordmark" type="button" onClick={() => navigate("/home", { animate: false })} aria-label="Hoa Nam, về Trang chủ">
               <BrandLogo className="hn-wordmark__lockup" decorative />
@@ -217,35 +218,6 @@ export const AppShell = ({
               ))}
             </nav>
           </header>
-          {showTopbarSearch && route.key === "search" ? (
-            <div className="hn-topbar-search hn-topbar-search--input" aria-label="Tìm kiếm sản phẩm">
-              <button className="hn-topbar-search__back" type="button" aria-label="Quay lại" onClick={() => navigate("/home", { animate: false })}>
-                <UiIcon name="arrowLeft" size={20} />
-              </button>
-              <input
-                type="search"
-                aria-label="Tìm sản phẩm"
-                value={searchValue}
-                onChange={(event) => onSearchChange?.(event.target.value)}
-                onCompositionStart={onSearchCompositionStart}
-                onCompositionEnd={onSearchCompositionEnd}
-                onKeyDown={onSearchKeyDown}
-                placeholder="Tìm sản phẩm"
-                autoComplete="off"
-                maxLength={160}
-              />
-              {searchValue ? <button className="hn-topbar-search__clear" type="button" aria-label="Xóa tìm kiếm" onClick={() => onSearchChange?.("")}><UiIcon name="x" size={16} /></button> : null}
-              <button className="hn-topbar-search__submit" type="button" aria-label="Thực hiện tìm kiếm" onClick={onSearchSubmit}>
-                <UiIcon name="arrowRight" size={20} />
-              </button>
-            </div>
-          ) : showTopbarSearch ? (
-            <button className="hn-topbar-search" type="button" onClick={() => navigate("/search", { animate: false })}>
-              <UiIcon name="search" size={20} />
-              <span>Tìm sản phẩm</span>
-              <UiIcon name="arrowRight" size={20} className="hn-topbar-search__arrow" />
-            </button>
-          ) : null}
         </div>
         {showCompareNotice && compareNotice ? (
           <aside className="compare-notice" aria-live="polite">
@@ -264,7 +236,14 @@ export const AppShell = ({
           onTouchStart={onContentTouchStart}
           onTouchEnd={onContentTouchEnd}
         >
-          {offlineState ? <SystemStatePanel state={offlineState} onRetry={() => void refresh()} /> : children}
+          {hasHead ? <>
+            {head ?? <header className="stage-head">
+              <h1 id={titleId} ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{title}</h1>
+              {subtitle ? <p>{subtitle}</p> : null}
+              {offlineState ? null : headExtra}
+            </header>}
+            <div className="stage-sheet stage-sheet--page">{offlineState ? <SystemStatePanel state={offlineState} onRetry={() => void refresh()} /> : children}</div>
+          </> : offlineState ? <div className="stage-sheet"><SystemStatePanel state={offlineState} onRetry={() => void refresh()} /></div> : children}
         </main>
       </div>
 

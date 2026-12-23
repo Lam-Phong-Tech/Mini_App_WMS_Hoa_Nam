@@ -74,7 +74,7 @@ module.exports = [
       await flows.placeOrder(session, { expectSuccess: false });
       await waitFailure(session);
       offline = false;
-      await session.page.locator(".order-back").first().click();
+      await session.page.locator('button[aria-label="Quay lại"]').first().click();
       await session.page.waitForSelector("#order-note", { timeout: 10_000 });
       await session.page.waitForTimeout(400);
       await session.page.fill("#order-note", "Đổi ghi chú sau lần lỗi");

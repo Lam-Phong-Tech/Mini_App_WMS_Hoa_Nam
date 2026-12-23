@@ -57,3 +57,36 @@ export const getContactTargets = (config: PublicConfigDto | null) => {
     oaUrl,
   };
 };
+
+export type SupportStatus =
+  | { open: true; until: string }
+  /** `day` là null khi mở lại ngay trong hôm nay. */
+  | { open: false; reopensAt: string; day: string | null };
+
+type SupportInterval = NonNullable<SupportHoursDto["intervals"]>[number];
+
+const toMinutes = (clock: string): number => {
+  const [hours, minutes] = clock.split(":").map(Number);
+  return hours * 60 + (minutes || 0);
+};
+
+/** Đang trong giờ hỗ trợ hay không, luôn tính theo giờ Việt Nam. Không có lịch thì trả null (không đoán). */
+export const getSupportStatus = (intervals: SupportInterval[], now: Date): SupportStatus | null => {
+  if (!intervals.length) return null;
+  // Việt Nam cố định UTC+7, không có giờ mùa hè.
+  const local = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  const today = (local.getUTCDay() + 6) % 7;
+  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const day = SUPPORT_DAY_ORDER[(today + offset) % 7];
+    const shifts = intervals.filter((interval) => interval.days.includes(day)).sort((a, b) => toMinutes(a.opens_at) - toMinutes(b.opens_at));
+    for (const shift of shifts) {
+      if (offset === 0) {
+        if (minutes >= toMinutes(shift.closes_at)) continue;
+        if (minutes >= toMinutes(shift.opens_at)) return { open: true, until: shift.closes_at };
+      }
+      return { open: false, reopensAt: shift.opens_at, day: offset === 0 ? null : SUPPORT_DAY_LABELS[day] };
+    }
+  }
+  return null;
+};

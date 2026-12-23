@@ -48,7 +48,7 @@ describe("order screens", () => {
     expect(html).toContain("4.980.000");
     expect(html).toContain('aria-label="Số lượng DCZC02-26"');
     expect(html).toContain("chưa công bố giá");
-    expect(html).toContain("Tiếp tục nhận hàng");
+    expect(html).toMatch(/class="order-button">Tiếp tục</);
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
 
@@ -56,7 +56,7 @@ describe("order screens", () => {
     cart.mockReturnValue(cartValue({ lines: [{ ...lines[0], unavailable: true }], mockMode: true }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("đăng ký đặt trước");
-    expect(html).toMatch(/<button type="button" class="order-button" disabled="">Tiếp tục nhận hàng/);
+    expect(html).toMatch(/<button type="button" class="order-button" disabled="">Tiếp tục</);
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
 
@@ -64,7 +64,7 @@ describe("order screens", () => {
     cart.mockReturnValue(cartValue({ lines: [], count: 0 }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("Giỏ hàng đang trống");
-    expect(html).not.toContain("Tiếp tục nhận hàng");
+    expect(html).not.toContain(">Tiếp tục<");
   });
 
   it("waits for fulfillment options before showing the form", () => {

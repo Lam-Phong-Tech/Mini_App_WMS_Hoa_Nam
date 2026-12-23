@@ -22,13 +22,9 @@ const RequestReceiptsPage = () => {
   const hotline = getSupportHotline(config);
   const hotlineHref = toTelHref(hotline.tel);
   const selectProducts = () => navigate("/selection", { animate: false });
-  return <AppShell route={route}>
+  return <AppShell route={route} title="Yêu cầu đã gửi" titleId="requests-screen-title" subtitle="Xem lại các yêu cầu bạn vừa gửi."
+    onBack={() => navigate(ordering ? "/contact" : "/home", { animate: false })}>
     <section className="requests-screen" aria-labelledby="requests-screen-title">
-      <header className="requests-screen__heading">
-        <button type="button" className="requests-screen__back" onClick={() => navigate(ordering ? "/contact" : "/home", { animate: false })}><UiIcon name="arrowLeft" size={20} strokeWidth={2} />{ordering ? "Hỗ trợ" : "Trang chủ"}</button>
-        <h1 id="requests-screen-title">Yêu cầu đã gửi</h1>
-        <p>Xem lại các yêu cầu bạn vừa gửi.</p>
-      </header>
       <p className="requests-screen__privacy">Để giữ riêng tư, danh sách này không lưu trên thiết bị và sẽ trống khi bạn đóng app. Hãy lưu mã yêu cầu nếu cần liên hệ lại.</p>
       <div className="requests-screen__count" role="status">{receipts.length} yêu cầu</div>
       {!receipts.length ? <section className="requests-screen__empty hn-empty" aria-labelledby="requests-empty-title">

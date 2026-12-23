@@ -377,11 +377,34 @@ const flows = {
   },
   async openCheckout(session) {
     await session.go("/checkout");
-    await session.page.waitForSelector("#order-full_name", { timeout: 20_000 });
+    await session.page.waitForSelector("#order-full_name, .recipient-card", { timeout: 20_000 });
     await session.page.waitForTimeout(500);
+  },
+  /** Tên và SĐT đã có sẵn thì gói thành thẻ; bấm "Sửa" để mở lại hai ô nhập. */
+  async editRecipient(page) {
+    await page.waitForSelector("#order-full_name, .recipient-card", { timeout: 10_000 });
+    if (!(await page.locator("#order-full_name").count())) await page.locator('.recipient-card [aria-label="Sửa người nhận"]').click();
+    await page.waitForSelector("#order-full_name", { timeout: 5000 });
+  },
+  /** Mở tấm chọn mã, gõ mã rồi bấm Áp dụng; trả câu báo lỗi (tấm vẫn mở) hoặc null khi mã đã dùng cho đơn. */
+  async applyVoucher(page, code) {
+    if (!(await page.locator(".voucher-sheet").count())) await page.locator(".voucher-row").first().click();
+    await page.waitForSelector('.voucher-sheet__list[aria-busy="false"]', { timeout: 10_000 });
+    await page.fill('input[aria-label="Nhập mã giảm giá"]', code);
+    await page.locator('.voucher-sheet__form button[type="submit"]').click();
+    const outcome = await page.waitForFunction((code) => {
+      const error = document.querySelector("#voucher-sheet-error")?.textContent.trim();
+      if (error) return { error };
+      return document.querySelector('.voucher-sheet__form input').value === "" && document.querySelector(".voucher-sheet").textContent.includes(code) ? { error: null } : false;
+    }, code.toUpperCase(), { timeout: 8000 }).then((handle) => handle.jsonValue());
+    if (outcome.error) return outcome.error;
+    await page.locator(".voucher-sheet__apply").click();
+    await page.waitForSelector(".voucher-row.is-applied", { timeout: 8000 });
+    return null;
   },
   async fillRecipient(session, { name = "Nguyễn Văn An", phone = "0901234567", method = "PICKUP" } = {}) {
     const { page } = session;
+    await flows.editRecipient(page);
     await page.fill("#order-full_name", name);
     await page.fill("#order-phone", phone);
     await flows.pick(page, `input[name="fulfillment_method"][value="${method}"]`);
@@ -454,7 +477,7 @@ const flows = {
    * thẻ còn đang hiện dần) hay textContent của cả khối (dính chữ của dòng liền sau).
    */
   async orderCode(page, timeout = 15_000) {
-    const handle = await page.waitForFunction(() => { const code = document.querySelector(".order-success .order-success__meta b")?.textContent?.trim() ?? ""; return /^PV-[A-Z0-9-]+$/.test(code) ? code : false; }, null, { timeout });
+    const handle = await page.waitForFunction(() => { const code = document.querySelector(".order-success__meta b")?.textContent?.trim() ?? ""; return /^PV-[A-Z0-9-]+$/.test(code) ? code : false; }, null, { timeout });
     return handle.jsonValue();
   },
   /** Mở chi tiết một đơn như khách quay lại sau: tra cứu bằng mã đơn + số điện thoại. */

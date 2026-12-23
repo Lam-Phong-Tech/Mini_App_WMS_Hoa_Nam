@@ -1,4 +1,4 @@
-import type { MachineImageCode } from "@/catalogue/machine-images";
+import { MACHINE_IMAGES, type MachineImageCode } from "@/catalogue/machine-images";
 import type { CategoryDto, ProductCardDto } from "@/types/public-api";
 
 export interface HomeJob {
@@ -37,4 +37,15 @@ export const getVisibleHomeJobs = (categories: Iterable<CategoryDto>): Array<Hom
     const category = job.categoryCodes.map((code) => byCode.get(code)).find(Boolean);
     return category ? [{ ...job, category }] : [];
   });
+};
+
+/** Ảnh cho những danh mục không nằm trong "Hôm nay bạn làm gì?" nhưng có máy thật trong bộ ảnh đóng gói. */
+const EXTRA_CATEGORY_IMAGES: Readonly<Record<string, MachineImageCode>> = {
+  DEV_CLAMPING: "D020501", DEV_HAND_CUTTING: "D130109",
+};
+
+/** Ảnh máy thật đại diện cho một danh mục; không có thì trang Danh mục dùng biểu tượng. */
+export const getCategoryImage = (code: string): string | null => {
+  const image = HOME_JOBS.find((job) => job.categoryCodes.includes(code))?.image ?? EXTRA_CATEGORY_IMAGES[code];
+  return image ? MACHINE_IMAGES[image] : null;
 };

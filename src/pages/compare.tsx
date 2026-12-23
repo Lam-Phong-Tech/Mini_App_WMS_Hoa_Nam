@@ -233,17 +233,8 @@ const ComparePage = () => {
   };
 
   return (
-    <AppShell route={route}>
+    <AppShell route={route} title="So sánh sản phẩm" titleId="compare-heading" subtitle="Chọn 2–3 model cùng danh mục." onBack={() => navigate("/home", { animate: false })}>
       <section className="compare-screen" aria-labelledby="compare-heading">
-        <button className="compare-back" type="button" onClick={() => navigate("/home", { animate: false })}>
-          <UiIcon name="arrowLeft" size={19} /> Trang chủ
-        </button>
-
-        <header className="compare-heading">
-          <h1 id="compare-heading">So sánh sản phẩm</h1>
-          <p>Chọn 2–3 model cùng danh mục. Xem từng tiêu chí để tìm sản phẩm phù hợp.</p>
-        </header>
-
         <div className="compare-toolbar">
           <output aria-live="polite">{items.length}/3 sản phẩm đã chọn</output>
           {items.length ? (

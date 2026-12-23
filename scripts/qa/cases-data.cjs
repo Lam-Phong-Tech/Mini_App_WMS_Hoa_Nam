@@ -24,9 +24,7 @@ module.exports = [
       await flows.addBySlug(session, "dev-preview-dcpl2045", 1);
       await flows.addBySlug(session, "dev-preview-djz03-6", 2);
       await toConfirm(session);
-      await session.page.fill('input[aria-label="Nhập mã giảm giá"]', "HOANAM5");
-      await session.page.locator(".order-voucher__form button").click();
-      await session.page.waitForSelector(".order-voucher__applied", { timeout: 8000 });
+      expect(await flows.applyVoucher(session.page, "HOANAM5") === null, "Mã HOANAM5 không áp dụng được");
       await flows.placeOrder(session);
       const order = (await session.mockServer()).orders.at(-1);
       const lineSum = order.items.reduce((sum, item) => sum + item.line_total, 0);
@@ -171,7 +169,7 @@ module.exports = [
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
       await flows.fillRecipient(session, { method: "DELIVERY" });
-      const firstDate = await session.page.locator("#order-requested_date option").first().getAttribute("value");
+      const firstDate = await session.page.locator('input[name="requested_date"]').first().getAttribute("value");
       expect(firstDate === "2026-12-24", `Ngày nhận sớm nhất là ${firstDate} (mong đợi 2026-12-24)`);
       await flows.fillDelivery(session);
       await flows.review(session);
@@ -276,6 +274,7 @@ module.exports = [
       expect(!/0912345678|Không Lưu/.test(JSON.stringify(await session.history())), "Lịch sử trên máy chứa họ tên/SĐT");
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
+      await flows.editRecipient(session.page);
       expect(await session.page.inputValue("#order-phone") !== "0912345678", "Form điền lại SĐT đã nhập dù khách không lưu");
       await flows.fillRecipient(session, { name: "Trần Thị Kiểm Thử", phone: "0987654321" });
       await session.page.locator(".order-remember input").check();
@@ -283,6 +282,7 @@ module.exports = [
       await flows.placeOrder(session);
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
+      await flows.editRecipient(session.page);
       const phone = await session.page.inputValue("#order-phone");
       expect(phone === "0987654321" && await session.page.inputValue("#order-full_name") === "Trần Thị Kiểm Thử", `Form không điền sẵn sau khi đồng ý lưu (SĐT "${phone}")`);
       return "không đồng ý: không lưu, form trống; đồng ý: form điền sẵn sau khi tải lại";
@@ -320,10 +320,10 @@ module.exports = [
       await flows.openCheckout(session);
       await flows.fillRecipient(session);
       await session.page.fill("#order-note", "Gọi trước 15 phút");
-      await session.page.locator(".order-back").first().click();
-      await session.page.waitForSelector(".order-lines", { timeout: 10_000 });
-      await session.page.locator(".order-sticky-bar .order-button").click();
-      await session.page.waitForSelector("#order-full_name", { timeout: 10_000 });
+      await session.page.locator('button[aria-label="Quay lại"]').first().click();
+      await session.page.waitForSelector(".order-lines--cart", { timeout: 10_000 });
+      await session.page.locator(".order-sticky-bar .order-button", { hasText: "Tiếp tục" }).click();
+      await flows.editRecipient(session.page);
       const values = [await session.page.inputValue("#order-full_name"), await session.page.inputValue("#order-phone"), await session.page.inputValue("#order-note")];
       expect(values[0].length > 2 && values[1] === "0901234567" && values[2] === "Gọi trước 15 phút", `Form sau khi quay lại: ${JSON.stringify(values)}`);
       return `giữ nguyên: ${values.join(" | ")}`;

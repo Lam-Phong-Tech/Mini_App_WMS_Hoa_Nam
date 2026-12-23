@@ -49,20 +49,20 @@ const ProductDetailPage = () => {
   const goBack = () => navigate(getSafeReturnPath(location.search) ?? "/products", { animate: false });
 
   if (phase === "loading") {
-    return <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
+    return <AppShell onBack={goBack} route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (systemState) {
-    return <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}><div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div></AppShell>;
+    return <AppShell onBack={goBack} route={detailRoute} showNavigation={false}><div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div></AppShell>;
   }
   if (detail.phase === "loading") {
-    return <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
+    return <AppShell onBack={goBack} route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) {
     const state = detail.failure
       ? getSystemStateForFailure(detail.failure)
       : { kind: "unavailable" as const, title: "Sản phẩm hiện không khả dụng", message: "Sản phẩm này không còn trong Catalogue công khai." };
     return (
-      <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}>
+      <AppShell onBack={goBack} route={detailRoute} showNavigation={false}>
         <div className="stage-sheet">
         <SystemStatePanel state={state} onRetry={() => void detail.reload()} />
         <section className="unavailable-actions">
@@ -90,7 +90,7 @@ const ProductDetailPage = () => {
   };
 
   return (
-    <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}>
+    <AppShell onBack={goBack} route={detailRoute} showNavigation={false}>
       <ProductDetailTemplate
         product={product}
         config={config}

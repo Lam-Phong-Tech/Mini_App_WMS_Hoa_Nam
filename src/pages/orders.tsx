@@ -2,11 +2,14 @@ import { useSheetDrag } from "@/motion/sheet-drag";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
 import { useNavigate } from "@/motion/nav";
+import { smoothScrollTo } from "@/motion/smooth-scroll";
 
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { OrderAddButton, OrderPrice, useReorder } from "@/components/order-controls";
+import { OrderThumbs, useOrderThumbs } from "@/components/order-thumbs";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { SheetPortal } from "@/components/sheet-portal";
 import { UiIcon } from "@/components/ui-icon";
 import { FollowOaCard } from "@/components/zalo-engage";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
@@ -28,14 +31,13 @@ const StatusBadge = ({ status }: { status: PublicOrderStatus }) =>
 
 const Unavailable = () => {
   const navigate = useNavigate();
-  // Cùng bố cục với màn "chưa mở" của giỏ hàng (order.tsx): nút về Trang chủ, nút chính có mũi tên, lối sang sản phẩm.
-  return <AppShell route={route}><section className="order-screen" aria-labelledby="orders-unavailable-title">
-    <button type="button" className="order-back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} />Trang chủ</button>
+  // Cùng bố cục với màn "chưa mở" của giỏ hàng (order.tsx).
+  return <AppShell route={route} title="Đơn hàng của tôi" onBack={() => navigate("/home", { animate: false })}><section className="order-screen" aria-labelledby="orders-unavailable-title">
     <section className="order-empty order-empty--unavailable hn-empty">
       <span className="hn-empty__icon"><UiIcon name="package" size={34} /></span>
-      <h1 id="orders-unavailable-title">Đặt hàng trực tuyến chưa mở</h1>
+      <h2 id="orders-unavailable-title">Đặt hàng trực tuyến chưa mở</h2>
       <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
-      <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn <UiIcon name="arrowRight" size={20} /></button>
+      <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn</button>
       <button type="button" className="order-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
     </section>
   </section></AppShell>;
@@ -111,18 +113,23 @@ const LookupForm = ({ initialCode = "", initialPhone = "", onFound, compact = fa
 
 /* Orders list ---------------------------------------------------------------- */
 
-const HistoryItem = ({ entry, onOpen, onReorder, reordering }: { entry: OrderHistoryEntry; onOpen: () => void; onReorder: (() => void) | null; reordering: boolean }) =>
-  <li className="order-history-card">
+const HistoryItem = ({ entry, onOpen, onReorder, reordering }: { entry: OrderHistoryEntry; onOpen: () => void; onReorder: (() => void) | null; reordering: boolean }) => {
+  const running = isOrderOpen(entry.last_status);
+  return <li className="order-history-card">
     <button type="button" className="order-history-item" onClick={onOpen}>
       <span className="order-history-item__top"><b>{entry.code}</b><StatusBadge status={entry.last_status} /></span>
+      <small>Đặt {formatOrderDateTime(entry.created_at)}, {entry.fulfillment_method === "DELIVERY" ? "giao tận nơi" : "nhận tại cửa hàng"}</small>
       <span className="order-history-item__copy">{entry.first_item || "Đơn hàng"}{entry.item_count > 1 ? ` và ${entry.item_count - 1} sản phẩm khác` : ""}</span>
-      <span className="order-history-item__meta"><small>{formatOrderDateTime(entry.created_at)} · {entry.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : "Nhận tại cửa hàng"}</small><strong>{formatOrderMoney(entry.total)}{entry.has_unpriced_items ? " + báo giá" : ""}</strong></span>
+      <span className="order-history-item__meta">{entry.lines?.length ? <OrderThumbs lines={entry.lines} total={entry.item_count} /> : <span />}<strong>{formatOrderMoney(entry.total)}{entry.has_unpriced_items ? " + báo giá" : ""}</strong></span>
     </button>
     <div className="order-history-card__actions">
-      {onReorder ? <button type="button" className="order-chip-button" disabled={reordering} aria-busy={reordering} onClick={onReorder}><UiIcon name={reordering ? "loaderCircle" : "reorder"} size={16} />Mua lại</button> : null}
-      <button type="button" className="order-chip-button order-chip-button--primary" onClick={onOpen}>{isOrderOpen(entry.last_status) ? <><UiIcon name="truck" size={16} />Theo dõi</> : <>Xem chi tiết <UiIcon name="arrowRight" size={16} /></>}</button>
+      {running
+        ? <button type="button" className="order-button" onClick={onOpen}>Theo dõi đơn</button>
+        : <button type="button" className="order-button order-button--secondary" onClick={onOpen}>Xem chi tiết</button>}
+      {onReorder ? <button type="button" className={`order-button${running ? " order-button--secondary" : ""}`} disabled={reordering} aria-busy={reordering} onClick={onReorder}>{reordering ? "Đang thêm…" : "Mua lại"}</button> : null}
     </div>
   </li>;
+};
 
 type OrdersTab = "open" | "closed";
 
@@ -136,17 +143,16 @@ export const OrdersPage = () => {
   const open = (code: string) => navigate(`/orders/${encodeURIComponent(code)}`, { animate: false });
   const tabs: [OrdersTab, string, number][] = [["open", "Đang xử lý", openCount], ["closed", "Đã xong", cart.history.length - openCount]];
   const shown = cart.history.filter((entry) => isOrderOpen(entry.last_status) === (tab === "open"));
-  return <AppShell route={route}><section className="order-screen" aria-labelledby="orders-title">
-    <header className="order-heading"><span>ĐƠN HÀNG</span><h1 id="orders-title">Đơn hàng của tôi</h1><p>Theo dõi đơn đang giao và mua lại nhanh các đơn trước.</p></header>
+  return <AppShell route={route} title="Đơn hàng của tôi" titleId="orders-title" onBack={() => navigate("/contact", { animate: false })}><section className="order-screen order-screen--orders" aria-labelledby="orders-title">
     <div className="order-layout">
       <section className="order-card" aria-labelledby="orders-device-title">
         <h2 id="orders-device-title" className="order-visually-hidden">Đơn trên thiết bị này</h2>
         <div className="order-tabs" role="tablist" aria-label="Lọc đơn hàng">{tabs.map(([key, label, count]) =>
-          <button key={key} type="button" role="tab" id={`orders-tab-${key}`} aria-selected={tab === key} aria-controls="orders-panel" className={tab === key ? "is-active" : undefined} onClick={() => setTab(key)}>{label}{count ? <span>{count}</span> : null}</button>)}</div>
+          <button key={key} type="button" role="tab" id={`orders-tab-${key}`} aria-selected={tab === key} aria-controls="orders-panel" className={tab === key ? "is-active" : undefined} onClick={() => setTab(key)}>{label}{count ? ` (${count})` : null}</button>)}</div>
         <div id="orders-panel" role="tabpanel" aria-labelledby={`orders-tab-${tab}`}>
           {shown.length ? <ul className="order-history">{shown.map((entry) => <HistoryItem key={entry.code} entry={entry} onOpen={() => open(entry.code)}
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : null} reordering={pending === entry.code} />)}</ul>
-            : <div className="order-history-empty"><span className="hn-empty__icon hn-empty__icon--sm"><UiIcon name="packageOpen" size={30} /></span><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={16} /></button></div>}
+            : <div className="order-history-empty"><span className="hn-empty__icon hn-empty__icon--sm"><UiIcon name="packageOpen" size={30} /></span><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button></div>}
         </div>
         <p className="order-session-note"><UiIcon name="info" size={16} />Thiết bị chỉ lưu mã đơn và sản phẩm đã mua để bạn xem lại, mua lại; số điện thoại chỉ được nhớ nếu bạn chọn "Lưu thông tin nhận hàng" khi đặt.</p>
       </section>
@@ -273,7 +279,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
     if (response.success) onDone(response.data);
     else setFailure(describeFailure(response));
   };
-  return <div className="order-sheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !pending) onClose(); }}>
+  return <SheetPortal><div className="order-sheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !pending) onClose(); }}>
     <div className="order-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="cancel-title" tabIndex={-1} ref={dialogRef}>
       <h2 id="cancel-title" className="order-sheet__grab" {...drag}>Hủy đơn {detail.code}?</h2>
       <p className="order-muted-note">Chọn lý do để Hoa Nam phục vụ bạn tốt hơn. Đơn đã hủy không thể khôi phục.</p>
@@ -287,7 +293,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
         <button type="button" className="order-button order-button--danger" disabled={!reason || pending} aria-busy={pending} onClick={() => void submit()}>{pending ? "Đang hủy…" : failure?.retry ? "Thử lại" : "Hủy đơn"}</button>
       </div>
     </div>
-  </div>;
+  </div></SheetPortal>;
 };
 
 type DetailState =
@@ -315,6 +321,7 @@ export const OrderDetailPage = () => {
   const rememberLookup = cart?.rememberLookup;
   const { reorder, pending: reordering } = useReorder();
   const reorderLines = cart?.history.find((entry) => entry.code === code)?.lines ?? null;
+  const thumbs = useOrderThumbs(reorderLines, 20);
 
   const load = useCallback(async (lookupPhone: string) => {
     setState({ phase: "loading" });
@@ -343,31 +350,36 @@ export const OrderDetailPage = () => {
     try { await navigator.clipboard?.writeText(code); setCopied(true); } catch { setCopied(false); }
   };
 
-  return <AppShell route={route}><section className="order-screen" aria-labelledby="order-detail-title">
-    <button type="button" className="order-back" onClick={() => navigate("/orders", { animate: false })}><UiIcon name="arrowLeft" size={19} />Đơn hàng của tôi</button>
-    {justPlaced && receipt ? <section className="order-card order-result order-success" role="status">
-      <span className="order-confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <i key={index}></i>)}</span>
-      <span className="order-result__icon"><UiIcon name="check" size={34} strokeWidth={3} /></span>
-      <h2>Đặt hàng thành công!</h2>
-      <ul className="order-success__thumbs" aria-label="Sản phẩm đã đặt">{receipt.lines.slice(0, 4).map((line) =>
+  if (justPlaced && receipt) {
+    const place = receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng khi nhận";
+    return <AppShell route={route} showNavigation={false} head={<header className="stage-head stage-head--success order-success" role="status">
+      <span className="order-success__check"><UiIcon name="check" size={34} strokeWidth={2.6} /></span>
+      <h1 id="order-success-title">Đã nhận đơn của bạn</h1>
+      <p>Hoa Nam sẽ gọi xác nhận trong giờ làm việc.</p>
+      <ul className="order-success__thumbs" aria-label="Sản phẩm đã đặt">{receipt.lines.slice(0, 3).map((line) =>
         <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} className="order-success__thumb" /></li>)}
-        {receipt.lines.length > 4 ? <li className="order-success__more">+{receipt.lines.length - 4}</li> : null}</ul>
-      <p className="order-success__meta"><span>Mã đơn <b>{receipt.order.code}</b></span><span>Tổng tiền <strong>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</strong></span></p>
-      <p>Hoa Nam sẽ gọi xác nhận đơn trong giờ làm việc. {receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng khi nhận."}</p>
-      <div className="order-success__actions">
-        <button type="button" className="order-button" onClick={() => document.getElementById("order-status-title")?.scrollIntoView({ behavior: "smooth", block: "center" })}><UiIcon name="truck" size={20} />Theo dõi đơn hàng</button>
-        <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm</button>
-      </div>
-    </section> : null}
-    <header className="order-heading order-detail-heading">
-      <span>ĐƠN HÀNG</span>
-      <h1 id="order-detail-title">{code}</h1>
-      <div className="order-detail-heading__actions">
-        <button type="button" className="order-chip-button" onClick={() => void copyCode()}><UiIcon name="copy" size={16} />{copied ? "Đã sao chép" : "Sao chép mã"}</button>
-        {state.phase === "ready" && !state.fromReceipt && phone ? <button type="button" className="order-chip-button" onClick={() => void load(phone)}><UiIcon name="refreshCw" size={16} />Làm mới</button> : null}
-      </div>
-    </header>
+        {receipt.lines.length > 3 ? <li className="order-success__more">+{receipt.lines.length - 3}</li> : null}</ul>
+    </header>}>
+      <section className="order-screen order-screen--success" aria-labelledby="order-success-title">
+        <dl className="order-success__meta">
+          <div><dt>Mã đơn</dt><dd><b>{receipt.order.code}</b></dd></div>
+          <div><dt>Tổng tiền</dt><dd>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</dd></div>
+          <div><dt>Thanh toán</dt><dd>{place}</dd></div>
+        </dl>
+        <div className="order-success__actions">
+          <button type="button" className="order-button" onClick={() => { navigate(`/orders/${encodeURIComponent(code)}`, { animate: false, replace: true }); smoothScrollTo(0); }}>Xem lại đơn hàng</button>
+          <button type="button" className="order-text-button" onClick={() => navigate("/home", { animate: false })}>Về trang chủ</button>
+        </div>
+        <FollowOaCard />
+        <OrderSuggestions receipt={receipt} />
+      </section>
+    </AppShell>;
+  }
 
+  const summary = state.phase === "ready"
+    ? [state.detail.fulfillment_method === "DELIVERY" ? "Giao tận nơi" : "Nhận tại cửa hàng", formatOrderDate(state.detail.requested_date), state.detail.time_slot_label ? formatTimeRange(state.detail.time_slot_label) : null].filter(Boolean).join(", ")
+    : undefined;
+  return <AppShell route={route} title={`Đơn ${code}`} titleId="order-detail-title" subtitle={summary} onBack={() => navigate("/orders", { animate: false })}><section className="order-screen order-screen--detail" aria-labelledby="order-detail-title">
     {state.phase === "loading" ? <RowSkeleton rows={3} label="Đang tải đơn hàng" /> : null}
     {state.phase === "need-phone" ? <LookupForm initialCode={code} initialPhone={savedPhone ?? ""} compact onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
     {state.phase === "error" ? <section className="order-card" role="alert"><h2>Chưa xem được đơn hàng</h2><p>{state.failure.message}</p>
@@ -381,13 +393,25 @@ export const OrderDetailPage = () => {
         {notice ? <p className="order-session-note order-notice" role="status"><UiIcon name="checkCircle" size={16} />{notice}</p> : null}
         {state.fromReceipt ? <p className="order-session-note" role="note"><UiIcon name="info" size={16} />Chưa tra cứu được trạng thái mới nhất. Đang hiển thị thông tin lúc đặt hàng.</p> : null}
         <section className={`order-card order-status-card order-status-card--${meta.tone}`} aria-labelledby="order-status-title">
-          <div className="order-status-card__head"><small>Trạng thái · cập nhật {formatOrderDateTime(detail.updated_at)}</small></div>
           <h2 id="order-status-title">{meta.label}</h2>
           <p>{detail.status === "CANCELLED" && detail.cancel_reason ? `Lý do: ${detail.cancel_reason}` : meta.description}</p>
+          <div className="order-status-card__head"><small>Cập nhật {formatOrderDateTime(detail.updated_at)}</small>
+            {!state.fromReceipt && phone ? <button type="button" className="stage-link" onClick={() => void load(phone)}>Làm mới</button> : null}
+            <button type="button" className="stage-link" onClick={() => void copyCode()}>{copied ? "Đã sao chép" : "Sao chép mã"}</button></div>
           {state.fromReceipt ? null : <Timeline detail={detail} />}
         </section>
         <div className="order-layout">
           <div className="order-review">
+            <section className="order-card" aria-labelledby="order-items-title"><div className="order-section-heading"><h2 id="order-items-title">Sản phẩm</h2><span>{detail.items.length} sản phẩm</span></div>
+              <ul className="order-detail-lines">{detail.items.map((item) => <li key={item.product_id}>
+                <PublicImage media={thumbs.get(item.product_id)?.media ?? null} alt="" className="order-detail-lines__image" />
+                <div><b>{item.code ?? item.name}</b><span>{item.name}{item.variant_name ? ` · ${item.variant_name}` : ""}</span>
+                  <small>{item.unit_price === null ? "Liên hệ báo giá" : `${formatOrderMoney(item.unit_price)} / ${item.unit.toLocaleLowerCase("vi")}`} × {item.quantity} {item.unit.toLocaleLowerCase("vi")}</small>
+                  {formatPackConversion(item.quantity, item.pack_size, item.unit) ? <small className="order-pack-hint">Quy đổi: {formatPackConversion(item.quantity, item.pack_size, item.unit)}</small> : null}
+                </div>
+                <strong>{item.line_total === null ? "Liên hệ" : formatOrderMoney(item.line_total)}</strong>
+              </li>)}</ul>
+            </section>
             <section className="order-card" aria-labelledby="order-receive-title"><h2 id="order-receive-title">Nhận hàng</h2>
               <dl className="order-shipping-details">
                 <div><dt>Hình thức</dt><dd>{detail.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : "Nhận tại cửa hàng"}</dd></div>
@@ -400,15 +424,6 @@ export const OrderDetailPage = () => {
                 {detail.note ? <div><dt>Ghi chú</dt><dd>{detail.note}</dd></div> : null}
               </dl>
             </section>
-            <section className="order-card" aria-labelledby="order-items-title"><div className="order-section-heading"><h2 id="order-items-title">Sản phẩm</h2><span>{detail.items.length} sản phẩm</span></div>
-              <ul className="order-detail-lines">{detail.items.map((item) => <li key={item.product_id}>
-                <div><b>{item.code ?? item.name}</b><span>{item.name}{item.variant_name ? ` · ${item.variant_name}` : ""}</span>
-                  <small>{item.unit_price === null ? "Liên hệ báo giá" : `${formatOrderMoney(item.unit_price)} / ${item.unit.toLocaleLowerCase("vi")}`} × {item.quantity} {item.unit.toLocaleLowerCase("vi")}</small>
-                  {formatPackConversion(item.quantity, item.pack_size, item.unit) ? <small className="order-pack-hint">Quy đổi: {formatPackConversion(item.quantity, item.pack_size, item.unit)}</small> : null}
-                </div>
-                <strong>{item.line_total === null ? "Liên hệ" : formatOrderMoney(item.line_total)}</strong>
-              </li>)}</ul>
-            </section>
           </div>
           <aside className="order-card order-summary"><h2>Thanh toán</h2>
             <dl className="order-totals">
@@ -419,14 +434,11 @@ export const OrderDetailPage = () => {
               {detail.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
               <p>Đặt lúc {formatOrderDateTime(detail.created_at)}</p>
             </dl>
-            {reorderLines && !justPlaced ? <button type="button" className="order-button" disabled={Boolean(reordering)} aria-busy={Boolean(reordering)} onClick={() => void reorder(code, reorderLines)}><UiIcon name="reorder" size={20} />Mua lại đơn này</button> : null}
+            {reorderLines ? <button type="button" className="order-button" disabled={Boolean(reordering)} aria-busy={Boolean(reordering)} onClick={() => void reorder(code, reorderLines)}>Mua lại đơn này</button> : null}
             {detail.can_cancel && phone ? <button type="button" className="order-button order-button--secondary" onClick={() => setCancelOpen(true)}>Hủy đơn</button> : null}
             {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Cần hỗ trợ? Gọi {hotline.display}</a> : null}
-            {justPlaced ? null : <button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm <UiIcon name="arrowRight" size={16} /></button>}
           </aside>
         </div>
-        {justPlaced ? <FollowOaCard /> : null}
-        {justPlaced && receipt ? <OrderSuggestions receipt={receipt} /> : null}
         {cancelOpen && phone ? <CancelSheet detail={detail} phone={phone} onClose={() => setCancelOpen(false)} onDone={(updated) => {
           setCancelOpen(false);
           cart.rememberLookup(updated, phone);

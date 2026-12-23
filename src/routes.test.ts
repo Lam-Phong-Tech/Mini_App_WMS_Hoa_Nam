@@ -47,7 +47,7 @@ describe("active bottom tab with ordering", async () => {
   it("lights the cart tab only on order screens", () => {
     expect(getActiveNavigationKey("/quote", true, "quote-request")).toBe("");
     expect(getActiveNavigationKey("/cart", true, "orders")).toBe("cart");
-    expect(getActiveNavigationKey("/orders", true, "orders")).toBe("cart");
+    expect(getActiveNavigationKey("/orders", true, "orders")).toBe("support");
     expect(getActiveNavigationKey("/products/x", true, "product-detail")).toBe("categories");
     expect(getActiveNavigationKey("/contact", false, "contact")).toBe("contact");
   });

@@ -48,7 +48,7 @@ module.exports = [
       const order = (await session.mockServer()).orders.at(-1);
       expect(order.accepted.shipping_fee === 30_000, `Phí giao ${order.accepted.shipping_fee}`);
       expect(order.accepted.total === order.accepted.subtotal + 30_000, "Tổng không bằng tạm tính + phí giao");
-      expect(money(shown["Tổng dự kiến"]) === order.accepted.total, `Màn xác nhận hiện ${shown["Tổng dự kiến"]}, máy chủ tính ${order.accepted.total}`);
+      expect(money(shown["Tổng"]) === order.accepted.total, `Màn xác nhận hiện ${shown["Tổng"]}, máy chủ tính ${order.accepted.total}`);
       expect(/12 Lê Lợi/.test(order.address) && /Hà Nội/.test(order.address), `Địa chỉ lưu: ${order.address}`);
       return `tổng ${order.accepted.total} = ${order.accepted.subtotal} + 30.000; địa chỉ "${order.address}"`;
     },
@@ -176,37 +176,33 @@ module.exports = [
       const session = await t.open();
       await flows.addFirstInStock(session);
       await toConfirm(session);
-      await session.page.fill('input[aria-label="Nhập mã giảm giá"]', "hoanam5");
-      await session.page.locator(".order-voucher__form button").click();
-      await session.page.waitForSelector(".order-voucher__applied", { timeout: 8000 });
+      expect(await flows.applyVoucher(session.page, "hoanam5") === null, "Mã HOANAM5 không áp dụng được");
       const shown = await totals(session);
       await flows.placeOrder(session);
       const { accepted } = (await session.mockServer()).orders.at(-1);
       expect(accepted.discount === 64_000, `Máy chủ giảm ${accepted.discount}`);
-      expect(money(shown["Mã giảm giá"]) === 64_000 && money(shown["Tổng dự kiến"]) === 1_226_000, `Màn hình: ${JSON.stringify(shown)}`);
+      expect(money(shown["Mã giảm giá"]) === 64_000 && money(shown["Tổng"]) === 1_226_000, `Màn hình: ${JSON.stringify(shown)}`);
       expect(accepted.total === 1_226_000, `Tổng máy chủ ${accepted.total}`);
       return `giảm ${accepted.discount}, tổng ${accepted.total} (màn hình khớp máy chủ)`;
     },
   },
   {
     id: "TC_BL_010", layer: L, kind: "Negative", env: "mock", name: "Mã sai và mã chưa đủ điều kiện bị từ chối rõ ràng",
-    pre: "Giỏ 790.000 ₫ (DDF07-100), dưới mức 1.000.000 ₫ của HOANAM5.", steps: "1. Nhập mã SAIMA<br>2. Nhập HOANAM5<br>3. Bỏ mã rồi đặt hàng",
-    expected: "Cả hai mã báo lỗi kèm lý do, không trừ tiền; nút Đặt hàng khóa cho tới khi bỏ mã; đơn đặt được sau khi bỏ.",
+    pre: "Giỏ 790.000 ₫ (DDF07-100), dưới mức 1.000.000 ₫ của HOANAM5.", steps: "1. Nhập mã SAIMA<br>2. Nhập HOANAM5<br>3. Đóng tấm chọn mã rồi đặt hàng",
+    expected: "Cả hai mã báo lỗi kèm lý do, không trừ tiền; mã lỗi không bao giờ được gắn vào đơn; đóng tấm chọn mã thì đặt hàng bình thường.",
     run: async (t) => {
       const session = await t.open();
       await flows.addBySlug(session, "dev-preview-ddf07-100");
       await toConfirm(session);
       const messages = [];
       for (const code of ["SAIMA", "HOANAM5"]) {
-        await session.page.fill('input[aria-label="Nhập mã giảm giá"]', code);
-        await session.page.locator(".order-voucher__form button").click();
-        const message = await session.page.locator("#order-voucher-error").innerText({ timeout: 8000 });
-        messages.push(message.replace(/\s*Bỏ mã$/, ""));
+        const message = await flows.applyVoucher(session.page, code);
+        expect(message && message.length > code.length + 5, `Mã ${code} không báo lý do ("${message}")`);
+        messages.push(message);
+        await session.page.locator('.voucher-sheet button[aria-label="Đóng"]').click();
+        await session.page.waitForSelector(".voucher-sheet", { state: "detached", timeout: 5000 });
+        expect(await session.page.locator(".voucher-row.is-applied").count() === 0, `Mã ${code} lỗi mà vẫn gắn vào đơn`);
         expect((await totals(session))["Mã giảm giá"] === undefined, `Mã ${code} vẫn trừ tiền`);
-        await flows.steady(session.page, ".order-acknowledge input");
-        await session.page.locator(".order-acknowledge input").check();
-        expect(await session.page.getByRole("button", { name: /^Đặt hàng/ }).isDisabled(), `Vẫn đặt được khi mã ${code} lỗi`);
-        await session.page.locator("#order-voucher-error button").click();
       }
       await flows.placeOrder(session);
       const { accepted } = (await session.mockServer()).orders.at(-1);

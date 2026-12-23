@@ -1,6 +1,10 @@
 import {
   ChevronDown,
   Minus,
+  Banknote,
+  CircleUserRound,
+  MapPin,
+  Store,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -75,6 +79,10 @@ import {
 } from "lucide-react";
 
 const ICONS = {
+  banknote: Banknote,
+  user: CircleUserRound,
+  mapPin: MapPin,
+  store: Store,
   alert: TriangleAlert,
   arrowLeft: ArrowLeft,
   arrowRight: ArrowRight,

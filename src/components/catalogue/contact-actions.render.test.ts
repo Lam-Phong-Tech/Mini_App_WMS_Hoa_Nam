@@ -40,8 +40,8 @@ describe("catalogue-only build (ordering off)", () => {
   it("gives the closed order pages the same exits as the closed cart", () => {
     const orders = read("../../pages/orders.tsx");
     const closed = orders.slice(orders.indexOf("const Unavailable"), orders.indexOf("/* Failures"));
-    expect(closed).toContain('className="order-back"');
-    expect(closed).toContain("Gửi yêu cầu tư vấn <UiIcon");
+    expect(closed).toContain('onBack={() => navigate("/home"');
+    expect(closed).toContain("Gửi yêu cầu tư vấn</button>");
     expect(closed).toContain("Xem sản phẩm");
   });
 

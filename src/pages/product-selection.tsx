@@ -113,21 +113,21 @@ const ProductSelectionPage = () => {
   // Vào từ nút "Đặt trước": mọi sản phẩm đã chọn đều mang cờ đặt trước.
   const preorderFlow = selectedItems.length > 0 && selectedItems.every((item) =>
     selectedProductSnapshots.some((snapshot) => snapshot.product_id === item.product_id && snapshot.preorder));
-  if (bootstrapPhase === "loading") return <AppShell route={route}><SystemStatePanel state={createLoadingState()} /></AppShell>;
-  if (systemState) return <AppShell route={route}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+  const stage = {
+    route,
+    title: preorderFlow ? "Đăng ký đặt trước" : "Yêu cầu nhiều sản phẩm",
+    titleId: "selection-screen-title",
+    subtitle: preorderFlow
+      ? "Sản phẩm đã được chọn sẵn. Bấm “Tiếp tục” để để lại thông tin."
+      : "Chọn sản phẩm bạn quan tâm rồi để lại thông tin.",
+    onBack: () => (preorderFlow ? navigate(-1) : navigate("/home", { animate: false })),
+  };
+  if (bootstrapPhase === "loading") return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+  if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
 
   return (
-    <AppShell route={route}>
+    <AppShell {...stage}>
       <section className="selection-screen" aria-labelledby="selection-screen-title">
-        <header className="selection-screen__intro">
-          {preorderFlow
-            ? <button type="button" className="selection-screen__back" onClick={() => navigate(-1)}><UiIcon name="arrowLeft" size={21} />Quay lại</button>
-            : <button type="button" className="selection-screen__back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={21} />Trang chủ</button>}
-          <h1 id="selection-screen-title">{preorderFlow ? "Đăng ký đặt trước" : "Yêu cầu nhiều sản phẩm"}</h1>
-          <p>{preorderFlow
-            ? "Sản phẩm đã được chọn sẵn. Bấm “Tiếp tục” để để lại thông tin, Hoa Nam sẽ liên hệ khi có hàng."
-            : "Chọn sản phẩm bạn quan tâm, sau đó để lại thông tin để được tư vấn cùng một lần."}</p>
-        </header>
         <label className="selection-search">
           <UiIcon name="search" size={22} />
           <span className="sr-only">Tìm sản phẩm để thêm vào yêu cầu</span>

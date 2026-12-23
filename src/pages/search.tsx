@@ -22,6 +22,7 @@ import {
 import { FilterSheet } from "@/components/catalogue/filter-sheet";
 import { SearchResultList } from "@/components/catalogue/search-result-list";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
+import { FilterButton } from "@/components/catalogue/filter-button";
 import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
@@ -108,20 +109,36 @@ const SearchPage = () => {
       flushSearch();
     }
   };
-  const searchBarProps = {
-    searchValue: searchInput,
-    onSearchChange: handleSearchChange,
-    onSearchCompositionStart: handleCompositionStart,
-    onSearchCompositionEnd: handleCompositionEnd,
-    onSearchKeyDown: handleSearchKeyDown,
-    onSearchSubmit: flushSearch,
+  const stage = {
+    route: searchRoute,
+    scrollKey,
+    title: "Tìm kiếm",
+    titleId: "search-screen-title",
+    onBack: () => navigate("/home", { animate: false }),
+    headExtra: <div className="stage-search stage-search--input" role="search">
+      <UiIcon name="search" size={20} />
+      <input
+        type="search"
+        aria-label="Tìm sản phẩm"
+        value={searchInput}
+        onChange={(event) => handleSearchChange(event.target.value)}
+        onCompositionStart={handleCompositionStart}
+        onCompositionEnd={handleCompositionEnd}
+        onKeyDown={handleSearchKeyDown}
+        placeholder="Tên máy hoặc model"
+        enterKeyHint="search"
+        autoComplete="off"
+        maxLength={160}
+      />
+      {searchInput ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => handleSearchChange("")}><UiIcon name="x" size={18} /></button> : null}
+    </div>,
   };
 
   if (phase === "loading") {
-    return <AppShell route={searchRoute} scrollKey={scrollKey} {...searchBarProps}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+    return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
   }
   if (systemState) {
-    return <AppShell route={searchRoute} scrollKey={scrollKey} {...searchBarProps}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+    return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
   }
   const hasProducts = results.products.length > 0;
   const visibleProducts = results.products.filter((product) =>
@@ -151,12 +168,7 @@ const SearchPage = () => {
     : visibleProducts.length;
 
   return (
-    <AppShell route={searchRoute} scrollKey={scrollKey} {...searchBarProps}>
-      <section className="search-screen__title" aria-labelledby="search-screen-title">
-        <span>TÌM SẢN PHẨM</span>
-        <h1 id="search-screen-title">Tìm kiếm sản phẩm</h1>
-        <p>Tìm theo tên, model hoặc công dụng sản phẩm.</p>
-      </section>
+    <AppShell {...stage}>
       {!hasSearch && !searchInput.trim() && (recentSearches.length || suggested.length) ? <section className="search-discovery" aria-label="Gợi ý tìm kiếm">
         {recentSearches.length ? <div>
           <div className="search-discovery__head"><h2>Tìm gần đây</h2><button type="button" onClick={() => { writeRecentSearches([]); setRecentSearches([]); }}>Xóa</button></div>
@@ -168,13 +180,11 @@ const SearchPage = () => {
         </div> : null}
       </section> : null}
       {queryPending || isComposing ? <p className="search-pending" role="status">Đang cập nhật kết quả tìm kiếm…</p> : null}
-      <section className="search-screen__toolbar">
-        <button type="button" onClick={() => setFilterVisible(true)}>
-          <UiIcon name="sliders" size={18} /> Bộ lọc & sắp xếp{activeFilterCount ? ` (${activeFilterCount})` : ""}
-        </button>
-        <output aria-live="polite">{results.kind === "loading" ? "Đang tìm…" : `${displayedTotal} sản phẩm`}</output>
-      </section>
-      <AvailabilityFilter value={availability} onChange={setAvailability} />
+      <div className="catalogue-tools">
+        <AvailabilityFilter value={availability} onChange={setAvailability} />
+        <FilterButton count={activeFilterCount} onClick={() => setFilterVisible(true)} />
+      </div>
+      <output className="catalogue-count" aria-live="polite">{results.kind === "loading" ? "Đang tìm…" : hasSearch ? `${displayedTotal} sản phẩm phù hợp` : `${displayedTotal} sản phẩm`}</output>
 
       {results.kind === "loading" ? <CatalogueSkeleton /> : null}
       {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}

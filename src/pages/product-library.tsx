@@ -59,15 +59,7 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
   };
 
   return (
-    <AppShell route={route}>
-      <button className="library-back" type="button" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={19} /> Trang chủ</button>
-      <section className={`library-heading library-heading--${kind}`}>
-        <div>
-          {kind === "recent" ? <p className="info-card__eyebrow">THƯ VIỆN CỦA BẠN</p> : null}
-          <h1>{pageCopy.title}</h1>
-          <p className="library-heading__description">{pageCopy.description}</p>
-        </div>
-      </section>
+    <AppShell route={route} title={pageCopy.title} subtitle={pageCopy.description} onBack={() => navigate("/home", { animate: false })}>
       {kind === "recent" ? <p className="library-storage-note library-storage-note--recent">Danh sách được lưu trong trình duyệt trên thiết bị này, không đồng bộ sang thiết bị khác. Xóa dữ liệu trình duyệt sẽ xóa danh sách.</p> : null}
       {kind === "recent" ? <div className="library-heading__actions library-heading__actions--recent">
         <output>{library.products.length} sản phẩm</output>
