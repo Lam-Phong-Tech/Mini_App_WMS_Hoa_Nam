@@ -333,7 +333,7 @@
 .order-success__meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; color: var(--hn-text-muted); b { color: var(--hn-text-primary); } }
 .order-success__actions { display: grid; width: 100%; max-width: 420px; gap: 10px; }
 
-/* "Thường mua kèm" rail */
+/* Hàng gợi ý ở màn đặt hàng thành công ("Có thể bạn cần thêm" = sản phẩm liên quan) */
 .order-suggestions > ul { display: grid; grid-auto-columns: minmax(150px, 46%); grid-auto-flow: column; gap: 12px; margin: 0 -4px; padding: 2px 4px 6px; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; }
 .order-suggestions li { display: grid; align-content: space-between; overflow: hidden; scroll-snap-align: start; border: 1px solid var(--hn-border); border-radius: 12px; background: #fff;
   .order-add-button { margin: 0 8px 8px !important; }
@@ -3265,7 +3265,7 @@
 /* Hàng bán chạy trượt ngang: thẻ rộng hơn một chút để thấy rõ nút thêm. */
 @media (max-width: 599px) {
   .hn-shell.hn-theme .home-best-section .product-grid:not(.product-grid--virtual) {
-    grid-auto-columns: 47% !important;
+    grid-auto-columns: 44% !important;
   }
 }
 
@@ -4068,3 +4068,44 @@ body:has(.compare-actions) .floating-support { display: none; }
 /* Tấm chọn/hộp Hủy đơn: thanh tab dưới nằm ngoài .hn-shell nên luật cũ (.hn-shell:has) không còn khớp,
    thanh tab đè lên hai nút "Giữ đơn" / "Hủy đơn" và khách không xác nhận hủy được. */
 body:has(.order-sheet) .hn-bottom-navigation { visibility: hidden; }
+
+/* ===== Rà trên Galaxy S25 Ultra (23): vùng app 412 × 827 trong Zalo ===== */
+/* Tấm "Lọc và sắp xếp": thanh tab đè lên hai nút "Xóa bộ lọc" / "Áp dụng" nên không áp dụng được bộ lọc. */
+body:has(.filter-sheet__content) .hn-bottom-navigation { visibility: hidden; }
+/* Thông báo ("Đã thêm vào giỏ"…) nằm trên thanh tab và thanh mua thay vì đè lên chúng.
+   Giỏ hàng giữ chỗ cũ: nhấc lên ở đó sẽ che nút "Tiếp tục". */
+body:not(:has(.order-sticky-bar)) .zaui-snackbar.zaui-snackbar-bottom { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+/* Nút hỗ trợ nổi: nhỏ hơn và nép sát mép phải để khi trang đứng yên không che chữ trên nút "Thêm vào giỏ"
+   của cột phải; ẩn ở hai trang biểu mẫu gửi yêu cầu (nằm đè lên cột ô chọn, và bản thân trang đã là kênh liên hệ). */
+@media (max-width: 599px) {
+  .floating-support { --support-main-size: 44px; right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .floating-support .floating-support__headset { width: 28px; height: 28px; }
+}
+body:has(.selection-screen, .quote-screen__layout) .floating-support { display: none; }
+/* Hàng trượt ngang tràn mép: bắt dính cuộn không được nuốt lề, thẻ đầu thẳng lề với tiêu đề. */
+.hn-shell.hn-theme :is(.cart-suggest__list, .home-resume__recent ul) { scroll-padding-inline: 16px; }
+.order-suggestions > ul { scroll-padding-inline: 4px; }
+/* Thanh "Tiếp tục" ở giỏ: nội dung phía sau không lọt ra hai bên lề và hai góc bo. */
+@media (max-width: 800px) {
+  .hn-shell.hn-theme .order-sticky-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: var(--app-bg, #f2f5f7); pointer-events: none; }
+}
+/* Gợi ý ở màn đặt hàng thành công: nút thêm giỏ cùng kiểu với thẻ sản phẩm (nền nhạt, chữ navy). */
+.hn-shell.hn-theme .order-suggestions .order-add-button:not(.order-add-button--preorder):not(.order-add-button--ask) {
+  min-height: 40px !important; color: var(--b-brand) !important; border: 0 !important; border-radius: 10px; background: var(--b-brand-soft) !important; box-shadow: none !important;
+  svg { color: inherit !important; stroke: currentColor !important; }
+  &:active { color: #fff !important; background: var(--b-brand) !important; }
+}
+/* Kết quả tìm kiếm: ảnh sản phẩm hiện trọn trong ô, không bị cắt. */
+.hn-shell.hn-theme .search-suggestion-results__image img { padding: 4px; object-fit: contain; }
+/* Bước xác nhận đơn: ảnh sản phẩm ô vuông, đủ lớn để nhận ra món hàng. */
+@media (max-width: 800px) {
+  .hn-shell.hn-theme .order-review-lines li { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
+  .hn-shell.hn-theme .order-review-lines .public-image { width: 56px; height: 56px; border-radius: 10px; background: #f6f8fa; }
+}
+/* Đang có thông báo thì nút hỗ trợ lùi đi (hai thứ cùng chỗ, nút ló ra sau mép thông báo). */
+body:has(.zaui-snackbar-bottom-visible) .floating-support:not(.is-open) { opacity: 0; pointer-events: none; }
+/* Hàng gợi ý ở màn thành công: nút "Đặt trước" / "Hỏi hàng" cũng theo kiểu thẻ sản phẩm (cam nhạt, viền). */
+.hn-shell.hn-theme .order-suggestions .order-add-button.order-add-button--preorder { min-height: 40px !important; color: #b54708 !important; border: 1.5px solid #fdb022 !important; border-radius: 10px; background: #fffaeb !important; box-shadow: none !important; }
+.hn-shell.hn-theme .order-suggestions .order-add-button.order-add-button--request { min-height: 40px !important; color: var(--b-brand) !important; border: 1.5px solid var(--b-brand) !important; border-radius: 10px; background: #fff !important; box-shadow: none !important; }
+.hn-shell.hn-theme .order-suggestions .order-add-button:is(.order-add-button--preorder, .order-add-button--request) { box-sizing: border-box; }
+.hn-shell.hn-theme .order-suggestions .order-add-button:is(.order-add-button--preorder, .order-add-button--request) svg { color: currentColor !important; stroke: currentColor !important; opacity: 1 !important; }

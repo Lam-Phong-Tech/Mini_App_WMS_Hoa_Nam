@@ -4,7 +4,7 @@ import { UiIcon } from "@/components/ui-icon";
 import { createProductDetailPath, getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { useLibraryProducts } from "@/hooks/use-library-products";
 import { useNavigate } from "@/motion/nav";
-import { formatOrderMoney, formatUnitPrice } from "@/order/cart-model";
+import { formatOrderMoney } from "@/order/cart-model";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
 import { useProductLibrary } from "@/state/product-library-context";
@@ -64,7 +64,7 @@ export const HomeResume = () => {
         }}>
           <PublicImage media={product.cover_media} alt="" className="home-resume__photo" />
           <span>{getProductDisplayName(product) ?? product.name}</span>
-          {cart && typeof product.price === "number" ? <b>{formatUnitPrice(product.price, product.unit ?? "chiếc")}</b> : null}
+          {cart && typeof product.price === "number" ? <b>{formatOrderMoney(product.price)}</b> : null}
         </button>
       </li>)}</ul>
     </div> : null}

@@ -495,4 +495,53 @@ module.exports = [
     expected: "Không bị che bởi tai thỏ/thanh Home/bàn phím; vuốt quay lại về màn trước, không thoát app.",
     blocked: "Cần máy thật có Zalo. Phòng thử chỉ giả lập được (TC_UI_004, 005, 006, 011 đã đạt).",
   },
+  {
+    id: "TC_UI_024", layer: L, kind: "Positive", env: "mock", name: "Tấm Lọc và sắp xếp: nút Áp dụng không bị thanh tab che",
+    pre: "Khung Galaxy S25 Ultra trong Zalo (412 × 827) và điện thoại nhỏ (360 × 716).", steps: "1. Mở danh sách sản phẩm<br>2. Bấm \"Bộ lọc & sắp xếp\"<br>3. Chọn sắp xếp theo tên<br>4. Bấm \"Áp dụng\"",
+    expected: "Hai nút \"Xóa bộ lọc\" và \"Áp dụng\" nằm trên cùng, bấm được; tấm lọc đóng và danh sách nhận tiêu chí sắp xếp.",
+    run: async (t) => {
+      const got = [];
+      for (const [width, height] of [[412, 827], [360, 716]]) {
+        const session = await t.open({ width, height });
+        await session.go("/products");
+        await session.page.locator("button", { hasText: "Bộ lọc & sắp xếp" }).first().click();
+        await flows.steady(session.page, ".filter-sheet__apply");
+        const covered = await session.page.evaluate(() => [".filter-sheet__clear", ".filter-sheet__apply"].filter((selector) => {
+          const button = document.querySelector(selector); const box = button.getBoundingClientRect();
+          const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return !(top === button || button.contains(top)) || box.bottom > window.innerHeight;
+        }));
+        expect(!covered.length, `${width}px: bị che hoặc tràn màn: ${covered.join(", ")}`);
+        const sort = session.page.locator(".filter-sheet__content select").last();
+        await sort.selectOption("name_asc");
+        await session.page.locator(".filter-sheet__apply").click({ timeout: 5000 });
+        await session.page.waitForFunction(() => !document.querySelector(".filter-sheet__apply") && new URLSearchParams(location.search).get("sort") === "name_asc", null, { timeout: 5000 });
+        const nav = await session.page.evaluate(() => getComputedStyle(document.querySelector(".hn-bottom-navigation")).visibility);
+        expect(nav === "visible", `${width}px: đóng tấm lọc rồi mà thanh tab vẫn ẩn`);
+        got.push(`${width}px đạt`);
+        await session.close();
+      }
+      return `${got.join(", ")}: bấm Áp dụng được, danh sách sắp theo tên`;
+    },
+  },
+  {
+    id: "TC_UI_025", layer: L, kind: "Positive", env: "mock", name: "Thông báo thêm giỏ không che thanh tab và thanh mua",
+    pre: "Khung 412 × 827, giỏ trống.", steps: "1. Ở danh sách, bấm \"Thêm vào giỏ\"<br>2. Đo vị trí thông báo so với thanh tab<br>3. Bấm tab Giỏ hàng khi thông báo còn hiện",
+    expected: "Thông báo nằm trọn phía trên thanh tab; tab Giỏ hàng bấm được ngay và mở giỏ.",
+    run: async (t) => {
+      const session = await t.open({ width: 412, height: 827 });
+      await flows.addFirstInStock(session, 1);
+      await session.page.waitForSelector(".zaui-snackbar-bottom-visible", { timeout: 5000 });
+      await session.page.waitForTimeout(350);
+      const box = await session.page.evaluate(() => {
+        const edge = (selector) => { const rect = document.querySelector(selector).getBoundingClientRect(); return [Math.round(rect.top), Math.round(rect.bottom)]; };
+        return { snackbar: edge(".zaui-snackbar"), nav: edge(".hn-bottom-navigation") };
+      });
+      expect(box.snackbar[1] <= box.nav[0], `Thông báo (đáy ${box.snackbar[1]}) đè lên thanh tab (đỉnh ${box.nav[0]})`);
+      expect(box.snackbar[0] > 0, "Thông báo bị đẩy ra ngoài màn hình");
+      await session.page.locator(".hn-bottom-navigation [data-cart-target]").first().click({ timeout: 3000 });
+      await session.page.waitForSelector(".order-screen--cart", { timeout: 8000 });
+      return `Thông báo ${box.snackbar[0]}–${box.snackbar[1]}px, thanh tab từ ${box.nav[0]}px; tab Giỏ hàng bấm được`;
+    },
+  },
 ];

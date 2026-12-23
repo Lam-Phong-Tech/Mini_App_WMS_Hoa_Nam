@@ -173,7 +173,7 @@ const OrderSuggestions = ({ receipt }: { receipt: OrderReceipt }) => {
   }, [api, receipt]);
   if (!products.length) return null;
   return <section className="order-card order-suggestions" aria-labelledby="order-suggestions-title">
-    <div className="order-section-heading"><h2 id="order-suggestions-title">Thường mua kèm</h2><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Xem thêm</button></div>
+    <div className="order-section-heading"><h2 id="order-suggestions-title">Có thể bạn cần thêm</h2><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Xem thêm</button></div>
     <ul>{products.map((product) => <li key={product.product_id}>
       <button type="button" className="order-suggestions__open" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })}>
         <PublicImage media={product.cover_media} alt={product.name} className="order-suggestions__image" />
@@ -395,7 +395,7 @@ export const OrderDetailPage = () => {
                 {detail.note ? <div><dt>Ghi chú</dt><dd>{detail.note}</dd></div> : null}
               </dl>
             </section>
-            <section className="order-card" aria-labelledby="order-items-title"><div className="order-section-heading"><h2 id="order-items-title">Sản phẩm</h2><span>{detail.items.length} dòng</span></div>
+            <section className="order-card" aria-labelledby="order-items-title"><div className="order-section-heading"><h2 id="order-items-title">Sản phẩm</h2><span>{detail.items.length} sản phẩm</span></div>
               <ul className="order-detail-lines">{detail.items.map((item) => <li key={item.product_id}>
                 <div><b>{item.code ?? item.name}</b><span>{item.name}{item.variant_name ? ` · ${item.variant_name}` : ""}</span>
                   <small>{item.unit_price === null ? "Liên hệ báo giá" : `${formatOrderMoney(item.unit_price)} / ${item.unit.toLocaleLowerCase("vi")}`} × {item.quantity} {item.unit.toLocaleLowerCase("vi")}</small>
