@@ -4,9 +4,9 @@ Bộ kiểm thử tự động 9 lớp theo `FullStack_System_QA_Knowledge_Base_
 
 ## 1. Kết luận
 
-Lần chạy đầy đủ gần nhất: **118 ca · 105 PASS · 2 FAIL · 8 BLOCKED · 3 N/A** (bảng theo từng lớp ở mục 8).
+Lần chạy đầy đủ gần nhất: **118 ca · 106 PASS (1 ca đạt kèm ngoại lệ) · 1 FAIL · 8 BLOCKED · 3 N/A** (bảng theo từng lớp ở mục 8).
 
-- **107 ca đã chạy thật: 105 PASS, 2 FAIL.** TC_SEC_011: cấu hình nginx trên máy chủ DEV, app không sửa được. TC_SEC_016 (lỗ hổng công cụ build/dev, không nằm trong app phát hành): ngoại lệ đã chấp nhận **tự hết hiệu lực** khi có zmp-cli 4.0.8, chờ chủ dự án quyết lại, nêu ở mục 5.
+- **107 ca đã chạy thật: 106 PASS, 1 FAIL.** Ca FAIL duy nhất là TC_SEC_011: cấu hình nginx trên máy chủ DEV, app không sửa được. TC_SEC_016 (lỗ hổng công cụ build/dev) đạt **kèm một ngoại lệ chủ dự án đã chấp nhận và gia hạn**, nêu ở mục 5.
 - **Mọi ca chạy trên app đều PASS**, gồm ca hồi quy cho 19 lỗi tìm thấy và đã sửa (mục 4; lỗi 11 và 12 tìm thấy khi rà trên khung Galaxy S25 Ultra, lỗi 13 và 14 khi rà bản chưa bật đặt hàng, lỗi 15 đến 19 khi rà sâu các lỗi giao diện nhỏ). Kèm theo: `tsc`, `eslint`, 395 ca Vitest và `vite build` đều đạt trên bộ công cụ mới (vite 6, vitest 5, zmp-cli 4.0.7).
 - **8 ca BLOCKED, 3 ca N/A**: chưa chạy được hoặc không áp dụng, lý do và người cần chạy ở mục 6.
 
@@ -97,13 +97,11 @@ Lưu ý cho lỗi 10: đây là thay đổi công cụ dùng để build và dep
 
 ### Ngoại lệ đã ghi nhận ở công cụ build (TC_SEC_016)
 
-**Cập nhật cùng ngày: ngoại lệ đã hết hiệu lực, ca đang FAIL.** Ngoại lệ được đặt để tự hết hạn khi có bản zmp-cli mới; bản 4.0.8 vừa lên npm. Đã kiểm: 4.0.8 vẫn phụ thuộc `zmp-cli-core` 1.1.8 → `tar` ^7.5.22 (bản vá là `tar` 8), nên nâng lên **không** hết lỗi. Chủ dự án cần quyết gia hạn ngoại lệ hay chờ bản sau.
-
-Trước đó, TC_SEC_016 đạt vì mục high duy nhất còn lại nằm trong danh sách ngoại lệ `scripts/qa/audit-exceptions.json`. QA đề xuất và **chủ dự án đã chấp nhận ngày 2026-12-23**. Muốn rút lại: xóa mục đó, ca sẽ trượt lại.
+TC_SEC_016 đạt vì mục high duy nhất còn lại nằm trong danh sách ngoại lệ `scripts/qa/audit-exceptions.json`. QA đề xuất và **chủ dự án đã chấp nhận ngày 2026-12-23, gia hạn cùng ngày** sau khi zmp-cli 4.0.8 ra (bản này vẫn dùng `zmp-cli-core` 1.1.8 → `tar` 7.x nên nâng lên không vá được). Muốn rút lại: xóa mục đó, ca sẽ trượt lại.
 
 | Gói | Mức | Vì sao chưa vá được | Đường khai thác trong dự án | Khi nào hết hiệu lực |
 | :--- | :--- | :--- | :--- | :--- |
-| `tar` 7.5.24 (gói con của `zmp-cli-core` 1.1.8, đi kèm zmp-cli 4.0.7) | high (npm đếm 3 mục: tar, zmp-cli-core, zmp-cli) | Dòng 7.x không có bản vá. Đã thử ép lên tar 8: giao diện lập trình đổi (hàm giải nén trả về Promise thay vì luồng) làm hỏng zmp-cli, nên đã gỡ. | zmp-cli chỉ dùng tar khi tải mẫu dự án mới từ GitHub, và tự lọc chỉ giải nén tệp/thư mục thường. Dự án này không chạy lệnh tạo dự án. | Tự động, khi Zalo phát hành zmp-cli mới hơn 4.0.7: ca sẽ trượt và nhắc nâng cấp. |
+| `tar` 7.5.24 (gói con của `zmp-cli-core` 1.1.8, đi kèm zmp-cli 4.0.7) | high (npm đếm 3 mục: tar, zmp-cli-core, zmp-cli) | Dòng 7.x không có bản vá. Đã thử ép lên tar 8: giao diện lập trình đổi (hàm giải nén trả về Promise thay vì luồng) làm hỏng zmp-cli, nên đã gỡ. | zmp-cli chỉ dùng tar khi tải mẫu dự án mới từ GitHub, và tự lọc chỉ giải nén tệp/thư mục thường. Dự án này không chạy lệnh tạo dự án. | Tự động, khi `zmp-cli-core` có bản mới hơn 1.1.8 (gói trực tiếp kéo `tar` vào): ca sẽ trượt và nhắc xét lại. |
 
 Ngoài ra còn 4 mục moderate và 1 mục low (uuid, qs, koa) trong `chii`, công cụ gỡ lỗi từ xa đi kèm zmp-cli; không có bản vá trong dải phiên bản zmp-cli cho phép và không thuộc ngưỡng high/critical của ca kiểm thử.
 
@@ -137,7 +135,7 @@ Cột Trạng thái: `[x] PASS` đã chạy và đạt · `[ ] FAIL` đã chạy
 
 <!-- KET-QUA-TU-DONG -->
 
-_Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
+_Lần chạy: 2026-12-23T04:44:10.359Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
 
 | Lớp | Tổng | PASS | FAIL | BLOCKED | N/A |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -146,11 +144,13 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 | 3. Data & Database | 10 | 9 | 0 | 1 | 0 |
 | 4. Cache & State | 8 | 7 | 0 | 1 | 0 |
 | 5. API & Integration | 14 | 12 | 0 | 1 | 1 |
-| 6. Security | 16 | 12 | 2 | 1 | 1 |
+| 6. Security | 16 | 13 | 1 | 1 | 1 |
 | 7. Performance | 9 | 8 | 0 | 1 | 0 |
 | 8. Server & Infrastructure | 4 | 3 | 0 | 1 | 0 |
 | 9. Load Balancing & HA | 4 | 3 | 0 | 1 | 0 |
-| **Tổng** | **118** | **105** | **2** | **8** | **3** |
+| **Tổng** | **118** | **106** | **1** | **8** | **3** |
+
+Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 ### 1. UI/UX & Frontend
 
@@ -195,7 +195,7 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 - **TC_UI_004** (PASS): menu y=53, đáy thanh tab 810/844, đáy nút giỏ 769
 - **TC_UI_005** (PASS): 320px: 102–218; 360px: 122–238; 390px: 130–260
 - **TC_UI_006** (PASS): ô ghi chú y=162–258/420, nút gửi y=186–234/420, đều bấm được
-- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 309ms, /products/dev-preview-dczc02-26 339ms, /home 339ms
+- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 255ms, /products/dev-preview-dczc02-26 333ms, /home 347ms
 - **TC_UI_008** (PASS): 3 lần bấm liên tiếp → 1 khóa chống trùng, 1 đơn trong lịch sử
 - **TC_UI_009** (PASS): 1 dòng, số lượng 1, huy hiệu 1
 - **TC_UI_010** (PASS): 2 lần gửi → 1 yêu cầu, mã 00000000-0000-4000-b000-000000000001
@@ -210,7 +210,7 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 - **TC_UI_019** (PASS): 404 trang và 404 sản phẩm đều có thông báo + lối về
 - **TC_UI_020** (PASS): 6 màn trống đều có biểu tượng + nút hành động
 - **TC_UI_021** (PASS): 390px=2, 768px=3, 1024px=4
-- **TC_UI_022** (PASS): 241 khung trong 4s, trung vị 16.7ms, p95 16.8ms, tác vụ dài nhất 0ms (CPU chậm 4×)
+- **TC_UI_022** (PASS): 230 khung trong 4s, trung vị 16.7ms, p95 16.8ms, tác vụ dài nhất 0ms (CPU chậm 4×)
 - **TC_UI_023** (BLOCKED): Cần máy thật có Zalo. Phòng thử chỉ giả lập được (TC_UI_004, 005, 006, 011 đã đạt).
 - **TC_UI_024** (PASS): 412px đạt, 360px đạt: bấm Áp dụng được, danh sách sắp theo tên
 - **TC_UI_025** (PASS): Thẻ: không thông báo. Chi tiết: thông báo 690–754px trên thanh mua (764px). Giỏ: 579–643px trên thanh "Tiếp tục" (653px); thanh tab bấm được
@@ -323,7 +323,7 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_CS_001** (PASS): còn hạn: 893ms (từ bộ đệm); hết hạn: 2942ms (lấy mới)
+- **TC_CS_001** (PASS): còn hạn: 880ms (từ bộ đệm); hết hạn: 2958ms (lấy mới)
 - **TC_CS_002** (PASS): lần đầu 1 lần gọi; còn hạn 0; sau 8 ngày 1
 - **TC_CS_003** (PASS): không đồng ý: không lưu, form trống; đồng ý: form điền sẵn sau khi tải lại
 - **TC_CS_004** (PASS): dcsm03-100, D020501, D053808, DZC05-26B, DJZ03-6, DCPR16351, DDF07-100, DCMY125
@@ -355,9 +355,9 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_API_001** (PASS): key pv-BolfNTD…, X-Request-ID client-mxzn1kuz-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
+- **TC_API_001** (PASS): key pv-Db9LPsR…, X-Request-ID client-mxznayan-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
 - **TC_API_002** (PASS): 2 lần gửi cùng khóa, 1 đơn; thông báo "Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng."
-- **TC_API_003** (PASS): khóa cũ pv-bdnIGy… ≠ khóa mới pv-oxBk-C…; 1 đơn
+- **TC_API_003** (PASS): khóa cũ pv-8NJnKY… ≠ khóa mới pv-9KaUPp…; 1 đơn
 - **TC_API_004** (PASS): 5 lần bấm → 1 POST, 1 đơn
 - **TC_API_005** (PASS): hết giờ sau 20.4 giây, thử lại cùng khóa thành công
 - **TC_API_006** (PASS): 409→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 422→"Một số thông tin chưa hợp lệ hoặc sản phẩm khô"; 428→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 429→"Bạn thao tác quá nhanh. Vui lòng thử lại sau í"; 500→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 502→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 503→"Đặt hàng trực tuyến đang tạm dừng. Bạn có thể "
@@ -388,7 +388,7 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 | TC_SEC_010 | Security | Negative | Máy chủ DEV thật: SQL Injection và Path Traversal (chỉ đọc) | Các chuỗi: ' OR 1=1--, UNION SELECT, ; DROP TABLE, ../../etc/passwd, byte rỗng. | 1. Đưa chuỗi vào q, category, slug<br>2. Đọc mã trạng thái và nội dung | Chỉ trả 200 (0 kết quả hoặc kết quả bình thường), 400 hoặc 404; không 500; không lộ thông báo SQL hay stack. | `[x] PASS` |
 | TC_SEC_011 | Security | Negative | Máy chủ DEV thật: không lộ phiên bản phần mềm máy chủ | Máy chủ DEV thật. | 1. Đọc header Server, X-Powered-By của một phản hồi bình thường và một phản hồi 404 | Không có số phiên bản (ví dụ nginx/1.28.3) hay X-Powered-By. | `[ ] FAIL` (chờ Backend) |
 | TC_SEC_012 | Security | Negative | Thư viện phụ thuộc không có lỗ hổng mức cao/nghiêm trọng | package-lock.json hiện tại, chỉ tính thư viện đi vào bản phát hành. | 1. Chạy npm audit --omit=dev | 0 lỗ hổng mức high/critical. | `[x] PASS` |
-| TC_SEC_016 | Security | Negative | Công cụ build/dev (không đi vào bản phát hành) không có lỗ hổng mức cao/nghiêm trọng ngoài ngoại lệ đã ghi nhận | Toàn bộ package-lock.json, tính cả devDependencies (zmp-cli, vite, vitest). Ngoại lệ có lý do nằm ở scripts/qa/audit-exceptions.json. | 1. Chạy npm audit (không --omit=dev)<br>2. Lọc mức high/critical<br>3. Đối chiếu từng mục với danh sách ngoại lệ còn hiệu lực | Không còn lỗ hổng high/critical nào ngoài ngoại lệ đã ghi nhận; ngoại lệ tự hết hiệu lực khi gói gốc có bản mới. | `[ ] FAIL` (chờ nâng cấp công cụ build) |
+| TC_SEC_016 | Security | Negative | Công cụ build/dev (không đi vào bản phát hành) không có lỗ hổng mức cao/nghiêm trọng ngoài ngoại lệ đã ghi nhận | Toàn bộ package-lock.json, tính cả devDependencies (zmp-cli, vite, vitest). Ngoại lệ có lý do nằm ở scripts/qa/audit-exceptions.json. | 1. Chạy npm audit (không --omit=dev)<br>2. Lọc mức high/critical<br>3. Đối chiếu từng mục với danh sách ngoại lệ còn hiệu lực | Không còn lỗ hổng high/critical nào ngoài ngoại lệ đã ghi nhận; ngoại lệ tự hết hiệu lực khi gói gốc có bản mới. | `[x] PASS` (có 1 ngoại lệ) |
 | TC_SEC_013 | Security | Negative | Máy chủ DEV thật: có giới hạn tần suất và từ chối thân yêu cầu quá lớn | Máy chủ DEV thật. | 1. Đọc header X-RateLimit-* của GET<br>2. POST /orders với thân 2 MB (không có khóa hợp lệ nên chắc chắn bị từ chối) | Có X-RateLimit-Limit/Remaining; thân quá lớn bị từ chối bằng 4xx (413/400/422/428), không 5xx, không treo. | `[x] PASS` |
 | TC_SEC_014 | Security | Negative | Dò SĐT khi tra cứu đơn (Brute Force), khóa tạm, nhật ký kiểm toán | Cần API tra cứu đơn (P4) chạy trên máy chủ. | 1. Gửi 50 lần tra cứu sai SĐT cho cùng một mã đơn<br>2. Kiểm tra bị chặn 429 và có ghi nhật ký<br>3. Kiểm tra thông báo đúng/sai không phân biệt | Bị giới hạn sau vài lần sai; không phân biệt "sai mã" với "sai SĐT"; có Audit Log. | `[ ] BLOCKED` |
 | TC_SEC_015 | Security | Negative | Đăng nhập, JWT/Refresh Token, phân quyền RBAC, Session Fixation, CSRF | Mini App công khai: không đăng nhập, không cookie phiên, không vai trò. | — | — | `N/A` |
@@ -399,7 +399,7 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 - **TC_SEC_002** (PASS): danh sách, chi tiết, giỏ: dữ liệu độc hại hiện dạng chữ, 0 liên kết javascript:
 - **TC_SEC_003** (PASS): PV-000001: 3 màn hiện dạng chữ; máy chủ lưu nguyên văn
 - **TC_SEC_004** (PASS): 114 tệp nguồn: 0 lần dùng
-- **TC_SEC_005** (PASS): 12 URL, 29 dòng console, bộ nhớ máy: không có PII
+- **TC_SEC_005** (PASS): 12 URL, 30 dòng console, bộ nhớ máy: không có PII
 - **TC_SEC_006** (PASS): 4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu
 - **TC_SEC_007** (PASS): 50 tệp build + 4 tệp .env: không có bí mật, không có .map
 - **TC_SEC_008** (PASS): liên kết ngoài đều có rel noopener; 4 URL chuyển hướng giả không rời app
@@ -407,8 +407,8 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 - **TC_SEC_010** (PASS): 21 yêu cầu: 200/404; không 500, không lộ lỗi SQL, không trễ bất thường
 - **TC_SEC_011** (FAIL): Máy chủ lộ phiên bản: nginx/1.28.3 (Ubuntu). Cách sửa (DEV backend): thêm "server_tokens off;" vào khối http của nginx rồi reload.
 - **TC_SEC_012** (PASS): high 0, critical 0, moderate 0, low 0
-- **TC_SEC_016** (FAIL): Công cụ build/dev còn lỗ hổng high/critical chưa xử lý ở: tar (npm audit: 0 critical, 3 high, 4 moderate; thư viện phát hành: 0). Ghi chú ngoại lệ: ngoại lệ "tar" hết hiệu lực: đã có zmp-cli@4.0.8, hãy nâng lên rồi xét lại.
-- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 8286ms
+- **TC_SEC_016** (PASS): npm audit: 0 critical, 3 high, 4 moderate, 1 low trong 682 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.
+- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 8012ms
 - **TC_SEC_014** (BLOCKED): API tra cứu đơn (P4) chưa có trên máy chủ DEV (404) và không có quyền đọc nhật ký máy chủ. Phía app đã kiểm ở TC_BL_015 và TC_SEC_006.
 - **TC_SEC_015** (N/A): Không áp dụng: app không có đăng nhập/phiên/cookie (xác nhận ở TC_HA_001), nên không có bề mặt cho JWT, RBAC, Session Fixation hay CSRF dựa trên cookie.
 
@@ -430,14 +430,14 @@ _Lần chạy: 2026-12-23T04:36:53.636Z · máy chủ DEV: https://khohoanamdev.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1204ms, sản phẩm 1335ms
+- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1146ms, sản phẩm 1321ms
 - **TC_PERF_002** (PASS): JS khởi động 135 kB gzip, CSS 137 kB gzip, ảnh lớn nhất 58 kB, 4 @font-face đều woff2, tổng 2048 kB
 - **TC_PERF_003** (PASS): /home 0.000; /products 0.000; /products/dev-preview-dczc02-26 0.000
 - **TC_PERF_004** (PASS): 12 ảnh: 8 ảnh dưới màn hình đều lazy, decoding=async, ô ảnh giữ chỗ
 - **TC_PERF_005** (PASS): tải 220 sản phẩm bằng 11 lần gọi không trùng; DOM giữ 18 thẻ
 - **TC_PERF_006** (PASS): heap 7.9 → 7.9 MB (+0.0 MB); nút DOM 1170 → 1182
 - **TC_PERF_007** (PASS): trang chủ 9 lần gọi, 0 trùng; gõ 11 ký tự → 1 lần tìm
-- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 780ms, chậm nhất 1321ms (đo từ xa, chỉ để tham khảo)
+- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 796ms, chậm nhất 980ms (đo từ xa, chỉ để tham khảo)
 - **TC_PERF_009** (BLOCKED): Không chạy thử tải lên máy chủ DEV dùng chung khi chưa có sự đồng ý (có thể làm sập môi trường của đội khác) và không có quyền xem CSDL. Đã chuẩn bị kịch bản k6 để DEV chạy trên staging.
 
 </details>

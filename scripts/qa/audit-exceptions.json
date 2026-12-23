@@ -8,13 +8,15 @@
       ],
       "max_severity": "high",
       "valid_while_latest": {
-        "package": "zmp-cli",
-        "version": "4.0.7"
+        "package": "zmp-cli-core",
+        "version": "1.1.8"
       },
       "recorded": "2026-12-22",
       "accepted_by": "chủ dự án",
       "accepted_on": "2026-12-23",
-      "reason": "tar 7.5.24 là gói con của zmp-cli-core 1.1.8 (đi kèm zmp-cli 4.0.7, bản mới nhất của Zalo). Dòng 7.x không có bản vá; tar 8 đổi giao diện lập trình (tar.x trả về Promise thay vì luồng) nên ép lên 8 làm hỏng zmp-cli. zmp-cli-core chỉ dùng tar khi tải mẫu dự án mới từ GitHub, và đã tự lọc chỉ giải nén tệp/thư mục thường (bỏ symlink, hardlink). Dự án này không chạy lệnh tạo dự án. Rủi ro còn lại: máy lập trình viên bị treo/đầy bộ nhớ nếu tải phải tệp nén độc hại từ GitHub khi tạo dự án mới."
+      "renewed_on": "2026-12-23",
+      "renewal_note": "Gia hạn sau khi zmp-cli 4.0.8 ra: bản này vẫn dùng zmp-cli-core 1.1.8 và tar 7.x nên nâng lên không vá được. Hạn nay gắn với zmp-cli-core, gói trực tiếp kéo tar vào.",
+      "reason": "tar 7.5.24 là gói con của zmp-cli-core 1.1.8 (đi kèm zmp-cli 4.0.7 và cả 4.0.8). Dòng 7.x không có bản vá; tar 8 đổi giao diện lập trình (tar.x trả về Promise thay vì luồng) nên ép lên 8 làm hỏng zmp-cli. zmp-cli-core chỉ dùng tar khi tải mẫu dự án mới từ GitHub, và đã tự lọc chỉ giải nén tệp/thư mục thường (bỏ symlink, hardlink). Dự án này không chạy lệnh tạo dự án. Rủi ro còn lại: máy lập trình viên bị treo/đầy bộ nhớ nếu tải phải tệp nén độc hại từ GitHub khi tạo dự án mới."
     }
   ]
 }
