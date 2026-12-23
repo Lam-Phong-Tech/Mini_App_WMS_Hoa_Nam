@@ -29,6 +29,8 @@ const auditLayout = () => {
   const found = [];
   const page = document.querySelector(".hn-page");
   const width = window.innerWidth;
+  // Khối ngoài màn hình đang tạm không vẽ (content-visibility: auto) giữ chiều cao cũ, đo sẽ sai: buộc vẽ hết rồi mới đo.
+  for (const section of page.querySelectorAll("section, .home-product-section")) section.style.contentVisibility = "visible";
   if (page.scrollWidth > page.clientWidth + 1) found.push(`trang tràn ngang ${page.scrollWidth - page.clientWidth}px`);
   const label = (element) => `${element.className?.baseVal ?? element.className ?? element.tagName} "${element.textContent.trim().slice(0, 22)}"`;
   const inScroller = (element) => {
@@ -109,6 +111,8 @@ const runLongData = async (t, { width, height, factor = 1, font }) => {
   await flows.openTime(page);
   await paste(page, "#order-note", LONG_NOTE);
   await look("tấm thời gian");
+  const gap = await page.evaluate(() => { const note = document.querySelector("#order-note"); return note.getBoundingClientRect().top - note.parentElement.querySelector("label").getBoundingClientRect().bottom; });
+  if (gap < 4) problems.push(`tấm thời gian: chữ ghi chú chạm nhãn (cách ${gap.toFixed(1)}px)`);
   await flows.saveSheet(page);
   expect(await page.locator(".order-form-sheet").count() === 0, "Dữ liệu dài đúng giới hạn mà không lưu được");
   await look("giỏ đã đủ thông tin");
