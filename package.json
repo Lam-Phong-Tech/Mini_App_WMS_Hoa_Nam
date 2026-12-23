@@ -20,6 +20,8 @@
     "start:dev-preview": "zmp-cli start --mode dev-preview",
     "start:order-preview": "vite --host 127.0.0.1 --port 3153 --strictPort --mode order-preview",
     "build:order-preview": "zmp-cli build --mode order-preview",
+    "predeploy:order-preview": "npm run build:order-preview",
+    "deploy:order-preview": "zmp-cli deploy --testing --passive --mode order-preview --desc \"Order preview - sample data only\"",
     "build:web-preview": "node scripts/build-web-preview.mjs",
     "deploy": "zmp-cli deploy",
     "start:backend-preview": "zmp-cli start --mode backend-preview",

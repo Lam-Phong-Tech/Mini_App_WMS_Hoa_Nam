@@ -67,6 +67,14 @@ npm run deploy:dev-preview
 
 Do not use this command for a UAT/Production release. Once the public backend is ready, configure `VITE_PUBLIC_API_BASE_URL` in the release environment and use the normal `npm run build` / `zmp deploy` flow.
 
+### Order preview (new UI with the ordering flow)
+
+Uploads the ordering UI as a Zalo testing version. Prices and orders are sample data and stay on the device. Run `npm run login` first and scan the QR code with a Zalo account that has access to the Mini App.
+
+```bash
+npm run deploy:order-preview
+```
+
 ### Backend integration preview
 
 The backend test origin is configured only in `.env.backend-preview` and contains no credentials. Use it to test the real public Catalogue flow after the backend allows the Mini App's browser origin through CORS:
