@@ -37,3 +37,7 @@ Thumbs.db
 
 # Production build
 www/
+
+# Tệp tạm và hồ sơ trình duyệt khi kiểm thử (có thể chứa cookie, mật khẩu đã lưu): không bao giờ đưa lên
+.tmp/
+**/chrome-profile/
