@@ -38,14 +38,12 @@ const SupportActionList = ({ actions, open, active, setActive, activate, busy }:
   </button>)}
 </div>;
 
-/** Khi bật đặt hàng, tab "Hỗ trợ" ở thanh dưới thay cho nút nổi (xem ORDER_BOTTOM_NAVIGATION). */
-export const FloatingSupportWidget = () => (useOrderCart() !== null ? null : <FloatingSupportButton />);
-
-const FloatingSupportButton = () => {
+export const FloatingSupportWidget = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const ordering = useOrderCart() !== null;
   const { config } = useAppContext();
-  const actions = useMemo(() => getFloatingSupportActions(config, false), [config]);
+  const actions = useMemo(() => getFloatingSupportActions(config, ordering), [config, ordering]);
   const [open, setOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<SupportActionId | null>(null);
   const [failure, setFailure] = useState<string | null>(null);

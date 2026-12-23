@@ -16,10 +16,13 @@ export interface SupportAction {
   target: SupportActionTarget | null;
 }
 
+/** Hotline của các kênh hỗ trợ: cấu hình công khai trước, thiếu thì dùng số của bản triển khai này. */
+export const getSupportHotline = (config: PublicConfigDto | null) => getPublicHotline(config) ?? floatingSupportContact.hotline;
+
 /** The business list is locked. Missing configuration makes an action
  * unavailable, never replaces it with another channel or a guessed URL. */
 export const getFloatingSupportActions = (config: PublicConfigDto | null, ordering = false): SupportAction[] => {
-  const hotline = getPublicHotline(config) ?? floatingSupportContact.hotline;
+  const hotline = getSupportHotline(config);
   const { oaUrl: configuredOaUrl } = getContactTargets(config);
   const hotlineHref = toTelHref(hotline.tel);
   const oaUrl = configuredOaUrl ?? floatingSupportContact.zalo.url;

@@ -1,138 +1,138 @@
 {
-  "generated_at": "2026-12-23T01:17:11.951Z",
+  "generated_at": "2026-12-23T01:53:12.734Z",
   "backend": "https://khohoanamdev.lptech.info.vn",
   "results": [
     {
       "id": "TC_UI_001",
       "status": "PASS",
       "evidence": "320×568, 360×740, 390×844, 430×932 × 12 màn: không tràn ngang, không lỗi JS",
-      "ms": 92272
+      "ms": 73875
     },
     {
       "id": "TC_UI_002",
       "status": "PASS",
       "evidence": "768×1024, 1024×768, 844×390 × 12 màn: không tràn ngang, không lỗi JS",
-      "ms": 68836
+      "ms": 57468
     },
     {
       "id": "TC_UI_003",
       "status": "PASS",
       "evidence": "4 màn, mọi nút chính nằm trọn trong 320px",
-      "ms": 13327
+      "ms": 11378
     },
     {
       "id": "TC_UI_004",
       "status": "PASS",
       "evidence": "menu y=53, đáy thanh tab 810/844, đáy nút giỏ 769",
-      "ms": 10202
+      "ms": 8150
     },
     {
       "id": "TC_UI_005",
       "status": "PASS",
       "evidence": "320px: 102–218; 360px: 122–238; 390px: 130–260",
-      "ms": 7561
+      "ms": 6235
     },
     {
       "id": "TC_UI_006",
       "status": "PASS",
       "evidence": "ô ghi chú y=162–258/420, nút gửi y=185–234/420, đều bấm được",
-      "ms": 6112
+      "ms": 5375
     },
     {
       "id": "TC_UI_007",
       "status": "PASS",
-      "evidence": "khung chờ hiện rồi được thay bằng dữ liệu ở /products 317ms, /products/dev-preview-dczc02-26 359ms, /home 346ms",
-      "ms": 5883
+      "evidence": "khung chờ hiện rồi được thay bằng dữ liệu ở /products 294ms, /products/dev-preview-dczc02-26 331ms, /home 348ms",
+      "ms": 4355
     },
     {
       "id": "TC_UI_008",
       "status": "PASS",
       "evidence": "3 lần bấm liên tiếp → 1 khóa chống trùng, 1 đơn trong lịch sử",
-      "ms": 8624
+      "ms": 6606
     },
     {
       "id": "TC_UI_009",
       "status": "PASS",
       "evidence": "1 dòng, số lượng 1, huy hiệu 1",
-      "ms": 4028
+      "ms": 3314
     },
     {
       "id": "TC_UI_010",
       "status": "PASS",
       "evidence": "2 lần gửi → 1 yêu cầu, mã 00000000-0000-4000-b000-000000000001",
-      "ms": 3827
+      "ms": 2513
     },
     {
       "id": "TC_UI_011",
       "status": "PASS",
       "evidence": "cuộn 1194px → quay lại còn 1194px; quay lại tiếp vẫn trong app",
-      "ms": 8908
+      "ms": 7844
     },
     {
       "id": "TC_UI_012",
       "status": "PASS",
       "evidence": "độ sáng nền 0.96, ô nhập 1.00, chữ 0.09",
-      "ms": 4760
+      "ms": 4365
     },
     {
       "id": "TC_UI_013",
       "status": "PASS",
       "evidence": "banner đứng ở trang 1 sau 7 giây",
-      "ms": 18554
+      "ms": 10401
     },
     {
       "id": "TC_UI_014",
       "status": "PASS",
       "evidence": "20 thẻ dữ liệu thật, tên dài nhất 57 ký tự, tối đa 2 dòng",
-      "ms": 11356
+      "ms": 9648
     },
     {
       "id": "TC_UI_015",
       "status": "PASS",
       "evidence": "20 khung thay thế, 0 ảnh vỡ",
-      "ms": 3960
+      "ms": 4020
     },
     {
       "id": "TC_UI_016",
       "status": "PASS",
       "evidence": "10 màn, 0 lỗi serious/critical",
-      "ms": 34758
+      "ms": 29482
     },
     {
       "id": "TC_UI_017",
       "status": "PASS",
       "evidence": "6 màn: mọi vùng chạm ≥ 24×24; nút chính cao 48px",
-      "ms": 18012
+      "ms": 16035
     },
     {
       "id": "TC_UI_018",
       "status": "PASS",
       "evidence": "role=dialog, focus trong menu, Esc đóng và trả focus",
-      "ms": 3195
+      "ms": 2731
     },
     {
       "id": "TC_UI_019",
       "status": "PASS",
       "evidence": "404 trang và 404 sản phẩm đều có thông báo + lối về",
-      "ms": 3733
+      "ms": 2815
     },
     {
       "id": "TC_UI_020",
       "status": "PASS",
       "evidence": "6 màn trống đều có biểu tượng + nút hành động",
-      "ms": 11244
+      "ms": 8538
     },
     {
       "id": "TC_UI_021",
       "status": "PASS",
       "evidence": "390px=2, 768px=3, 1024px=4",
-      "ms": 4953
+      "ms": 4304
     },
     {
       "id": "TC_UI_022",
       "status": "PASS",
-      "evidence": "200 khung trong 4s, trung vị 16.7ms, p95 33.4ms, tác vụ dài nhất 0ms (CPU chậm 4×)",
-      "ms": 6168
+      "evidence": "241 khung trong 4s, trung vị 16.7ms, p95 16.7ms, tác vụ dài nhất 0ms (CPU chậm 4×)",
+      "ms": 6070
     },
     {
       "id": "TC_UI_023",
@@ -143,151 +143,151 @@
       "id": "TC_UI_024",
       "status": "PASS",
       "evidence": "412px đạt, 360px đạt: bấm Áp dụng được, danh sách sắp theo tên",
-      "ms": 5371
+      "ms": 4460
     },
     {
       "id": "TC_UI_025",
       "status": "PASS",
       "evidence": "Thông báo 687–751px, thanh tab từ 762px; tab Giỏ hàng bấm được",
-      "ms": 4452
+      "ms": 3519
     },
     {
       "id": "TC_UI_026",
       "status": "PASS",
       "evidence": "412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline, gửi yêu cầu và ba lối tự tra cứu hoạt động",
-      "ms": 28255
+      "ms": 22685
     },
     {
       "id": "TC_BL_001",
       "status": "PASS",
       "evidence": "PV-000001: tạm tính 1290000, phí giao 0, tổng 1290000",
-      "ms": 8433
+      "ms": 7682
     },
     {
       "id": "TC_BL_002",
       "status": "PASS",
       "evidence": "tổng 1320000 = 1290000 + 30.000; địa chỉ \"12 Lê Lợi, Phường Ba Đình, Thành phố Hà Nội\"",
-      "ms": 9935
+      "ms": 8985
     },
     {
       "id": "TC_BL_003",
       "status": "PASS",
       "evidence": "không có nút mua; mở form Đăng ký đặt trước; giỏ trống",
-      "ms": 2337
+      "ms": 1753
     },
     {
       "id": "TC_BL_004",
       "status": "PASS",
       "evidence": "0→1, -5→1, 1.5→1, 9999→9999, 10000→9999",
-      "ms": 7126
+      "ms": 6435
     },
     {
       "id": "TC_BL_005",
       "status": "PASS",
       "evidence": "giỏ giữ 20 dòng; nút thêm báo giỏ đã đầy",
-      "ms": 5592
+      "ms": 4679
     },
     {
       "id": "TC_BL_006",
       "status": "PASS",
       "evidence": "lỗi: tên \"Nhập họ tên từ 2 đến 100 ký tự.\", SĐT \"Nhập số di động Việt Nam, ví dụ 0901234567 hoặc +84901234567.\", địa chỉ \"Chọn tỉnh/thành phố.\"",
-      "ms": 6968
+      "ms": 6181
     },
     {
       "id": "TC_BL_007",
       "status": "PASS",
       "evidence": "\"+84 901 234 567\" → \"0901234567\"",
-      "ms": 7405
+      "ms": 6876
     },
     {
       "id": "TC_BL_008",
       "status": "PASS",
       "evidence": "tên 100 ký tự, ghi chú 1000 ký tự, giữ nguyên emoji và dấu",
-      "ms": 7828
+      "ms": 6742
     },
     {
       "id": "TC_BL_009",
       "status": "PASS",
       "evidence": "giảm 64000, tổng 1226000 (màn hình khớp máy chủ)",
-      "ms": 9605
+      "ms": 7600
     },
     {
       "id": "TC_BL_010",
       "status": "PASS",
       "evidence": "SAIMA: Mã giảm giá không đúng. | HOANAM5: Áp dụng cho đơn từ 1.000.000 ₫ (tạm tính).",
-      "ms": 11264
+      "ms": 9917
     },
     {
       "id": "TC_BL_011",
       "status": "PASS",
       "evidence": "3 chiếc: tạm tính 1770000, phí 30000; 4 chiếc: tạm tính 2360000, phí 0",
-      "ms": 18451
+      "ms": 17238
     },
     {
       "id": "TC_BL_012",
       "status": "PASS",
       "evidence": "23×90000=2070000; 24×87300=2095200; 119×87300=10388700; 120×84600=10152000",
-      "ms": 7688
+      "ms": 7395
     },
     {
       "id": "TC_BL_013",
       "status": "PASS",
       "evidence": "PV-000001 → Đã hủy, 1 khóa hủy, không còn nút Hủy đơn",
-      "ms": 9926
+      "ms": 9342
     },
     {
       "id": "TC_BL_014",
       "status": "PASS",
       "evidence": "giỏ: dev-preview-djz03-6 × 3",
-      "ms": 9990
+      "ms": 9081
     },
     {
       "id": "TC_BL_015",
       "status": "PASS",
       "evidence": "sai SĐT và sai mã cùng báo \"Không tìm thấy đơn với mã và số điện thoại này. Kiểm tra lại mã đơn (dạng PV-…) và số điện thoại đặt hàng.\"; đúng thì mở đơn",
-      "ms": 10542
+      "ms": 9663
     },
     {
       "id": "TC_BL_016",
       "status": "PASS",
       "evidence": "xóa → Hoàn tác → 1 dòng × 3",
-      "ms": 5533
+      "ms": 4967
     },
     {
       "id": "TC_BL_017",
       "status": "PASS",
       "evidence": "lưu 2 → bỏ 1 → tải lại còn 1",
-      "ms": 6030
+      "ms": 5129
     },
     {
       "id": "TC_BL_018",
       "status": "PASS",
       "evidence": "\"may van vit\" → 1 sp; \"DCPL2045\" → 1 sp; chuỗi lạ → 0, không lỗi",
-      "ms": 6892
+      "ms": 7028
     },
     {
       "id": "TC_BL_019",
       "status": "PASS",
       "evidence": "tất cả 12 = sẵn hàng 11 + đặt trước 1",
-      "ms": 5531
+      "ms": 5042
     },
     {
       "id": "TC_BL_020",
       "status": "PASS",
       "evidence": "cờ orders tắt: 0 nút mua, /cart dẫn sang gửi yêu cầu tư vấn",
-      "ms": 2934
+      "ms": 2520
     },
     {
       "id": "TC_BL_021",
       "status": "PASS",
       "evidence": "dòng báo hết hàng/ngừng bán, nút Tiếp tục khóa",
-      "ms": 4974
+      "ms": 4483
     },
     {
       "id": "TC_BL_022",
       "status": "PASS",
       "evidence": "tạm tính 1.350.000 ₫ theo giá mới, có thông báo giá cập nhật",
-      "ms": 5854
+      "ms": 5575
     },
     {
       "id": "TC_BL_023",
@@ -298,55 +298,55 @@
       "id": "TC_DB_001",
       "status": "PASS",
       "evidence": "tạm tính 2470000 = Σ dòng; giảm 123000; phí 0; tổng 2347000",
-      "ms": 10763
+      "ms": 9167
     },
     {
       "id": "TC_DB_002",
       "status": "PASS",
       "evidence": "dev-preview-dcpl2045×1,dev-preview-djz03-6×3",
-      "ms": 8119
+      "ms": 6651
     },
     {
       "id": "TC_DB_003",
       "status": "PASS",
       "evidence": "6 kiểu dữ liệu hỏng × 4 màn: không lỗi, dữ liệu hỏng bị loại",
-      "ms": 37002
+      "ms": 29607
     },
     {
       "id": "TC_DB_004",
       "status": "PASS",
       "evidence": "không ghi được bộ nhớ nhưng giỏ vẫn có 1 dòng trong phiên, không lỗi",
-      "ms": 3745
+      "ms": 3547
     },
     {
       "id": "TC_DB_005",
       "status": "PASS",
       "evidence": "35 đơn cũ + 1 đơn mới → lưu 30, đầu danh sách PV-000002",
-      "ms": 14226
+      "ms": 12604
     },
     {
       "id": "TC_DB_006",
       "status": "PASS",
       "evidence": "A thêm → B thấy ngay; B xóa → A cập nhật; bộ nhớ không bị ghi đè",
-      "ms": 5031
+      "ms": 4276
     },
     {
       "id": "TC_DB_007",
       "status": "PASS",
       "evidence": "lỗi 500 → \"Không gửi được đơn hàng lúc này. Vui lòng thử lại hoặc gọi hotline.\"; thử lại cùng khóa → 1 đơn",
-      "ms": 7863
+      "ms": 5874
     },
     {
       "id": "TC_DB_008",
       "status": "PASS",
       "evidence": "ngày sớm nhất 2026-12-24; giờ đặt hiện 01:30 23/12/2026 trên máy múi giờ Los Angeles",
-      "ms": 10624
+      "ms": 10330
     },
     {
       "id": "TC_DB_009",
       "status": "PASS",
       "evidence": "PV-000001: tổng 1800000 giống nhau ở lịch sử, chi tiết và máy chủ",
-      "ms": 10192
+      "ms": 8776
     },
     {
       "id": "TC_DB_010",
@@ -356,44 +356,44 @@
     {
       "id": "TC_CS_001",
       "status": "PASS",
-      "evidence": "còn hạn: 927ms (từ bộ đệm); hết hạn: 3505ms (lấy mới)",
-      "ms": 5826
+      "evidence": "còn hạn: 474ms (từ bộ đệm); hết hạn: 2915ms (lấy mới)",
+      "ms": 4374
     },
     {
       "id": "TC_CS_002",
       "status": "PASS",
       "evidence": "lần đầu 1 lần gọi; còn hạn 0; sau 8 ngày 1",
-      "ms": 8072
+      "ms": 7410
     },
     {
       "id": "TC_CS_003",
       "status": "PASS",
       "evidence": "không đồng ý: không lưu, form trống; đồng ý: form điền sẵn sau khi tải lại",
-      "ms": 18024
+      "ms": 16157
     },
     {
       "id": "TC_CS_004",
       "status": "PASS",
       "evidence": "dcsm03-100, D020501, D053808, DZC05-26B, DJZ03-6, DCPR16351, DDF07-100, DCMY125",
-      "ms": 14663
+      "ms": 13749
     },
     {
       "id": "TC_CS_005",
       "status": "PASS",
       "evidence": "giữ nguyên: Nguyễn Văn An | 0901234567 | Gọi trước 15 phút",
-      "ms": 5478
+      "ms": 4962
     },
     {
       "id": "TC_CS_006",
       "status": "PASS",
-      "evidence": "39 tệp JS/CSS đều có mã băm; index.html trỏ 2 tệp hợp lệ; không có .map",
+      "evidence": "40 tệp JS/CSS đều có mã băm; index.html trỏ 2 tệp hợp lệ; không có .map",
       "ms": 1
     },
     {
       "id": "TC_CS_007",
       "status": "PASS",
       "evidence": "/products: no-store, private; /config: no-store, private",
-      "ms": 2733
+      "ms": 1977
     },
     {
       "id": "TC_CS_008",
@@ -403,80 +403,80 @@
     {
       "id": "TC_API_001",
       "status": "PASS",
-      "evidence": "key pv-oZEIxuY…, X-Request-ID client-mxzfwfbm-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version",
-      "ms": 8684
+      "evidence": "key pv-6crjqmv…, X-Request-ID client-mxzh6xof-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version",
+      "ms": 7834
     },
     {
       "id": "TC_API_002",
       "status": "PASS",
       "evidence": "2 lần gửi cùng khóa, 1 đơn; thông báo \"Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng.\"",
-      "ms": 7200
+      "ms": 6363
     },
     {
       "id": "TC_API_003",
       "status": "PASS",
-      "evidence": "khóa cũ pv-1jHk0y… ≠ khóa mới pv-_6aFKq…; 1 đơn",
-      "ms": 9373
+      "evidence": "khóa cũ pv-7ESRd8… ≠ khóa mới pv-EQj_w8…; 1 đơn",
+      "ms": 8180
     },
     {
       "id": "TC_API_004",
       "status": "PASS",
       "evidence": "5 lần bấm → 1 POST, 1 đơn",
-      "ms": 7791
+      "ms": 8154
     },
     {
       "id": "TC_API_005",
       "status": "PASS",
       "evidence": "hết giờ sau 20.4 giây, thử lại cùng khóa thành công",
-      "ms": 26407
+      "ms": 25730
     },
     {
       "id": "TC_API_006",
       "status": "PASS",
       "evidence": "409→\"Đơn hàng đã thay đổi so với lần gửi trước. Vui\"; 422→\"Một số thông tin chưa hợp lệ hoặc sản phẩm khô\"; 428→\"Đơn hàng đã thay đổi so với lần gửi trước. Vui\"; 429→\"Bạn thao tác quá nhanh. Vui lòng thử lại sau í\"; 500→\"Không gửi được đơn hàng lúc này. Vui lòng thử \"; 502→\"Không gửi được đơn hàng lúc này. Vui lòng thử \"; 503→\"Đặt hàng trực tuyến đang tạm dừng. Bạn có thể \"",
-      "ms": 40730
+      "ms": 37648
     },
     {
       "id": "TC_API_007",
       "status": "PASS",
       "evidence": "500 → màn lỗi + Thử lại; JSON hỏng → màn lỗi + Thử lại; phục hồi → có sản phẩm",
-      "ms": 3699
+      "ms": 4100
     },
     {
       "id": "TC_API_008",
       "status": "PASS",
       "evidence": "dùng danh sách dự phòng: Thành phố Hà Nội / Phường Hoàn Kiếm",
-      "ms": 7191
+      "ms": 7724
     },
     {
       "id": "TC_API_009",
       "status": "PASS",
       "evidence": "10 thẻ hiện đủ dù thiếu trường tùy chọn; /promotions 404 → khối ưu đãi ẩn; không lỗi",
-      "ms": 3464
+      "ms": 3501
     },
     {
       "id": "TC_API_010",
       "status": "PASS",
       "evidence": "6 API đọc đúng phong bì; 2 trang × 20 không trùng; limit=51 → 400",
-      "ms": 9981
+      "ms": 7746
     },
     {
       "id": "TC_API_011",
       "status": "PASS",
       "evidence": "không khóa → 428; khóa sai → 400; khóa app + thân rỗng → 422; JSON cụt → 400; 422 nêu 6 trường",
-      "ms": 3317
+      "ms": 2640
     },
     {
       "id": "TC_API_012",
       "status": "PASS",
       "evidence": "cursor=%%%rác → 400; sort=drop_table → 400; domain=XYZ → 400; /products/khong-ton-tai-qa-123 → 404; /khong-co-duong-dan-nay → 404; DELETE /products → 405; GET /orders → 405",
-      "ms": 7491
+      "ms": 5890
     },
     {
       "id": "TC_API_013",
       "status": "BLOCKED",
       "evidence": "Máy chủ DEV chưa dựng 7/7 API trong hợp đồng: P6 tỉnh (GET /locations/provinces → 404); P10 ưu đãi (GET /promotions → 404); P12 bán chạy (GET /products → 400); P4 tra cứu đơn (POST /orders/lookup → GET trả 404); P5 hủy đơn (POST /orders/PV-000000/cancel → GET trả 404); P8 SĐT Zalo (POST /zalo/phone → GET trả 404); P11 kiểm tra mã (POST /vouchers/quote → GET trả 404). App đang chạy các phần này bằng máy chủ mẫu; chờ DEV backend.",
-      "ms": 5433
+      "ms": 4685
     },
     {
       "id": "TC_API_014",
@@ -487,86 +487,86 @@
       "id": "TC_SEC_001",
       "status": "PASS",
       "evidence": "4 chuỗi × 3 đường dẫn + ô tìm kiếm: hiện dạng chữ, không chạy mã",
-      "ms": 25177
+      "ms": 20559
     },
     {
       "id": "TC_SEC_002",
       "status": "PASS",
       "evidence": "danh sách, chi tiết, giỏ: dữ liệu độc hại hiện dạng chữ, 0 liên kết javascript:",
-      "ms": 4326
+      "ms": 3471
     },
     {
       "id": "TC_SEC_003",
       "status": "PASS",
       "evidence": "PV-000001: 3 màn hiện dạng chữ; máy chủ lưu nguyên văn",
-      "ms": 10529
+      "ms": 10174
     },
     {
       "id": "TC_SEC_004",
       "status": "PASS",
       "evidence": "116 tệp nguồn: 0 lần dùng",
-      "ms": 10
+      "ms": 11
     },
     {
       "id": "TC_SEC_005",
       "status": "PASS",
       "evidence": "12 URL, 30 dòng console, bộ nhớ máy: không có PII",
-      "ms": 8740
+      "ms": 7785
     },
     {
       "id": "TC_SEC_006",
       "status": "PASS",
       "evidence": "4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu",
-      "ms": 8108
+      "ms": 6950
     },
     {
       "id": "TC_SEC_007",
       "status": "PASS",
-      "evidence": "47 tệp build + 4 tệp .env: không có bí mật, không có .map",
-      "ms": 14
+      "evidence": "48 tệp build + 4 tệp .env: không có bí mật, không có .map",
+      "ms": 11
     },
     {
       "id": "TC_SEC_008",
       "status": "PASS",
       "evidence": "liên kết ngoài đều có rel noopener; 4 URL chuyển hướng giả không rời app",
-      "ms": 15799
+      "ms": 13383
     },
     {
       "id": "TC_SEC_009",
       "status": "PASS",
       "evidence": "HSTS max-age=31536000; includeSubDomains; nosniff; X-Frame-Options DENY; nguồn lạ không được phép",
-      "ms": 2041
+      "ms": 1475
     },
     {
       "id": "TC_SEC_010",
       "status": "PASS",
       "evidence": "21 yêu cầu: 200/404; không 500, không lộ lỗi SQL, không trễ bất thường",
-      "ms": 20456
+      "ms": 19549
     },
     {
       "id": "TC_SEC_011",
       "status": "FAIL",
       "evidence": "Máy chủ lộ phiên bản: nginx/1.28.3 (Ubuntu). Cách sửa (DEV backend): thêm \"server_tokens off;\" vào khối http của nginx rồi reload.",
-      "ms": 1863
+      "ms": 1530
     },
     {
       "id": "TC_SEC_012",
       "status": "PASS",
       "evidence": "high 0, critical 0, moderate 0, low 0",
-      "ms": 517
+      "ms": 386
     },
     {
       "id": "TC_SEC_016",
       "status": "PASS",
       "waived": "1 ngoại lệ",
       "evidence": "npm audit: 0 critical, 3 high, 4 moderate, 1 low trong 682 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.",
-      "ms": 1373
+      "ms": 1465
     },
     {
       "id": "TC_SEC_013",
       "status": "PASS",
-      "evidence": "GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 7463ms",
-      "ms": 8264
+      "evidence": "GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 7666ms",
+      "ms": 8647
     },
     {
       "id": "TC_SEC_014",
@@ -581,50 +581,50 @@
     {
       "id": "TC_PERF_001",
       "status": "PASS",
-      "evidence": "trung vị 3 lần: khung app 1519ms, sản phẩm 1675ms",
-      "ms": 5191
+      "evidence": "trung vị 3 lần: khung app 1038ms, sản phẩm 1158ms",
+      "ms": 3576
     },
     {
       "id": "TC_PERF_002",
       "status": "PASS",
-      "evidence": "JS khởi động 137 kB gzip, CSS 134 kB gzip, ảnh lớn nhất 58 kB, 4 @font-face đều woff2, tổng 2029 kB",
-      "ms": 37
+      "evidence": "JS khởi động 134 kB gzip, CSS 134 kB gzip, ảnh lớn nhất 58 kB, 4 @font-face đều woff2, tổng 2025 kB",
+      "ms": 26
     },
     {
       "id": "TC_PERF_003",
       "status": "PASS",
       "evidence": "/home 0.000; /products 0.000; /products/dev-preview-dczc02-26 0.000",
-      "ms": 11360
+      "ms": 10724
     },
     {
       "id": "TC_PERF_004",
       "status": "PASS",
       "evidence": "12 ảnh: 8 ảnh dưới màn hình đều lazy, decoding=async, ô ảnh giữ chỗ",
-      "ms": 1414
+      "ms": 781
     },
     {
       "id": "TC_PERF_005",
       "status": "PASS",
       "evidence": "tải 220 sản phẩm bằng 11 lần gọi không trùng; DOM giữ 18 thẻ",
-      "ms": 8506
+      "ms": 6865
     },
     {
       "id": "TC_PERF_006",
       "status": "PASS",
-      "evidence": "heap 8.0 → 8.0 MB (+0.0 MB); nút DOM 1163 → 1175",
-      "ms": 37966
+      "evidence": "heap 7.9 → 7.9 MB (+0.0 MB); nút DOM 1167 → 1179",
+      "ms": 39834
     },
     {
       "id": "TC_PERF_007",
       "status": "PASS",
       "evidence": "trang chủ 9 lần gọi, 0 trùng; gõ 11 ký tự → 1 lần tìm",
-      "ms": 6818
+      "ms": 6276
     },
     {
       "id": "TC_PERF_008",
       "status": "PASS",
-      "evidence": "nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 772ms, chậm nhất 781ms (đo từ xa, chỉ để tham khảo)",
-      "ms": 4854
+      "evidence": "nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 785ms, chậm nhất 991ms (đo từ xa, chỉ để tham khảo)",
+      "ms": 5079
     },
     {
       "id": "TC_PERF_009",
@@ -635,19 +635,19 @@
       "id": "TC_INFRA_001",
       "status": "PASS",
       "evidence": "5/5 lần OK; contract_version 1.2.0",
-      "ms": 3947
+      "ms": 3763
     },
     {
       "id": "TC_INFRA_002",
       "status": "PASS",
       "evidence": "sập: \"Không thể tải dữ liệu\" + nút Thử lại; phục hồi: nội dung hiện lại không cần tải lại app",
-      "ms": 2756
+      "ms": 2467
     },
     {
       "id": "TC_INFRA_003",
       "status": "PASS",
       "evidence": "\"Đặt hàng trực tuyến đang tạm dừng. Bạn có thể gửi yêu cầu tư vấn với các sản phẩm đã chọn.\" + nút Gửi yêu cầu tư vấn; giỏ còn nguyên",
-      "ms": 6527
+      "ms": 5967
     },
     {
       "id": "TC_INFRA_004",
@@ -658,19 +658,19 @@
       "id": "TC_HA_001",
       "status": "PASS",
       "evidence": "13 yêu cầu API: 0 cookie, 0 token phiên; máy chủ thật không Set-Cookie",
-      "ms": 7377
+      "ms": 6471
     },
     {
       "id": "TC_HA_002",
       "status": "PASS",
       "evidence": "502 sau khi đã ghi → thử lại nhận phát lại PV-QA-00001; 1 đơn duy nhất",
-      "ms": 7019
+      "ms": 5935
     },
     {
       "id": "TC_HA_003",
       "status": "PASS",
       "evidence": "6/6 lần giống nhau: contract_version 1.2.0, 933 sản phẩm, cùng thứ tự",
-      "ms": 9544
+      "ms": 8770
     },
     {
       "id": "TC_HA_004",

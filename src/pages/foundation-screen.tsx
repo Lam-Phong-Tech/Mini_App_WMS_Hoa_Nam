@@ -10,7 +10,9 @@ import { useAppContext } from "@/state/app-context";
 import { createEmptyState, createLoadingState } from "@/state/system-state";
 import { UiIcon } from "@/components/ui-icon";
 import { useOrderCart } from "@/state/order-context";
-import { formatSupportDays, getContactTargets, getPublicHotline } from "@/services/contact-config";
+import { formatSupportDays, toTelHref } from "@/services/contact-config";
+import { executeSupportAction } from "@/services/floating-support-actions";
+import { getFloatingSupportActions, getSupportHotline } from "@/services/floating-support-config";
 import { openDeviceDialer } from "@/services/phone-dialer";
 
 interface FoundationScreenProps {
@@ -142,8 +144,15 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   }
 
   if (routeKey === "contact") {
-    const hotline = getPublicHotline(config);
-    const contactTargets = getContactTargets(config);
+    // Nút hỗ trợ nổi đã bỏ: trang này mang đủ ba kênh của nó, cùng nguồn cấu hình và số dự phòng.
+    const hotline = getSupportHotline(config);
+    const hotlineHref = toTelHref(hotline.tel);
+    const zaloTarget = getFloatingSupportActions(config, false).find((action) => action.id === "zalo")?.target ?? null;
+    const openZalo = () => {
+      if (!zaloTarget) return;
+      void executeSupportAction(zaloTarget, (path) => navigate(path, { animate: false }))
+        .catch(() => setCopyFeedback({ message: "Không mở được Zalo. Vui lòng gọi hotline hoặc gửi yêu cầu.", copied: false }));
+    };
     const supportHours = config?.support_hours?.intervals ?? [];
     return (
       <AppShell route={route}>
@@ -167,7 +176,7 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
             </article>
 
             {/* Kênh chưa cấu hình thì ẩn hẳn, không hiện thẻ "đang cập nhật" cho khách. */}
-            {hotline && contactTargets.hotlineHref ? (
+            {hotline && hotlineHref ? (
             <article className="contact-screen__card">
               <div className="contact-screen__card-heading">
                 <UiIcon name="phone" size={24} />
@@ -178,11 +187,11 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
                   <div className="contact-screen__phone-row">
                     <a
                       className="contact-screen__phone"
-                      href={contactTargets.hotlineHref}
+                      href={hotlineHref}
                       aria-label={`Gọi hotline ${hotline.display}`}
                       onClick={(event) => {
                         event.preventDefault();
-                        openDeviceDialer(hotline.tel, contactTargets.hotlineHref!);
+                        openDeviceDialer(hotline.tel, hotlineHref);
                       }}
                     >
                       {hotline.display}
@@ -204,16 +213,29 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
                   <p>Trao đổi trực tiếp với nhân viên tư vấn.</p>
                   <a
                     className="contact-screen__button contact-screen__button--outline"
-                    href={contactTargets.hotlineHref}
+                    href={hotlineHref}
                     onClick={(event) => {
                       event.preventDefault();
-                      openDeviceDialer(hotline.tel, contactTargets.hotlineHref!);
+                      openDeviceDialer(hotline.tel, hotlineHref);
                     }}
                   >
                     <UiIcon name="phone" size={18} /> Gọi ngay
                   </a>
                 </>
               )}
+            </article>
+            ) : null}
+
+            {zaloTarget ? (
+            <article className="contact-screen__card contact-screen__card--zalo">
+              <div className="contact-screen__card-heading">
+                <span className="contact-screen__zalo" aria-hidden="true">Zalo</span>
+                <h2>Chat Zalo</h2>
+              </div>
+              <p>Nhắn tin trực tiếp với nhân viên tư vấn.</p>
+              <button className="contact-screen__button contact-screen__button--outline" type="button" onClick={openZalo}>
+                Mở Zalo <UiIcon name="arrowRight" size={18} />
+              </button>
             </article>
             ) : null}
           </div>

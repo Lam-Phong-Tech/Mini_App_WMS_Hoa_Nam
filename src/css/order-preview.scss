@@ -4143,3 +4143,5 @@ body:has(.zaui-snackbar-bottom-visible) .floating-support:not(.is-open) { opacit
   dt { color: var(--b-ink-2); }
   dd { color: var(--b-ink); font-weight: 600; }
 }
+/* Trang Liên hệ (chưa bật đặt hàng): thẻ Chat Zalo, kênh trước đây chỉ có ở nút hỗ trợ nổi. */
+.hn-shell.hn-theme .contact-screen__zalo { display: inline-grid; width: 32px; height: 32px; flex: none; place-items: center; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: -.02em; border-radius: 50%; background: #0068ff; }

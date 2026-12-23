@@ -246,10 +246,13 @@ module.exports = [
       const card = session.page.locator(".product-card__link").nth(6);
       await card.scrollIntoViewIfNeeded();
       await session.page.waitForTimeout(500);
-      const before = await session.page.evaluate(() => document.querySelector(".hn-page").scrollTop);
-      expect(before > 200, `Danh sách chưa cuộn (${before}px)`);
+      // Vị trí cần giữ là vị trí đúng lúc khách chạm vào thẻ. Khi máy bận, thẻ còn đang trượt lên (hiệu ứng hiện dần)
+      // nên Playwright tự cuộn lại trước khi bấm; ghi vị trí ngay ở cú chạm thay vì đọc trước rồi mới bấm.
+      await session.page.evaluate(() => document.addEventListener("pointerdown", () => { window.__qaLeftAt = document.querySelector(".hn-page").scrollTop; }, { capture: true, once: true }));
       await card.click();
       await session.page.waitForSelector(".order-detail-purchase", { timeout: 10_000 });
+      const before = await session.page.evaluate(() => window.__qaLeftAt);
+      expect(before > 200, `Danh sách chưa cuộn (${before}px)`);
       await session.page.goBack();
       await session.page.waitForSelector(".product-card", { timeout: 10_000 });
       await session.page.waitForTimeout(900);

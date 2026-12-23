@@ -13,7 +13,6 @@ import { ProductLibraryProvider } from "@/state/product-library-context";
 import { QuoteWorkflowProvider } from "@/state/quote-workflow-context";
 import { CompareProvider } from "@/state/compare-context";
 import { NotFoundPage } from "@/pages/not-found";
-import { FloatingSupportWidget } from "@/components/floating-support-widget";
 import { OrderCartProvider } from "@/state/order-context";
 import { MotionProvider } from "@/motion/motion-provider";
 import { BrandLogo } from "@/components/brand-logo";
@@ -116,7 +115,8 @@ const Layout = () => {
                 <Route path="*" element={<NotFoundPage />}></Route>
               </AnimationRoutes>
             </Suspense>
-            <FloatingSupportWidget />
+            {/* Nút hỗ trợ nổi (FloatingSupportWidget) không còn gắn vào app: nó che nội dung trên điện thoại.
+                Ba kênh của nó nằm ở trang /contact (tab "Hỗ trợ" khi bật đặt hàng, tab "Liên hệ" khi chưa bật). */}
           </ZMPRouter>
           </CompareProvider>
           </QuoteWorkflowProvider>

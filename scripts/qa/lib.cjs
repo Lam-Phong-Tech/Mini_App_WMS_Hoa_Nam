@@ -349,8 +349,13 @@ const flows = {
     await session.go("/products");
     const buttons = session.page.locator(".order-add-button:not(.order-add-button--preorder)");
     await buttons.first().waitFor({ timeout: 10_000 });
+    const inCart = () => Number.parseInt(document.querySelector(".hn-nav-badge")?.textContent ?? "0", 10) || 0;
     for (let index = 0; index < count; index += 1) {
+      const before = await session.page.evaluate(inCart);
       await buttons.first().click();
+      // Xác nhận món đã vào giỏ ngay tại đây: nếu cú bấm trượt thì ca hỏng với lý do rõ, không mơ hồ ở bước sau.
+      await session.page.waitForFunction(`(${inCart})() > ${before}`, null, { timeout: 5000 })
+        .catch(() => { throw new Error(`Bấm "Thêm vào giỏ" lần ${index + 1} nhưng số trong giỏ không tăng (vẫn ${before})`); });
       await session.page.waitForTimeout(350);
     }
   },
