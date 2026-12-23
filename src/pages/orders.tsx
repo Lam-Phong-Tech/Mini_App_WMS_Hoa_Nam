@@ -1,3 +1,4 @@
+import { ProductCard } from "@/components/catalogue/product-card";
 import { useSheetDrag } from "@/motion/sheet-drag";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
@@ -6,7 +7,7 @@ import { smoothScrollTo } from "@/motion/smooth-scroll";
 
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { OrderAddButton, OrderPrice, useReorder } from "@/components/order-controls";
+import { useReorder } from "@/components/order-controls";
 import { OrderThumbs, useOrderThumbs } from "@/components/order-thumbs";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { SheetPortal } from "@/components/sheet-portal";
@@ -185,15 +186,7 @@ const OrderSuggestions = ({ receipt }: { receipt: OrderReceipt }) => {
   if (!products.length) return null;
   return <section className="order-card order-suggestions" aria-labelledby="order-suggestions-title">
     <div className="order-section-heading"><h2 id="order-suggestions-title">Có thể bạn cần thêm</h2><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Xem thêm</button></div>
-    <ul>{products.map((product) => <li key={product.product_id}>
-      <button type="button" className="order-suggestions__open" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })}>
-        <PublicImage media={product.cover_media} alt={product.name} className="order-suggestions__image" />
-        <small>{product.primary_code ?? product.model ?? ""}</small>
-        <b>{product.name}</b>
-        <OrderPrice product={product} />
-      </button>
-      <OrderAddButton product={product} />
-    </li>)}</ul>
+    <div className="cart-suggest__list">{products.map((product) => <ProductCard key={product.product_id} product={product} returnPath="/orders" />)}</div>
   </section>;
 };
 

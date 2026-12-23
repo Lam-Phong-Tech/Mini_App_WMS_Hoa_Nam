@@ -7,7 +7,7 @@ const style = readFileSync(new URL("../css/uat-retest-v9-tc-ui10.scss", import.m
 describe("saved-products request action", () => {
   it("shows the approved device-local storage notice for saved products", () => {
     expect(page).toContain('library-storage-note library-storage-note--saved');
-    expect(page).toContain("Danh sách được lưu trong trình duyệt trên thiết bị này");
+    expect(page).toContain("Danh sách chỉ lưu trên máy này");
   });
 
   it("sends all saved products to review before the quote form", () => {

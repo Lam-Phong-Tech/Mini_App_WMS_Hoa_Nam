@@ -24,7 +24,7 @@ describe("sent request states", () => {
     expect(html).toContain("Chưa có yêu cầu để xem lại");
     expect(html).toContain("lucide-send");
     expect(html).toContain('href="tel:0901234567"');
-    expect(html.match(/Chọn sản phẩm để gửi yêu cầu/g)).toHaveLength(1);
+    expect(html.match(/Chọn sản phẩm/g)).toHaveLength(1);
     expect(html).not.toContain("backend");
     expect(html).not.toContain("YÊU CẦU TƯ VẤN");
   });
@@ -45,6 +45,6 @@ describe("sent request states", () => {
     expect(html).toContain("DCZC02-26");
     expect(html).toContain("Xóa khỏi màn hình");
     expect(html).not.toContain("Chưa có yêu cầu để xem lại");
-    expect(html.match(/Chọn sản phẩm để gửi yêu cầu/g)).toHaveLength(1);
+    expect(html.match(/Chọn sản phẩm/g)).toHaveLength(1);
   });
 });

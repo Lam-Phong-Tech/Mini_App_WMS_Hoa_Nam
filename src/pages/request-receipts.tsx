@@ -31,11 +31,11 @@ const RequestReceiptsPage = () => {
         <span className="hn-empty__icon"><UiIcon name="send" size={20} strokeWidth={2} /></span>
         <h2 id="requests-empty-title">Chưa có yêu cầu để xem lại</h2>
         <p>Yêu cầu bạn gửi sẽ hiện tại đây cho tới khi đóng app.</p>
-        <button type="button" className="requests-screen__select" onClick={selectProducts}>Chọn sản phẩm để gửi yêu cầu <UiIcon name="arrowRight" size={20} strokeWidth={2} /></button>
+        <button type="button" className="requests-screen__select" onClick={selectProducts}>Chọn sản phẩm <UiIcon name="arrowRight" size={20} strokeWidth={2} /></button>
         <a className="requests-screen__hotline" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={20} strokeWidth={2} />Gọi hotline {hotline.display}</a>
       </section> : <>
         <section className="receipt-list">{receipts.map((receipt) => <article key={receipt.request_id}><span><UiIcon name="check" size={19} /></span><div><strong>{receipt.request_id}</strong><small>{receipt.products.map((product) => product.model ?? product.name).join(" · ") || `${receipt.items.length} sản phẩm`}</small><small>Đã tiếp nhận · {receipt.items.length} sản phẩm</small></div><button type="button" onClick={() => removeReceipt(receipt.request_id)}>Xóa khỏi màn hình</button></article>)}</section>
-        <button type="button" className="requests-screen__select" onClick={selectProducts}>Chọn sản phẩm để gửi yêu cầu <UiIcon name="arrowRight" size={20} strokeWidth={2} /></button>
+        <button type="button" className="requests-screen__select" onClick={selectProducts}>Chọn sản phẩm <UiIcon name="arrowRight" size={20} strokeWidth={2} /></button>
       </>}
     </section>
   </AppShell>;

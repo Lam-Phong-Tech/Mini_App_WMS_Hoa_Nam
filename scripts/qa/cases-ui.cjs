@@ -3,6 +3,22 @@
 
 const { expect, flows, measure, Blocked } = require("./lib.cjs");
 
+/** Phóng chữ như WebView Android: nhân mọi font-size tuyệt đối, giữ nguyên kích thước khung. Chạy trong trang. */
+const textZoom = (factor) => {
+  const seen = new WeakSet();
+  const walk = (rules) => {
+    for (const rule of rules) {
+      if (rule.cssRules) walk(rule.cssRules);
+      const size = rule.style?.fontSize;
+      if (!size || seen.has(rule)) continue;
+      seen.add(rule);
+      if (/^(inherit|unset|initial|0(px)?)$/.test(size) || /^[\d.]+(em|%)$/.test(size)) continue;
+      rule.style.setProperty("font-size", `calc((${size}) * ${factor})`, rule.style.getPropertyPriority("font-size"));
+    }
+  };
+  setInterval(() => { for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* kiểu dáng ngoài */ } } }, 100);
+};
+
 const L = "UI";
 const DETAIL = "/products/dev-preview-dczc02-26";
 const SCREENS = ["/home", "/categories", "/products", DETAIL, "/cart", "/checkout", "/orders", "/search", "/help", "/contact", "/saved", "/quote?source=contact"];
@@ -1102,6 +1118,45 @@ module.exports = [
       expect(!missing.length, `Tệp 404: ${missing.slice(0, 5).join(", ")}`);
       await session.close();
       return `${images} ảnh hiện đủ, không tệp nào 404`;
+    },
+  },
+  {
+    id: "TC_UI_036", layer: L, kind: "Edge", env: "mock", name: "Cỡ chữ hệ thống 115% (Android phóng chữ trong Zalo): đầu trang thẳng hàng viên nút Zalo, không chữ nào bị cắt",
+    pre: "Màn 384×785 như ảnh máy thật; mọi cỡ chữ nhân 1,15 còn khung giữ nguyên.", steps: "1. Mở các màn chính<br>2. Đo tâm logo và nút so với tâm viên nút \"⋯ ✕\" (20px)<br>3. Dò chữ bị cắt, biểu tượng lệch tâm, hàng lọc xuống dòng",
+    expected: "Logo và nút lệch viên nút không quá 2px; không cắt chữ; biểu tượng đúng tâm; hàng lọc và nhãn thanh tab một dòng.",
+    run: async (t) => {
+      const session = await t.open({
+        width: 384, height: 785, reducedMotion: "reduce",
+        initScript: `(${textZoom})(1.15); document.addEventListener("DOMContentLoaded", () => { document.documentElement.dataset.previewFrame = "zmp"; });`,
+      });
+      const { page } = session;
+      const issues = [];
+      for (const route of ["/home", "/categories", "/products", "/search", DETAIL, "/contact", "/help", "/cart", "/orders", "/requests"]) {
+        await session.go(route, 500);
+        issues.push(...await page.evaluate((route) => {
+          const found = [];
+          const middle = (element) => { const box = element.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+          document.querySelectorAll(".hn-header .brand-logo, .hn-header .hn-header-action").forEach((element) => { const { y } = middle(element); if (Math.abs(y - 20) > 2) found.push(`${route}: đầu trang lệch viên nút Zalo ${(y - 20).toFixed(1)}px`); });
+          document.querySelectorAll(".hn-page button:not(.hn-header-action)").forEach((button) => {
+            const box = button.getBoundingClientRect(); const icon = button.querySelector(":scope > svg");
+            if (!box.width || !icon || button.querySelector("span, b") || (button.textContent.trim() && getComputedStyle(button).fontSize !== "0px")) return;
+            const a = middle(button), b = middle(icon);
+            if (Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1) found.push(`${route}: biểu tượng lệch tâm ${button.className} ${(b.x - a.x).toFixed(1)},${(b.y - a.y).toFixed(1)}`);
+          });
+          document.querySelectorAll(".hn-page :is(h1, h2, strong, b, small, p, span)").forEach((element) => {
+            const style = getComputedStyle(element); if (!element.offsetWidth || element.closest(".sr-only") || element.offsetWidth < 4) return;
+            const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
+            if (own && style.overflow === "hidden" && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 4)) found.push(`${route}: chữ bị cắt "${element.textContent.trim().slice(0, 40)}"`);
+          });
+          const rows = (selector) => new Set([...document.querySelectorAll(selector)].map((element) => Math.round(element.getBoundingClientRect().top))).size;
+          if (rows(".catalogue-tools .availability-filter__options > button") > 1) found.push(`${route}: hàng lọc xuống dòng`);
+          if (rows(".hn-bottom-navigation__item > svg") > 1) found.push(`${route}: thanh tab lệch hàng`);
+          return found;
+        }, route));
+      }
+      expect(!issues.length, [...new Set(issues)].slice(0, 8).join("; "));
+      await session.close();
+      return "10 màn ở cỡ chữ 115%: đầu trang thẳng hàng, không cắt chữ, biểu tượng đúng tâm";
     },
   },
 ];

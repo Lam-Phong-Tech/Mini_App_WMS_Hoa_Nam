@@ -170,7 +170,12 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
                 {product ? "Xem máy" : "Xem sản phẩm"} <UiIcon name="arrowRight" size={18} />
               </m.button>
             </m.div>
-            <m.div className="hero-slide__media" variants={mediaVariants} aria-hidden={product ? undefined : true}>
+            <m.div className="hero-slide__media" variants={mediaVariants} aria-hidden={product ? undefined : true}
+              onLoadCapture={(event) => {
+                // Máy nằm ngang (kéo cắt cành, bàn cắt) dùng khung rộng hơn để không bị thu nhỏ giữa khoảng trống.
+                const image = event.target as HTMLImageElement;
+                event.currentTarget.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight * 1.6);
+              }}>
               {product
                 ? <PublicImage media={product.cover_media} alt={product.name} eager />
                 : <img src={MACHINE_IMAGES.DCPB968} alt="" draggable={false} />}

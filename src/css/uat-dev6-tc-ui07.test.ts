@@ -6,7 +6,7 @@ const style = readFileSync(new URL("./uat-dev6-tc-ui07.scss", import.meta.url), 
 
 describe("UAT_Dev_v6 TC_UI_07 recent products library", () => {
   it("shows the approved browser-library notice, exact progress format, and empty CTA", () => {
-    expect(page).toContain("Danh sách được lưu trong trình duyệt trên thiết bị này");
+    expect(page).toContain("Danh sách chỉ lưu trên máy này");
     expect(page).toContain("Đã hiển thị {library.products.length} / {library.products.length} sản phẩm");
     expect(page).toContain("Bạn chưa xem sản phẩm nào");
     expect(page).toContain("Khám phá sản phẩm");
