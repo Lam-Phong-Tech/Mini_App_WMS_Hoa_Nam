@@ -83,8 +83,8 @@ if (isZaloHost) {
     // values. A normal native status bar reserves its own viewport space so
     // the app header cannot render underneath system icons.
     statusBarType: "normal",
-    headerColor: "#FFFFFF",
-    headerTextColor: "black",
+    headerColor: "#062C3D",
+    headerTextColor: "white",
     actionBar: { hide: true },
     hideIOSSafeAreaBottom: false,
     hideAndroidBottomNavigationBar: false,

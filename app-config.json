@@ -2,9 +2,10 @@
   "app": {
     "title": "Hoa_Nam_Product",
     "textColor": {
-      "light": "black",
+      "light": "white",
       "dark": "white"
     },
+    "headerColor": "#062C3D",
     "statusBar": "normal",
     "actionBarHidden": true,
     "hideIOSSafeAreaBottom": false,
