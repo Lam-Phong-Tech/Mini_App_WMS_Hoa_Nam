@@ -1,3 +1,4 @@
+import { MACHINE_IMAGES, MachineImageCode } from "@/catalogue/machine-images";
 import { runtimeSettings, RuntimeSettings } from "@/config/runtime";
 import {
   ApiEnvelope,
@@ -148,7 +149,7 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
       type: "IMAGE",
       // The DEV browser preview needs a locally served product asset. Runtime
       // production data continues to supply each approved public media URL.
-      url: import.meta.env.DEV ? "/hero-drill-cutout.webp" : `${import.meta.env.BASE_URL}hero-drill-cutout.webp`,
+      url: MACHINE_IMAGES[content.model as MachineImageCode],
       alt: `${content.name} — ảnh mẫu wireframe DEV`,
       sort_order: 0,
     },

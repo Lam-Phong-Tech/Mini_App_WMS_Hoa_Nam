@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { OrderDetailPurchase, OrderStickyBuy } from "@/components/order-controls";
+import { OrderDetailPurchase, OrderPrice, OrderStickyBuy } from "@/components/order-controls";
 import { canOrderSellable, getSellable } from "@/order/cart-model";
 import { useOrderCart } from "@/state/order-context";
 
 import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
+import { getKeySpecs } from "@/catalogue/key-specs";
 import { ContactActions } from "@/components/catalogue/contact-actions";
 import { DetailTabs } from "@/components/catalogue/detail-tabs";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
@@ -25,7 +26,6 @@ interface ProductDetailTemplateProps {
   product: ProductDetailDto;
   config: PublicConfigDto | null;
   relatedProducts: ProductCardDto[];
-  onBack: () => void;
   onOpenGallery: (variantId?: string) => void;
   onOpenProduct: (slug: string) => void;
   /** `preorder` marks a request left for an out-of-stock product or SKU. */
@@ -55,7 +55,6 @@ export const ProductDetailTemplate = ({
   product,
   config,
   relatedProducts,
-  onBack,
   onOpenGallery,
   onOpenProduct,
   onRequestConsultation,
@@ -94,21 +93,9 @@ export const ProductDetailTemplate = ({
   const primaryCode = visibleText(product.primary_code);
   // Mã hiển thị dưới nhãn: mã chính, thiếu thì dùng model (khách tìm theo mã này).
   const codeLabel = primaryCode ?? visibleText(product.model);
-  // Thanh mua dính chỉ hiện khi khối giá/nút mua trong trang đã cuộn khuất,
-  // tránh hai bộ nút "Thêm vào giỏ / Mua ngay" cùng lúc trên màn hình.
-  // Khi CHƯA bật đặt hàng thì trong trang không có khối mua nào: thanh dính là nút kêu gọi duy nhất
-  // ("Gửi yêu cầu đặt hàng" + gọi + chat) nên phải hiện ngay từ màn hình đầu, không bao giờ thu xuống.
-  const orderingEnabled = orderCart !== null;
-  const identityRef = useRef<HTMLElement>(null);
+  // Thanh mua ở đáy luôn hiện: nút chính của màn nằm một chỗ, không thu vào khi cuộn.
   const articleRef = useRef<HTMLElement>(null);
-  const [buyBoxVisible, setBuyBoxVisible] = useState(orderingEnabled);
-  useEffect(() => {
-    const target = orderingEnabled ? identityRef.current?.querySelector(".order-detail-purchase") ?? null : null;
-    if (!target || typeof IntersectionObserver === "undefined") { setBuyBoxVisible(false); return; }
-    const observer = new IntersectionObserver(([entry]) => setBuyBoxVisible(entry.isIntersecting), { threshold: 0, rootMargin: "-64px 0px -72px 0px" });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [product.product_id, orderingEnabled]);
+  const keySpecs = getKeySpecs(product.spec_groups);
   // The catalogue status is the public customer promise. A PREORDER product
   // must remain PREORDER on Detail even when a backend variant carries a
   // stale/default IN_STOCK value; otherwise entering from the `Đặt trước`
@@ -118,7 +105,6 @@ export const ProductDetailTemplate = ({
     : selectedVariant?.availability ?? product.availability;
   const isPreorder = isPreorderAvailability(displayAvailability);
   const availabilityLabel = getAvailabilityLabel(displayAvailability);
-  const requestLabel = isPreorder ? "Đặt trước" : "Yêu cầu tư vấn";
   const hasGalleryMedia = getProductMedia(product, selectedVariant).length > 0;
   const visibleBundleItems = product.bundle_items?.filter((item) => visibleText(item.label)) ?? [];
   const visibleCompatibility = product.compatibility?.filter((item) => visibleText(item.label)) ?? [];
@@ -131,6 +117,8 @@ export const ProductDetailTemplate = ({
   const benefitItems = descriptionHighlights.length > 1
     ? descriptionHighlights
     : features.map((feature) => feature.label);
+  // Một câu giới thiệu ngay dưới giá; mô tả nhiều dòng thì đã thành danh sách "Công dụng".
+  const lead = descriptionHighlights.length > 1 ? visibleText(product.summary) : description;
   const productFacts: ProductFact[] = [];
   if (primaryCode) productFacts.push({ label: "Mã sản phẩm", value: primaryCode });
   productFacts.push({ label: "Nhóm sản phẩm", value: DOMAIN_LABELS[product.domain] });
@@ -144,10 +132,6 @@ export const ProductDetailTemplate = ({
   return (
     <article className="product-detail-template" ref={articleRef}>
       <DetailTabs hostRef={articleRef} resetKey={`${product.product_id}:${relatedProducts.length}`} />
-      <button type="button" className="detail-template__back" onClick={onBack}>
-        <UiIcon name="chevronLeft" size={19} strokeWidth={2.1} />
-        Quay lại sản phẩm
-      </button>
       <div className="detail-template__layout">
       <section className="detail-template__gallery" aria-label="Hình ảnh sản phẩm">
         <ProductGallery product={product} variant={selectedVariant} />
@@ -158,22 +142,25 @@ export const ProductDetailTemplate = ({
       </section>
 
       <div className="detail-template__summary">
-      <section className="detail-template__identity" ref={identityRef}>
-        <div className="detail-template__badges">
-          <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} />{availabilityLabel}</span>
-          <span className="detail-template__domain">{DOMAIN_LABELS[product.domain]}</span>
+      <section className="detail-template__identity">
+        <div className="detail-template__topline">
+          <p className={`detail-template__status${isPreorder ? " is-preorder" : ""}`}><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={17} />{isPreorder ? "Hàng đặt trước" : availabilityLabel}</p>
+          <div className="detail-template__identity-actions">
+            <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
+              <UiIcon name="heart" size={22} /><span className="order-visually-hidden">{isSaved ? "Đã lưu" : "Lưu"}</span>
+            </button>
+            <button type="button" className={`detail-template__save ${isCompared ? "is-saved" : ""}`} aria-label={isCompared ? "Bỏ khỏi so sánh" : "So sánh sản phẩm"} aria-pressed={isCompared} onClick={onToggleCompare}>
+              <UiIcon name="gitCompare" size={22} /><span className="order-visually-hidden">{isCompared ? "Đang so sánh" : "So sánh"}</span>
+            </button>
+          </div>
         </div>
-        {codeLabel ? <p className="detail-template__code">{codeLabel}</p> : null}
         <h1>{getProductDisplayName(product)}</h1>
-        {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} onPreorder={() => onRequestConsultation(selectedVariant?.variant_id, true)} onRequest={() => onRequestConsultation(selectedVariant?.variant_id, false)} /> : null}
-        <div className="detail-template__identity-actions">
-          <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
-            <UiIcon name="heart" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
-          </button>
-          <button type="button" className={`detail-template__save ${isCompared ? "is-saved" : ""}`} aria-label={isCompared ? "Bỏ khỏi so sánh" : "So sánh sản phẩm"} aria-pressed={isCompared} onClick={onToggleCompare}>
-            <UiIcon name="gitCompare" size={19} /><span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
-          </button>
-        </div>
+        {codeLabel ? <p className="detail-template__code">{codeLabel}</p> : null}
+        <OrderPrice product={product} variant={selectedVariant} />
+        {keySpecs.length ? <dl className="detail-template__key-specs">
+          {keySpecs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}
+        </dl> : null}
+        {lead ? <p className="detail-template__lead">{lead}</p> : null}
         {category ? <p className="detail-template__model">{category}</p> : null}
         {variants.length > 1 ? (
           <div className="detail-template__variants" aria-label="Chọn phiên bản">
@@ -193,6 +180,7 @@ export const ProductDetailTemplate = ({
             </div>
           </div>
         ) : null}
+        {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} /> : null}
       </section>
 
       <section className="detail-template__panel detail-template__panel--reference">
@@ -238,6 +226,7 @@ export const ProductDetailTemplate = ({
         <div className="detail-template__consult-card">
           <span className="detail-template__consult-icon"><UiIcon name="message" size={20} /></span>
           <p className="detail-template__consult-copy">{canAddToCart ? "Cần tư vấn thêm trước khi đặt? Gọi hoặc nhắn Hoa Nam để được hỗ trợ." : "Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng."}</p>
+          {orderCart ? <ContactActions config={config} className="detail-template__consult-actions" /> : null}
         </div>
       </section>
 
@@ -281,13 +270,13 @@ export const ProductDetailTemplate = ({
         </section>
       ) : null}
 
-      <section className={`detail-template__conversion${buyBoxVisible ? " is-tucked" : ""}`} aria-label="Yêu cầu sản phẩm">
+      <section className="detail-template__conversion" aria-label="Yêu cầu sản phẩm">
         <div className="detail-template__conversion-summary">
           <strong>{primaryCode ?? visibleText(product.model) ?? getProductDisplayName(product)}</strong>
           <span>{getProductDisplayName(product)}</span>
         </div>
-        {canAddToCart ? <OrderStickyBuy product={product} variant={selectedVariant} quantity={orderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{requestLabel === "Đặt trước" ? "Đăng ký đặt trước" : "Gửi yêu cầu đặt hàng"}</button>}
-        <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />
+        {canAddToCart ? <OrderStickyBuy product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} /> : <button type="button" className="detail-template__request" onClick={() => onRequestConsultation(selectedVariant?.variant_id, isPreorder)}>{isPreorder ? <><UiIcon name="clock" size={20} />Đăng ký đặt trước</> : "Gửi yêu cầu đặt hàng"}</button>}
+        {orderCart ? null : <ContactActions config={config} compact showUnavailable className="detail-template__contact-actions" />}
       </section>
     </article>
   );

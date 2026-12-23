@@ -46,33 +46,36 @@ const ProductDetailPage = () => {
     }
   }, [detail.product, recordViewed]);
 
+  const goBack = () => navigate(getSafeReturnPath(location.search) ?? "/products", { animate: false });
+
   if (phase === "loading") {
-    return <AppShell route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
+    return <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (systemState) {
-    return <AppShell route={detailRoute} showNavigation={false}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+    return <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}><div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div></AppShell>;
   }
   if (detail.phase === "loading") {
-    return <AppShell route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
+    return <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) {
     const state = detail.failure
       ? getSystemStateForFailure(detail.failure)
       : { kind: "unavailable" as const, title: "Sản phẩm hiện không khả dụng", message: "Sản phẩm này không còn trong Catalogue công khai." };
     return (
-      <AppShell route={detailRoute} showNavigation={false}>
+      <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}>
+        <div className="stage-sheet">
         <SystemStatePanel state={state} onRetry={() => void detail.reload()} />
         <section className="unavailable-actions">
           <Button variant="secondary" onClick={() => navigate("/products", { animate: false })}>Xem danh mục khác</Button>
           <ContactActions config={config} />
         </section>
+        </div>
       </AppShell>
     );
   }
 
   const product = detail.product;
   const productReturnPath = createProductReturnPath(location.pathname, location.search);
-  const safeBackPath = getSafeReturnPath(location.search) ?? "/products";
   const requestConsultation = (variantId?: string, preorder = false) => {
     setSelectedItems([{ product_id: product.product_id, variant_id: variantId ?? null, quantity: null }]);
     rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), preorder }]);
@@ -87,12 +90,11 @@ const ProductDetailPage = () => {
   };
 
   return (
-    <AppShell route={detailRoute} showNavigation={false}>
+    <AppShell stage onBack={goBack} route={detailRoute} showNavigation={false}>
       <ProductDetailTemplate
         product={product}
         config={config}
         relatedProducts={related.products}
-        onBack={() => navigate(safeBackPath, { animate: false })}
         onOpenGallery={(variantId) => setGalleryVariantId(variantId ?? "")}
         onOpenProduct={(relatedSlug) => navigate(`/products/${relatedSlug}?from=${encodeURIComponent(productReturnPath)}`, { animate: false })}
         onRequestConsultation={requestConsultation}

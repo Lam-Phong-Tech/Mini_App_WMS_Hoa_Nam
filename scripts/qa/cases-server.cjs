@@ -38,7 +38,7 @@ module.exports = [
       expect(!/503|<html|Service Temporarily|undefined/.test(text), `Lộ chi tiết kỹ thuật: ${text.slice(0, 140)}`);
       down = false;
       await retry.click();
-      await session.page.waitForSelector(".product-card, .hero-carousel", { timeout: 15_000 });
+      await session.page.waitForSelector(".product-card, .hero-slide", { timeout: 15_000 });
       expect(!session.pageErrors.length, `Lỗi JavaScript: ${session.pageErrors[0]}`);
       return `sập: "${text.split("\n").filter(Boolean)[0]}" + nút Thử lại; phục hồi: nội dung hiện lại không cần tải lại app`;
     },

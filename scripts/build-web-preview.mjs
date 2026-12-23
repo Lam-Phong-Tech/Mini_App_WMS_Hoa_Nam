@@ -2,7 +2,7 @@
 // to open on a phone outside Zalo: routes in memory, scripts, styles and the
 // bundled pictures inlined, so the page makes no requests for its own files.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,7 +20,9 @@ if (!script || !style) throw new Error("index.html no longer has one script and 
 
 const mime = { png: "image/png", webp: "image/webp" };
 let js = read(script[1]).toString();
-for (const asset of ["hero-drill-720.webp", "hero-drill-cutout.webp"]) {
+const machines = readdirSync(join(out, "machines")).map((file) => `machines/${file}`);
+for (const asset of machines) {
+  if (!js.includes(`"./${asset}"`)) throw new Error(`Bản xem thử không tìm thấy đường dẫn ảnh ${asset} trong mã đã build`);
   const dataUri = `data:${mime[asset.split(".").pop()]};base64,${read(asset).toString("base64")}`;
   js = js.split(`"./${asset}"`).join(JSON.stringify(dataUri));
 }
@@ -46,6 +48,8 @@ console.log(`web-preview/index.html: ${(Buffer.byteLength(html) / 1024 / 1024).t
 // trong một iframe, nên app nhận đúng bề rộng màn hình của máy được chọn.
 const frame = join(target, "frame");
 mkdirSync(frame, { recursive: true });
-writeFileSync(join(frame, "app.html"), html);
+// Báo cho khung máy biết màn đang mở có đầu trang tối hay không, để thanh giờ đổi màu như trong Zalo.
+const reportTone = `<script>(()=>{let last;const tell=()=>{const dark=Boolean(document.querySelector(".hn-stage"));if(dark!==last){last=dark;parent.postMessage({hnHeaderTone:dark?"dark":"light"},"*")}};new MutationObserver(tell).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});tell()})()</script>`;
+writeFileSync(join(frame, "app.html"), html.replace("</body>", () => `${reportTone}\n</body>`));
 writeFileSync(join(frame, "index.html"), readFileSync(join(root, "scripts", "web-preview-frame.html")));
 console.log("web-preview/frame/: index.html (khung máy) + app.html");

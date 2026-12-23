@@ -2,6 +2,7 @@ import { CSSProperties, useEffect, useRef, useState } from "react";
 
 import { isPublicMediaUrl, visibleText } from "@/catalogue/catalogue-utils";
 import { getMeasuredPublicImageFit, ImageContentFit } from "@/catalogue/measured-image-fit";
+import { isCutoutImage } from "@/catalogue/machine-images";
 import { MediaDto } from "@/types/public-api";
 import { UiIcon } from "@/components/ui-icon";
 
@@ -115,11 +116,12 @@ export const PublicImage = ({
     />
   );
   const loadState = loaded ? "is-loaded" : "is-loading";
-  const imageProps = { className: `public-image ${loadState} ${className}` };
+  const cutout = isCutoutImage(url) ? " public-image--cutout" : "";
+  const imageProps = { className: `public-image ${loadState}${cutout} ${className}` };
 
   if (!onClick) {
     return <div {...imageProps} role="img" aria-label={visibleText(media?.alt) ?? visibleText(alt) ?? "Hình ảnh sản phẩm"}>{source}</div>;
   }
 
-  return <button type="button" {...imageProps} className={`public-image public-image--button ${loadState} ${className}`} onClick={onClick} aria-label={`Xem ảnh ${visibleText(alt) ?? "sản phẩm"}`}>{source}</button>;
+  return <button type="button" {...imageProps} className={`public-image public-image--button ${loadState}${cutout} ${className}`} onClick={onClick} aria-label={`Xem ảnh ${visibleText(alt) ?? "sản phẩm"}`}>{source}</button>;
 };

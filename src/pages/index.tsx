@@ -9,7 +9,8 @@ import {
   serializeProductQuery,
 } from "@/catalogue/catalogue-utils";
 import { HomeCatalogueDomain, needsHomeDomainCandidates, selectHomeCatalogue } from "@/catalogue/home-catalogue";
-import { DOMAIN_PRESENTATION, HOME_CATEGORY_SHORTCUTS } from "@/catalogue/category-presentation";
+import { getVisibleHomeJobs } from "@/catalogue/home-stage";
+import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { CatalogueSkeleton, EmptyCatalogue } from "@/components/catalogue/catalogue-feedback";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
 import { ProductGrid } from "@/components/catalogue/product-grid";
@@ -19,7 +20,7 @@ import { useOrderCart } from "@/state/order-context";
 import { PromotionStrip } from "@/components/promotion-strip";
 import { HomeHeroCarousel } from "@/components/home-hero-carousel";
 import { SystemStatePanel } from "@/components/system-state-panel";
-import { UiIcon } from "@/components/ui-icon";
+import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { HomeResume } from "@/components/home-resume";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ProductResultsState, useProductResults } from "@/hooks/use-product-results";
@@ -29,17 +30,24 @@ import { CategoryDto, ProductCardDto, isApiSuccess } from "@/types/public-api";
 
 const homeRoute = getFoundationRoute("home");
 
-const HOME_CATEGORY_PREVIEW_LIMIT = 4;
 const HOME_BEST_SELLER_LIMIT = 8;
-const HERO_PRODUCT_LIMIT = 3;
+const HERO_PRODUCT_LIMIT = 4;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
 const HOME_CATALOGUE_SCAN_PAGE_BUDGET = 4;
-// Bundled with the app: the hero must not depend on a third-party host.
-// Resolved like the header logo so it also loads in Zalo Device mode.
-const HERO_REFERENCE_DRILL_IMAGE = import.meta.env.DEV
-  ? new URL("/hero-drill-720.webp", import.meta.url).href
-  : `${import.meta.env.BASE_URL}hero-drill-720.webp`;
+/**
+ * Nút menu nhường chỗ cho ô tìm ở trang chủ, nên các mục trong menu có lối vào ngay đây.
+ * Đơn hàng chỉ có khi đã bật đặt hàng.
+ */
+const HOME_LIBRARY_LINKS: ReadonlyArray<{ label: string; path: string; icon: UiIconName; ordering?: boolean }> = [
+  { label: "Đơn hàng", path: "/orders", icon: "package", ordering: true },
+  { label: "Đã xem", path: "/recent", icon: "clock" },
+  { label: "Đã lưu", path: "/saved", icon: "heart" },
+  { label: "So sánh", path: "/compare", icon: "gitCompare" },
+  { label: "Yêu cầu nhiều sản phẩm", path: "/selection", icon: "listPlus" },
+  { label: "Yêu cầu đã gửi", path: "/requests", icon: "send" },
+  { label: "Hướng dẫn", path: "/help", icon: "bookOpen" },
+];
 
 const isProductSectionItem = (
   item: CategoryDto | ProductCardDto,
@@ -149,32 +157,25 @@ const HomePage = () => {
 
   if (phase === "loading") {
     return (
-      <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
+      <AppShell stage route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
         <section className="hero-carousel home-hero is-loading" aria-busy="true" aria-label="Đang tải banner">
           <div className="hero-carousel__skeleton" />
         </section>
-        <CatalogueSkeleton />
+        <div className="stage-sheet"><CatalogueSkeleton /></div>
       </AppShell>
     );
   }
 
   if (systemState) {
     return (
-      <AppShell route={homeRoute}>
-        <SystemStatePanel state={systemState} onRetry={() => void refresh()} />
+      <AppShell stage route={homeRoute}>
+        <div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div>
       </AppShell>
     );
   }
 
-  const categoriesByCode = new Map(
-    [...apiCategories, ...homeCategoryHighlights].map((category) => [category.code, category]),
-  );
-  const categoryHighlights = HOME_CATEGORY_SHORTCUTS.flatMap((shortcut) => {
-    const category = shortcut.categoryCodes
-      .map((code) => categoriesByCode.get(code))
-      .find((candidate): candidate is CategoryDto => Boolean(candidate));
-    return category ? [{ ...shortcut, category }] : [];
-  });
+  const homeJobs = getVisibleHomeJobs([...apiCategories, ...homeCategoryHighlights]);
+  const libraryLinks = HOME_LIBRARY_LINKS.filter((link) => ordering || !link.ordering);
   const featuredProducts = selectHomeCatalogue(powerToolResults.loadedProducts, handToolResults.loadedProducts);
   const visibleFeaturedProducts = featuredProducts.filter((product) =>
     catalogueAvailability === "ALL" || product.availability === catalogueAvailability,
@@ -207,53 +208,30 @@ const HomePage = () => {
   };
   const bestSellers = getPublicProducts(bestSellerResults.loadedProducts).slice(0, HOME_BEST_SELLER_LIMIT);
   const bestSellerLoading = bestSellerResults.kind === "idle" || bestSellerResults.kind === "loading";
-  // Banner trượt: tối đa 3 sản phẩm nổi bật đang có hàng, ưu tiên sản phẩm đang giảm giá.
+  // Banner trượt: tối đa 4 sản phẩm nổi bật đang có hàng, ưu tiên sản phẩm đang giảm giá.
   const heroProducts = getPublicProducts(featuredProducts)
     .filter((product) => product.availability === "IN_STOCK")
     .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price)))
     .slice(0, HERO_PRODUCT_LIMIT);
   return (
-    <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-      <HomeHeroCarousel products={heroProducts} ordering={ordering} heroImage={HERO_REFERENCE_DRILL_IMAGE} />
+    <AppShell stage route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
+      <HomeHeroCarousel products={heroProducts} ordering={ordering} />
 
       {/* Kéo để làm mới: huy hiệu logo bám theo tay kéo, đập nhịp trong lúc tải lại. */}
       <div ref={pullToRefresh.indicatorRef} className={`pull-refresh-badge${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><BrandMark decorative /></div>
       {pullToRefresh.pulling ? <p className="order-visually-hidden" role="status">Đang tải lại…</p> : null}
 
-      <HomeResume />
-
-      <PromotionStrip />
-
-      <section aria-labelledby="domain-title" className="content-section">
-        <div className="section-heading">
-          <h2 id="domain-title">Bạn đang tìm dụng cụ nào?</h2>
-        </div>
-        <div className="domain-grid">
-          {(home?.domains ?? []).map((domain) => (
-            <button
-              key={domain.code}
-              className="domain-card"
-              type="button"
-              onClick={() => navigate(`/categories?domain=${domain.code}`, { animate: false })}
-            >
-              <span className="domain-icon"><UiIcon name={DOMAIN_PRESENTATION[domain.code].icon} size={27} /></span>
-              <strong>{DOMAIN_PRESENTATION[domain.code].tabLabel}</strong>
-              <span>{DOMAIN_PRESENTATION[domain.code].description}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {categoryHighlights.length ? (
-        <section className="content-section home-category-section" aria-labelledby="main-category-title">
+      <div className="stage-sheet">
+      {homeJobs.length ? (
+        <section className="content-section home-jobs" aria-labelledby="home-jobs-title">
           <div className="section-heading home-section-heading">
-            <h2 id="main-category-title">Danh mục chính</h2>
-            <button type="button" onClick={() => navigate("/categories", { animate: false })}>Xem tất cả <UiIcon name="chevronRight" size={20} /></button>
+            <h2 id="home-jobs-title">Hôm nay bạn làm gì?</h2>
+            <button type="button" onClick={() => navigate("/categories", { animate: false })}>Tất cả <UiIcon name="chevronRight" size={20} /></button>
           </div>
-          <div className="home-category-strip">
-            {categoryHighlights.slice(0, HOME_CATEGORY_PREVIEW_LIMIT).map(({ category, icon, label, homeCategory }) => (
+          <div className="home-jobs__rail">
+            {homeJobs.map(({ category, label, image, homeCategory }) => (
               <button
-                className="home-category-item"
+                className="home-job"
                 key={category.code}
                 type="button"
                 onClick={() => navigate(`/products${serializeProductQuery({
@@ -262,31 +240,32 @@ const HomePage = () => {
                   ...(homeCategory ? { home_category: homeCategory } : {}),
                 })}`, { animate: false })}
               >
-                <UiIcon name={icon} size={24} strokeWidth={2} />
                 <span>{label}</span>
-                <UiIcon className="home-category-arrow" name="chevronRight" size={16} strokeWidth={2} />
+                <img src={MACHINE_IMAGES[image]} alt="" loading="lazy" decoding="async" draggable={false} />
               </button>
             ))}
           </div>
         </section>
       ) : null}
 
-      <section className="home-library-links" aria-label="Sản phẩm của bạn">
-        <button type="button" aria-label="Sản phẩm đã xem" onClick={() => navigate("/recent", { animate: false })}><UiIcon name="clock" size={19} strokeWidth={2} />Đã xem</button>
-        <button type="button" aria-label="Sản phẩm đã lưu" onClick={() => navigate("/saved", { animate: false })}><UiIcon name="heart" size={19} strokeWidth={2} />Đã lưu</button>
-        <button type="button" aria-label="Hướng dẫn và câu hỏi thường gặp" onClick={() => navigate("/help", { animate: false })}><UiIcon name="bookOpen" size={19} strokeWidth={2} />Hướng dẫn</button>
-      </section>
+      <HomeResume />
 
       {bestSellerLoading || bestSellers.length ? (
         <section className="content-section home-product-section home-recent-section home-best-section" aria-labelledby="best-products-title">
           <div className="section-heading home-section-heading">
-            <h2 id="best-products-title"><span className="home-best-section__icon"><UiIcon name="flame" size={16} strokeWidth={2.2} /></span>Sản phẩm bán chạy</h2>
+            <h2 id="best-products-title">Sản phẩm bán chạy</h2>
             <button type="button" onClick={() => navigate(`/products${serializeProductQuery({ sort: "best_selling" })}`, { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button>
           </div>
           {bestSellerLoading ? <CatalogueSkeleton cards={2} /> : null}
           {bestSellers.length ? <ProductGrid products={bestSellers} returnPath="/home" label="Sản phẩm bán chạy" loadedCount={bestSellers.length} /> : null}
         </section>
       ) : null}
+
+      <PromotionStrip />
+
+      <section className="home-library-links" aria-label="Tiện ích của bạn">
+        {libraryLinks.map((link) => <button key={link.path} type="button" onClick={() => navigate(link.path, { animate: false })}><UiIcon name={link.icon} size={19} strokeWidth={2} />{link.label}</button>)}
+      </section>
 
       <section className="content-section home-product-section home-catalogue-section" aria-labelledby="featured-products-title">
         <div className="section-heading home-section-heading">
@@ -310,11 +289,12 @@ const HomePage = () => {
         <button className="home-catalogue-link" type="button" onClick={() => navigate("/products", { animate: false })}>Xem tất cả sản phẩm <UiIcon name="arrowRight" size={18} /></button>
       </section>
 
-      {!categoryHighlights.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
+      {!homeJobs.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
       <footer className="home-brand-foot">
         <BrandLogo decorative />
         <p>Dụng cụ cho mọi công việc</p>
       </footer>
+      </div>
     </AppShell>
   );
 };

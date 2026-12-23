@@ -98,6 +98,9 @@ button { font: inherit; color: inherit; }
   padding: 0 22px 0 28px; background: #fff; color: #16181b;
   font: 600 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: .01em;
 }
+.screen, .statusbar { transition: background-color .2s ease, color .2s ease; }
+.device[data-tone="dark"] .screen { background: #062c3d; }
+.device[data-tone="dark"] .statusbar { background: #062c3d; color: #fff; }
 .statusbar__sys { display: flex; align-items: center; gap: 6px; }
 .statusbar__sys svg { height: 13px; width: auto; display: block; }
 .cam {
@@ -242,6 +245,10 @@ body.is-bare .statusbar, body.is-bare .navbar, body.is-bare .cam, body.is-bare .
   const KEY = "hn-preview-frame-v1";
   const $ = (id) => document.getElementById(id);
   const stage = $("stage"), fit = $("fit"), device = $("device"), app = $("app");
+  // App báo màu đầu trang của màn đang mở; thanh giờ đổi theo như khi chạy trong Zalo.
+  window.addEventListener("message", (event) => {
+    if (event.source === app.contentWindow && event.data?.hnHeaderTone) device.dataset.tone = event.data.hnHeaderTone === "dark" ? "dark" : "light";
+  });
 
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const saved = read();

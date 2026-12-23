@@ -367,6 +367,13 @@ Dùng lại API danh sách sản phẩm đã có, chỉ thêm một giá trị c
 
 App **không** hiển thị số lượng đã bán, chỉ dùng thứ tự. Mock: thứ hạng cố định `DEV_PREVIEW_SALES_RANK` trong `src/services/public-api.ts`.
 
+## 5e3. P13 — `cover_media.cutout_url` (ảnh máy đã tách nền)
+
+Giao diện mới đặt máy trên nền tối ở banner trang chủ và trang chi tiết. Ảnh hiện tại là JPG nền trắng nên app phải đặt trong khung trắng.
+
+- **Bổ sung:** trường tùy chọn `cutout_url` (chuỗi hoặc `null`) trong `cover_media` và từng phần tử `gallery`: ảnh WebP hoặc PNG nền trong suốt, cạnh dài khoảng 900px, máy nằm trọn trong khung, không kèm chữ quảng cáo.
+- **Khi thiếu:** app tiếp tục dùng `url` trong khung trắng như hiện nay. App chưa đọc trường này; sẽ đấu vào khi BE có.
+
 ## 5f. P11 — `POST /vouchers/quote` (kiểm tra mã giảm giá)
 
 App gọi mỗi khi khách nhập mã, đổi số lượng hoặc đổi cách nhận hàng. BE **tính trên giỏ hàng thật** theo đúng quy tắc của P2 (giá bậc, phí giao, ngưỡng miễn phí giao).

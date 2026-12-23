@@ -15,3 +15,20 @@ export const isZaloNativeHost = (): boolean => {
 export const loadNativeZaloSdk = async (): Promise<typeof import("zmp-sdk") | null> => (
   isZaloNativeHost() ? import("zmp-sdk") : null
 );
+
+export type HeaderTone = "light" | "dark";
+
+/** Màu thanh trạng thái theo từng kiểu đầu trang; khớp với nền đầu trang trong order-preview.scss. */
+export const NATIVE_HEADER_TONES: Record<HeaderTone, { headerColor: string; headerTextColor: "white" | "black" }> = {
+  light: { headerColor: "#FFFFFF", headerTextColor: "black" },
+  dark: { headerColor: "#062C3D", headerTextColor: "white" },
+};
+
+let currentTone: HeaderTone = "light";
+export const setNativeHeaderTone = (tone: HeaderTone): void => {
+  if (tone === currentTone || !isZaloNativeHost()) return;
+  currentTone = tone;
+  void loadNativeZaloSdk().then((sdk) => sdk?.configAppView(NATIVE_HEADER_TONES[tone])).catch(() => {
+    // Zalo bản cũ giữ màu mặc định trong app-config; nội dung trang không bị ảnh hưởng.
+  });
+};

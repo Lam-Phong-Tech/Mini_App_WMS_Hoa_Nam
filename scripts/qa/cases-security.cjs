@@ -58,7 +58,7 @@ module.exports = [
       await session.page.waitForSelector(".order-detail-purchase", { timeout: 12_000 });
       await session.settle();
       expect(!(await xssFired(session)), "Mã chạy ở trang chi tiết");
-      await session.page.locator(".order-detail-purchase button", { hasText: "Thêm vào giỏ" }).first().click();
+      await session.page.locator(".order-sticky-buy__add").click();
       await session.go("/cart", 600);
       const bad = await session.page.evaluate(() => [...document.querySelectorAll("[href^='javascript:' i], [src^='javascript:' i]")].length);
       expect(!(await xssFired(session)) && bad === 0, `Giỏ hàng: ${bad} liên kết javascript:`);

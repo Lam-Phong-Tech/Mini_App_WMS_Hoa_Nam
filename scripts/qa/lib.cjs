@@ -367,12 +367,12 @@ const flows = {
     await session.go(`/products/${slug}`);
     await page.waitForSelector(".order-detail-purchase", { timeout: 12_000 });
     if (quantity !== 1) {
-      const input = page.locator('.order-detail-purchase input[type="number"]').first();
+      const input = page.locator('.detail-template__conversion input[type="number"]').first();
       await input.fill(String(quantity));
       await input.press("Enter");
       await page.waitForTimeout(250);
     }
-    await page.locator(".order-detail-purchase button.order-button--secondary", { hasText: "Thêm vào giỏ" }).first().click();
+    await page.locator(".order-sticky-buy__add").click();
     await page.waitForTimeout(500);
   },
   async openCheckout(session) {

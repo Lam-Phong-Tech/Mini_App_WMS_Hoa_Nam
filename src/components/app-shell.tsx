@@ -23,6 +23,7 @@ import { m } from "framer-motion";
 import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { useScrollEffects } from "@/motion/use-scroll-effects";
 import { useOrderCart } from "@/state/order-context";
+import { setNativeHeaderTone } from "@/services/zalo-runtime";
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"] | (typeof ORDER_BOTTOM_NAVIGATION)[number]["key"];
 
@@ -55,6 +56,10 @@ interface AppShellProps {
   route: FoundationRoute;
   children: ReactNode;
   showNavigation?: boolean;
+  /** Trang "sân khấu tối": đầu trang navy đậm, logo trắng, không có ô tìm riêng. */
+  stage?: boolean;
+  /** Có thì nút trái đầu trang là "Quay lại" (chỉ dùng với `stage`). */
+  onBack?: () => void;
   scrollKey?: string;
   onContentTouchStart?: TouchEventHandler<HTMLElement>;
   onContentTouchEnd?: TouchEventHandler<HTMLElement>;
@@ -74,6 +79,8 @@ export const AppShell = ({
   route,
   children,
   showNavigation = true,
+  stage = false,
+  onBack,
   scrollKey,
   onContentTouchStart,
   onContentTouchEnd,
@@ -109,7 +116,9 @@ export const AppShell = ({
   const shouldRestoreMenuFocus = useRef(false);
   // The locked Preview keeps its discovery affordance in the topbar. Search
   // reuses that same surface and places its Back control inside the field.
-  const showTopbarSearch = route.key === "home" || route.key === "categories" || route.key === "products" || route.key === "search";
+  const showTopbarSearch = !stage && (route.key === "home" || route.key === "categories" || route.key === "products" || route.key === "search");
+  // Thanh trạng thái của Zalo đổi màu theo đầu trang, không để lộ một vạch trắng trên nền tối.
+  useEffect(() => { setNativeHeaderTone(stage ? "dark" : "light"); }, [stage]);
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -174,15 +183,18 @@ export const AppShell = ({
   return (
     <Page
       name={scrollKey ?? route.key}
-      className={`hn-page hn-page--${route.key}${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
+      className={`hn-page hn-page--${route.key}${stage ? " hn-page--stage" : ""}${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
       resetScroll
       restoreScrollOnBack
       hideScrollbar
     >
-      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""}`} ref={shellRef}>
+      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""}${stage ? " hn-stage" : ""}`} ref={shellRef}>
         <div className="hn-topbar">
           <header className="hn-header hn-header--safe-area-top hn-header--zalo-capsule-safe hn-header--centered-brand" aria-label="Điều hướng Hoa Nam Tools">
-            <button
+            {stage ? <button className="hn-header-action hn-header-action--stage" type="button" aria-label={onBack ? "Quay lại" : "Tìm sản phẩm"}
+              onClick={() => (onBack ? onBack() : navigate("/search", { animate: false }))}>
+              <UiIcon name={onBack ? "chevronLeft" : "search"} size={22} />
+            </button> : <button
               ref={menuButtonRef}
               className="hn-header-action"
               type="button"
@@ -192,7 +204,7 @@ export const AppShell = ({
               onClick={() => setMenuOpen(true)}
             >
               <UiIcon name="menu" size={22} />
-            </button>
+            </button>}
             <button className="hn-wordmark" type="button" onClick={() => navigate("/home", { animate: false })} aria-label="Hoa Nam, về Trang chủ">
               <BrandLogo className="hn-wordmark__lockup" decorative />
             </button>

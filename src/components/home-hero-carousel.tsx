@@ -2,11 +2,14 @@ import { AnimatePresence, m, PanInfo, Variants } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@/motion/nav";
 
-import { createProductDetailPath, getProductDisplayName } from "@/catalogue/catalogue-utils";
+import { createProductDetailPath, getProductDisplayName, visibleText } from "@/catalogue/catalogue-utils";
+import { getStageHeadline } from "@/catalogue/home-stage";
+import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { OrderPrice } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
 import { prefersReducedMotion } from "@/motion/gsap";
+import { formatOrderMoney } from "@/order/cart-model";
+import { getDiscountPercent } from "@/order/pricing";
 import { ProductCardDto } from "@/types/public-api";
 
 const AUTOPLAY_MS = 4500;
@@ -17,7 +20,6 @@ interface HomeHeroCarouselProps {
   /** Sản phẩm nổi bật thật từ catalogue (không bịa nhãn "bán chạy"). */
   products: ProductCardDto[];
   ordering: boolean;
-  heroImage: string;
 }
 
 /* Trang mới trượt vào từ cạnh; trang cũ lùi sâu (thu nhỏ, mờ) — cảm giác lớp. */
@@ -61,7 +63,7 @@ const mediaVariants: Variants = {
  * - Vuốt ngang để đổi trang (kéo có lực đàn hồi), cuộn dọc trang vẫn bình thường.
  * - Chữ và ảnh ở hai cột riêng, không đè lên nhau.
  */
-export const HomeHeroCarousel = ({ products, ordering, heroImage }: HomeHeroCarouselProps) => {
+export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) => {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLElement | null>(null);
   const draggedRef = useRef(false);
@@ -69,7 +71,8 @@ export const HomeHeroCarousel = ({ products, ordering, heroImage }: HomeHeroCaro
   const [dragging, setDragging] = useState(false);
   const [visible, setVisible] = useState(true);
   const [reducedMotion] = useState(prefersReducedMotion);
-  const slideCount = 1 + products.length;
+  // Chưa có sản phẩm nào (đang tải, lỗi) thì còn một trang giới thiệu.
+  const slideCount = Math.max(1, products.length);
   const active = ((index % slideCount) + slideCount) % slideCount;
   const playing = slideCount > 1 && !dragging && visible && !reducedMotion;
 
@@ -108,7 +111,12 @@ export const HomeHeroCarousel = ({ products, ordering, heroImage }: HomeHeroCaro
     window.setTimeout(() => { draggedRef.current = false; }, 0);
   };
 
-  const product = active === 0 ? null : products[active - 1];
+  const product: ProductCardDto | undefined = products[active];
+  const name = product ? getProductDisplayName(product) ?? product.name : "";
+  const code = product ? visibleText(product.primary_code) ?? visibleText(product.model) ?? name : "";
+  const percent = product ? getDiscountPercent(product.price, product.list_price) : null;
+  const headline = product ? getStageHeadline(product) : ["Đúng dụng cụ,", "tốt công việc."];
+  const Headline = active === 0 ? m.h1 : m.h2;
 
   return (
     <section
@@ -141,38 +149,31 @@ export const HomeHeroCarousel = ({ products, ordering, heroImage }: HomeHeroCaro
             onDragEnd={onDragEnd}
           >
             <m.div className="hero-slide__copy" variants={copyVariants}>
-              {product ? <>
-                <m.p className="hero-slide__eyebrow" variants={copyItem}><UiIcon name="sparkles" size={13} />Nổi bật · {product.category.display_name}</m.p>
-                <m.h2 variants={copyItem}>{getProductDisplayName(product) ?? product.name}</m.h2>
-                <m.div variants={copyItem}><OrderPrice product={product} /></m.div>
-                <m.button
-                  variants={copyItem}
-                  type="button"
-                  className="hero-slide__cta"
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}
-                >
-                  Xem ngay <UiIcon name="arrowRight" size={16} />
-                </m.button>
-              </> : <>
-                <m.p className="hero-slide__eyebrow" variants={copyItem}>Dụng cụ cho mọi công việc</m.p>
-                <m.h1 variants={copyItem}>Tìm đúng dụng cụ.<br />Làm tốt công việc.</m.h1>
-                <m.p className="hero-slide__text" variants={copyItem}>{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</m.p>
-                <m.button
-                  variants={copyItem}
-                  type="button"
-                  className="hero-slide__cta"
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => navigate("/products", { animate: false })}
-                >
-                  Khám phá sản phẩm <UiIcon name="arrowRight" size={16} />
-                </m.button>
-              </>}
+              {/* Trang chủ có đúng một h1: câu của trang banner đầu tiên. */}
+              <Headline variants={copyItem}>{headline[0]}<br />{headline[1]}</Headline>
+              {product ? <m.div className="hero-slide__product" variants={copyItem}>
+                <strong>{code}</strong>
+                {code !== name ? <span className="hero-slide__name">{name}</span> : null}
+                {ordering ? <span className="hero-slide__price">
+                  {typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}
+                  {percent ? <em>−{percent}%</em> : null}
+                </span> : null}
+              </m.div> : <m.p className="hero-slide__text" variants={copyItem}>{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</m.p>}
+              <m.button
+                variants={copyItem}
+                type="button"
+                className="hero-slide__cta"
+                whileTap={{ scale: 0.94 }}
+                aria-label={product ? `Xem ${name}` : undefined}
+                onClick={() => navigate(product ? createProductDetailPath(product.slug, "/home") : "/products", { animate: false })}
+              >
+                {product ? "Xem máy" : "Xem sản phẩm"} <UiIcon name="arrowRight" size={18} />
+              </m.button>
             </m.div>
             <m.div className="hero-slide__media" variants={mediaVariants} aria-hidden={product ? undefined : true}>
               {product
                 ? <PublicImage media={product.cover_media} alt={product.name} eager />
-                : <img src={heroImage} alt="" draggable={false} />}
+                : <img src={MACHINE_IMAGES.DCPB968} alt="" draggable={false} />}
             </m.div>
           </m.article>
         </AnimatePresence>

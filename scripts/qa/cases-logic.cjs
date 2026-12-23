@@ -60,7 +60,7 @@ module.exports = [
     run: async (t) => {
       const session = await t.open();
       await session.go("/products/dev-preview-dcmy125");
-      const buy = await session.page.locator("button", { hasText: /^(Thêm vào giỏ|Mua ngay)$/ }).count();
+      const buy = await session.page.locator("button", { hasText: /^\s*(Thêm vào giỏ.*|Mua ngay)$/ }).count();
       expect(buy === 0, `Vẫn có ${buy} nút mua cho hàng đặt trước`);
       await session.page.locator("button", { hasText: /đặt trước/i }).first().click();
       await session.page.waitForSelector(".quote-submit", { timeout: 10_000 });

@@ -33,7 +33,6 @@ const renderDetail = (overrides: Partial<ProductDetailDto> = {}) => renderToStat
   product: { ...product, ...overrides },
   config: null,
   relatedProducts: [],
-  onBack: vi.fn(),
   onOpenGallery: vi.fn(),
   onOpenProduct: vi.fn(),
   onRequestConsultation: vi.fn(),

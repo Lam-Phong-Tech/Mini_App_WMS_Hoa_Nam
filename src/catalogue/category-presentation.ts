@@ -14,15 +14,3 @@ export const DOMAIN_PRESENTATION: Record<DomainCode, DomainPresentation> = {
   HAND_TOOLS: { tabLabel: "Dụng cụ cầm tay", title: "Dụng cụ cầm tay", description: "Kẹp, siết, đo, cắt", icon: "wrench" },
   ACCESSORIES: { tabLabel: "Phụ kiện", title: "Phụ tùng và phụ kiện", description: "Pin, sạc, mũi và lưỡi", icon: "zap" },
 };
-
-export const HOME_CATEGORY_SHORTCUTS: ReadonlyArray<{
-  categoryCodes: readonly string[];
-  label: string;
-  icon: UiIconName;
-  homeCategory?: "CONCRETE";
-}> = [
-  { categoryCodes: ["CLAMPING_TOOLS", "DEV_CLAMPING"], label: "Dụng cụ kẹp giữ", icon: "hammer" },
-  { categoryCodes: ["PT_CONCRETE", "DEV_CONCRETE"], label: "Bê tông và xây dựng", icon: "brickWall", homeCategory: "CONCRETE" },
-  { categoryCodes: ["CUTTING_TOOLS", "DEV_HAND_CUTTING"], label: "Dụng cụ cắt", icon: "scissors" },
-  { categoryCodes: ["PT_DRILL_DRIVER", "DEV_DRILL_FASTEN"], label: "Khoan và siết/vặn", icon: "drill" },
-];

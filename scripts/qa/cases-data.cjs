@@ -224,7 +224,7 @@ module.exports = [
       const timeToContent = async () => {
         const begun = Date.now();
         await session.page.reload({ waitUntil: "commit" });
-        await session.page.waitForSelector(".hero-carousel, .home-categories, .product-card", { timeout: 15_000 });
+        await session.page.waitForSelector(".hero-slide, .product-card", { timeout: 15_000 });
         return Date.now() - begun;
       };
       const warm = await timeToContent();
