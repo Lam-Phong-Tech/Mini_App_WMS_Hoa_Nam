@@ -4122,3 +4122,26 @@ body:not(:has(.order-sticky-bar)) .zaui-snackbar.zaui-snackbar-bottom { bottom: 
 }
 /* Trang Liên hệ (chưa bật đặt hàng): thẻ Chat Zalo, kênh trước đây chỉ có ở nút hỗ trợ nổi. */
 .hn-shell.hn-theme .contact-screen__zalo { display: inline-grid; width: 32px; height: 32px; flex: none; place-items: center; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: -.02em; border-radius: 50%; background: #0068ff; }
+
+/* ==========================================================================
+   Rà bản chưa đặt hàng (25)
+   ========================================================================== */
+/* Băng chuyền trang chủ: ảnh sản phẩm thật từ máy chủ là JPG nền trắng (không tách nền như ảnh mẫu), nên
+   trước đây lộ một khung chữ nhật trắng góc vuông trên nền tối. Đặt ảnh trong thẻ trắng bo góc, bóng bằng
+   box-shadow (không dùng filter: drop-shadow). */
+.hn-shell.hn-theme .hero-slide--product .hero-slide__media::before { display: none; }
+.hn-shell.hn-theme .hero-slide--product .hero-slide__media .public-image { width: min(100%, 148px); height: auto; max-height: none; aspect-ratio: 1; overflow: hidden; border-radius: 18px; background-color: #fff !important; box-shadow: 0 10px 24px rgba(2, 20, 30, .28); filter: none;
+  img { inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+}
+@media (min-width: 600px) {
+  .hn-shell.hn-theme .hero-slide--product .hero-slide__media .public-image { width: min(100%, 188px); }
+}
+/* Nút "Chat Zalo" ngoài thanh dính (màn "Sản phẩm hiện không khả dụng"): cùng kiểu với nút gọi bên cạnh. */
+.hn-shell.hn-theme .contact-actions:not(.detail-template__contact-actions) > .contact-action-placeholder { display: inline-flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 0 12px; color: var(--b-brand); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; border: 1px solid var(--b-brand); border-radius: 12px; background: #fff; cursor: pointer; }
+/* Màn "Sản phẩm hiện không khả dụng": nút gọi theo màu thương hiệu (trước đây còn màu tím của giao diện cũ). */
+.hn-shell.hn-theme .unavailable-actions .contact-link__button { color: #fff; border-color: var(--b-brand); border-radius: 12px; background: var(--b-brand); }
+/* Ô tìm ở "Yêu cầu nhiều sản phẩm": vòng focus ôm cả khung, không vẽ thêm một khung vuông quanh chữ bên trong. */
+.hn-shell.hn-theme .selection-search input,
+.hn-shell.hn-theme .selection-search input:focus,
+.hn-shell.hn-theme .selection-search input:focus-visible { border: 0 !important; outline: none !important; background: transparent !important; box-shadow: none !important; }
+.hn-shell.hn-theme .selection-search:focus-within { border-color: var(--b-brand); box-shadow: 0 0 0 3px rgba(11, 79, 110, .14); }

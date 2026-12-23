@@ -1,6 +1,6 @@
 import { CSSProperties, useEffect, useMemo, useState } from "react";
 
-import { getProductMedia, isPublicMediaUrl, visibleText } from "@/catalogue/catalogue-utils";
+import { getProductDisplayName, getProductMedia, isPublicMediaUrl, visibleText } from "@/catalogue/catalogue-utils";
 import { MediaDto, ProductDetailDto, VariantDto } from "@/types/public-api";
 import { UiIcon } from "@/components/ui-icon";
 import { loadNativeZaloSdk } from "@/services/zalo-runtime";
@@ -27,7 +27,7 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, o
   const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
   const [zoom, setZoom] = useState(100);
   const activeMedia = media[Math.min(activeIndex, Math.max(media.length - 1, 0))] ?? null;
-  const gallerySubtitle = [visibleText(product.primary_code) ?? visibleText(product.model), product.name]
+  const gallerySubtitle = [visibleText(product.primary_code) ?? visibleText(product.model), getProductDisplayName(product) ?? product.name]
     .filter((value): value is string => Boolean(value))
     .join(" · ");
 

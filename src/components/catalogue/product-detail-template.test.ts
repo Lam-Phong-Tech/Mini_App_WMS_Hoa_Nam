@@ -66,6 +66,16 @@ describe("approved product-detail structure", () => {
     expect(html).toContain("Gửi yêu cầu đặt hàng");
   });
 
+  it("keeps the sticky request bar on screen from the first paint when ordering is off", () => {
+    // Không có OrderCartProvider = bản chưa bật đặt hàng: trong trang không có khối mua nào,
+    // nên thanh dính là nút kêu gọi duy nhất và không được mang lớp `is-tucked`.
+    const html = renderDetail();
+    expect(html).toContain('class="detail-template__conversion"');
+    expect(html).not.toContain("is-tucked");
+    expect(html).toContain('class="detail-template__request"');
+    expect(renderDetail({ availability: "PREORDER" })).not.toContain("is-tucked");
+  });
+
   it("adds a desktop product summary while retaining the preorder customer promise", () => {
     const html = renderDetail({ availability: "PREORDER" });
     expect(html).toContain('class="detail-template__conversion-summary"><strong>DC-REAL-99</strong>');

@@ -593,4 +593,64 @@ module.exports = [
       return "412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline, gửi yêu cầu và ba lối tự tra cứu hoạt động";
     },
   },
+  {
+    id: "TC_UI_027", layer: L, kind: "Positive", env: "catalogue", alsoEnv: ["mock"], name: "Bản chưa bật đặt hàng: trang chi tiết luôn có nút gửi yêu cầu, gọi và chat",
+    pre: "Chưa bật đặt hàng (chế độ dev-preview). Khung 412 × 827 và 360 × 716. Cấu hình công khai không có hotline và Zalo OA.", steps: "1. Mở trang chi tiết một sản phẩm sẵn hàng, KHÔNG cuộn: đo thanh dính<br>2. Đọc nút gọi, bấm nút chat<br>3. Bấm nút gửi yêu cầu ngay ở màn đầu<br>4. Mở sản phẩm đặt trước<br>5. Bấm \"So sánh\", chờ thông báo<br>6. Mở /orders<br>7. Đối chiếu: mở cùng trang ở bản bật đặt hàng",
+    expected: "Thanh dính hiện ngay ở màn hình đầu và bấm được (\"Gửi yêu cầu đặt hàng\", sản phẩm đặt trước là \"Đăng ký đặt trước\"); nút gọi có số, nút chat mở Zalo (không còn nút xám hay báo \"chưa sẵn sàng\"); bấm gửi yêu cầu vào danh sách đã chọn sẵn sản phẩm; thông báo so sánh tự tắt, nút vẫn \"Đã chọn\"; /orders có nút về Trang chủ và \"Xem sản phẩm\". Bản bật đặt hàng không đổi: thanh mua chỉ hiện sau khi khối mua trong trang cuộn khuất.",
+    run: async (t) => {
+      const bar = (session) => session.page.evaluate(() => {
+        const el = document.querySelector(".detail-template__conversion");
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width * 0.65, Math.min(innerHeight - 4, rect.top + rect.height / 2));
+        return { tucked: el.classList.contains("is-tucked"), top: Math.round(rect.top), bottom: Math.round(rect.bottom), opacity: getComputedStyle(el).opacity, label: el.querySelector(".detail-template__request")?.textContent.trim() ?? "", tappable: Boolean(hit && el.contains(hit)), viewport: innerHeight };
+      });
+      for (const [width, height] of [[412, 827], [360, 716]]) {
+        const session = await t.open({ width, height });
+        await session.go("/products/dev-preview-dcpl2045");
+        await session.page.waitForSelector(".detail-template__conversion", { timeout: 10000 });
+        await session.page.waitForTimeout(700);
+        const first = await bar(session);
+        expect(first && !first.tucked && first.opacity === "1" && first.bottom <= first.viewport + 1 && first.tappable, `${width}px: thanh gửi yêu cầu không hiện ở màn đầu (${JSON.stringify(first)})`);
+        expect(first.label === "Gửi yêu cầu đặt hàng", `${width}px: nút trên thanh dính là "${first.label}"`);
+        const contact = await session.page.evaluate(() => [...document.querySelectorAll(".detail-template__conversion .contact-actions > *")].map((el) => ({ tag: el.tagName, href: el.getAttribute("href") ?? "", disabled: Boolean(el.disabled), label: el.getAttribute("aria-label") ?? "", width: Math.round(el.getBoundingClientRect().width), height: Math.round(el.getBoundingClientRect().height) })));
+        expect(contact.length === 2 && contact.every((item) => !item.disabled && item.width >= 40 && item.height >= 40), `${width}px: hai nút liên hệ trên thanh dính: ${JSON.stringify(contact)}`);
+        expect(/^tel:\+?\d{8,}$/.test(contact[0].href) && /\d/.test(contact[0].label), `${width}px: nút gọi không có số (${JSON.stringify(contact[0])})`);
+        await session.page.evaluate(() => { window.__opened = []; window.open = (url) => { window.__opened.push(String(url)); return null; }; });
+        await session.page.locator(".detail-template__conversion .contact-actions [aria-label*='Zalo']").click();
+        await session.page.waitForFunction(() => window.__opened.length > 0, null, { timeout: 5000 });
+        const opened = await session.page.evaluate(() => window.__opened[0]);
+        expect(/^https:\/\/zalo\.me\//.test(opened), `${width}px: nút chat mở "${opened}"`);
+        expect(!(await session.page.getByText("chưa sẵn sàng").count()), `${width}px: còn thông báo "chưa sẵn sàng" sau khi bấm chat`);
+        await session.page.locator(".detail-template__request").click();
+        await session.page.waitForFunction(() => location.pathname === "/selection", null, { timeout: 8000 });
+        await session.page.getByRole("button", { name: /Tiếp tục với 1 sản phẩm/ }).waitFor({ timeout: 8000 });
+        await session.go("/products/dev-preview-dcmy125");
+        await session.page.waitForSelector(".detail-template__conversion", { timeout: 10000 });
+        await session.page.waitForTimeout(700);
+        const preorder = await bar(session);
+        expect(preorder && !preorder.tucked && preorder.tappable && preorder.label === "Đăng ký đặt trước", `${width}px: sản phẩm đặt trước: ${JSON.stringify(preorder)}`);
+        if (width === 412) {
+          await session.page.locator(".detail-template__save", { hasText: "So sánh" }).first().click();
+          await session.page.waitForSelector(".compare-notice", { timeout: 4000 });
+          await session.page.waitForSelector(".compare-notice", { state: "detached", timeout: 11000 });
+          expect(await session.page.locator(".detail-template__save", { hasText: "Đã chọn" }).count() === 1, "thông báo so sánh tắt nhưng nút không còn \"Đã chọn\"");
+          await session.go("/orders");
+          await session.page.waitForSelector(".order-empty--unavailable", { timeout: 8000 });
+          expect(await session.page.locator(".order-back").count() === 1 && await session.page.getByRole("button", { name: "Xem sản phẩm" }).count() === 1, "/orders khi chưa mở đặt hàng thiếu nút về Trang chủ hoặc \"Xem sản phẩm\"");
+        }
+        await session.close();
+      }
+      const ordering = await t.open({ env: "mock", width: 412, height: 827 });
+      await ordering.go("/products/dev-preview-dcpl2045");
+      await ordering.page.waitForSelector(".order-detail-purchase", { timeout: 10000 });
+      await ordering.page.waitForTimeout(700);
+      const atTop = await bar(ordering);
+      expect(atTop && atTop.tucked && !atTop.tappable, `bản bật đặt hàng: thanh mua lẽ ra phải thu ở đầu trang (${JSON.stringify(atTop)})`);
+      await ordering.scrollTo(1200);
+      await ordering.page.waitForFunction(() => !document.querySelector(".detail-template__conversion").classList.contains("is-tucked"), null, { timeout: 5000 });
+      await ordering.close();
+      return "412px và 360px: thanh gửi yêu cầu hiện và bấm được ngay màn đầu (kể cả sản phẩm đặt trước); nút gọi có số, nút chat mở zalo.me; thông báo so sánh tự tắt; /orders đủ lối thoát. Bản bật đặt hàng: thanh mua vẫn chỉ hiện sau khi cuộn";
+    },
+  },
 ];

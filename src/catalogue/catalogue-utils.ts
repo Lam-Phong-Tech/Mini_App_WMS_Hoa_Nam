@@ -72,7 +72,9 @@ export const getAvailabilityLabel = (availability: PublicAvailability): "Sẵn h
 /** The public API may append the model and variant group to a marketing name
  * (for example, `Tên sản phẩm - DCZC02-26 (EM/FK/H2K/Z)`).  The model is
  * rendered in its own UI field, so repeating that suffix turns a two-line
- * title into three lines and diverges from the approved product cards. */
+ * title into three lines and diverges from the approved product cards.
+ * Dữ liệu thật dùng cả gạch nối "-" lẫn gạch ngang dài "–" / "—" trước mã
+ * (khoảng một phần ba số sản phẩm), nên nhận mọi loại gạch. */
 export const getProductDisplayName = (
   product: Pick<ProductCardDto, "name" | "model" | "primary_code">,
 ): string | null => {
@@ -84,7 +86,7 @@ export const getProductDisplayName = (
   const suffix = primaryCode ?? model;
   if (!suffix) return name;
   const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return name.replace(new RegExp(`\\s*-\\s*${escapedSuffix}(?:\\s*\\([^)]*\\))?\\s*$`, "iu"), "").trim() || name;
+  return name.replace(new RegExp(`\\s*[-\u2010-\u2015\u2212]\\s*${escapedSuffix}(?:\\s*\\([^)]*\\))?\\s*$`, "iu"), "").trim() || name;
 };
 
 export const getPublicProducts = (

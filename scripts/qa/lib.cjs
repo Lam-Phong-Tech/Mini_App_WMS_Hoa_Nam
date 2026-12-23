@@ -27,7 +27,8 @@ const { chromium } = require("playwright");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "hn-qa-"));
-const PORTS = { mock: 4190, http: 4191, dist: 4192 };
+// catalogue = bản CHƯA bật đặt hàng (chế độ dev-preview, dữ liệu mẫu, chỉ xem và gửi yêu cầu).
+const PORTS = { mock: 4190, http: 4191, dist: 4192, catalogue: 4193 };
 const MOCK_LATENCY_MS = 350;
 
 const readEnvValue = (file, key) => {

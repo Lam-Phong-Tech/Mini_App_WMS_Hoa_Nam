@@ -14,6 +14,7 @@ import { useLibraryProducts } from "@/hooks/use-library-products";
 import { getFoundationRoute } from "@/routes";
 import { createQuoteIdempotencyKeyTracker, createQuoteSubmissionGuard, getVietnamesePhoneValidationError, QuoteDraftInput, validateQuoteDraft } from "@/services/quote-service";
 import { useAppContext } from "@/state/app-context";
+import { useOrderCart } from "@/state/order-context";
 import { QuoteRamDraft, useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
 import { ApiFailure, QuoteRequestInput, VariantDto, isApiSuccess } from "@/types/public-api";
@@ -32,6 +33,8 @@ const QuoteRequestPage = () => {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
+  // Chưa bật đặt hàng thì khách chỉ xem và gửi yêu cầu, không "mua sắm" trong app.
+  const ordering = useOrderCart() !== null;
   const { api, config, phase, systemState, refresh, catalogueGeneration } = useAppContext();
   const detail = useProductDetail(api, slug);
   const {
@@ -188,7 +191,7 @@ const QuoteRequestPage = () => {
           <button type="button" onClick={() => { void navigator.clipboard?.writeText(acceptedRequestId).then(() => setIdCopied(true), () => setIdCopied(false)); }}><UiIcon name={idCopied ? "check" : "copy"} size={15} />{idCopied ? "Đã chép" : "Sao chép"}</button></div>
         <p>Thông tin chỉ được lưu trong lần mở app này. Xóa khỏi màn hình không hủy yêu cầu đã tiếp nhận.</p>
         <button type="button" className="quote-submit" onClick={() => navigate("/requests", { animate: false })}>Xem yêu cầu đã gửi</button>
-        <button type="button" className="quote-success__more" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm</button>
+        <button type="button" className="quote-success__more" onClick={() => navigate("/products", { animate: false })}>{ordering ? "Tiếp tục mua sắm" : "Xem thêm sản phẩm"}</button>
       </section>
     </AppShell>;
   }

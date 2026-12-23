@@ -96,17 +96,19 @@ export const ProductDetailTemplate = ({
   const codeLabel = primaryCode ?? visibleText(product.model);
   // Thanh mua dính chỉ hiện khi khối giá/nút mua trong trang đã cuộn khuất,
   // tránh hai bộ nút "Thêm vào giỏ / Mua ngay" cùng lúc trên màn hình.
+  // Khi CHƯA bật đặt hàng thì trong trang không có khối mua nào: thanh dính là nút kêu gọi duy nhất
+  // ("Gửi yêu cầu đặt hàng" + gọi + chat) nên phải hiện ngay từ màn hình đầu, không bao giờ thu xuống.
+  const orderingEnabled = orderCart !== null;
   const identityRef = useRef<HTMLElement>(null);
   const articleRef = useRef<HTMLElement>(null);
-  const [buyBoxVisible, setBuyBoxVisible] = useState(true);
+  const [buyBoxVisible, setBuyBoxVisible] = useState(orderingEnabled);
   useEffect(() => {
-    const host = identityRef.current;
-    const target = host?.querySelector(".order-detail-purchase") ?? host;
+    const target = orderingEnabled ? identityRef.current?.querySelector(".order-detail-purchase") ?? null : null;
     if (!target || typeof IntersectionObserver === "undefined") { setBuyBoxVisible(false); return; }
     const observer = new IntersectionObserver(([entry]) => setBuyBoxVisible(entry.isIntersecting), { threshold: 0, rootMargin: "-64px 0px -72px 0px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [product.product_id]);
+  }, [product.product_id, orderingEnabled]);
   // The catalogue status is the public customer promise. A PREORDER product
   // must remain PREORDER on Detail even when a backend variant carries a
   // stale/default IN_STOCK value; otherwise entering from the `Đặt trước`

@@ -1,7 +1,9 @@
 import type { MouseEvent } from "react";
 import { useSnackbar } from "zmp-ui";
 
-import { getContactTargets, getPublicHotline, OA_UNAVAILABLE_MESSAGE } from "@/services/contact-config";
+import { getContactTargets } from "@/services/contact-config";
+import { executeSupportAction } from "@/services/floating-support-actions";
+import { getFloatingSupportActions, getSupportHotline } from "@/services/floating-support-config";
 import { openDeviceDialer } from "@/services/phone-dialer";
 import { PublicConfigDto } from "@/types/public-api";
 import { UiIcon } from "@/components/ui-icon";
@@ -10,47 +12,49 @@ interface ContactActionsProps {
   config: PublicConfigDto | null;
   compact?: boolean;
   /**
-   * Detail uses a stable two-action footer from the wireframe. When public
-   * config is not ready, keep the buttons visible but disabled—never invent a
-   * phone number or OA URL just to fill the UI.
+   * Giữ để tương thích với nơi gọi cũ (chân trang chi tiết theo wireframe hai nút).
+   * Hai kênh nay luôn dùng được: cấu hình công khai trước, thiếu thì lấy hotline và
+   * Zalo của bản triển khai (`config/floating-support.ts`, chủ dự án đã xác nhận),
+   * cùng nguồn với trang Liên hệ / tab Hỗ trợ. Không còn nút xám hay nút "chưa sẵn sàng".
    */
   showUnavailable?: boolean;
   className?: string;
 }
 
+const ZALO_FAILED_MESSAGE = "Không mở được Zalo. Vui lòng gọi hotline hoặc gửi yêu cầu.";
+
 export const ContactActions = ({
   config,
   compact = false,
-  showUnavailable = false,
   className = "",
 }: ContactActionsProps) => {
   const { openSnackbar } = useSnackbar();
-  const hotline = getPublicHotline(config);
-  const targets = getContactTargets(config);
-  if (!hotline && !showUnavailable) return null;
-
-  const notifyOaUnavailable = () => {
-    openSnackbar({
-      text: OA_UNAVAILABLE_MESSAGE,
-      type: "warning",
-      icon: true,
-      duration: 3500,
-    });
-  };
+  const hotline = getSupportHotline(config);
+  const actions = getFloatingSupportActions(config, false);
+  const hotlineTarget = actions.find((action) => action.id === "hotline")?.target ?? null;
+  const hotlineHref = hotlineTarget?.kind === "hotline" ? hotlineTarget.href : null;
+  const zaloTarget = actions.find((action) => action.id === "zalo")?.target ?? null;
+  const { oaUrl } = getContactTargets(config);
 
   const openDialer = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!hotline || !targets.hotlineHref) return;
+    if (!hotlineHref) return;
 
     event.preventDefault();
-    openDeviceDialer(hotline.tel, targets.hotlineHref);
+    openDeviceDialer(hotline.tel, hotlineHref);
+  };
+
+  const openZalo = () => {
+    if (!zaloTarget) return;
+    void executeSupportAction(zaloTarget, () => undefined)
+      .catch(() => openSnackbar({ text: ZALO_FAILED_MESSAGE, type: "default", icon: false, duration: 3500 }));
   };
 
   return (
     <div className={`contact-actions ${compact ? "contact-actions--compact" : ""} ${className}`.trim()}>
-      {hotline && targets.hotlineHref ? (
+      {hotlineHref ? (
         <a
           className="contact-link contact-link--hotline"
-          href={targets.hotlineHref}
+          href={hotlineHref}
           aria-label={`Gọi ${hotline.display}`}
           onClick={openDialer}
         >
@@ -59,8 +63,8 @@ export const ContactActions = ({
             {!compact && hotline.display}
           </span>
         </a>
-      ) : showUnavailable ? <button className="contact-action-placeholder contact-action-placeholder--hotline" type="button" aria-label="Gọi hotline" disabled><UiIcon name="phone" size={17} />{!compact && "Gọi hotline"}</button> : null}
-      {targets.oaUrl ? <a className="contact-link contact-link--oa" href={targets.oaUrl} aria-label="Mở Chat Zalo OA"><span className="contact-link__button"><UiIcon name="message" size={17} />{!compact && "Chat Zalo OA"}</span></a> : <button className="contact-action-placeholder contact-action-placeholder--oa" type="button" aria-label="Chat Zalo OA" onClick={notifyOaUnavailable}><UiIcon name="message" size={17} />{!compact && "Chat Zalo OA"}</button>}
+      ) : null}
+      {oaUrl ? <a className="contact-link contact-link--oa" href={oaUrl} aria-label="Mở Chat Zalo OA"><span className="contact-link__button"><UiIcon name="message" size={17} />{!compact && "Chat Zalo OA"}</span></a> : zaloTarget ? <button className="contact-action-placeholder contact-action-placeholder--oa" type="button" aria-label="Chat Zalo với Hoa Nam" onClick={openZalo}><UiIcon name="message" size={17} />{!compact && "Chat Zalo"}</button> : null}
     </div>
   );
 };

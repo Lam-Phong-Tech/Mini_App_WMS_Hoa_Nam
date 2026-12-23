@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@/motion/nav";
 
-import { getAvailabilityLabel, getPublicProducts, getVisibleCategories, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
+import { getAvailabilityLabel, getProductDisplayName, getPublicProducts, getVisibleCategories, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
@@ -278,7 +278,7 @@ const ComparePage = () => {
                     <PublicImage media={product.cover_media} alt={product.name} />
                     <span>
                       <strong>{getProductModelLabel(product)}</strong>
-                      <small>{product.name}</small>
+                      <small>{getProductDisplayName(product) ?? product.name}</small>
                     </span>
                     <UiIcon name="listPlus" size={22} />
                   </button>
@@ -306,7 +306,7 @@ const ComparePage = () => {
                       <PublicImage media={product.cover_media} alt={product.name} />
                       <span className="compare-card-copy">
                         <strong>{modelLabel}</strong>
-                        <span>{product.name}</span>
+                        <span>{getProductDisplayName(product) ?? product.name}</span>
                         <OrderPrice product={product} />
                         <span className={`compare-stock${preorder ? " is-preorder" : ""}`}>
                           <UiIcon name={preorder ? "clock" : "checkCircle"} size={14} />
@@ -419,7 +419,7 @@ const ComparePage = () => {
                       <PublicImage media={product.cover_media} alt={product.name} />
                       <span>
                         <strong>{getProductModelLabel(product)}</strong>
-                        <small>{product.name}</small>
+                        <small>{getProductDisplayName(product) ?? product.name}</small>
                       </span>
                       <UiIcon name="listPlus" size={22} />
                     </button>

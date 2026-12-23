@@ -44,13 +44,15 @@ const withTimeout = (promise, ms, label) => Promise.race([
 ]);
 
 const main = async () => {
-  const needs = new Set(selected.filter((item) => item.run).map((item) => item.env));
+  // `alsoEnv`: ca cần thêm một máy chủ nữa ngoài `env` (ví dụ đối chiếu bản bật và chưa bật đặt hàng).
+  const needs = new Set(selected.filter((item) => item.run).flatMap((item) => [item.env, ...(item.alsoEnv ?? [])]));
   const servers = {};
   const started = Date.now();
   const boot = [];
   if (needs.has("mock")) boot.push(lib.startVite("order-preview", lib.PORTS.mock, { VITE_DEV_MOCK_LATENCY_MS: String(lib.MOCK_LATENCY_MS) }).then((server) => { servers.mock = server; }));
   if (needs.has("http")) boot.push(lib.startVite("backend-preview", lib.PORTS.http, { VITE_USE_DEV_MOCK: "false", VITE_ENABLE_ORDERS: "true" }).then((server) => { servers.http = server; }));
   if (needs.has("dist")) boot.push(lib.startDist(lib.PORTS.dist).then((server) => { servers.dist = server; }));
+  if (needs.has("catalogue")) boot.push(lib.startVite("dev-preview", lib.PORTS.catalogue, {}).then((server) => { servers.catalogue = server; }));
   await Promise.all(boot);
   const browser = await lib.chromium.launch();
   console.log(`Máy chủ sẵn sàng sau ${Math.round((Date.now() - started) / 1000)}s. Chạy ${selected.length} test case…`);

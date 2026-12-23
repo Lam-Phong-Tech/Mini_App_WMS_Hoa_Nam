@@ -1,7 +1,5 @@
 import { ContactPhoneDto, PublicConfigDto, SupportHoursDto } from "@/types/public-api";
 
-export const OA_UNAVAILABLE_MESSAGE = "Chat Zalo OA chưa sẵn sàng. Vui lòng gọi hotline hoặc gửi yêu cầu tư vấn.";
-
 export const toTelHref = (tel: string): string => `tel:${tel.trim().replace(/[^0-9+]/g, "")}`;
 
 export const getPublicHotline = (config: PublicConfigDto | null) => config?.hotline ?? config?.hotline_fallback ?? null;

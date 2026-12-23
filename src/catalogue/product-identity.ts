@@ -1,4 +1,4 @@
-import { visibleText } from "@/catalogue/catalogue-utils";
+import { getProductDisplayName, visibleText } from "@/catalogue/catalogue-utils";
 import { ProductCardDto } from "@/types/public-api";
 
 type ProductIdentity = Pick<ProductCardDto, "name" | "model" | "primary_code">;
@@ -16,6 +16,7 @@ export const createProductSelectionSnapshot = (
   product: ProductIdentity & Pick<ProductCardDto, "product_id">,
 ) => ({
   product_id: product.product_id,
-  name: visibleText(product.name) ?? getProductModelLabel(product),
+  // Tên đã bỏ phần "- MÃ (biến thể)" ở đuôi: mã nằm riêng ở trường `model` bên dưới.
+  name: getProductDisplayName(product) ?? getProductModelLabel(product),
   model: getProductModelLabel(product),
 });

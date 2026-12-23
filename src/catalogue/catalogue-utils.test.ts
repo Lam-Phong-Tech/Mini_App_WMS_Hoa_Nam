@@ -186,6 +186,17 @@ describe("catalogue contract presentation", () => {
     }))).toBe("Khoan búa dùng pin không chổi than");
   });
 
+  it("removes the repeated code after an en dash or em dash as well (a third of the real catalogue)", () => {
+    const named = (name: string, primary_code: string) => getProductDisplayName(product("title", { name, primary_code, model: "DongCheng sê-ri" }));
+    expect(named("Máy mài góc dùng pin không chổi than – DCSM03-100 (EM/FK/Z)", "DCSM03-100")).toBe("Máy mài góc dùng pin không chổi than");
+    expect(named("Máy bơm nước chạy xăng –DQGZ50", "DQGZ50")).toBe("Máy bơm nước chạy xăng");
+    expect(named("Máy bơm không dây — DCQE120 (DK/Z)", "DCQE120")).toBe("Máy bơm không dây");
+    // Mã trong tên dài hơn mã chính: phần thừa là thông tin, không được cắt.
+    expect(named("Máy phun áp lực cao – DQW5.5/7 PLUS", "DQW5.5")).toBe("Máy phun áp lực cao – DQW5.5/7 PLUS");
+    // Gạch nối bên trong tên (không phải đuôi mã) giữ nguyên.
+    expect(named("Bộ combo 2 máy - khoan và vặn vít", "DCKIT02")).toBe("Bộ combo 2 máy - khoan và vặn vít");
+  });
+
   it("maps a stale deep link to the safe Product Unavailable state", () => {
     const failure: ApiFailure = { success: false, message: "", data: null, meta: {}, error_code: "PRODUCT_NOT_FOUND", errors: null };
     expect(getSystemStateForFailure(failure).kind).toBe("unavailable");

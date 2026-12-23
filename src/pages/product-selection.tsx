@@ -98,7 +98,7 @@ const ProductSelectionPage = () => {
       return {
         productId: item.product_id,
         model: product ? getProductModelLabel(product) : snapshot?.model ?? snapshot?.name ?? "Sản phẩm đã chọn",
-        name: product ? visibleText(product.name) : visibleText(snapshot?.name),
+        name: product ? getProductDisplayName(product) : visibleText(snapshot?.name),
       };
     });
   }, [catalogueProducts, onlySaved, savedProducts.products, selectedItems, selectedProductSnapshots]);
@@ -140,7 +140,7 @@ const ProductSelectionPage = () => {
           </div>
           {selectionLoading ? <CatalogueSkeleton cards={2} /> : null}
           {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => setReloadToken((current) => current + 1)} /> : null}
-          {usesHomeFallback ? <p className="library-storage-note"><UiIcon name="info" size={16} />Danh sách đang dùng các sản phẩm có nhóm hợp lệ từ Catalogue công khai.</p> : null}
+          {usesHomeFallback && visibleProducts.length ? <p className="library-storage-note"><UiIcon name="info" size={16} />Đang hiển thị các sản phẩm nổi bật của Hoa Nam.</p> : null}
           {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="selection-empty hn-empty" role="status">
             <span className="hn-empty__icon"><UiIcon name="searchX" size={24} /></span>
             <h2>{onlySaved && !savedProducts.products.length ? "Bạn chưa lưu sản phẩm nào" : "Không tìm thấy sản phẩm phù hợp"}</h2>
