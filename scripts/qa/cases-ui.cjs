@@ -757,4 +757,60 @@ module.exports = [
       return `Lớp phủ che đầu trang (tấm lọc, tấm chọn tỉnh); ${hovers.guarded} luật :hover đều trong @media (hover: hover); băng bán chạy ${strip[0]}–${strip[1]}px; thanh "Tiếp tục" tràn mép, cách thanh tab ${cart.gap}px; hai nút cuối đơn cách ${gap}px; 360px không tràn, 4 tab chi tiết vừa màn`;
     },
   },
+  {
+    id: "TC_UI_029", layer: L, kind: "Positive", env: "mock", name: "Máy tính bảng: dọc 800 × 1228, ngang 1280 × 748, máy bảng nhỏ 600 × 912",
+    pre: "Bật đặt hàng. Ba khung máy tính bảng.", steps: "1. Mỗi khung: mở trang chủ, đo thanh tab, hàng menu kiểu máy tính, ô tìm, thẻ đầu của băng \"Sản phẩm bán chạy\", tràn ngang<br>2. 600px: đo tên bốn ô \"Danh mục chính\"<br>3. Ngang: mở tấm lọc, tìm \"may\", thêm hàng rồi cuộn giỏ để đo thẻ tóm tắt dính<br>4. Dọc: đo các thẻ mã giảm giá trong cột tóm tắt của giỏ",
+    expected: "Ở cả ba khung vẫn là khung di động (thanh tab nổi, không có hàng menu kiểu máy tính); ô tìm và thẻ đầu của băng cuộn thẳng lề nội dung; không tràn ngang; tên danh mục không bị cắt; tấm lọc không rộng quá 640px; kết quả tìm kiếm chia cột; thẻ tóm tắt dính nằm dưới đầu trang; thẻ mã giảm giá nằm trọn trong cột.",
+    run: async (t) => {
+      const notes = [];
+      for (const [width, height] of [[800, 1228], [1280, 748], [600, 912]]) {
+        const session = await t.open({ width, height });
+        const { page } = session;
+        await session.go("/home");
+        await page.waitForSelector(".home-best-section .product-card", { timeout: 12_000 });
+        await page.waitForTimeout(500);
+        const home = await page.evaluate(() => {
+          const rect = (selector) => { const node = document.querySelector(selector); if (!node || getComputedStyle(node).display === "none") return null; const box = node.getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; };
+          const scroller = document.querySelector(".hn-page");
+          const gutter = Math.round(parseFloat(getComputedStyle(document.querySelector(".hn-content")).paddingLeft));
+          const cut = [...document.querySelectorAll(".home-category-item span")].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent.trim());
+          return { gutter, tab: rect(".hn-bottom-navigation"), desktop: rect(".hn-desktop-navigation"), search: rect(".hn-topbar-search"), firstCard: rect(".home-best-section .product-card"), overflow: scroller.scrollWidth - scroller.clientWidth, cut };
+        });
+        expect(home.tab !== null && home.desktop === null, `${width}px: phải là khung di động (thanh tab ${JSON.stringify(home.tab)}, menu máy tính ${JSON.stringify(home.desktop)})`);
+        expect(home.search && home.search[0] === home.gutter && home.search[1] === width - home.gutter, `${width}px: ô tìm ${JSON.stringify(home.search)} không thẳng lề nội dung ${home.gutter}px`);
+        expect(home.firstCard && Math.abs(home.firstCard[0] - home.gutter) <= 2, `${width}px: thẻ đầu băng "Sản phẩm bán chạy" ở x=${home.firstCard?.[0]}, lề nội dung ${home.gutter}px`);
+        expect(home.overflow <= 0, `${width}px: trang chủ tràn ngang ${home.overflow}px`);
+        expect(home.cut.length === 0, `${width}px: tên danh mục bị cắt: ${home.cut.join(", ")}`);
+        notes.push(`${width}px lề ${home.gutter}`);
+
+        if (width === 1280) {
+          await session.go("/products");
+          await page.locator("button", { hasText: "Bộ lọc & sắp xếp" }).first().click();
+          await page.waitForSelector(".filter-sheet__content", { timeout: 8000 });
+          await page.waitForTimeout(600);
+          const sheet = await page.evaluate(() => { const box = document.querySelector(".filter-sheet__content").getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; });
+          expect(sheet[1] - sheet[0] <= 640 && Math.abs(sheet[0] + sheet[1] - 1280) <= 2, `Tấm lọc cầm ngang ${sheet[0]}–${sheet[1]}px: phải ≤ 640px và canh giữa`);
+          await page.keyboard.press("Escape");
+          await session.go("/search?q=may", 1300);
+          const columns = await page.evaluate(() => new Set([...document.querySelectorAll(".search-suggestion-results__list > button")].map((node) => Math.round(node.getBoundingClientRect().left))).size);
+          expect(columns >= 2, `Kết quả tìm kiếm cầm ngang chỉ có ${columns} cột`);
+          await flows.addFirstInStock(session, 3);
+          await session.go("/cart", 1300);
+          await session.scrollTo(500);
+          await page.waitForTimeout(500);
+          const sticky = await page.evaluate(() => [Math.round(document.querySelector(".order-summary").getBoundingClientRect().top), Math.round(document.querySelector(".hn-topbar").getBoundingClientRect().bottom)]);
+          expect(sticky[0] >= sticky[1], `Thẻ tóm tắt dính ở y=${sticky[0]}, chui dưới đầu trang (đáy ${sticky[1]})`);
+          notes.push(`tấm lọc ${sheet[1] - sheet[0]}px, tìm kiếm ${columns} cột, thẻ dính y=${sticky[0]}`);
+        }
+        if (width === 800) {
+          await flows.addFirstInStock(session, 1);
+          await session.go("/cart", 1300);
+          const chips = await page.evaluate(() => { const column = document.querySelector(".order-summary").getBoundingClientRect(); return [...document.querySelectorAll(".order-summary .cart-vouchers button")].filter((node) => node.getBoundingClientRect().right > column.right + 1).length; });
+          expect(chips === 0, `${chips} thẻ mã giảm giá tràn khỏi cột tóm tắt`);
+        }
+        await session.close();
+      }
+      return `Khung di động ở cả ba cỡ; ${notes.join("; ")}.`;
+    },
+  },
 ];
