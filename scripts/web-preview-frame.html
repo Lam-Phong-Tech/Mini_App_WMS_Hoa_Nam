@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hoa Nam · Bản xem thử</title>
-<meta name="claude:search" content="Bản xem thử giao diện mini app bán dụng cụ, chạy bằng dữ liệu mẫu bên trong khung máy Galaxy S25 Ultra có thanh trạng thái và thanh điều hướng. Người xem bấm trực tiếp trong màn hình máy để duyệt danh mục, xem sản phẩm, thêm vào giỏ và đặt thử đơn; có thể đổi sang máy nhỏ hơn, máy tính bảng hoặc xem toàn màn hình. Giả lập điện thoại, device preview, phone mockup.">
+<meta name="claude:search" content="Bản xem thử giao diện mini app bán dụng cụ, chạy bằng dữ liệu mẫu bên trong khung máy Android (Galaxy S25, Tab S9) hoặc iOS (iPhone, iPad) có thanh trạng thái và thanh điều hướng. Người xem bấm trực tiếp trong màn hình máy để duyệt danh mục, xem sản phẩm, thêm vào giỏ và đặt thử đơn; có thể đổi sang máy nhỏ hơn, máy tính bảng hoặc xem toàn màn hình. Giả lập điện thoại, device preview, phone mockup.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&display=swap">
@@ -120,6 +120,11 @@ button { font: inherit; color: inherit; }
 
 .device[data-kind="tablet"] .cam, .device[data-kind="tablet"] .key { display: none; }
 .device[data-kind="tablet"] .statusbar { padding: 0 20px; font-size: 13px; }
+/* iOS: cụm camera dạng viên thuốc, vạch về màn chính dài hơn. */
+.device[data-os="ios"] .cam { top: 12px; width: 122px; height: 35px; margin-left: -61px; border-radius: 18px; background: #050506; box-shadow: none; }
+.device[data-os="ios"][data-kind="phone"] .statusbar { padding: 6px 30px 0 46px; font-size: 16px; }
+.device[data-os="ios"] .navbar::before { width: 138px; height: 5px; border-radius: 3px; }
+.seg button[hidden] { display: none; }
 body.no-capsule .capsule { display: none; }
 
 /* Toàn màn hình: bỏ khung, app chiếm hết vùng xem. */
@@ -155,11 +160,19 @@ body.is-bare .statusbar, body.is-bare .navbar, body.is-bare .cam, body.is-bare .
 <header class="bar">
   <p class="bar__name"><span id="deviceName">Galaxy S25 Ultra</span><span class="bar__spec" id="spec"></span></p>
   <div class="bar__group">
+    <div class="seg" role="group" aria-label="Chọn hệ điều hành">
+      <button type="button" data-os="android" aria-pressed="true">Android</button>
+      <button type="button" data-os="ios" aria-pressed="false">iOS</button>
+    </div>
     <div class="seg" role="group" aria-label="Chọn máy">
-      <button type="button" data-device="s25u" aria-pressed="true">S25 Ultra</button>
-      <button type="button" data-device="s25" aria-pressed="false">S25</button>
-      <button type="button" data-device="tabs9" aria-pressed="false">Tab S9</button>
-      <button type="button" data-device="tabs9l" aria-pressed="false">Tab S9 ngang</button>
+      <button type="button" data-device="s25u" data-for="android" aria-pressed="true">S25 Ultra</button>
+      <button type="button" data-device="s25" data-for="android" aria-pressed="false">S25</button>
+      <button type="button" data-device="tabs9" data-for="android" aria-pressed="false">Tab S9</button>
+      <button type="button" data-device="tabs9l" data-for="android" aria-pressed="false">Tab S9 ngang</button>
+      <button type="button" data-device="ip16" data-for="ios" aria-pressed="false" hidden>iPhone 16</button>
+      <button type="button" data-device="ip16pm" data-for="ios" aria-pressed="false" hidden>16 Pro Max</button>
+      <button type="button" data-device="ipad" data-for="ios" aria-pressed="false" hidden>iPad</button>
+      <button type="button" data-device="ipadl" data-for="ios" aria-pressed="false" hidden>iPad ngang</button>
     </div>
     <div class="seg" role="group" aria-label="Cỡ hiển thị">
       <button type="button" data-zoom="fit" aria-pressed="true">Vừa khung</button>
@@ -220,7 +233,12 @@ body.is-bare .statusbar, body.is-bare .navbar, body.is-bare .cam, body.is-bare .
     s25:   { name: "Galaxy S25",       inch: "6,2", kind: "phone",  w: 360, h: 780,  frame: 4, bezel: 7,  rBody: 40, rScreen: 30, status: 36, nav: 24 },
     tabs9: { name: "Galaxy Tab S9",    inch: "11",  kind: "tablet", w: 800, h: 1280, frame: 4, bezel: 40, rBody: 36, rScreen: 10, status: 28, nav: 24 },
     tabs9l: { name: "Galaxy Tab S9 · ngang", inch: "11", kind: "tablet", w: 1280, h: 800, frame: 4, bezel: 40, rBody: 36, rScreen: 10, status: 28, nav: 24 },
+    ip16:   { os: "ios", name: "iPhone 16",         inch: "6,1", kind: "phone",  w: 393,  h: 852,  frame: 4, bezel: 8,  rBody: 60, rScreen: 48, status: 59, nav: 34 },
+    ip16pm: { os: "ios", name: "iPhone 16 Pro Max", inch: "6,9", kind: "phone",  w: 440,  h: 956,  frame: 4, bezel: 6,  rBody: 64, rScreen: 54, status: 62, nav: 34 },
+    ipad:   { os: "ios", name: "iPad",              inch: "11",  kind: "tablet", w: 820,  h: 1180, frame: 4, bezel: 36, rBody: 44, rScreen: 14, status: 24, nav: 20 },
+    ipadl:  { os: "ios", name: "iPad · ngang",      inch: "11",  kind: "tablet", w: 1180, h: 820,  frame: 4, bezel: 36, rBody: 44, rScreen: 14, status: 24, nav: 20 },
   };
+  const osOf = (id) => DEVICES[id].os || "android";
   const KEY = "hn-preview-frame-v1";
   const $ = (id) => document.getElementById(id);
   const stage = $("stage"), fit = $("fit"), device = $("device"), app = $("app");
@@ -244,7 +262,7 @@ body.is-bare .statusbar, body.is-bare .navbar, body.is-bare .cam, body.is-bare .
     const outerW = d.w + 2 * (d.frame + d.bezel), outerH = d.h + 2 * (d.frame + d.bezel);
     const pad = window.innerWidth <= 620 ? 16 : 32;
     const scale = state.zoom === "real" ? 1 : Math.min(1, (stage.clientWidth - pad) / outerW, (stage.clientHeight - pad - 8) / outerH);
-    device.dataset.kind = d.kind;
+    device.dataset.kind = d.kind; device.dataset.os = osOf(state.device);
     const set = (name, value) => device.style.setProperty(name, value + "px");
     set("--w", d.w); set("--h", d.h); set("--frame", d.frame); set("--bezel", d.bezel);
     set("--r-body", d.rBody); set("--r-screen", d.rScreen); set("--status", d.status); set("--nav", d.nav);
@@ -254,12 +272,17 @@ body.is-bare .statusbar, body.is-bare .navbar, body.is-bare .cam, body.is-bare .
     $("deviceName").textContent = d.name;
     $("spec").textContent = `${d.inch} inch · vùng app ${d.w} × ${d.h - d.status - d.nav} · ${Math.round(scale * 100)}%`;
     document.querySelectorAll("[data-device]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.device === state.device)));
+    document.querySelectorAll("[data-for]").forEach((b) => { b.hidden = b.dataset.for !== osOf(state.device); });
+    document.querySelectorAll("[data-os]").forEach((b) => { if (b.tagName === "BUTTON") b.setAttribute("aria-pressed", String(b.dataset.os === osOf(state.device))); });
     document.querySelectorAll("[data-zoom]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.zoom === state.zoom)));
     $("capsuleToggle").setAttribute("aria-pressed", String(state.capsule));
   };
   const update = (patch) => { Object.assign(state, patch); save(); layout(); };
 
   document.querySelectorAll("[data-device]").forEach((b) => b.addEventListener("click", () => update({ device: b.dataset.device })));
+  // Đổi hệ điều hành thì giữ nguyên loại máy đang xem (điện thoại, máy bảng dọc, máy bảng ngang).
+  const TWIN = { s25u: "ip16pm", s25: "ip16", tabs9: "ipad", tabs9l: "ipadl", ip16pm: "s25u", ip16: "s25", ipad: "tabs9", ipadl: "tabs9l" };
+  document.querySelectorAll("button[data-os]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.os !== osOf(state.device)) update({ device: TWIN[state.device] }); }));
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => update({ zoom: b.dataset.zoom })));
   $("capsuleToggle").addEventListener("click", () => update({ capsule: !state.capsule }));
   $("bare").addEventListener("click", () => update({ bare: true }));

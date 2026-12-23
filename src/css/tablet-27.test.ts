@@ -40,4 +40,11 @@ describe("Máy tính bảng (27)", () => {
     expect(layout).toContain(".selection-screen__products:has(> .selection-list) > .selection-summary { position: sticky;");
     expect(layout).toContain(".detail-template__layout { grid-template-columns: repeat(2, minmax(0, 1fr));");
   });
+
+  it("iOS và giỏ hàng máy tính bảng (29): ô nhập đủ 16px, gợi ý không chạy dưới khung tóm tắt", () => {
+    const section = css.slice(css.indexOf("iOS và giỏ hàng máy tính bảng (29):"));
+    expect(section).toMatch(/select, textarea\) \{ font-size: 16px !important; \}/);
+    expect(section).toContain(".order-summary { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / span 2; }");
+    expect(section).toContain(".cart-suggest { grid-column: 1; grid-row: 2; }");
+  });
 });

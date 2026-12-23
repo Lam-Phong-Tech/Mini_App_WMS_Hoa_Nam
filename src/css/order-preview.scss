@@ -3993,7 +3993,7 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 /* Form "Gửi yêu cầu" / "Đăng ký đặt trước": cùng cỡ nhãn, ô nhập và nút với form thanh toán. */
 .hn-shell.hn-theme .quote-form label { color: var(--b-ink) !important; font-size: 14px !important; font-weight: 600 !important; }
 .hn-shell.hn-theme .quote-form .field-label { font-size: 14px !important; font-weight: 600 !important; }
-.hn-shell.hn-theme .quote-form :is(input:not([type="checkbox"]):not([type="radio"]), textarea) { font-size: 15px !important; font-weight: 400 !important; border-color: #dfe3e8 !important; border-radius: var(--b-radius-ctl) !important; }
+.hn-shell.hn-theme .quote-form :is(input:not([type="checkbox"]):not([type="radio"]), textarea) { font-size: 16px !important; font-weight: 400 !important; border-color: #dfe3e8 !important; border-radius: var(--b-radius-ctl) !important; }
 .hn-shell.hn-theme .quote-form input:not([type="checkbox"]):not([type="radio"]) { height: 48px !important; min-height: 48px !important; padding: 0 14px !important; }
 .hn-shell.hn-theme .quote-form textarea { padding: 12px 14px !important; }
 .hn-shell.hn-theme .quote-form__optional { color: var(--b-ink-3); font-size: 12px !important; font-weight: 400 !important; }
@@ -4544,4 +4544,29 @@ body:has(.filter-sheet__content) .hn-bottom-navigation { visibility: hidden; }
   /* Hướng dẫn: hai nút hỗ trợ vừa chữ, không kéo giãn một nút và ép nút kia. */
   .hn-shell.hn-theme .help-support__actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .hn-shell.hn-theme .help-support__actions > button { flex: 0 1 auto; width: auto; min-width: 200px; }
+}
+
+/* ==========================================================================
+   iOS và giỏ hàng máy tính bảng (29): rà iPhone, iPad cùng Android trước khi
+   đưa lên Zalo.
+   ========================================================================== */
+/* iOS tự phóng to cả màn khi chạm vào ô nhập có chữ nhỏ hơn 16px. */
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { font-size: 16px !important; }
+
+@media (min-width: 680px) {
+  /* Gợi ý nằm dưới danh sách ở cột trái, cột phải dành trọn cho tóm tắt: trước đây dải gợi ý chạy ngang cả hai cột nên khung tóm tắt dính trượt xuống dưới nó. */
+  .hn-shell.hn-theme .order-screen--cart .order-layout { grid-template-rows: auto 1fr; }
+  .hn-shell.hn-theme .order-screen--cart .order-summary { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / span 2; }
+  .hn-shell.hn-theme .order-screen--cart .cart-suggest { grid-column: 1; grid-row: 2; }
+  .hn-shell.hn-theme .order-screen--cart .cart-suggest__list { margin-inline: 0; padding-inline: 2px; scroll-padding-inline: 2px; }
+  /* Nút đi tiếp ngay dưới tổng tiền, không chìm dưới thanh tab khi cầm ngang. */
+  .hn-shell.hn-theme .order-screen--cart .order-summary > .cart-vouchers { order: 1; margin-top: 18px; }
+  .hn-shell.hn-theme .order-screen--cart .cart-vouchers__title small { flex: 1 1 100%; margin: 0; text-align: left; }
+  .hn-shell.hn-theme .order-screen--cart .cart-vouchers button small { overflow: visible; white-space: normal; text-overflow: clip; }
+  .hn-shell.hn-theme .order-screen--cart .order-summary > :is(.order-session-note, .order-help-line) { order: 2; }
+}
+
+/* Cầm ngang: tóm tắt cao hơn màn thì cuộn cùng trang, nếu dính thì nút đặt hàng chỉ hiện ra ở tận cuối. */
+@media (min-width: 680px) and (max-height: 820px) {
+  .hn-shell.hn-theme .order-screen:not(.order-screen--cart) .order-summary { position: static; }
 }

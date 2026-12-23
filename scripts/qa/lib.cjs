@@ -285,6 +285,7 @@ const openSession = async (browser, server, options = {}) => {
     locale: "vi-VN", timezoneId: options.timezone ?? "Asia/Ho_Chi_Minh",
     colorScheme: options.colorScheme ?? "light", reducedMotion: options.reducedMotion ?? "no-preference",
     ...(options.storageState ? { storageState: options.storageState } : {}),
+    ...(options.userAgent ? { userAgent: options.userAgent } : {}),
   });
   // Kín mạng: không gọi ra ngoài. Ảnh ngoài bị chặn (thử luôn ảnh lỗi), danh mục hành chính dùng dữ liệu cố định.
   await context.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());

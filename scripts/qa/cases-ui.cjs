@@ -798,8 +798,9 @@ module.exports = [
           await session.go("/cart", 1300);
           await session.scrollTo(500);
           await page.waitForTimeout(500);
-          const sticky = await page.evaluate(() => [Math.round(document.querySelector(".order-summary").getBoundingClientRect().top), Math.round(document.querySelector(".hn-topbar").getBoundingClientRect().bottom)]);
-          expect(sticky[0] >= sticky[1], `Thẻ tóm tắt dính ở y=${sticky[0]}, chui dưới đầu trang (đáy ${sticky[1]})`);
+          // Hết cột thì khung tóm tắt dừng ở đáy cột và trôi theo trang; còn lại phải dính dưới đầu trang.
+          const sticky = await page.evaluate(() => { const card = document.querySelector(".order-summary"), box = card.getBoundingClientRect(); return [Math.round(box.top), Math.round(document.querySelector(".hn-topbar").getBoundingClientRect().bottom), parseFloat(getComputedStyle(card).top), Math.abs(box.bottom - document.querySelector(".order-layout").getBoundingClientRect().bottom) <= 1]; });
+          expect(sticky[2] >= sticky[1] && (sticky[0] >= sticky[1] || sticky[3]), `Thẻ tóm tắt dính ở y=${sticky[0]} (top ${sticky[2]}px), chui dưới đầu trang (đáy ${sticky[1]})`);
           notes.push(`tấm lọc ${sheet[1] - sheet[0]}px, tìm kiếm ${columns} cột, thẻ dính y=${sticky[0]}`);
         }
         if (width === 800) {
@@ -873,6 +874,46 @@ module.exports = [
         await session.close();
       }
       return "Chi tiết hai cột, So sánh theo cột, danh sách yêu cầu dính cột phải ở 712/800/920/1280px; ảnh lớn và tiến trình đơn đúng ở 800px.";
+    },
+  },
+  {
+    id: "TC_UI_031", layer: L, kind: "Positive", env: "mock", name: "iPhone và iPad: ô nhập không làm iOS tự phóng to, giỏ hàng máy tính bảng không đè nhau",
+    pre: "Bật đặt hàng. iPhone SE 375×647, iPhone 16 393×759, iPad 820×1136, iPad ngang 1180×776, Tab S9 ngang 1280×748. Chạy bằng Chromium với kích thước và User-Agent iOS, không phải WebKit thật.", steps: "1. Mở Tìm kiếm, Chi tiết, Yêu cầu tư vấn, Thanh toán, Đơn hàng: đo cỡ chữ mọi ô nhập và tràn ngang<br>2. Máy tính bảng: mở giỏ, cuộn cuối trang, đo dải gợi ý và khung tóm tắt; đo nút Tiếp tục ở đầu trang",
+    expected: "Mọi ô nhập từ 16px trở lên; không tràn ngang; dải gợi ý và khung tóm tắt không giao nhau; nút Tiếp tục nhận hàng nằm trên thanh tab ngay khi mở giỏ.",
+    run: async (t) => {
+      const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+      let fields = 0;
+      await Promise.all([[375, 647], [393, 759], [820, 1136], [1180, 776], [1280, 748]].map(async ([width, height]) => {
+        const session = await t.open({ width, height, ...(width === 1280 ? {} : { userAgent: ios }) });
+        const { page } = session;
+        const check = async (label) => {
+          const found = await page.evaluate(() => {
+            const inputs = [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea")].filter((node) => node.offsetWidth);
+            const scroller = document.querySelector(".hn-page");
+            return { count: inputs.length, small: inputs.filter((node) => parseFloat(getComputedStyle(node).fontSize) < 16).map((node) => node.name || node.placeholder || node.className), extra: scroller.scrollWidth - scroller.clientWidth };
+          });
+          fields += found.count;
+          expect(!found.small.length, `${width}px, ${label}: ô nhập dưới 16px: ${found.small.join(", ")}`);
+          expect(found.extra <= 0, `${width}px, ${label}: tràn ngang ${found.extra}px`);
+        };
+        await session.go("/search?q=may", 1200); await check("tìm kiếm");
+        await session.go("/products/dev-preview-dcpl2045", 1200); await check("chi tiết");
+        await session.go("/quote", 1200); await check("yêu cầu tư vấn");
+        await session.go("/orders", 1200); await check("đơn hàng");
+        await flows.addFirstInStock(session, 2);
+        await session.go("/cart", 1300); await check("giỏ hàng");
+        if (width > 700) {
+          const box = (selector) => page.locator(selector).first().boundingBox();
+          const next = await box(".order-summary > .order-button"), tabs = await box(".hn-bottom-navigation");
+          expect(next && tabs && next.y + next.height <= tabs.y, `${width}px: nút Tiếp tục bị thanh tab che`);
+          await session.scrollTo(99999); await page.waitForTimeout(500);
+          const strip = await box(".cart-suggest"), summary = await box(".order-summary");
+          expect(strip && summary && strip.x + strip.width <= summary.x, `${width}px: dải gợi ý chạy vào khung tóm tắt`);
+        }
+        await flows.openCheckout(session); await check("thanh toán");
+        await session.close();
+      }));
+      return `${fields} lượt ô nhập đều từ 16px; giỏ hàng máy tính bảng không đè nhau ở 820, 1180 và 1280px.`;
     },
   },
 ];
