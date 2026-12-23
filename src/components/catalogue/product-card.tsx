@@ -84,7 +84,7 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
           onClick={onCompare}
         >
           <UiIcon name="gitCompare" size={20} />
-          <span>{isCompared ? "Đã chọn" : "So sánh"}</span>
+          <span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
         </button>
       </footer>
       <OrderAddButton product={product} />

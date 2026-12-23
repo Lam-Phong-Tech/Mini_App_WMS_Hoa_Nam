@@ -171,7 +171,7 @@ export const ProductDetailTemplate = ({
             <UiIcon name="heart" size={19} /><span>{isSaved ? "Đã lưu" : "Lưu"}</span>
           </button>
           <button type="button" className={`detail-template__save ${isCompared ? "is-saved" : ""}`} aria-label={isCompared ? "Bỏ khỏi so sánh" : "So sánh sản phẩm"} aria-pressed={isCompared} onClick={onToggleCompare}>
-            <UiIcon name="gitCompare" size={19} /><span>{isCompared ? "Đã chọn" : "So sánh"}</span>
+            <UiIcon name="gitCompare" size={19} /><span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
           </button>
         </div>
         {category ? <p className="detail-template__model">{category}</p> : null}

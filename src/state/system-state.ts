@@ -76,7 +76,7 @@ export const getSystemStateForFailure = (
       return {
         kind: "unavailable",
         title: "Sản phẩm hiện không khả dụng",
-        message: "Bạn có thể xem danh mục khác hoặc liên hệ Hoa Nam khi cấu hình đã sẵn sàng.",
+        message: "Sản phẩm có thể đã ngừng bán hoặc tạm ẩn. Bạn có thể xem sản phẩm khác hoặc liên hệ Hoa Nam để được tư vấn.",
       };
     case "UPSTREAM_UNAVAILABLE":
       // A server response is not proof that the device has lost connectivity.

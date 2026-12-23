@@ -21,10 +21,11 @@ import { ApiFailure, QuoteRequestInput, VariantDto, isApiSuccess } from "@/types
 
 const route = getFoundationRoute("quote-request");
 const inputError = (errors: Record<string, string[]>, field: string): string | null => errors[field]?.[0] ?? null;
-const quoteFieldError = (errors: Record<string, string[]>, field: string): string | null => {
+const quoteFieldError = (errors: Record<string, string[]>, field: string, value = ""): string | null => {
   if (!inputError(errors, field)) return null;
   if (field === "full_name") return "Vui lòng nhập họ và tên.";
-  if (field === "phone") return "Nhập số điện thoại gồm 10 chữ số hoặc bắt đầu bằng +84.";
+  // Ô còn trống thì nhắc nhập, đã gõ mà sai mới giải thích định dạng.
+  if (field === "phone") return value.trim() ? "Số điện thoại gồm 10 chữ số, ví dụ 0901 234 567." : "Vui lòng nhập số điện thoại.";
   if (field === "items") return "Vui lòng chọn sản phẩm cần tư vấn và không chọn trùng.";
   return inputError(errors, field);
 };
@@ -64,7 +65,7 @@ const QuoteRequestPage = () => {
   const isDirectContactQuote = !slug && new URLSearchParams(location.search).get("source") === "contact";
   // Contact and the header plane are the explicit direct-form exceptions.
   // They start clean rather than reviving an earlier product selection.
-  const returnPath = isDirectContactQuote ? "/home" : "/selection";
+  const returnPath = isDirectContactQuote ? "/contact" : "/selection";
   const isLegacyQuoteEntry = Boolean(slug);
   const quoteItems = isDirectContactQuote ? [] : selectedItems;
   const variants = useMemo(() => getVisibleVariants(detail.product?.variants), [detail.product?.variants]);
@@ -109,6 +110,9 @@ const QuoteRequestPage = () => {
   });
   // Mọi sản phẩm đều là đặt trước (vào từ nút "Đặt trước"): đổi lời cho đúng việc khách đang làm.
   const preorderFlow = quoteItems.length > 0 && preorderLabels.length === quoteItems.length;
+  // Đã bật đặt hàng thì đơn đi qua giỏ; form này chỉ còn để hỏi/tư vấn. Vào từ nút "Gửi yêu cầu tư vấn" cũng vậy.
+  const consultFlow = !preorderFlow && (ordering || isDirectContactQuote);
+  const submitLabel = consultFlow ? "Gửi yêu cầu tư vấn" : "Gửi yêu cầu đặt hàng";
   const draft: QuoteDraftInput = {
     preorder_labels: preorderLabels,
     items: quoteItems,
@@ -167,6 +171,14 @@ const QuoteRequestPage = () => {
     if (submitting || acceptedRequestId) return;
     const validation = validateQuoteDraft(draft, { maxItems, maxQuantity });
     setFieldErrors(validation.errors);
+    if (!validation.valid) {
+      // Ô lỗi có thể nằm ngoài màn hình (nút gửi ở cuối form): đưa ô lỗi đầu tiên vào giữa màn và đặt con trỏ.
+      window.requestAnimationFrame(() => {
+        const invalid = document.querySelector<HTMLElement>('.quote-form [aria-invalid="true"]');
+        invalid?.scrollIntoView({ block: "center", behavior: "smooth" });
+        invalid?.focus({ preventScroll: true });
+      });
+    }
     if (!validation.valid || !validation.value || !config?.privacy_policy_url || !selectedProductsReady) return;
     const attempt = { payload: validation.value, idempotencyKey: idempotencyKeys.current.getKey(validation.value) };
     retryAttempt.current = attempt;
@@ -186,10 +198,10 @@ const QuoteRequestPage = () => {
       <section className="quote-success" aria-live="polite">
         <span className="quote-success__icon"><UiIcon name="check" size={27} strokeWidth={2.5} /></span>
         <h2>{acceptedPreorder ? "Đã đăng ký đặt trước" : "Đã tiếp nhận yêu cầu tư vấn"}</h2>
-        {acceptedPreorder ? <p>Hoa Nam sẽ gọi cho bạn khi có hàng để xác nhận giá và thời gian giao.</p> : null}
+        <p>{acceptedPreorder ? "Hoa Nam sẽ liên hệ khi có hàng để xác nhận giá và thời gian giao." : "Hoa Nam sẽ liên hệ lại qua số điện thoại bạn vừa để lại."}</p>
         <div className="quote-success__code"><span>Mã yêu cầu</span><strong>{acceptedRequestId}</strong>
           <button type="button" onClick={() => { void navigator.clipboard?.writeText(acceptedRequestId).then(() => setIdCopied(true), () => setIdCopied(false)); }}><UiIcon name={idCopied ? "check" : "copy"} size={15} />{idCopied ? "Đã chép" : "Sao chép"}</button></div>
-        <p>Thông tin chỉ được lưu trong lần mở app này. Xóa khỏi màn hình không hủy yêu cầu đã tiếp nhận.</p>
+        <p className="quote-success__note">Hoa Nam đã nhận yêu cầu. Mục “Yêu cầu đã gửi” hiển thị cho tới khi bạn đóng app.</p>
         <button type="button" className="quote-submit" onClick={() => navigate("/requests", { animate: false })}>Xem yêu cầu đã gửi</button>
         <button type="button" className="quote-success__more" onClick={() => navigate("/products", { animate: false })}>{ordering ? "Tiếp tục mua sắm" : "Xem thêm sản phẩm"}</button>
       </section>
@@ -215,13 +227,13 @@ const QuoteRequestPage = () => {
       <button type="button" className="quote-screen__back" onClick={() => (preorderFlow ? navigate(-1) : navigate(returnPath, { animate: false }))}><UiIcon name="arrowLeft" size={19} />Quay lại</button>
       <header className="quote-screen__heading">
         <span>TRAO ĐỔI NHU CẦU CỦA BẠN</span>
-        <h1 id="quote-screen-title">{preorderFlow ? "Đăng ký đặt trước" : "Gửi yêu cầu đặt hàng"}</h1>
-        <p>{preorderFlow ? "Sản phẩm đang tạm hết hàng. Để lại họ tên và số điện thoại, Hoa Nam sẽ gọi khi có hàng." : "Chọn sản phẩm và để lại thông tin để nhân viên tư vấn hỗ trợ bạn."}</p>
+        <h1 id="quote-screen-title">{preorderFlow ? "Đăng ký đặt trước" : submitLabel}</h1>
+        <p>{preorderFlow ? "Sản phẩm đang tạm hết hàng. Để lại họ tên và số điện thoại, Hoa Nam sẽ liên hệ khi có hàng." : "Chọn sản phẩm và để lại thông tin để nhân viên tư vấn hỗ trợ bạn."}</p>
       </header>
       <div className="quote-screen__layout">
       {/* Empty selection: the form's own "Sản phẩm quan tâm" picker already says what to do. */}
       {quoteItems.length ? <aside className="quote-context" aria-labelledby="quote-context-title">
-      <h2 id="quote-context-title">Sản phẩm của bạn</h2>
+      <h2 id="quote-context-title">Sản phẩm đã chọn</h2>
       {quoteItems.length ? <>
         <p className="quote-context__count">{quoteItems.length} sản phẩm đã chọn</p>
         <ul className="quote-selected-items">
@@ -250,13 +262,13 @@ const QuoteRequestPage = () => {
     {selectedProducts.failure && !snapshotsCoverSelection ? <SystemStatePanel state={getSystemStateForFailure(selectedProducts.failure)} onRetry={selectedProducts.reload} /> : null}
     {selectedProducts.failure && snapshotsCoverSelection ? <div className="quote-selection-note" role="status"><UiIcon name="info" size={16} /><span>Chưa thể kiểm tra lại sản phẩm vừa chọn. Thông tin hiện có vẫn được giữ để bạn tiếp tục gửi yêu cầu.</span><button type="button" onClick={() => void selectedProducts.reload()}>Thử lại</button></div> : null}
     <form className="quote-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-      <div className="quote-form__heading"><h2>Thông tin liên hệ</h2><p>Các trường có dấu * cần được điền.</p></div>
+      <div className="quote-form__heading"><h2>Thông tin liên hệ</h2><p>Các ô có dấu <span className="required-mark" aria-hidden="true">*</span> là bắt buộc.</p></div>
       <label><span className="field-label">Họ và tên <span className="required-mark" aria-hidden="true">*</span></span><input value={form.full_name} onChange={(event) => update("full_name", event.target.value)} maxLength={100} autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Nhập họ và tên của bạn" />{quoteFieldError(fieldErrors, "full_name") ? <span className="field-error">{quoteFieldError(fieldErrors, "full_name")}</span> : null}</label>
-      <label><span className="field-label">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></span><input type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value.slice(0, 30))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={30} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Nhập số điện thoại liên hệ" />{quoteFieldError(fieldErrors, "phone") ? <span className="field-error">{quoteFieldError(fieldErrors, "phone")}</span> : null}</label>
+      <label><span className="field-label">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></span><input type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value.slice(0, 30))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={30} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Nhập số điện thoại liên hệ" />{quoteFieldError(fieldErrors, "phone") ? <span className="field-error">{quoteFieldError(fieldErrors, "phone", form.phone)}</span> : null}</label>
       <section className="quote-form__product-picker" aria-labelledby="quote-product-picker-title">
         <div>
           <div className="quote-form__product-picker-copy">
-            <h3 id="quote-product-picker-title">Sản phẩm quan tâm <span className="required-mark" aria-hidden="true">*</span></h3>
+            <h3 id="quote-product-picker-title">{quoteItems.length ? "Sản phẩm đã chọn" : "Sản phẩm quan tâm"} <span className="required-mark" aria-hidden="true">*</span></h3>
           </div>
           <output aria-live="polite">{quoteItems.length} sản phẩm</output>
         </div>
@@ -283,7 +295,7 @@ const QuoteRequestPage = () => {
       </section>
       {selectedProducts.phase === "loading" ? <p className="field-hint">Đang kiểm tra sản phẩm đã chọn…</p> : null}
       {selectedProductsUnavailable ? <p className="field-error" role="alert">Một hoặc nhiều sản phẩm đã chọn không còn khả dụng. Hãy sửa danh sách trước khi gửi yêu cầu.</p> : null}
-      <button className="quote-submit" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Đang gửi yêu cầu…" : preorderFlow ? <><UiIcon name="clock" size={21} />Gửi đăng ký đặt trước</> : <><UiIcon name="send" size={21} />Gửi yêu cầu đặt hàng</>}</button>
+      <button className="quote-submit" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Đang gửi yêu cầu…" : preorderFlow ? <><UiIcon name="clock" size={21} />Gửi đăng ký đặt trước</> : <><UiIcon name="send" size={21} />{submitLabel}</>}</button>
     </form>
       </div>
     </section>

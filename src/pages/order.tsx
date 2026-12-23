@@ -11,6 +11,7 @@ import { useRelatedProducts } from "@/hooks/use-product-detail";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatPackConversion, formatUnitPrice, getLineBasePrice, getLineTierSaving, toOrderLines } from "@/order/cart-model";
+import { formatTimeRange } from "@/order/order-history";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import {
   classifyOrderFailure,
@@ -320,10 +321,15 @@ const getLimits = (options: FulfillmentOptionsDto) =>
 // Tự điền Zalo chỉ thử một lần mỗi lần mở app: khách từ chối thì không hỏi lại.
 let zaloAutoTried = false;
 
-const ZaloAutofill = ({ onFill, needsFill }: { onFill: (values: { full_name?: string; phone?: string }, onlyEmpty: boolean) => void; needsFill: boolean }) => {
+const ZaloAutofill = ({ onFill, needsFill, current }: {
+  onFill: (values: { full_name?: string; phone?: string }, onlyEmpty: boolean) => void; needsFill: boolean;
+  /** Giá trị đang có trong hai ô: dòng "Đã điền…" chỉ còn đúng khi khách chưa sửa lại. */
+  current: { full_name: string; phone: string };
+}) => {
   const cart = useOrderCart();
   const { api } = useAppContext();
   const [state, setState] = useState<"idle" | "pending" | "done" | "partial" | "failed">("idle");
+  const [filled, setFilled] = useState<{ full_name: string; phone: string } | null>(null);
   const available = Boolean(cart && (cart.mockMode || canUseZaloFeatures()));
   const fill = async (onlyEmpty: boolean) => {
     if (!cart) return;
@@ -333,6 +339,7 @@ const ZaloAutofill = ({ onFill, needsFill }: { onFill: (values: { full_name?: st
     const phoneResponse = token ? await api.resolveZaloPhone(token) : null;
     const phone = phoneResponse && isApiSuccess(phoneResponse) ? phoneResponse.data.phone : null;
     onFill({ ...(name ? { full_name: name } : {}), ...(phone ? { phone } : {}) }, onlyEmpty);
+    setFilled(name && phone ? { full_name: name, phone } : null);
     setState(name && phone ? "done" : name || phone ? "partial" : "failed");
   };
   // Mặc định tự điền ngay khi vào bước Nhận hàng (Zalo tự hỏi quyền), khách không phải bấm.
@@ -347,7 +354,13 @@ const ZaloAutofill = ({ onFill, needsFill }: { onFill: (values: { full_name?: st
     <span><b>Đang lấy thông tin từ Zalo…</b><small>Họ tên và số điện thoại của bạn</small></span>
     <span className="hn-spinner" aria-hidden="true" />
   </div>;
-  if (state === "done") return <p className="order-zalo-fill__done" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền họ tên và số điện thoại từ Zalo.</span><button type="button" className="order-text-button" onClick={() => void fill(false)}>Lấy lại</button></p>;
+  if (state === "done") {
+    // Khách đã xóa/sửa hai ô thì không khẳng định "Đã điền" nữa (trước đây dòng xanh vẫn hiện cạnh lỗi đỏ).
+    const untouched = filled !== null && current.full_name === filled.full_name && current.phone === filled.phone;
+    return untouched
+      ? <p className="order-zalo-fill__done" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền họ tên và số điện thoại từ Zalo.</span></p>
+      : <p className="order-zalo-fill__done order-zalo-fill__done--again"><button type="button" className="order-text-button" onClick={() => void fill(false)}>Điền lại họ tên và số điện thoại từ Zalo</button></p>;
+  }
   return <div className="order-zalo-fill">
     <button type="button" onClick={() => void fill(false)}>
       <span className="order-zalo-fill__logo" aria-hidden="true">Zalo</span>
@@ -549,7 +562,7 @@ export const OrderCheckoutPage = () => {
           <h2>Người nhận</h2>
           {cart.savedRecipient && draft.full_name === cart.savedRecipient.full_name && draft.phone === cart.savedRecipient.phone
             ? <p className="order-saved-recipient" role="status"><UiIcon name="checkCircle" size={17} /><span>Đã điền thông tin bạn lưu lần trước.</span><button type="button" className="order-text-button" onClick={() => { cart.forgetRecipient(); setErrors({}); }}>Xóa thông tin đã lưu</button></p>
-            : <ZaloAutofill needsFill={!draft.full_name.trim() || !draft.phone.trim()} onFill={(values, onlyEmpty) => {
+            : <ZaloAutofill needsFill={!draft.full_name.trim() || !draft.phone.trim()} current={{ full_name: draft.full_name, phone: draft.phone }} onFill={(values, onlyEmpty) => {
               cart.setDraft((current) => ({
                 ...current,
                 ...(values.full_name && (!onlyEmpty || !current.full_name.trim()) ? { full_name: values.full_name } : {}),
@@ -569,7 +582,7 @@ export const OrderCheckoutPage = () => {
               <input type="radio" name="fulfillment_method" value={method.code} checked={draft.fulfillment_method === method.code} onChange={() => update("fulfillment_method", method.code)} />
               <span>{method.code === "DELIVERY"
                 ? <><b>Giao đến địa chỉ</b><small>{options.free_shipping_from !== null ? `Phí ${formatOrderMoney(options.shipping_fee)} · miễn phí từ ${formatOrderMoney(options.free_shipping_from)}` : `Phí ${formatOrderMoney(options.shipping_fee)}`}</small></>
-                : <><b>Nhận tại cửa hàng</b><small>Không mất phí giao hàng</small></>}</span>
+                : <><b>Nhận tại cửa hàng</b><small>Miễn phí</small></>}</span>
             </label>)}
           </fieldset>
           <FieldError id="fulfillment_method" errors={errors} />
@@ -615,7 +628,7 @@ export const OrderCheckoutPage = () => {
           {options.time_slots.length ? <>
             <label htmlFor="order-time_slot">Khung giờ <span aria-hidden="true">*</span></label>
             <select id="order-time_slot" name="time_slot" value={draft.time_slot} aria-invalid={invalid("time_slot")} aria-describedby={describedBy("time_slot")} onChange={(event) => update("time_slot", event.target.value)}>
-              {options.time_slots.map((slot) => <option key={slot.code} value={slot.code}>{slot.label}</option>)}
+              {options.time_slots.map((slot) => <option key={slot.code} value={slot.code}>{formatTimeRange(slot.label)}</option>)}
             </select>
             <FieldError id="time_slot" errors={errors} />
           </> : null}
@@ -623,7 +636,7 @@ export const OrderCheckoutPage = () => {
           <label htmlFor="order-note">Ghi chú <small>(không bắt buộc)</small></label>
           <textarea id="order-note" name="note" rows={3} maxLength={1000} placeholder="Lưu ý cho đơn hàng" value={draft.note} aria-invalid={invalid("note")} onChange={(event) => update("note", event.target.value)} />
           <FieldError id="note" errors={errors} />
-          <label className="order-remember"><input type="checkbox" checked={cart.rememberRecipient} onChange={(event) => cart.setRememberRecipient(event.target.checked)} /><span><b>Lưu thông tin nhận hàng cho lần đặt sau</b><small>Chỉ lưu trên máy này. Bạn có thể xóa bất cứ lúc nào.</small></span></label>
+          <label className="order-remember"><input type="checkbox" checked={cart.rememberRecipient} onChange={(event) => cart.setRememberRecipient(event.target.checked)} /><span><b>Lưu thông tin nhận hàng cho lần đặt sau</b><small>Chỉ lưu trên thiết bị này. Bạn có thể xóa bất cứ lúc nào.</small></span></label>
           {options.checkout_note ? <p className="order-session-note"><UiIcon name="info" size={16} />{options.checkout_note}</p> : null}
           <section className="order-payment"><UiIcon name="info" size={20} /><div><strong>{draft.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</strong><p>Chưa hỗ trợ thanh toán trực tuyến.</p></div></section>
           <button className="order-button" type="submit">Kiểm tra đơn hàng <UiIcon name="arrowRight" size={20} /></button>
@@ -632,9 +645,9 @@ export const OrderCheckoutPage = () => {
             <dl className="order-shipping-details">
               <div><dt>Người nhận</dt><dd>{draft.full_name}</dd></div>
               <div><dt>Số điện thoại</dt><dd>{draft.phone}</dd></div>
-              <div><dt>Nhận hàng</dt><dd>{draft.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : `Tại ${pickupPoint?.name ?? "cửa hàng"}`}</dd></div>
-              <div><dt>{draft.fulfillment_method === "DELIVERY" ? "Địa chỉ" : "Địa chỉ cửa hàng"}</dt><dd>{draft.fulfillment_method === "DELIVERY" ? (structured ? [draft.address, draft.ward_name, draft.province_name].map((part) => part.trim()).filter(Boolean).join(", ") : draft.address) : pickupPoint?.address}</dd></div>
-              <div><dt>Thời gian</dt><dd>{formatOrderDate(draft.requested_date)}{draft.time_slot ? ` · ${options.time_slots.find((slot) => slot.code === draft.time_slot)?.label ?? ""}` : ""}</dd></div>
+              <div><dt>Hình thức</dt><dd>{draft.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : "Nhận tại cửa hàng"}</dd></div>
+              <div><dt>{draft.fulfillment_method === "DELIVERY" ? "Địa chỉ" : "Điểm nhận"}</dt><dd>{draft.fulfillment_method === "DELIVERY" ? (structured ? [draft.address, draft.ward_name, draft.province_name].map((part) => part.trim()).filter(Boolean).join(", ") : draft.address) : <>{pickupPoint?.name}{pickupPoint?.address ? <><br />{pickupPoint.address}</> : null}</>}</dd></div>
+              <div><dt>Thời gian</dt><dd>{formatOrderDate(draft.requested_date)}{draft.time_slot ? ` · ${formatTimeRange(options.time_slots.find((slot) => slot.code === draft.time_slot)?.label)}` : ""}</dd></div>
               {draft.note ? <div><dt>Ghi chú</dt><dd>{draft.note}</dd></div> : null}
             </dl>
           </article>
@@ -648,7 +661,8 @@ export const OrderCheckoutPage = () => {
             <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>Tôi đồng ý để Hoa Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này{config?.privacy_policy_url ? <> (<a href={config.privacy_policy_url} target="_blank" rel="noopener noreferrer">chính sách dữ liệu</a>)</> : null}.</span></label>
             <FieldError id="consent" errors={errors} />
             {voucherBlocking ? <p className="order-field-error">{voucher.state.phase === "checking" ? "Đang kiểm tra mã giảm giá…" : "Bỏ mã giảm giá chưa hợp lệ hoặc chọn mã khác trước khi đặt hàng."}</p> : null}
-            <button type="button" className="order-button" disabled={!draft.consent || pending || voucherBlocking || unavailableLines.length > 0} aria-busy={pending} onClick={() => void placeOrder()}>{pending ? "Đang gửi đơn…" : <>Đặt hàng <UiIcon name="check" size={20} /></>}</button>
+            <button type="button" className="order-button" disabled={!draft.consent || pending || voucherBlocking || unavailableLines.length > 0} aria-busy={pending} aria-describedby={draft.consent ? undefined : "order-consent-hint"} onClick={() => void placeOrder()}>{pending ? "Đang gửi đơn…" : <>Đặt hàng <UiIcon name="check" size={20} /></>}</button>
+            {draft.consent ? null : <p id="order-consent-hint" className="order-consent-hint">Tích ô đồng ý ở trên để đặt hàng.</p>}
           </> : <p className="order-session-note"><UiIcon name="info" size={16} />Bạn còn một bước kiểm tra trước khi đặt hàng.</p>}
           {failure ? <div className="order-failure" role="alert">
             <p className="order-field-error">{failure.message}{failure.retryAfterSeconds ? ` (khoảng ${failure.retryAfterSeconds} giây)` : ""}</p>

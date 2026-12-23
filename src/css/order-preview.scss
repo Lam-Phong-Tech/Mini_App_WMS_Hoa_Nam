@@ -2034,7 +2034,7 @@
 /* Trạng thái chờ; GSAP (useScrollReveal) chạy hiện dần theo lượt. */
 .hn-shell.hn-theme.hn-reveal-ready [data-reveal] {
   opacity: 0;
-  transform: translateY(22px);
+  transform: translateY(14px);
 }
 
 /* Ảnh: khung nhấp nháy khi đang tải, ảnh mờ dần và thu về đúng cỡ khi xong. */
@@ -4058,9 +4058,8 @@ body:has(.order-sheet) .hn-bottom-navigation { visibility: hidden; }
 /* ===== Rà trên Galaxy S25 Ultra (23): vùng app 412 × 827 trong Zalo ===== */
 /* Tấm "Lọc và sắp xếp": thanh tab đè lên hai nút "Xóa bộ lọc" / "Áp dụng" nên không áp dụng được bộ lọc. */
 body:has(.filter-sheet__content) .hn-bottom-navigation { visibility: hidden; }
-/* Thông báo ("Đã thêm vào giỏ"…) nằm trên thanh tab và thanh mua thay vì đè lên chúng.
-   Giỏ hàng giữ chỗ cũ: nhấc lên ở đó sẽ che nút "Tiếp tục". */
-body:not(:has(.order-sticky-bar)) .zaui-snackbar.zaui-snackbar-bottom { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+/* Vị trí thông báo (snackbar) so với thanh tab/thanh mua: xem mục "Rà lỗi nhỏ (26)" ở cuối tệp
+   (đo thanh dính đang hiện qua --hn-toast-bottom). */
 /* Hàng trượt ngang tràn mép: bắt dính cuộn không được nuốt lề, thẻ đầu thẳng lề với tiêu đề. */
 .hn-shell.hn-theme :is(.cart-suggest__list, .home-resume__recent ul) { scroll-padding-inline: 16px; }
 .order-suggestions > ul { scroll-padding-inline: 4px; }
@@ -4145,3 +4144,243 @@ body:not(:has(.order-sticky-bar)) .zaui-snackbar.zaui-snackbar-bottom { bottom: 
 .hn-shell.hn-theme .selection-search input:focus,
 .hn-shell.hn-theme .selection-search input:focus-visible { border: 0 !important; outline: none !important; background: transparent !important; box-shadow: none !important; }
 .hn-shell.hn-theme .selection-search:focus-within { border-color: var(--b-brand); box-shadow: 0 0 0 3px rgba(11, 79, 110, .14); }
+
+/* ==========================================================================
+   Rà lỗi nhỏ (26): rà ×2 mọi màn ở 412 / 360 / 800px, sửa các chỗ lệch, đè, cắt, lặp
+   ========================================================================== */
+/* --- Nền tảng ----------------------------------------------------------- */
+/* Hiệu ứng mờ dần của trang dùng fill-mode "both" nên <main> giữ mãi một ngữ cảnh xếp lớp: mọi lớp phủ
+   (tấm lọc, hộp hủy đơn, tấm chọn tỉnh) bị nhốt dưới đầu trang, logo và ô tìm vẫn sáng và bấm được. */
+.hn-content--fade { animation-fill-mode: backwards; }
+/* Thanh tab đáy và thanh tab của trang chi tiết: nền đặc, chữ phía sau không còn lộ bóng qua. */
+.hn-bottom-navigation,
+.hn-shell.hn-theme .detail-tabs { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Thông báo: nằm ngay trên thanh dính đang hiện (use-app-snackbar.ts đo và đặt --hn-toast-bottom),
+   lề hai bên 16px như nội dung, chữ hành động theo màu thương hiệu thay cho xanh dương mặc định. */
+.zaui-snackbar.zaui-snackbar-bottom { bottom: var(--hn-toast-bottom, calc(76px + env(safe-area-inset-bottom, 0px))) !important; width: min(calc(100% - 32px), 560px) !important; border-radius: 12px; }
+.zaui-snackbar .zaui-snackbar-action { color: #7fd3f2 !important; font-weight: 700; }
+@media (max-width: 800px) {
+  .compare-notice { top: auto !important; bottom: var(--hn-toast-bottom, calc(76px + env(safe-area-inset-bottom, 0px))); }
+}
+/* Chữ nhiều dòng: không để một từ mồ côi ở dòng cuối. */
+.hn-shell.hn-theme :is(h1, h2, h3, .product-card__name, .hn-empty p, .library-heading__description, .order-heading p, .catalogue-screen__title p, .quote-screen__heading p, .search-screen__title p, .help-screen p, .home-category-tile span, .category-browser button span),
+.hn-menu-layer.hn-theme :is(h2, p, button span) { text-wrap: balance; }
+.hn-shell.hn-theme :is(p, li, dd, small, label, summary) { text-wrap: pretty; }
+/* Ô báo lỗi: viền đỏ (trước đây chỉ có dòng chữ đỏ bên dưới), dòng lỗi dính sát ô của nó, và ô lỗi
+   không bị đầu trang che khi được cuộn tới. */
+.hn-shell.hn-theme .hn-content :is(.order-shipping-form, .quote-form, .order-lookup) :is(input, textarea, select, .order-location-field)[aria-invalid="true"]:not(#_) { border-color: #d92d20 !important; box-shadow: 0 0 0 3px rgba(217, 45, 32, .1) !important; }
+.hn-shell.hn-theme :is(input, textarea, select, button)[aria-invalid="true"] { scroll-margin-top: 132px; }
+.hn-shell.hn-theme textarea { resize: none; }
+/* Ô đang khóa (phường/xã khi chưa chọn tỉnh) phải trông khác ô nhập được. */
+.hn-shell.hn-theme .order-shipping-form :is(input, select):disabled { color: #98a2b3; border-style: dashed; background: #f2f4f7; opacity: 1; -webkit-text-fill-color: #98a2b3; }
+
+/* --- Trang chủ ---------------------------------------------------------- */
+/* Băng cuộn ngang chạy tới sát mép màn hình thay vì bị cắt cứng ở lề nội dung (để hở một dải trống). */
+@media (max-width: 800px) {
+  /* Lề tính từ mép màn hình thật (50vw − 50%) chứ không đóng cứng 16px: máy 320px lề nội dung chỉ 12px. */
+  .hn-shell.hn-theme :is(.promo-strip__list, .home-library-links),
+  .hn-shell.hn-theme .home-best-section .product-grid:not(.product-grid--virtual) { width: auto; max-width: none; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); scroll-padding-inline: 16px; }
+}
+/* Khối "Giỏ hàng đang chờ bạn / Xem tiếp": cột lưới co theo màn hình (trước đây giãn theo hàng "Xem tiếp"
+   nên cả trang chủ tràn ngang ở máy 360px, nút "Xem giỏ" bị cắt). */
+.hn-shell.hn-theme .hn-content > .home-resume { grid-template-columns: minmax(0, 1fr); }
+/* Tiêu đề mục: ô biểu tượng cùng một cỡ, mũi tên "Xem tất cả ›" sát lề phải như các phần tử khác. */
+.hn-shell.hn-theme :is(.promo-strip__icon, .home-best-section__icon) { width: 28px; height: 28px; flex: none; border-radius: 9px; svg { width: 16px; height: 16px; } }
+.hn-shell.hn-theme .section-heading > button > svg:last-child { margin-right: -6px; }
+/* Banner ở máy hẹp (≤ 380px): tiêu đề không còn gãy 4 dòng, nút không xuống dòng. */
+@media (max-width: 380px) {
+  .hn-shell.hn-theme .hero-slide { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 8px; padding-right: 10px; padding-left: 16px; }
+  .hn-shell.hn-theme .hero-slide__copy h1 { font-size: 19px !important; line-height: 1.24; }
+  .hn-shell.hn-theme .hero-slide__copy h2 { font-size: 16.5px !important; }
+  .hn-shell.hn-theme .hero-slide__copy .hero-slide__eyebrow { font-size: 10px; letter-spacing: .04em; white-space: nowrap; }
+  .hn-shell.hn-theme .hero-slide__cta { padding-inline: 12px; font-size: 13px; white-space: nowrap; }
+}
+.hn-shell.hn-theme .hero-slide__cta { white-space: nowrap; }
+
+/* --- Thẻ sản phẩm ------------------------------------------------------- */
+/* Nhãn tình trạng và nút tim cùng tâm trên một hàng (trước lệch nhau 8px). */
+.hn-shell.hn-theme .product-card .product-card__actions { top: 4px; right: 6px; }
+.hn-shell.hn-theme .product-card .product-card__save { top: 0; right: 0; }
+/* Tên hai dòng không dính giá; bộ "− số +" cách giá như nút "Thêm vào giỏ". */
+.hn-shell.hn-theme .product-card .order-preview-price { margin-top: 8px; }
+.hn-shell.hn-theme .product-card .order-card-stepper { margin-top: 10px; }
+
+/* --- Một màu thương hiệu ------------------------------------------------- */
+/* Giao diện cũ còn ba sắc xanh đậm khác nhau (#0c6286, #0c5d7d, #0c4f6b) nên nút chính mỗi màn một màu.
+   Tất cả về navy của logo; các lớp phủ nhạt (a06…a28) tính lại theo màu đó. */
+:root {
+  --hn-primary: #0b4f6e; --hn-primary-dark: #093f58;
+  --hn-primary-a06: rgba(11, 79, 110, .06); --hn-primary-a10: rgba(11, 79, 110, .1); --hn-primary-a14: rgba(11, 79, 110, .14);
+  --hn-primary-a20: rgba(11, 79, 110, .2); --hn-primary-a28: rgba(11, 79, 110, .28);
+}
+.hn-shell.hn-theme, .hn-menu-layer.hn-theme { --hn-gradient-primary: #0b4f6e; --hn-gradient-sidebar-active: #0b4f6e; --app-navy: #0b4f6e; --promo-ink: #0b4f6e; }
+
+/* --- Trang chi tiết ----------------------------------------------------- */
+/* Nhịp khoảng cách giữa các khối: 12px trong một cụm (khối mua → Lưu/So sánh), 16px giữa các thẻ
+   (trước đây 30 / 12 / 8 / 16). */
+.hn-shell.hn-theme .detail-template__identity .order-detail-purchase { margin-bottom: 0; }
+.hn-shell.hn-theme .detail-template__identity-actions { margin: 12px 0 16px; }
+.hn-shell.hn-theme .detail-template__information-grid { margin-top: 16px; }
+/* Cuối trang không còn ~150px trống trước thanh mua (trang chi tiết không có thanh tab). */
+.hn-shell.hn-theme .hn-content:has(.product-detail-template) { padding-bottom: 16px; }
+/* Thanh mua dính thẳng lề 16px với nội dung. */
+.hn-shell.hn-theme .detail-template__conversion { padding-inline: 16px; }
+/* Ba mép trái trong các thẻ chi tiết (29 / 33 / 35) về cùng một lề. */
+.hn-shell.hn-theme .detail-template__benefits { padding-inline: 17.6px; }
+.hn-shell.hn-theme .detail-template__consult-card { margin-inline: 17.6px; margin-bottom: 17.6px; }
+.hn-shell.hn-theme .detail-template__spec-help { padding-left: 0; }
+/* Hàng "Tình trạng": nhãn canh giữa theo viên trạng thái bên phải. */
+.hn-shell.hn-theme .detail-template__classification > div:has(> dd.is-success, > dd.is-warning, > dd .availability-chip) { align-items: center; }
+/* Lưu / So sánh cùng một màu chữ; dấu "−" ở số lượng 1 trông rõ là đang khóa. */
+.hn-shell.hn-theme .detail-template__identity-actions .detail-template__save { color: var(--b-ink-2); svg { color: currentColor; } }
+.hn-shell.hn-theme .order-quantity button:disabled { color: #c3c8d1; opacity: 1; }
+/* Nhãn giảm giá một kiểu (đỏ đặc, chữ trắng) ở thẻ, trang chi tiết và kết quả tìm. */
+.hn-shell.hn-theme :is(.order-detail-purchase, .search-result, .search-result-list) .order-preview-price__list em { color: #fff; font-weight: 700; border-radius: 6px; background: #d92d20; }
+/* Thêm vào giỏ xong: báo ngay trong khối mua và để lại lối vào giỏ. */
+.hn-shell.hn-theme .order-detail-purchase__in-cart { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 6px 0 12px; color: #05603a; font-size: 14px; line-height: 1.35; border-radius: 12px; background: #ecfdf3; animation: hn-fade-in .25s ease;
+  &[hidden] { display: none; }
+  > svg { flex: none; }
+  > span { flex: 1; min-width: 0; }
+  b { font-weight: 700; }
+  > button { display: inline-flex; flex: none; align-items: center; gap: 2px; min-height: 40px; padding: 0 6px; color: var(--b-brand); font: inherit; font-weight: 700; border: 0; background: none; }
+}
+
+/* --- Giỏ hàng ----------------------------------------------------------- */
+@media (max-width: 679px) {
+  /* Thanh "Tiếp tục": tràn hai mép như thanh tab (trước là một hộp 380px lơ lửng, hở 1px bên phải),
+     nội dung thẳng lề 16px, và ở cuối trang nằm sát thanh tab thay vì hở 64px nền xám. */
+  .hn-shell.hn-theme .order-sticky-bar { margin-inline: calc(50% - 50vw); margin-bottom: -12px; padding-inline: calc(50vw - 50%); border-inline: 0; }
+  .hn-shell.hn-theme .order-sticky-bar::before { display: none; }
+  .hn-shell.hn-theme .hn-content:has(.order-sticky-bar) { padding-bottom: 0; }
+  .hn-shell.hn-theme .order-screen:has(.order-sticky-bar) { padding-bottom: 0; }
+}
+/* Đã đủ mức miễn phí giao hàng: chỉ còn dòng chữ, bỏ thanh tiến trình đầy 100%. */
+.hn-shell.hn-theme .order-freeship.is-done.is-compact { .order-freeship__track { display: none; } }
+/* Dòng sản phẩm: một đường kẻ giữa các dòng; nút xóa rõ hơn và thẳng mép phải với thành tiền. */
+.hn-shell.hn-theme .order-lines--cart > li { border-bottom: 0; }
+.hn-shell.hn-theme .order-lines--cart > li:first-child { border-top: 0; padding-top: 4px; }
+.hn-shell.hn-theme .order-lines--cart > li:first-child .order-lines__remove { top: -2px; }
+.hn-shell.hn-theme .order-lines__remove { right: -13px; color: #667085; }
+/* Số tiền: bỏ giãn chữ, chữ số đều cột để mép phải các dòng thẳng nhau; nhãn và tổng tiền cùng đường chân chữ. */
+.hn-shell.hn-theme :is(.order-totals, .order-sticky-bar, .order-lines, .order-success__meta, .order-detail-totals) :is(dd, strong, b) { letter-spacing: 0; }
+.hn-shell.hn-theme .order-totals__total { align-items: baseline; }
+/* Mã giảm giá: dấu tích là huy hiệu ở góc nên chọn/bỏ chọn không làm ô đổi cỡ và đẩy ô bên cạnh. */
+.hn-shell.hn-theme .cart-vouchers {
+  ul { padding-top: 8px; }
+  button { position: relative; grid-template-columns: minmax(0, 1fr); }
+  button svg { position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; padding: 3px; color: #fff; border-radius: 50%; background: #067647; box-shadow: 0 0 0 2px #fff; }
+}
+
+/* --- Thanh toán --------------------------------------------------------- */
+/* Dòng lỗi thuộc về ô ngay phía trên nó (trước đây cách ô 16px mà chỉ cách nhãn kế tiếp 12px). */
+.hn-shell.hn-theme .order-shipping-form > .order-field-error { margin: -10px 0 4px; }
+/* "Điền lại … từ Zalo" sau khi khách đã sửa tay: một liên kết chữ, không còn là hộp xanh "đã điền". */
+.hn-shell.hn-theme .order-zalo-fill__done--again { margin: -8px 0 4px; padding: 0; background: none; }
+/* Bước hiện tại có quầng sáng để phân biệt với các bước đã xong (cùng nền navy). */
+.hn-shell.hn-theme .order-steps li.is-current > span { box-shadow: 0 0 0 4px rgba(11, 79, 110, .16); }
+/* Tiêu đề các thẻ trong luồng đặt hàng cùng một cỡ 17/700 (trước 19/650 xen 17/700). */
+.hn-shell.hn-theme .order-section-heading h2 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; }
+/* Ô nhập mã và nút "Áp dụng" cùng cao 48px; nút đang khóa trông rõ là khóa. */
+.hn-shell.hn-theme .order-voucher__form input { height: 48px; }
+.hn-shell.hn-theme .order-button--secondary:disabled { color: #98a2b3; border-color: #eaecf0; background: #f2f4f7; opacity: 1; }
+/* Mã gợi ý ở bước xác nhận cùng kiểu ô với giỏ hàng. */
+.hn-shell.hn-theme .order-voucher__chips > button { min-height: 48px; padding: 6px 12px; text-align: left; border: 1px dashed #b9c9d2; border-radius: 12px; background: #f7fafb; }
+/* "(chính sách dữ liệu)" là liên kết thì phải trông như liên kết. */
+.hn-shell.hn-theme .order-acknowledge a { color: var(--b-brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+/* Lý do nút "Đặt hàng" còn khóa, ngay dưới nút; dòng hỗ trợ cách ra một nhịp. */
+.hn-shell.hn-theme .order-consent-hint { margin: 8px 0 0; color: var(--b-ink-3); font-size: 13px; text-align: center; }
+.hn-shell.hn-theme .order-summary > .order-help-line { margin-top: 16px; }
+.hn-shell.hn-theme .order-acknowledge { margin-bottom: 14px; }
+/* Tấm chọn tỉnh/phường: dòng thẳng lề với tiêu đề, loại đơn vị ghi nhỏ và đủ tương phản. */
+.hn-shell.hn-theme .order-location-sheet__list { margin: 0; padding: 0;
+  button { padding-inline: 0; }
+  small { color: var(--b-ink-3); }
+}
+.hn-shell.hn-theme .order-voucher__chips > button small { white-space: normal; text-overflow: clip; }
+
+/* --- Đơn hàng ----------------------------------------------------------- */
+/* Màn thành công: "Mã đơn … · Tổng tiền …" có dấu ngăn (trước là hai cụm chữ dính nhau). */
+.hn-shell.hn-theme .order-success__meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0;
+  > span + span::before { content: "·"; margin: 0 8px; color: #98a2b3; }
+}
+/* "Mua lại đơn này" và "Hủy đơn" không còn dính liền nhau; các liên kết chữ phía dưới cách đều. */
+.hn-shell.hn-theme .order-summary > .order-button + .order-button { margin-top: 10px; }
+.hn-shell.hn-theme .order-summary > .order-button + .order-text-button { margin-top: 12px; }
+/* Thông báo "Đã hủy đơn…" / "Đã thêm lại…": một dải báo thành công, không phải dòng chữ trơ trọi. */
+.hn-shell.hn-theme .order-notice { align-items: center; margin: 0; padding: 10px 12px; color: #05603a; font-size: 13.5px; border-radius: 12px; background: #ecfdf3; svg { margin: 0; color: #067647; } }
+
+/* --- Đầu trang các màn: một nhịp --------------------------------------- */
+/* Nút quay lại luôn ở sát mép trên nội dung, cách tiêu đề 12px, tiêu đề 22px, mô tả cách 4px
+   (trước đây nút ở 63/69/77px và cách tiêu đề 4/12/18/26/32px tùy màn). */
+.hn-shell.hn-theme .order-screen { padding-top: 0; }
+.hn-shell.hn-theme .order-screen > .order-back { margin-bottom: -6px; }
+.hn-shell.hn-theme .order-heading { gap: 0; }
+.hn-shell.hn-theme .compare-back { margin-bottom: 0; }
+.hn-shell.hn-theme .compare-heading { margin-top: 0; gap: 0; }
+.hn-shell.hn-theme .help-screen__back { margin: 0 0 12px; }
+.hn-shell.hn-theme .hn-content > .library-back { margin-bottom: -10px; }
+.hn-shell.hn-theme .selection-screen__back { min-height: 40px !important; }
+.hn-shell.hn-theme .category-browser__heading { h1 { font-size: 22px; line-height: 1.25; } p { margin-top: 4px; color: var(--b-ink-3); font-size: 13px; } }
+
+/* --- Tìm kiếm ----------------------------------------------------------- */
+/* Nút gửi trong ô tìm dạng viên phải tròn theo ô (trước là ô vuông bo 10 có bóng). */
+.hn-topbar-search__submit { border-radius: 50% !important; box-shadow: none !important; }
+/* Dòng kết quả gọn lại (178 → ~130px): ảnh canh đầu dòng với tên, giá 16px như thẻ sản phẩm,
+   nhãn tình trạng và nhãn giảm giá cùng kiểu với phần còn lại của app. */
+.hn-shell.hn-theme .search-suggestion-results__list > button { row-gap: 8px; }
+.hn-shell.hn-theme .search-suggestion-results__image { align-self: start; }
+.hn-shell.hn-theme .search-suggestion-results__copy {
+  .order-preview-price { padding: 2px 0 0; }
+  .order-preview-price > strong { font-size: 16px; line-height: 1.4; }
+  .order-preview-price__unit { color: var(--b-ink-3); font-weight: 400; }
+  .order-preview-price__list em { padding: 1px 5px; color: #fff; font-size: 10.5px; border-radius: 5px; background: #d92d20; }
+}
+.hn-shell.hn-theme .search-suggestion-results__list .availability-chip { padding: 3px 8px; font-size: 12px; }
+/* Không có kết quả: ẩn "0 sản phẩm" và hàng lọc (khối bên dưới đã có nút xóa từ khóa / bỏ bộ lọc). */
+.hn-shell.hn-theme .hn-content:has(.search-none) :is(.search-screen__toolbar, .availability-filter) { display: none; }
+
+/* --- Màn phụ ------------------------------------------------------------ */
+/* "Sản phẩm hiện không khả dụng": thẻ thứ hai cùng kiểu thẻ chung (trước bo 8px, bóng dày, nút gọi còn bóng tím). */
+.hn-shell.hn-theme .unavailable-actions { border: 0; border-radius: 16px; box-shadow: var(--b-card);
+  > .zaui-btn { min-height: 44px; font-weight: 600; border: 1px solid #d0d5dd; border-radius: 12px; }
+  .contact-link__button { box-shadow: none; }
+}
+/* "Yêu cầu nhiều sản phẩm": thẻ thẳng mép phải với ô tìm (trước hụt 5px), ô tìm cao 48px như các ô khác. */
+.hn-shell.hn-theme .selection-list { padding-right: 0; }
+.hn-shell.hn-theme .selection-search { min-height: 48px; height: 48px; input { height: 46px; font-size: 15px; } }
+
+/* --- Gửi yêu cầu / đặt trước ------------------------------------------- */
+/* Dòng lỗi cùng kiểu với form thanh toán (chữ đỏ, không còn vạch đỏ bên trái và chữ đen). */
+.hn-shell.hn-theme .quote-form .field-error { margin-top: 6px; padding-left: 0; color: #b42318; font-size: 13px; border-left: 0; }
+/* Một sản phẩm thì không kẻ đường dưới (trước là một vạch lơ lửng cuối thẻ). */
+.hn-shell.hn-theme .quote-context .quote-selected-items li:last-child { padding-bottom: 0; border-bottom: 0; }
+/* Màn gửi thành công: cùng kiểu thẻ chung, tiêu đề đậm, mã dài xuống dòng gọn, hai nút cùng cao. */
+.hn-shell.hn-theme .quote-success { padding: 24px 18px 18px; border: 0; border-radius: 16px; box-shadow: var(--b-card);
+  > h2 { font-size: 20px; font-weight: 700; }
+  .quote-success__code strong { font-size: 12.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .quote-success__note { color: var(--b-ink-3); font-size: 13px; }
+  .quote-success__more { min-height: 48px; margin-top: 2px; }
+}
+
+/* --- Thanh tab ---------------------------------------------------------- */
+/* Tab Giỏ hàng đang mở và có số: chỉ còn số (cam), bỏ chấm cam báo "đang mở" đứng ngay cạnh nó. */
+.hn-page .hn-bottom-navigation__item:has(.hn-nav-badge) .hn-bottom-navigation__indicator { visibility: hidden; }
+
+/* --- Máy hẹp (≤ 380px) -------------------------------------------------- */
+@media (max-width: 380px) {
+  /* Bốn tab của trang chi tiết chia đều, không còn cắt chữ "Liên quan". */
+  .hn-shell.hn-theme .detail-tabs { padding-inline: 8px; gap: 0; > button { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 13.5px; } }
+  /* "Thêm vào giỏ" không gãy hai dòng. */
+  .hn-shell.hn-theme .order-detail-purchase .order-button { gap: 6px; padding-inline: 8px; font-size: 14px; white-space: nowrap; }
+  /* Dòng giỏ hàng: bộ số lượng và thành tiền vẫn nằm trên một hàng. */
+  .hn-shell.hn-theme .order-lines--cart .order-lines__photo, .hn-shell.hn-theme .order-lines--cart .order-lines__image { width: 64px; height: 64px; }
+  .hn-shell.hn-theme .order-lines--cart .order-quantity { width: auto; input { width: 40px; } }
+  .hn-shell.hn-theme .order-lines--cart .order-lines__row { flex-wrap: nowrap; gap: 6px; > strong { margin-left: auto; font-size: 14px; white-space: nowrap; } }
+}
+@media (max-width: 339px) {
+  .hn-shell.hn-theme .order-lines--cart .order-lines__row { flex-wrap: wrap; }
+}
+
+/* Tương phản (26): chữ phụ trên ô đang chọn (nền xanh rất nhạt) và đơn vị giá trong kết quả tìm kiếm. */
+.hn-shell.hn-theme .order-delivery label small { color: #556070; }
+.hn-shell.hn-theme .search-suggestion-results__copy .order-preview-price__unit { color: #556070; font-size: 11px; opacity: 1; }

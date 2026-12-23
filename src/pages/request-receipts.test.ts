@@ -29,12 +29,12 @@ describe("sent request states", () => {
     expect(html).not.toContain("YÊU CẦU TƯ VẤN");
   });
 
-  it("keeps the hotline visible but unavailable when public config has no phone", () => {
+  it("falls back to the deployment hotline when public config has no phone", () => {
     mockApp.mockReturnValue({ config: null });
     const html = renderToStaticMarkup(createElement(RequestReceiptsPage));
-    expect(html).toContain('class="requests-screen__hotline" disabled=""');
-    expect(html).toContain("Gọi hotline");
-    expect(html).not.toContain("tel:");
+    expect(html).toContain('class="requests-screen__hotline" href="tel:0986366675"');
+    expect(html).toContain("Gọi hotline 098 636 6675");
+    expect(html).not.toContain("disabled");
   });
 
   it("shows received requests rather than the empty state when a receipt exists", () => {

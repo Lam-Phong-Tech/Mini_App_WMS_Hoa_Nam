@@ -281,7 +281,7 @@ const openSession = async (browser, server, options = {}) => {
   const width = options.width ?? 390;
   const context = await browser.newContext({
     viewport: { width, height: options.height ?? (width > 600 ? 1024 : 844) },
-    isMobile: options.mobile ?? true, hasTouch: options.mobile ?? true, deviceScaleFactor: 1,
+    isMobile: options.mobile ?? true, hasTouch: options.mobile ?? true, deviceScaleFactor: options.deviceScaleFactor ?? 1,
     locale: "vi-VN", timezoneId: options.timezone ?? "Asia/Ho_Chi_Minh",
     colorScheme: options.colorScheme ?? "light", reducedMotion: options.reducedMotion ?? "no-preference",
     ...(options.storageState ? { storageState: options.storageState } : {}),

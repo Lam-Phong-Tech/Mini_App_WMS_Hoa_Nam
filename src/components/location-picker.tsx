@@ -8,6 +8,8 @@ export const foldVietnamese = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLocaleLowerCase("vi").trim();
 
 const shortName = (name: string) => name.replace(/^(Thành phố|Tỉnh|Phường|Xã|Đặc khu)\s+/i, "");
+/** Loại đơn vị ("Thành phố", "Phường"…) để ghi nhỏ dưới tên, thay cho việc lặp lại cả tên đầy đủ. */
+export const locationKind = (name: string) => name.match(/^(Thành phố|Tỉnh|Phường|Xã|Đặc khu)\s+/i)?.[1] ?? "";
 
 export const filterLocations = (items: LocationDto[], query: string) => {
   const needle = foldVietnamese(query);
@@ -59,11 +61,11 @@ export const LocationPicker = ({ id, label, placeholder, items, value, disabled,
           <UiIcon name="search" size={18} />
           <input ref={searchRef} type="search" value={query} placeholder="Tìm nhanh, gõ không dấu cũng được" aria-label={`Tìm ${label.toLocaleLowerCase("vi")}`} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <p className="order-location-sheet__count">{results.length} kết quả</p>
+        {query.trim() && results.length ? <p className="order-location-sheet__count" role="status">{results.length} kết quả</p> : null}
         <ul className="order-location-sheet__list">
           {results.map((item) => <li key={item.code}>
             <button type="button" className={item.name === value ? "is-selected" : ""} onClick={() => { onSelect(item); setOpen(false); }}>
-              <span><b>{shortName(item.name)}</b><small>{item.name}</small></span>
+              <span><b>{shortName(item.name)}</b>{locationKind(item.name) ? <small>{locationKind(item.name)}</small> : null}</span>
               {item.name === value ? <UiIcon name="check" size={18} /> : null}
             </button>
           </li>)}

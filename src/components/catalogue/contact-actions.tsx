@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { useSnackbar } from "zmp-ui";
+import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 
 import { getContactTargets } from "@/services/contact-config";
 import { executeSupportAction } from "@/services/floating-support-actions";
@@ -28,7 +28,7 @@ export const ContactActions = ({
   compact = false,
   className = "",
 }: ContactActionsProps) => {
-  const { openSnackbar } = useSnackbar();
+  const { openSnackbar } = useAppSnackbar();
   const hotline = getSupportHotline(config);
   const actions = getFloatingSupportActions(config, false);
   const hotlineTarget = actions.find((action) => action.id === "hotline")?.target ?? null;

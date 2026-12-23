@@ -33,6 +33,7 @@ import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
+import { useOrderCart } from "@/state/order-context";
 import { createLoadingState } from "@/state/system-state";
 
 const productsRoute = getFoundationRoute("products");
@@ -49,6 +50,7 @@ const DOMAIN_FILTER_LABELS = {
 } as const;
 
 export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }) => {
+  const ordering = useOrderCart() !== null;
   const location = useLocation();
   const navigate = useNavigate();
   const { api, home, phase, systemState, refresh, catalogueGeneration } = useAppContext();
@@ -152,12 +154,12 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
     <AppShell route={productsRoute} scrollKey={scrollKey}>
       <section className={`catalogue-screen${isHomeConcreteCollection ? " catalogue-screen--home-category" : ""}`} aria-labelledby="catalogue-screen-title">
         <button className="catalogue-screen__back" type="button" onClick={() => navigate("/categories", { animate: false })}>
-          <UiIcon name="arrowLeft" size={19} /> Danh mục theo nhóm
+          <UiIcon name="arrowLeft" size={19} /> Danh mục
         </button>
         <header className="catalogue-screen__title">
           <span>KHÁM PHÁ DANH MỤC</span>
           <h1 id="catalogue-screen-title">{title}</h1>
-          <p>Chọn sản phẩm để xem thông tin và gửi yêu cầu tư vấn.</p>
+          <p>{ordering ? "Chọn sản phẩm để xem thông tin và thêm vào giỏ." : "Chọn sản phẩm để xem thông tin và gửi yêu cầu tư vấn."}</p>
         </header>
         <div className="catalogue-screen__toolbar" aria-label="Điều khiển danh sách sản phẩm">
           <button type="button" onClick={() => setFilterVisible(true)}>

@@ -35,6 +35,16 @@ let active = false;
 /** Trang mới không tự mờ dần lần nữa khi trình duyệt đang chạy chuyển cảnh. */
 export const isNavTransitionActive = (): boolean => active;
 
+let lastBackAt = -Infinity;
+const nowMs = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
+/** Ghi nhận một lần quay lại (nút trong app, nút Back của máy hoặc của Zalo). */
+export const markNavBack = (): void => { lastBackAt = nowMs(); };
+/**
+ * Vừa quay lại trang trước trong `withinMs` gần đây: nội dung khách đã xem phải hiện ngay,
+ * không chạy lại hiệu ứng hiện dần (trông như màn hình chớp).
+ */
+export const isReturningFromBack = (withinMs = 900): boolean => nowMs() - lastBackAt < withinMs;
+
 interface HeroPreview { slug: string; src: string; name: string }
 let hero: HeroPreview | null = null;
 /** Ảnh và tên của thẻ vừa bấm: trang chi tiết hiện ngay trong lúc chờ dữ liệu. */
@@ -43,6 +53,7 @@ export const getHeroPreview = (slug: string | undefined): HeroPreview | null => 
 export const runNavTransition = (direction: NavDirection, update: () => void, source?: Element | null, preview?: HeroPreview): void => {
   const doc = typeof document === "undefined" ? null : (document as TransitionDocument);
   if (preview) hero = preview;
+  if (direction === "back") markNavBack();
   if (!doc?.startViewTransition || prefersReducedMotion() || active) { update(); return; }
   const image = source instanceof HTMLElement ? (source.querySelector<HTMLElement>("img") ?? source) : null;
   const root = doc.documentElement;

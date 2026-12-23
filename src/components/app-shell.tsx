@@ -272,7 +272,7 @@ export const AppShell = ({
               <div>
                 <BrandLogo className="hn-menu-dialog__brand" decorative />
                 <h2>Tiện ích sản phẩm</h2>
-                <p>{ordering ? "Tìm sản phẩm, xem giỏ hàng và đơn đã đặt." : "Tìm lại sản phẩm và chọn cách nhận tư vấn."}</p>
+                <p>{ordering ? "Xem lại sản phẩm, so sánh và theo dõi đơn hàng." : "Xem lại sản phẩm, so sánh và gửi yêu cầu tư vấn."}</p>
               </div>
               <button type="button" aria-label="Đóng menu" onClick={closeMenu}><UiIcon name="x" size={22} /></button>
             </div>
@@ -290,7 +290,7 @@ export const AppShell = ({
                     >
                       <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
                       <span>{item.path === "/recent" ? "Đã xem" : "Đã lưu"}</span>
-                      <output>{item.path === "/recent" ? recentIds.length : savedIds.length}</output>
+                      {(item.path === "/recent" ? recentIds.length : savedIds.length) ? <output>{item.path === "/recent" ? recentIds.length : savedIds.length}</output> : null}
                     </button>
                   ))}
                 </div>
@@ -314,7 +314,7 @@ export const AppShell = ({
                 </div>
               </section>
               <section aria-labelledby="hn-menu-help-title">
-                <h3 id="hn-menu-help-title">Hỗ trợ</h3>
+                <h3 id="hn-menu-help-title">{ordering ? "Đơn hàng & hỗ trợ" : "Hỗ trợ"}</h3>
                 <div className="hn-menu-dialog__group-grid hn-menu-dialog__group-rows">
                   {MENU_DESTINATIONS.filter((item) => item.path === "/requests" || item.path === "/help" || (ordering && item.path === "/orders")).map((item) => (
                     <button

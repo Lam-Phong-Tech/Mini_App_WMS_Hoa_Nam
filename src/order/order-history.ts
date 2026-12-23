@@ -121,6 +121,10 @@ export const formatOrderDateTime = (iso: string): string => {
   return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
 };
 
+/** Khung giờ viết một kiểu "08:00–12:00" dù nguồn trả "08:00 - 12:00" hay "08:00-12:00". */
+export const formatTimeRange = (label: string | null | undefined): string =>
+  (label ?? "").replace(/(\d{1,2}[:h]\d{2})\s*[-–—]\s*(\d{1,2}[:h]\d{2})/g, "$1–$2");
+
 export const CANCEL_REASON_LABELS: Record<OrderCancelReason, string> = {
   CHANGED_MIND: "Không còn nhu cầu",
   WRONG_ITEMS: "Đặt nhầm sản phẩm hoặc số lượng",

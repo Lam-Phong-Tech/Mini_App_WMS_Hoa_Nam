@@ -10,7 +10,7 @@ import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { UiIcon } from "@/components/ui-icon";
 import { FollowOaCard } from "@/components/zalo-engage";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
-import { CANCEL_REASON_LABELS, formatOrderDateTime, getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry } from "@/order/order-history";
+import { CANCEL_REASON_LABELS, formatOrderDateTime, formatTimeRange, getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry } from "@/order/order-history";
 import { formatOrderDate } from "@/pages/order";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import { generateOrderIdempotencyKey, toOrderPhone } from "@/services/order-service";
@@ -116,7 +116,7 @@ const HistoryItem = ({ entry, onOpen, onReorder, reordering }: { entry: OrderHis
     <button type="button" className="order-history-item" onClick={onOpen}>
       <span className="order-history-item__top"><b>{entry.code}</b><StatusBadge status={entry.last_status} /></span>
       <span className="order-history-item__copy">{entry.first_item || "Đơn hàng"}{entry.item_count > 1 ? ` và ${entry.item_count - 1} sản phẩm khác` : ""}</span>
-      <span className="order-history-item__meta"><small>{formatOrderDateTime(entry.created_at)} · {entry.fulfillment_method === "DELIVERY" ? "Giao tận nơi" : "Nhận tại cửa hàng"}</small><strong>{formatOrderMoney(entry.total)}{entry.has_unpriced_items ? " + báo giá" : ""}</strong></span>
+      <span className="order-history-item__meta"><small>{formatOrderDateTime(entry.created_at)} · {entry.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : "Nhận tại cửa hàng"}</small><strong>{formatOrderMoney(entry.total)}{entry.has_unpriced_items ? " + báo giá" : ""}</strong></span>
     </button>
     <div className="order-history-card__actions">
       {onReorder ? <button type="button" className="order-chip-button" disabled={reordering} aria-busy={reordering} onClick={onReorder}><UiIcon name={reordering ? "loaderCircle" : "reorder"} size={16} />Mua lại</button> : null}
@@ -352,7 +352,7 @@ export const OrderDetailPage = () => {
       <ul className="order-success__thumbs" aria-label="Sản phẩm đã đặt">{receipt.lines.slice(0, 4).map((line) =>
         <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} className="order-success__thumb" /></li>)}
         {receipt.lines.length > 4 ? <li className="order-success__more">+{receipt.lines.length - 4}</li> : null}</ul>
-      <p className="order-success__meta"><span>Mã đơn <b>{receipt.order.code}</b></span><span>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</span></p>
+      <p className="order-success__meta"><span>Mã đơn <b>{receipt.order.code}</b></span><span>Tổng tiền <strong>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</strong></span></p>
       <p>Hoa Nam sẽ gọi xác nhận đơn trong giờ làm việc. {receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng khi nhận."}</p>
       <div className="order-success__actions">
         <button type="button" className="order-button" onClick={() => document.getElementById("order-status-title")?.scrollIntoView({ behavior: "smooth", block: "center" })}><UiIcon name="truck" size={20} />Theo dõi đơn hàng</button>
@@ -364,7 +364,7 @@ export const OrderDetailPage = () => {
       <h1 id="order-detail-title">{code}</h1>
       <div className="order-detail-heading__actions">
         <button type="button" className="order-chip-button" onClick={() => void copyCode()}><UiIcon name="copy" size={16} />{copied ? "Đã sao chép" : "Sao chép mã"}</button>
-        {state.phase === "ready" && !state.fromReceipt && phone ? <button type="button" className="order-chip-button" onClick={() => void load(phone)}><UiIcon name="refreshCw" size={16} />Cập nhật</button> : null}
+        {state.phase === "ready" && !state.fromReceipt && phone ? <button type="button" className="order-chip-button" onClick={() => void load(phone)}><UiIcon name="refreshCw" size={16} />Làm mới</button> : null}
       </div>
     </header>
 
@@ -381,7 +381,7 @@ export const OrderDetailPage = () => {
         {notice ? <p className="order-session-note order-notice" role="status"><UiIcon name="checkCircle" size={16} />{notice}</p> : null}
         {state.fromReceipt ? <p className="order-session-note" role="note"><UiIcon name="info" size={16} />Chưa tra cứu được trạng thái mới nhất. Đang hiển thị thông tin lúc đặt hàng.</p> : null}
         <section className={`order-card order-status-card order-status-card--${meta.tone}`} aria-labelledby="order-status-title">
-          <div className="order-status-card__head"><StatusBadge status={detail.status} /><small>Cập nhật {formatOrderDateTime(detail.updated_at)}</small></div>
+          <div className="order-status-card__head"><small>Trạng thái · cập nhật {formatOrderDateTime(detail.updated_at)}</small></div>
           <h2 id="order-status-title">{meta.label}</h2>
           <p>{detail.status === "CANCELLED" && detail.cancel_reason ? `Lý do: ${detail.cancel_reason}` : meta.description}</p>
           {state.fromReceipt ? null : <Timeline detail={detail} />}
@@ -390,13 +390,13 @@ export const OrderDetailPage = () => {
           <div className="order-review">
             <section className="order-card" aria-labelledby="order-receive-title"><h2 id="order-receive-title">Nhận hàng</h2>
               <dl className="order-shipping-details">
-                <div><dt>Hình thức</dt><dd>{detail.fulfillment_method === "DELIVERY" ? "Giao tận nơi" : "Nhận tại cửa hàng"}</dd></div>
-                <div><dt>Thời gian</dt><dd>{formatOrderDate(detail.requested_date)}{detail.time_slot_label ? ` · ${detail.time_slot_label}` : ""}</dd></div>
+                <div><dt>Hình thức</dt><dd>{detail.fulfillment_method === "DELIVERY" ? "Giao đến địa chỉ" : "Nhận tại cửa hàng"}</dd></div>
+                <div><dt>Thời gian</dt><dd>{formatOrderDate(detail.requested_date)}{detail.time_slot_label ? ` · ${formatTimeRange(detail.time_slot_label)}` : ""}</dd></div>
                 {detail.fulfillment_method === "DELIVERY"
                   ? <div><dt>Địa chỉ</dt><dd>{[detail.address, detail.ward_name && !detail.address?.includes(detail.ward_name) ? detail.ward_name : null, detail.province_name && !detail.address?.includes(detail.province_name) ? detail.province_name : null].filter(Boolean).join(", ")}</dd></div>
                   : detail.pickup_point ? <div><dt>Điểm nhận</dt><dd>{detail.pickup_point.name}{detail.pickup_point.address ? <><br />{detail.pickup_point.address}</> : null}{detail.pickup_point.open_time && detail.pickup_point.close_time ? <><br />Mở cửa {detail.pickup_point.open_time}–{detail.pickup_point.close_time}</> : null}{detail.pickup_point.maps_url ? <><br /><a href={detail.pickup_point.maps_url} target="_blank" rel="noopener noreferrer">Xem bản đồ <UiIcon name="arrowUpRight" size={14} /></a></> : null}</dd></div> : null}
                 <div><dt>Người nhận</dt><dd>{detail.recipient_name} · {detail.recipient_phone}</dd></div>
-                <div><dt>Thanh toán</dt><dd>{detail.payment_method === "COD" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</dd></div>
+                <div><dt>Thanh toán</dt><dd>{detail.payment_method === "COD" ? "Khi nhận hàng" : "Tại cửa hàng"}</dd></div>
                 {detail.note ? <div><dt>Ghi chú</dt><dd>{detail.note}</dd></div> : null}
               </dl>
             </section>
@@ -422,7 +422,7 @@ export const OrderDetailPage = () => {
             {reorderLines && !justPlaced ? <button type="button" className="order-button" disabled={Boolean(reordering)} aria-busy={Boolean(reordering)} onClick={() => void reorder(code, reorderLines)}><UiIcon name="reorder" size={20} />Mua lại đơn này</button> : null}
             {detail.can_cancel && phone ? <button type="button" className="order-button order-button--secondary" onClick={() => setCancelOpen(true)}>Hủy đơn</button> : null}
             {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Cần hỗ trợ? Gọi {hotline.display}</a> : null}
-            <button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm <UiIcon name="arrowRight" size={16} /></button>
+            {justPlaced ? null : <button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Tiếp tục mua sắm <UiIcon name="arrowRight" size={16} /></button>}
           </aside>
         </div>
         {justPlaced ? <FollowOaCard /> : null}

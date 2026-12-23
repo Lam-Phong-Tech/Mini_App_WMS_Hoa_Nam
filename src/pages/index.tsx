@@ -272,9 +272,9 @@ const HomePage = () => {
       ) : null}
 
       <section className="home-library-links" aria-label="Sản phẩm của bạn">
-        <button type="button" onClick={() => navigate("/recent", { animate: false })}><UiIcon name="clock" size={19} strokeWidth={2} />Sản phẩm đã xem</button>
-        <button type="button" onClick={() => navigate("/saved", { animate: false })}><UiIcon name="heart" size={19} strokeWidth={2} />Sản phẩm đã lưu</button>
-        <button type="button" onClick={() => navigate("/help", { animate: false })}><UiIcon name="bookOpen" size={19} strokeWidth={2} />Hướng dẫn & câu hỏi</button>
+        <button type="button" aria-label="Sản phẩm đã xem" onClick={() => navigate("/recent", { animate: false })}><UiIcon name="clock" size={19} strokeWidth={2} />Đã xem</button>
+        <button type="button" aria-label="Sản phẩm đã lưu" onClick={() => navigate("/saved", { animate: false })}><UiIcon name="heart" size={19} strokeWidth={2} />Đã lưu</button>
+        <button type="button" aria-label="Hướng dẫn và câu hỏi thường gặp" onClick={() => navigate("/help", { animate: false })}><UiIcon name="bookOpen" size={19} strokeWidth={2} />Hướng dẫn</button>
       </section>
 
       {bestSellerLoading || bestSellers.length ? (
@@ -290,7 +290,7 @@ const HomePage = () => {
 
       <section className="content-section home-product-section home-catalogue-section" aria-labelledby="featured-products-title">
         <div className="section-heading home-section-heading">
-          <h2 id="featured-products-title">Sản phẩm trong danh mục</h2>
+          <h2 id="featured-products-title">Tất cả sản phẩm</h2>
         </div>
         <div className="home-catalogue-toolbar">
           <AvailabilityFilter value={catalogueAvailability} onChange={setCatalogueAvailability} />
@@ -299,7 +299,7 @@ const HomePage = () => {
         {catalogueLoading && !visibleFeaturedProducts.length ? <CatalogueSkeleton cards={4} /> : null}
         {catalogueLoading && visibleFeaturedProducts.length ? <p className="home-product-status" role="status">Đang tải thêm sản phẩm theo trạng thái hàng…</p> : null}
         {visibleFeaturedProducts.length ? <>
-          <ProductGrid products={visibleFeaturedProducts} returnPath="/home" label="Sản phẩm trong danh mục" loadedCount={visibleFeaturedProducts.length} />
+          <ProductGrid products={visibleFeaturedProducts} returnPath="/home" label="Tất cả sản phẩm" loadedCount={visibleFeaturedProducts.length} />
           <p className="home-product-progress">Đã hiển thị {visibleFeaturedProducts.length}/{visibleFeaturedProducts.length} sản phẩm</p>
         </> : null}
         {!catalogueLoading && (catalogueFailure || cataloguePending) ? <>
@@ -307,7 +307,7 @@ const HomePage = () => {
           <button className="home-catalogue-link" type="button" onClick={continueCatalogueScan}>{catalogueFailure ? "Thử lại" : "Tiếp tục tải sản phẩm"} <UiIcon name="chevronRight" size={20} /></button>
         </> : null}
         {!catalogueLoading && !catalogueFailure && !cataloguePending && !visibleFeaturedProducts.length ? <p className="catalogue-filter-empty">Chưa có sản phẩm phù hợp với trạng thái hàng đã chọn.</p> : null}
-        <button className="home-catalogue-link" type="button" onClick={() => navigate("/products", { animate: false })}>Xem toàn bộ danh mục <UiIcon name="chevronRight" size={20} /></button>
+        <button className="home-catalogue-link" type="button" onClick={() => navigate("/products", { animate: false })}>Xem tất cả sản phẩm <UiIcon name="arrowRight" size={18} /></button>
       </section>
 
       {!categoryHighlights.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}

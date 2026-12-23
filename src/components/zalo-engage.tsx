@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSnackbar } from "zmp-ui";
+import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 
 import { UiIcon } from "@/components/ui-icon";
 import { useAppContext } from "@/state/app-context";
@@ -18,7 +18,7 @@ const writeFollowed = () => { try { window.localStorage.setItem(OA_FOLLOWED_KEY,
 export const FollowOaCard = () => {
   const { config, usingDevMock } = useAppContext();
   const cart = useOrderCart();
-  const { openSnackbar } = useSnackbar();
+  const { openSnackbar } = useAppSnackbar();
   const [followed, setFollowed] = useState(readFollowed);
   const [pending, setPending] = useState(false);
   const oaId = config?.zalo_oa?.id ?? null;
@@ -37,14 +37,14 @@ export const FollowOaCard = () => {
       <h2 id="zalo-engage-title">Nhận cập nhật đơn hàng qua Zalo</h2>
       <p>Quan tâm Zalo OA Hoa Nam để được báo khi đơn được xác nhận, giao hàng và nhận ưu đãi dành cho khách quen.</p>
     </div>
-    <button type="button" className="order-button" disabled={pending} aria-busy={pending} onClick={() => void follow()}>{pending ? "Đang xử lý…" : "Quan tâm OA"}</button>
+    <button type="button" className="order-button" disabled={pending} aria-busy={pending} onClick={() => void follow()}>{pending ? "Đang xử lý…" : "Quan tâm trên Zalo"}</button>
   </section>;
 };
 
 /** Menu row: "Thêm Hoa Nam ra màn hình chính" (Android in Zalo). */
 export const ShortcutMenuButton = ({ onDone }: { onDone: () => void }) => {
   const { usingDevMock } = useAppContext();
-  const { openSnackbar } = useSnackbar();
+  const { openSnackbar } = useAppSnackbar();
   if (!canUseZaloFeatures() && !usingDevMock) return null;
   const add = async () => {
     const ok = canUseZaloFeatures() ? await createZaloShortcut() : false;

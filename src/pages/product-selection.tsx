@@ -170,7 +170,7 @@ const ProductSelectionPage = () => {
             {selectedItems.length ? <ul>
               {selectedProductSummaries.map((product) => <li key={product.productId}><span><strong>{product.model}</strong>{product.name && product.name !== product.model ? <small>{product.name}</small> : null}</span><button type="button" aria-label={`Bỏ sản phẩm ${product.model}`} onClick={() => setSelectedItems(selectedItems.filter((item) => item.product_id !== product.productId))}><UiIcon name="x" size={22} /></button></li>)}
             </ul> : <p className="selection-summary__empty">Chọn ít nhất một sản phẩm từ danh sách.</p>}
-            <button type="button" disabled={!selectedItems.length} onClick={() => navigate("/quote", { animate: false })}>Tiếp tục với {selectedItems.length} sản phẩm <UiIcon name="arrowRight" size={22} /></button>
+            <button type="button" disabled={!selectedItems.length} onClick={() => navigate("/quote", { animate: false })}>{selectedItems.length ? <>Tiếp tục với {selectedItems.length} sản phẩm <UiIcon name="arrowRight" size={22} /></> : "Chọn sản phẩm để tiếp tục"}</button>
             <p className="selection-summary__hint">Bạn có thể chỉnh sửa trước khi gửi.</p>
           </section>
         </section>

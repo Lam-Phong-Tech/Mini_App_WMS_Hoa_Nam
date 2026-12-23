@@ -170,9 +170,11 @@ export const validateOrderDraft = (
   });
 
   const fullName = draft.full_name.trim();
-  if (fullName.length < 2 || fullName.length > 100) add("full_name", "Nhập họ tên từ 2 đến 100 ký tự.");
-  const phoneError = getVietnamesePhoneValidationError(draft.phone);
-  if (phoneError) add("phone", phoneError);
+  if (!fullName) add("full_name", "Vui lòng nhập họ và tên.");
+  else if (fullName.length < 2 || fullName.length > 100) add("full_name", fullName.length < 2 ? "Họ và tên cần ít nhất 2 ký tự." : "Họ và tên tối đa 100 ký tự.");
+  // Ô còn trống thì nhắc nhập; đã gõ mà sai mới giải thích định dạng.
+  if (!draft.phone.trim()) add("phone", "Vui lòng nhập số điện thoại.");
+  else if (getVietnamesePhoneValidationError(draft.phone)) add("phone", "Số điện thoại gồm 10 chữ số, ví dụ 0901 234 567.");
 
   const method = options.methods.find((candidate) => candidate.code === draft.fulfillment_method);
   if (!method?.enabled) add("fulfillment_method", "Cách nhận hàng này hiện không khả dụng.");
@@ -187,9 +189,12 @@ export const validateOrderDraft = (
     ? options.pickup_points.find((point) => point.id === draft.pickup_point_id) ?? null
     : null;
   if (draft.fulfillment_method === "DELIVERY" && draft.structured_address) {
-    if (!optionalText(draft.province_code) || !provinceName) add("province_code", "Chọn tỉnh/thành phố.");
-    if (!wardName || wardName.length < 2 || wardName.length > 100) add("ward_name", "Nhập phường/xã.");
-    if (!street || street.length < 5 || street.length > 300) add("address", "Nhập số nhà, tên đường (tối thiểu 5 ký tự).");
+    const hasProvince = Boolean(optionalText(draft.province_code) && provinceName);
+    if (!hasProvince) add("province_code", "Vui lòng chọn tỉnh/thành phố.");
+    // Ô phường/xã còn khóa cho tới khi chọn tỉnh: chỉ báo lỗi khi khách đã sửa được nó.
+    else if (!wardName || wardName.length < 2 || wardName.length > 100) add("ward_name", "Vui lòng chọn phường/xã.");
+    if (!street) add("address", "Vui lòng nhập số nhà, tên đường.");
+    else if (street.length < 5 || street.length > 300) add("address", street.length < 5 ? "Địa chỉ cần ít nhất 5 ký tự (số nhà, tên đường)." : "Địa chỉ tối đa 300 ký tự.");
   } else if (draft.fulfillment_method === "DELIVERY") {
     if (!address || address.length < 10 || address.length > 500) {
       add("address", "Nhập địa chỉ đầy đủ từ 10 đến 500 ký tự (số nhà, đường, phường/xã, tỉnh/thành).");

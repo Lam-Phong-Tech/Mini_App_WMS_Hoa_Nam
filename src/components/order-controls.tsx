@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSnackbar } from "zmp-ui";
 import { useNavigate } from "@/motion/nav";
 
 import { UiIcon } from "@/components/ui-icon";
+import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { flyToCart } from "@/motion/fly-to-cart";
 import { canOrderSellable, CartLine, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
@@ -21,20 +21,22 @@ import { isApiSuccess, PriceTierDto, ProductCardDto, VariantDto } from "@/types/
 export const useCartActions = () => {
   const cart = useOrderCart();
   const navigate = useNavigate();
-  const { openSnackbar } = useSnackbar();
+  const { openSnackbar } = useAppSnackbar();
   const notify = useCallback((text: string, withCart = true) => openSnackbar({
     // Typed snackbars draw their icon from a font hosted by Zalo, which may
     // not load; the plain style reads the same everywhere.
     text, type: "default", icon: false, duration: 3500,
     ...(withCart ? { action: { text: "Xem giỏ", close: true, onClick: () => navigate("/cart", { animate: false }) } } : {}),
   }), [navigate, openSnackbar]);
-  const add = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null) => {
+  // `silent`: nơi bấm đã tự báo kết quả (thẻ sản phẩm đổi thành bộ "− số +", trang chi tiết hiện
+  // dòng "Đang có … trong giỏ"), nên không bật thêm thông báo che mất chính các nút đó.
+  const add = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null, options?: { silent?: boolean }) => {
     if (!cart) return false;
     if (!cart.add(product, quantity, variant)) {
       notify(isCartFull(cart.lines, getSellable(product, variant).skuId) ? `Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.` : "Không thể thêm sản phẩm này vào giỏ.", false);
       return false;
     }
-    notify(`Đã thêm ${quantity} ${getSellable(product, variant).unit.toLocaleLowerCase("vi")} vào giỏ`);
+    if (!options?.silent) notify(`Đã thêm ${quantity} ${getSellable(product, variant).unit.toLocaleLowerCase("vi")} vào giỏ`);
     return true;
   }, [cart, notify]);
   const buyNow = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null) => {
@@ -50,7 +52,7 @@ export const useCartActions = () => {
     const index = cart.lines.findIndex((item) => item.key === line.key);
     cart.remove(line.key);
     openSnackbar({
-      text: `Đã bỏ ${line.product.primary_code ?? line.product.model ?? line.product.name} khỏi giỏ`, type: "default", icon: false, duration: 5000,
+      text: "Đã bỏ 1 sản phẩm khỏi giỏ", type: "default", icon: false, duration: 5000,
       action: { text: "Hoàn tác", close: true, onClick: () => cart.restore(line, Math.max(0, index)) },
     });
   }, [cart, openSnackbar]);
@@ -231,7 +233,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
       return;
     }
     if (detail.variants?.length === 1 && !sellable.length) { openDetail(); return; }
-    actions.add(detail, 1, sellable[0] ?? null);
+    actions.add(detail, 1, sellable[0] ?? null, { silent: true });
     flyToCart(buttonRef.current?.closest(".product-card")?.querySelector(".public-image__source"));
   };
   // Đã có đúng một dòng trong giỏ: thẻ thành bộ tăng/giảm "− số +" để bớt ngay tại chỗ.
@@ -282,6 +284,7 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
 }) => {
   const cart = useOrderCart();
   const actions = useCartActions();
+  const navigate = useNavigate();
   if (!cart || !actions) return null;
   const sellable = getSellable(product, variant);
   const label = variant?.primary_code ?? product.primary_code ?? product.model ?? product.name;
@@ -300,15 +303,22 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
     </section>;
   }
   const full = isCartFull(cart.lines, sellable.skuId);
+  const unit = sellable.unit.toLocaleLowerCase("vi");
+  const inCart = cart.lines.find((line) => line.key === cartLineKey(sellable.skuId))?.quantity ?? 0;
   return <section className="order-detail-purchase" aria-label="Đặt hàng">
     <OrderPrice product={product} variant={variant} />
     <div><span>Số lượng ({sellable.unit.toLocaleLowerCase("vi")})</span><OrderQuantity quantity={quantity} onChange={onQuantityChange} label={label} /></div>
     <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} onChange={onQuantityChange} />
     <OrderPriceTiers basePrice={sellable.unitPrice} tiers={sellable.priceTiers} unit={sellable.unit} packSize={sellable.packSize} quantity={quantity} onChange={onQuantityChange} />
     <div className="order-buy-actions">
-      <button type="button" className="order-button order-button--secondary" disabled={full} onClick={() => actions.add(product, quantity, variant)}><UiIcon name="shoppingCart" size={20} />Thêm vào giỏ</button>
+      <button type="button" className="order-button order-button--secondary" disabled={full} onClick={() => actions.add(product, quantity, variant, { silent: true })}><UiIcon name="shoppingCart" size={20} />Thêm vào giỏ</button>
       <button type="button" className="order-button" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
     </div>
+    {/* Thêm xong báo ngay tại chỗ và để lại lối vào giỏ (trang chi tiết không có thanh tab). */}
+    <p className="order-detail-purchase__in-cart" role="status" hidden={!inCart}>
+      {inCart ? <><UiIcon name="checkCircle" size={18} /><span>Đang có <b>{inCart} {unit}</b> trong giỏ</span>
+        <button type="button" onClick={() => navigate("/cart", { animate: false })}>Xem giỏ<UiIcon name="chevronRight" size={16} /></button></> : null}
+    </p>
     {full ? <p>Giỏ tối đa {MAX_CART_LINES} dòng sản phẩm. Hãy bớt một sản phẩm trước khi thêm.</p> : null}
   </section>;
 };

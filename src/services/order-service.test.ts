@@ -110,8 +110,19 @@ describe("order draft validation", () => {
     expect(value.address).toBe("25 Lý Thường Kiệt, Phường Hoàn Kiếm, Thành phố Hà Nội");
     expect(value.ward_name).toBe("Phường Hoàn Kiếm");
     const errors = validateOrderDraft(draft({ ...structured, province_code: "", province_name: "", ward_name: "" }), options).errors;
-    expect(errors.province_code).toBeDefined();
-    expect(errors.ward_name).toBeDefined();
+    // Chưa chọn tỉnh thì ô phường còn khóa: chỉ báo lỗi ở ô tỉnh, không báo ở ô khách chưa thể bấm.
+    expect(errors.province_code).toEqual(["Vui lòng chọn tỉnh/thành phố."]);
+    expect(errors.ward_name).toBeUndefined();
+    const wardMissing = validateOrderDraft(draft({ ...structured, ward_name: "" }), options).errors;
+    expect(wardMissing.province_code).toBeUndefined();
+    expect(wardMissing.ward_name).toEqual(["Vui lòng chọn phường/xã."]);
+  });
+
+  it("words required-field errors as a request, with an example for the phone number", () => {
+    const errors = validateOrderDraft(draft({ full_name: "", phone: "", address: "" }), options).errors;
+    expect(errors.full_name).toEqual(["Vui lòng nhập họ và tên."]);
+    expect(errors.phone).toEqual(["Vui lòng nhập số điện thoại."]);
+    expect(validateOrderDraft(draft({ phone: "0901" }), options).errors.phone).toEqual(["Số điện thoại gồm 10 chữ số, ví dụ 0901 234 567."]);
   });
 
   it("uses the privacy version from P1, not from the app config", () => {

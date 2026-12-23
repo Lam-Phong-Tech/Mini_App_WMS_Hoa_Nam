@@ -1,6 +1,7 @@
 import { RefObject, useEffect } from "react";
 
 import { loadGsap, prefersReducedMotion } from "@/motion/gsap";
+import { isReturningFromBack, markNavBack } from "@/motion/nav";
 
 /** Khối nội dung được làm hiện dần (trượt lên nhẹ) khi lướt tới. */
 export const REVEAL_SELECTOR = [
@@ -20,6 +21,11 @@ export const REVEAL_SELECTOR = [
   ".faq-list > *",
 ].join(", ");
 
+/** Lướt nhanh hơn ngưỡng này (px/ms) thì bỏ hiệu ứng: khối phải có sẵn khi tới nơi, không để màn hình trống. */
+export const FAST_SCROLL_PX_PER_MS = 1.6;
+/** Thời lượng ngắn, trượt ít: đủ thấy chuyển động mà không làm nội dung "đến muộn". */
+export const REVEAL_MOTION = { duration: 0.42, offset: 14, staggerEach: 0.045, staggerMax: 0.18 } as const;
+
 /**
  * Hiệu ứng "hiện khi lướt" cho toàn app.
  * - IntersectionObserver phát hiện khối đi vào màn hình (chính xác cả trong
@@ -28,6 +34,8 @@ export const REVEAL_SELECTOR = [
  *   hiện so le (stagger), chỉ dùng opacity/transform nên không đổi bố cục.
  * Nội dung chỉ bị ẩn khi khung đã gắn lớp `hn-reveal-ready`; thiếu
  * IntersectionObserver hoặc người dùng bật giảm chuyển động thì không ẩn gì.
+ * - Hai trường hợp hiện ngay, không chạy hiệu ứng: đang lướt nhanh (vuốt mạnh) và
+ *   vừa quay lại trang trước. Chạy hiệu ứng lúc đó chỉ làm màn hình trống rồi chớp.
  */
 export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
   useEffect(() => {
@@ -39,21 +47,39 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
     let batchFrame = 0;
     const pending: HTMLElement[] = [];
 
+    // Tốc độ lướt gần nhất của vùng cuộn (sự kiện scroll không nổi bọt nên nghe ở pha capture).
+    let lastScrollTop = 0;
+    let lastScrollAt = 0;
+    let fastUntil = 0;
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.contains(root)) return;
+      const now = performance.now();
+      const elapsed = now - lastScrollAt;
+      if (elapsed > 0 && elapsed < 120 && Math.abs(target.scrollTop - lastScrollTop) / elapsed > FAST_SCROLL_PX_PER_MS) fastUntil = now + 260;
+      lastScrollTop = target.scrollTop;
+      lastScrollAt = now;
+    };
+    const onPopState = () => markNavBack();
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("popstate", onPopState);
+
     const flush = () => {
       batchFrame = 0;
       const batch = pending.splice(0).filter((element) => element.isConnected);
       if (!batch.length) return;
       const show = () => batch.forEach((element) => element.removeAttribute("data-reveal"));
+      if (performance.now() < fastUntil || isReturningFromBack()) return show();
       void loadGsap().then(({ gsap }) => {
         if (disposed) return show();
-        gsap.set(batch, { autoAlpha: 0, y: 26, transition: "none" });
+        gsap.set(batch, { autoAlpha: 0, y: REVEAL_MOTION.offset, transition: "none" });
         show();
         gsap.to(batch, {
           autoAlpha: 1,
           y: 0,
-          duration: 0.7,
-          ease: "power3.out",
-          stagger: { each: 0.07, from: "start" },
+          duration: REVEAL_MOTION.duration,
+          ease: "power2.out",
+          stagger: { amount: Math.min(REVEAL_MOTION.staggerMax, REVEAL_MOTION.staggerEach * (batch.length - 1)), from: "start" },
           clearProps: "opacity,visibility,transform,transition",
         });
       }).catch(show);
@@ -66,7 +92,8 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
         pending.push(entry.target as HTMLElement);
       }
       if (pending.length && !batchFrame) batchFrame = window.requestAnimationFrame(flush);
-    }, { rootMargin: "0px 0px -4% 0px", threshold: 0.06 });
+      // Bắt đầu sớm một chút (trước khi khối chạm mép dưới) để lúc khối vào màn hình đã rõ gần hết.
+    }, { rootMargin: "0px 0px 8% 0px", threshold: 0 });
 
     const seen = new WeakSet<Element>();
     const scan = () => {
@@ -95,6 +122,8 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
       disposed = true;
       mutations.disconnect();
       observer.disconnect();
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("popstate", onPopState);
       if (scanFrame) window.cancelAnimationFrame(scanFrame);
       if (batchFrame) window.cancelAnimationFrame(batchFrame);
       root.classList.remove("hn-reveal-ready");

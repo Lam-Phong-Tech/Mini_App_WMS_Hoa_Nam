@@ -1,5 +1,6 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
+import { updateToastClearance } from "@/hooks/use-app-snackbar";
 import { ComparisonItem, CompareToggleOutcome, toggleComparisonProduct } from "@/library/product-compare";
 import { ProductCardDto } from "@/types/public-api";
 
@@ -51,6 +52,8 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
   // hiện lại ở mọi trang danh mục/chi tiết mở sau đó. Trạng thái "Đã chọn" trên nút vẫn còn.
   useEffect(() => {
     if (!notice) return undefined;
+    // Thông báo nằm ngay trên thanh dính đang hiện (thanh tab hoặc thanh mua), không đè ảnh sản phẩm.
+    updateToastClearance();
     const timer = window.setTimeout(() => setNotice(null), COMPARE_NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [notice]);
