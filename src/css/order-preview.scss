@@ -1,3 +1,27 @@
+/* Đầu trang căn giữa logo. Khối này trước đây nằm cuối tệp floating-support.scss (tệp của nút hỗ trợ nổi, đã xóa);
+   đặt ở ĐẦU tệp này để giữ nguyên thứ tự xếp tầng: sau mọi tệp uat-*.scss, trước mọi luật bên dưới. Đừng dời xuống cuối. */
+/* Symmetric header tracks keep the *combined* logo + wordmark centred on the
+ * viewport, even now that there is no right-hand action. */
+.hn-theme .hn-header.hn-header--centered-brand {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  padding-inline: 16px;
+  gap: 8px;
+  .hn-header-action { grid-column: 1; grid-row: 1; }
+  .hn-wordmark { grid-column: 2; grid-row: 1; width: 184px; max-width: 100%; justify-self: center; margin-inline: 0; }
+  .hn-desktop-navigation { grid-column: 1 / -1; }
+}
+@media (max-width: 380px) {
+  .hn-theme .hn-header.hn-header--centered-brand { grid-template-columns: 44px minmax(0, 1fr) 44px; padding-inline: 12px; gap: 6px; }
+}
+@media (max-width: 700px) {
+  [data-host="zalo"] .hn-theme .hn-header.hn-header--centered-brand {
+    /* Move the brand below the capsule instead of shifting it off-centre. */
+    padding-top: max(60px, calc(env(safe-area-inset-top, 0px) + 8px));
+    min-height: 128px;
+  }
+  [data-preview-frame="zmp"] .hn-theme .hn-header.hn-header--centered-brand { padding-top: 60px; }
+}
+
 /* DEV order prototype. All commerce values are explicitly illustrative. */
 .order-preview-banner {
   display: flex;
@@ -267,13 +291,6 @@
   }
 }
 
-/* Keep the floating support button clear of the cart's sticky checkout bar. */
-@media (max-width: 800px) {
-  body:has(.order-sticky-bar) .floating-support {
-    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
 /* ===== Đợt 1: quick add, buy now, free shipping, success, order tabs ===== */
 
 .order-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -358,9 +375,6 @@
 }
 .order-history-card__actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px 12px; }
 .hn-theme .order-chip-button--primary { color: #fff; border-color: var(--hn-primary); background: var(--hn-primary); }
-@media (max-width: 800px) {
-  body:has(.order-sticky-bar .order-freeship) .floating-support { bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
-}
 
 /* ===== Đợt 2: Zalo autofill, saved recipient, OA follow, search discovery ===== */
 
@@ -502,11 +516,6 @@
   line-height: 1.45;
 }
 
-/* Checkout: the floating support button covered the right-aligned totals,
-   so hide it on phones and offer the hotline inline instead. */
-@media (max-width: 800px) {
-  body:has(.order-screen--checkout) .floating-support { display: none; }
-}
 
 .order-help-line {
   display: flex;
@@ -1596,17 +1605,6 @@
 
   .hn-shell.hn-theme .order-sticky-bar {
     display: none;
-  }
-
-  body:has(.order-sticky-bar) .floating-support {
-    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-/* Nút hỗ trợ nổi tránh thanh tab dạng viên trên máy tính bảng. */
-@media (min-width: 600px) and (max-width: 1199px) {
-  body:has(.hn-bottom-navigation) .floating-support {
-    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -2806,11 +2804,6 @@
   }
 }
 
-/* Nút hỗ trợ nổi nhỏ gọn hơn để ít che nội dung. */
-.floating-support {
-  --support-main-size: 48px;
-}
-
 /* Đồng bộ đầu trang "Sản phẩm đã xem/đã lưu", "Hướng dẫn", "So sánh" với các trang khác. */
 .hn-shell.hn-theme :is(.library-back, .help-screen__back, .compare-back) {
   display: inline-flex;
@@ -3535,9 +3528,8 @@
 
 /* ===== Đợt 10: luồng đặt hàng ===== */
 /* Hộp Hủy đơn nằm trong .hn-page nên lớp phủ không che được thanh tab dưới:
-   ẩn thanh tab và nút hỗ trợ khi hộp đang mở để nút Giữ/Hủy không bị đè. */
+   ẩn thanh tab khi hộp đang mở để nút Giữ/Hủy không bị đè. */
 .hn-shell:has(.order-sheet) .hn-bottom-navigation { visibility: hidden; }
-body:has(.order-sheet) .floating-support { visibility: hidden; }
 
 /* ===== Đợt 11: luồng đặt trước ===== */
 /* Đầu trang form đồng nhất với Đợt 9 (bỏ dòng chữ nhỏ trên tiêu đề). */
@@ -3558,8 +3550,6 @@ body:has(.order-sheet) .floating-support { visibility: hidden; }
 /* Thanh mua dính trượt xuống khi khối mua trong trang còn đang hiện. */
 .hn-shell.hn-theme .detail-template__conversion { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
 .hn-shell.hn-theme .detail-template__conversion.is-tucked { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
-/* Chi tiết đã có thanh mua + khối "Cần tư vấn": ẩn nút hỗ trợ nổi để không đè nút Mua ngay. */
-body:has(.product-detail-template) .floating-support { visibility: hidden; }
 
 /* ===== Đợt 13: −/+ trên thẻ, địa chỉ AddressKit, Zalo tự điền, tải & chuyển trang ===== */
 .hn-shell.hn-theme .order-card-stepper {
@@ -3677,8 +3667,6 @@ body:has(.product-detail-template) .floating-support { visibility: hidden; }
 /* Giỏ trống: hai nút xếp dọc, cùng bề rộng. */
 .hn-shell.hn-theme .order-empty .order-button + .order-button { margin-top: 10px; }
 .hn-shell.hn-theme .order-sticky-bar__blocked { flex: 1 0 100%; margin: 0; color: #b42318; font-size: 13px; }
-/* Giỏ đã có thanh "Tiếp tục" và dòng "Cần hỗ trợ": ẩn nút hỗ trợ nổi (đang che giá và nút xóa). */
-body:has(.order-screen--cart) .floating-support { display: none; }
 /* Điện thoại: thanh dính đã có nút Tiếp tục, ẩn nút trùng trong Tóm tắt. */
 @media (max-width: 679px) { .hn-shell.hn-theme .order-screen--cart .order-summary > .order-button { display: none; } }
 /* Số lượng rất lớn: thành tiền xuống dòng thay vì tràn khỏi thẻ. */
@@ -4017,8 +4005,6 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 .hn-shell.hn-theme .quote-privacy-notice :is(p, .privacy-link) { font-size: 13px !important; line-height: 1.5 !important; }
 .hn-shell.hn-theme .quote-submit { min-height: 48px !important; font-size: 15px !important; font-weight: 700 !important; border-radius: var(--b-radius-ctl) !important; background: var(--b-brand) !important; box-shadow: none !important; }
 .hn-shell.hn-theme .quote-screen__heading { margin-top: 0 !important; }
-/* So sánh: khi đã có nút "Thêm vào giỏ / Tư vấn" thì ẩn nút hỗ trợ nổi (đè lên nút đó), giống giỏ hàng và trang chi tiết. */
-body:has(.compare-actions) .floating-support { display: none; }
 /* Đã lưu: hàng "n sản phẩm + Thêm danh sách vào giỏ" cùng kiểu nút phẳng với phần còn lại. */
 .hn-shell.hn-theme .library-saved-request output { color: var(--b-ink-3) !important; font-size: 13px !important; font-weight: 400 !important; }
 .hn-shell.hn-theme .library-saved-request button { min-height: 44px !important; padding: 0 16px !important; font-size: 14px !important; font-weight: 700 !important; border-radius: var(--b-radius-ctl) !important; background: var(--b-brand) !important; box-shadow: none !important; }
@@ -4075,13 +4061,6 @@ body:has(.filter-sheet__content) .hn-bottom-navigation { visibility: hidden; }
 /* Thông báo ("Đã thêm vào giỏ"…) nằm trên thanh tab và thanh mua thay vì đè lên chúng.
    Giỏ hàng giữ chỗ cũ: nhấc lên ở đó sẽ che nút "Tiếp tục". */
 body:not(:has(.order-sticky-bar)) .zaui-snackbar.zaui-snackbar-bottom { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-/* Nút hỗ trợ nổi: nhỏ hơn và nép sát mép phải để khi trang đứng yên không che chữ trên nút "Thêm vào giỏ"
-   của cột phải; ẩn ở hai trang biểu mẫu gửi yêu cầu (nằm đè lên cột ô chọn, và bản thân trang đã là kênh liên hệ). */
-@media (max-width: 599px) {
-  .floating-support { --support-main-size: 44px; right: calc(8px + env(safe-area-inset-right, 0px)); }
-  .floating-support .floating-support__headset { width: 28px; height: 28px; }
-}
-body:has(.selection-screen, .quote-screen__layout) .floating-support { display: none; }
 /* Hàng trượt ngang tràn mép: bắt dính cuộn không được nuốt lề, thẻ đầu thẳng lề với tiêu đề. */
 .hn-shell.hn-theme :is(.cart-suggest__list, .home-resume__recent ul) { scroll-padding-inline: 16px; }
 .order-suggestions > ul { scroll-padding-inline: 4px; }
@@ -4102,8 +4081,6 @@ body:has(.selection-screen, .quote-screen__layout) .floating-support { display: 
   .hn-shell.hn-theme .order-review-lines li { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
   .hn-shell.hn-theme .order-review-lines .public-image { width: 56px; height: 56px; border-radius: 10px; background: #f6f8fa; }
 }
-/* Đang có thông báo thì nút hỗ trợ lùi đi (hai thứ cùng chỗ, nút ló ra sau mép thông báo). */
-body:has(.zaui-snackbar-bottom-visible) .floating-support:not(.is-open) { opacity: 0; pointer-events: none; }
 /* Hàng gợi ý ở màn thành công: nút "Đặt trước" / "Hỏi hàng" cũng theo kiểu thẻ sản phẩm (cam nhạt, viền). */
 .hn-shell.hn-theme .order-suggestions .order-add-button.order-add-button--preorder { min-height: 40px !important; color: #b54708 !important; border: 1.5px solid #fdb022 !important; border-radius: 10px; background: #fffaeb !important; box-shadow: none !important; }
 .hn-shell.hn-theme .order-suggestions .order-add-button.order-add-button--request { min-height: 40px !important; color: var(--b-brand) !important; border: 1.5px solid var(--b-brand) !important; border-radius: 10px; background: #fff !important; box-shadow: none !important; }

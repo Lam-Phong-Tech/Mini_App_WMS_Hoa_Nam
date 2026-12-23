@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -11,14 +11,26 @@ vi.mock("@/services/phone-dialer", () => ({ openDeviceDialer: vi.fn() }));
 
 const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
 const contact = readFileSync(new URL("../pages/foundation-screen.tsx", import.meta.url), "utf8");
+const app = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
+const orderCss = readFileSync(new URL("../css/order-preview.scss", import.meta.url), "utf8");
 
 describe("support entry after the floating button was removed", () => {
-  it("no longer mounts the floating support button in the app", () => {
-    expect(layout).not.toContain("<FloatingSupportWidget");
-    expect(layout).not.toContain('from "@/components/floating-support-widget"');
+  it("no longer ships the floating support button or its styles", () => {
+    expect(layout).not.toContain("FloatingSupportWidget");
+    expect(existsSync(new URL("./floating-support-widget.tsx", import.meta.url))).toBe(false);
+    expect(app).not.toContain("floating-support.scss");
+    expect(orderCss).not.toMatch(/\.floating-support/);
   });
 
-  it("offers the three floating-support channels on the support tab, in the locked order, with the deployment fallbacks", () => {
+  it("keeps the centred-brand header rules from the removed stylesheet ahead of every other order-preview rule", () => {
+    const header = orderCss.indexOf(".hn-theme .hn-header.hn-header--centered-brand {");
+    expect(header).toBeGreaterThan(-1);
+    expect(header).toBeLessThan(orderCss.indexOf(".order-preview-banner {"));
+    expect(orderCss).toContain("grid-template-columns: 48px minmax(0, 1fr) 48px;");
+    expect(orderCss).toContain('[data-host="zalo"] .hn-theme .hn-header.hn-header--centered-brand {');
+  });
+
+  it("offers the three support channels on the support tab, in the locked order, with the deployment fallbacks", () => {
     const html = renderToStaticMarkup(createElement(SupportHub, { config: null }));
     const order = ["Chat Zalo", "Gọi hotline", "Gửi yêu cầu tư vấn"].map((title) => html.indexOf(title));
     expect(order.every((index) => index >= 0)).toBe(true);

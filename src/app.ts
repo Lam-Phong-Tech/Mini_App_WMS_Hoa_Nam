@@ -46,7 +46,6 @@ import "@/css/uat-dev9-tc-ui16.scss";
 import "@/css/uat-dev10-tc-ui13.scss";
 import "@/css/uat-dev10-tc-ui16.scss";
 import "@/css/uat-dev10-tc-ui32.scss";
-import "@/css/floating-support.scss";
 import "@/css/order-preview.scss";
 
 // React core

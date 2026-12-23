@@ -2,6 +2,8 @@ import { getContactTargets, getPublicHotline, toTelHref } from "@/services/conta
 import { floatingSupportContact } from "@/config/floating-support";
 import { PublicConfigDto } from "@/types/public-api";
 
+// Tên "floating support" là tên cũ: nút hỗ trợ nổi đã xóa khỏi app. Ba kênh định nghĩa ở đây nay hiển thị ở
+// trang /contact (tab "Hỗ trợ" và trang "Liên hệ"). Giữ tên tệp vì các ca kiểm thử UAT đọc tệp theo đường dẫn này.
 export type SupportActionId = "zalo" | "hotline" | "request";
 export type SupportActionTarget =
   | { kind: "zalo"; url: string | null; oaId: string | null }

@@ -115,8 +115,8 @@ const Layout = () => {
                 <Route path="*" element={<NotFoundPage />}></Route>
               </AnimationRoutes>
             </Suspense>
-            {/* Nút hỗ trợ nổi (FloatingSupportWidget) không còn gắn vào app: nó che nội dung trên điện thoại.
-                Ba kênh của nó nằm ở trang /contact (tab "Hỗ trợ" khi bật đặt hàng, tab "Liên hệ" khi chưa bật). */}
+            {/* App không có nút hỗ trợ nổi (đã xóa vì che nội dung trên điện thoại). Ba kênh hỗ trợ nằm ở trang
+                /contact: tab "Hỗ trợ" khi bật đặt hàng, tab "Liên hệ" khi chưa bật. */}
           </ZMPRouter>
           </CompareProvider>
           </QuoteWorkflowProvider>

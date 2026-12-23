@@ -72,7 +72,6 @@ describe("native capsule clearance regression guards", () => {
       "@/css/uat-dev10-tc-ui13.scss",
       "@/css/uat-dev10-tc-ui16.scss",
       "@/css/uat-dev10-tc-ui32.scss",
-      "@/css/floating-support.scss",
       "@/css/order-preview.scss",
     ]);
   });
