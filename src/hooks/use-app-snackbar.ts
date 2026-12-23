@@ -2,10 +2,10 @@ import { useCallback } from "react";
 import { useSnackbar } from "zmp-ui";
 
 /**
- * Các thanh bám đáy màn hình: thanh tab, thanh "Tiếp tục" của giỏ, thanh mua của trang chi tiết.
+ * Các thanh bám đáy màn hình: thanh tab, giỏ thu nhỏ, thanh "Tiếp tục" của giỏ, thanh mua của trang chi tiết.
  * Thông báo phải nằm ngay phía trên thanh cao nhất đang hiện, không đè lên nút nào.
  */
-export const BOTTOM_BAR_SELECTOR = ".hn-bottom-navigation, .order-sticky-bar, .detail-template__conversion:not(.is-tucked)";
+export const BOTTOM_BAR_SELECTOR = ".hn-bottom-navigation, .mini-cart, .order-sticky-bar, .detail-template__conversion:not(.is-tucked)";
 export const TOAST_GAP_PX = 10;
 export const TOAST_EDGE_PX = 16;
 

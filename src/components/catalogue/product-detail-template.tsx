@@ -5,6 +5,7 @@ import { useOrderCart } from "@/state/order-context";
 
 import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { getKeySpecs } from "@/catalogue/key-specs";
+import { SpecValue } from "@/components/catalogue/spec-value";
 import { ContactActions } from "@/components/catalogue/contact-actions";
 import { DetailTabs } from "@/components/catalogue/detail-tabs";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
@@ -144,6 +145,7 @@ export const ProductDetailTemplate = ({
       <div className="detail-template__summary">
       <section className="detail-template__identity">
         <div className="detail-template__topline">
+          {codeLabel ? <p className="detail-template__code">{codeLabel}</p> : null}
           <p className={`detail-template__status${isPreorder ? " is-preorder" : ""}`}><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={17} />{isPreorder ? "Hàng đặt trước" : availabilityLabel}</p>
           <div className="detail-template__identity-actions">
             <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
@@ -155,10 +157,9 @@ export const ProductDetailTemplate = ({
           </div>
         </div>
         <h1>{getProductDisplayName(product)}</h1>
-        {codeLabel ? <p className="detail-template__code">{codeLabel}</p> : null}
         <OrderPrice product={product} variant={selectedVariant} />
         {keySpecs.length ? <dl className="detail-template__key-specs">
-          {keySpecs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}
+          {keySpecs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}
         </dl> : null}
         {lead ? <p className="detail-template__lead">{lead}</p> : null}
         {category ? <p className="detail-template__model">{category}</p> : null}

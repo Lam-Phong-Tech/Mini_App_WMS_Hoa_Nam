@@ -2,7 +2,9 @@ import {
   KeyboardEvent,
   ReactNode,
   Ref,
+  Suspense,
   TouchEventHandler,
+  lazy,
   useEffect,
   useRef,
   useState,
@@ -23,8 +25,8 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { m } from "framer-motion";
 import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { useScrollEffects } from "@/motion/use-scroll-effects";
+import { useHeaderTone } from "@/hooks/use-header-tone";
 import { useOrderCart } from "@/state/order-context";
-import { setNativeHeaderTone } from "@/services/zalo-runtime";
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"] | (typeof ORDER_BOTTOM_NAVIGATION)[number]["key"];
 
@@ -73,6 +75,10 @@ interface AppShellProps {
   onContentTouchEnd?: TouchEventHandler<HTMLElement>;
 }
 
+// Tải riêng: giỏ trống thì không cần, gói khởi động nhẹ hơn.
+const MiniCart = lazy(() => import("@/components/mini-cart").then((module) => ({ default: module.MiniCart })));
+const MINI_CART_ROUTES = new Set<FoundationRoute["key"]>(["home", "categories", "products", "search", "saved", "recent"]);
+
 /**
  * Shared G2 shell. ZaUI Page remains the only scroll owner until D06's
  * compatibility evidence approves a different controller.
@@ -115,8 +121,10 @@ export const AppShell = ({
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuDialogRef = useRef<HTMLDivElement | null>(null);
   const shouldRestoreMenuFocus = useRef(false);
-  // Mọi màn dùng chung đầu trang tối: thanh trạng thái của Zalo đổi màu theo.
-  useEffect(() => { setNativeHeaderTone("dark"); }, []);
+  // Nền tối chỉ ở khu ảnh máy (trang chủ, chi tiết); cuộn qua khu ảnh hoặc ở màn khác thì đầu trang sáng.
+  const tone = useHeaderTone(shellRef, route.key === "home" || route.key === "product-detail");
+  // Giỏ thu nhỏ ở các màn chọn hàng: khách thấy ngay tổng tiền và vào giỏ bằng một chạm.
+  const showsMiniCart = MINI_CART_ROUTES.has(route.key) && !keyboardOpen && Boolean(orderCart?.lines.length);
   // Danh mục có sẵn ô tìm ngay dưới tiêu đề nên nút trái mở menu tiện ích.
   const showsMenu = !onBack && route.key === "categories";
   const hasHead = head !== undefined || title !== undefined;
@@ -184,12 +192,12 @@ export const AppShell = ({
   return (
     <Page
       name={scrollKey ?? route.key}
-      className={`hn-page hn-page--${route.key} hn-page--stage${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
+      className={`hn-page hn-page--${route.key} hn-page--stage hn-page--tone-${tone}${showsMiniCart ? " hn-page--mini-cart" : ""}${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
       resetScroll
       restoreScrollOnBack
       hideScrollbar
     >
-      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""} hn-stage`} ref={shellRef}>
+      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""} hn-stage`} data-tone={tone} ref={shellRef}>
         <div className="hn-topbar">
           <header className="hn-header hn-header--safe-area-top hn-header--zalo-capsule-safe hn-header--centered-brand" aria-label="Điều hướng Hoa Nam Tools">
             {showsMenu ? <button
@@ -330,6 +338,7 @@ export const AppShell = ({
 
       {showNavigation && !keyboardOpen ? (
         <nav className={`hn-bottom-navigation${bottomNavigation.length === 4 ? " hn-bottom-navigation--four" : ""}`} aria-label="Điều hướng chính">
+          {showsMiniCart ? <Suspense fallback={null}><MiniCart /></Suspense> : null}
           {bottomNavigation.map((item) => (
             <button
               key={item.key}

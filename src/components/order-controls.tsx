@@ -16,7 +16,7 @@ import { isApiSuccess, PriceTierDto, ProductCardDto, VariantDto } from "@/types/
 /**
  * Adds to the cart and stays on the page, with a "Xem giỏ" shortcut, so a
  * customer buying several tools is not bounced to the cart after each one.
- * `buyNow` adds and goes straight to checkout.
+ * `buyNow` adds and goes straight to the one-screen cart.
  */
 export const useCartActions = () => {
   const cart = useOrderCart();
@@ -43,7 +43,7 @@ export const useCartActions = () => {
     if (!cart) return;
     // Already in the cart counts as success: go on with what is there.
     const key = cartLineKey(getSellable(product, variant).skuId);
-    if (cart.add(product, quantity, variant) || cart.lines.some((line) => line.key === key)) navigate("/checkout", { animate: false });
+    if (cart.add(product, quantity, variant) || cart.lines.some((line) => line.key === key)) navigate("/cart", { animate: false });
     else notify(`Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.`, false);
   }, [cart, navigate, notify]);
   // Bỏ khỏi giỏ xong luôn cho hoàn tác: chạm nhầm thùng rác không mất dòng hàng.
@@ -131,7 +131,8 @@ export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, on
   </div>;
 };
 
-export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number; onChange: (quantity: number) => void; label: string }) => {
+/** `onRemove`: ở số lượng 1, nút trừ thành thùng rác để bỏ khỏi giỏ. */
+export const OrderQuantity = ({ quantity, onChange, label, onRemove }: { quantity: number; onChange: (quantity: number) => void; label: string; onRemove?: () => void }) => {
   const [text, setText] = useState(String(quantity));
   const [overMax, setOverMax] = useState(false);
   useEffect(() => setText(String(quantity)), [quantity]);
@@ -141,7 +142,8 @@ export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number;
     setText(String(quantity));
   };
   return <><div className="order-quantity" role="group" aria-label={`Số lượng ${label}`}>
-    <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}>−</button>
+    {onRemove && quantity <= 1 ? <button type="button" className="order-lines__remove" aria-label={`Xóa ${label} khỏi giỏ`} onClick={onRemove}><UiIcon name="trash" size={18} /></button>
+      : <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}>−</button>}
     <input type="number" inputMode="numeric" min={1} max={MAX_CART_QUANTITY} step={1} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = event.target.value; setText(value); setOverMax(false); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={commit} />
     <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}>+</button>
   </div>{overMax ? <small className="order-quantity__max" role="status">Tối đa {MAX_CART_QUANTITY.toLocaleString("vi-VN")} mỗi sản phẩm</small> : null}</>;
@@ -339,7 +341,7 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
       flyToCart(document.querySelector(".detail-template__gallery .public-image__source"));
     }}>
       <span>Thêm vào giỏ</span>
-      {quantity > 1 && unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}{sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? " · giá sỉ" : ""}</small> : null}
+      {unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}{sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? " · giá sỉ" : ""}</small> : null}
     </button>
   </div>;
 };

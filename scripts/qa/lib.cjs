@@ -374,13 +374,28 @@ const flows = {
     await page.locator(".order-sticky-buy__add").click();
     await page.waitForTimeout(500);
   },
+  /** Đặt hàng nằm gọn trong màn Giỏ hàng; người nhận và địa chỉ ở tấm "Thông tin nhận hàng". */
   async openCheckout(session) {
-    await session.go("/checkout");
-    await session.page.waitForSelector("#order-full_name, .recipient-card", { timeout: 20_000 });
-    await session.page.waitForTimeout(500);
+    await session.go("/cart");
+    await flows.openRecipient(session.page);
+  },
+  /** Mở tấm "Thông tin nhận hàng" nếu chưa mở. */
+  async openRecipient(page) {
+    if (await page.locator("#order-full_name, .recipient-card").count()) return;
+    await page.waitForSelector(".order-row--recipient", { timeout: 20_000 });
+    await page.locator(".order-row--recipient").click();
+    await page.waitForSelector("#order-full_name, .recipient-card", { timeout: 10_000 });
+    await page.waitForTimeout(500);
+  },
+  /** Bấm nút xác nhận của tấm đang mở; tấm đóng khi thông tin hợp lệ. */
+  async saveSheet(page) {
+    if (!(await page.locator(".order-form-sheet").count())) return;
+    await page.locator(".order-form-sheet__foot .order-button").click();
+    await page.waitForTimeout(500);
   },
   /** Tên và SĐT đã có sẵn thì gói thành thẻ; bấm "Sửa" để mở lại hai ô nhập. */
   async editRecipient(page) {
+    await flows.openRecipient(page);
     await page.waitForSelector("#order-full_name, .recipient-card", { timeout: 10_000 });
     if (!(await page.locator("#order-full_name").count())) await page.locator('.recipient-card [aria-label="Sửa người nhận"]').click();
     await page.waitForSelector("#order-full_name", { timeout: 5000 });
@@ -410,8 +425,21 @@ const flows = {
     await page.waitForTimeout(300);
     if (method === "PICKUP" && await page.locator('input[name="pickup_point_id"]').count()) await flows.pick(page, 'input[name="pickup_point_id"]');
   },
+  /** Ghi chú nằm trong tấm "Thời gian nhận"; tấm người nhận đang mở thì lưu lại trước. */
+  async openTime(page) {
+    await flows.saveSheet(page);
+    await page.locator(".order-row--time").click();
+    await page.waitForSelector("#order-note", { timeout: 10_000 });
+    await page.waitForTimeout(500);
+  },
+  async fillNote(session, note) {
+    await flows.openTime(session.page);
+    await session.page.fill("#order-note", note);
+    await flows.saveSheet(session.page);
+  },
   async fillDelivery(session, street = "12 Lê Lợi") {
     const { page } = session;
+    await flows.openRecipient(page);
     await flows.pick(page, 'input[name="fulfillment_method"][value="DELIVERY"]');
     await page.waitForTimeout(400);
     if (await page.locator("button#order-province_code").count()) {
@@ -429,9 +457,10 @@ const flows = {
       await page.fill("#order-address", `${street}, Phường Ba Đình, Hà Nội`);
     }
   },
+  /** Lưu thông tin nhận hàng để về lại màn giỏ, nơi có tóm tắt đơn và nút "Đặt hàng". */
   async review(session) {
-    await session.page.getByRole("button", { name: /Kiểm tra đơn hàng/ }).first().click();
-    await session.page.waitForTimeout(700);
+    await flows.saveSheet(session.page);
+    await session.page.waitForTimeout(400);
   },
   /**
    * Cuộn tới phần tử rồi chờ nó đứng yên và hiện rõ. Thẻ nội dung của app hiện dần và

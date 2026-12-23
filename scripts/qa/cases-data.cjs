@@ -169,9 +169,10 @@ module.exports = [
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
       await flows.fillRecipient(session, { method: "DELIVERY" });
+      await flows.fillDelivery(session);
+      await flows.openTime(session.page);
       const firstDate = await session.page.locator('input[name="requested_date"]').first().getAttribute("value");
       expect(firstDate === "2026-12-24", `Ngày nhận sớm nhất là ${firstDate} (mong đợi 2026-12-24)`);
-      await flows.fillDelivery(session);
       await flows.review(session);
       await flows.placeOrder(session);
       const code = (await session.history())[0].code;
@@ -311,20 +312,22 @@ module.exports = [
     },
   },
   {
-    id: "TC_CS_005", layer: C, kind: "Positive", env: "mock", name: "Form nhận hàng giữ nguyên khi quay lại giỏ rồi vào lại",
-    pre: "Đã nhập họ tên, SĐT, ghi chú ở bước Nhận hàng.", steps: "1. Nhập form<br>2. Bấm Quay lại (về giỏ)<br>3. Bấm Tiếp tục",
+    id: "TC_CS_005", layer: C, kind: "Positive", env: "mock", name: "Thông tin nhận hàng giữ nguyên khi rời giỏ rồi vào lại",
+    pre: "Đã nhập họ tên, SĐT, ghi chú trong màn Giỏ hàng.", steps: "1. Nhập thông tin<br>2. Bấm Quay lại (rời giỏ)<br>3. Mở lại giỏ",
     expected: "Họ tên, SĐT, ghi chú còn nguyên.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
       await flows.fillRecipient(session);
-      await session.page.fill("#order-note", "Gọi trước 15 phút");
+      await flows.fillNote(session, "Gọi trước 15 phút");
       await session.page.locator('button[aria-label="Quay lại"]').first().click();
-      await session.page.waitForSelector(".order-lines--cart", { timeout: 10_000 });
-      await session.page.locator(".order-sticky-bar .order-button", { hasText: "Tiếp tục" }).click();
+      await session.page.waitForSelector(".mini-cart", { timeout: 10_000 });
+      await session.page.locator(".mini-cart").click();
       await flows.editRecipient(session.page);
-      const values = [await session.page.inputValue("#order-full_name"), await session.page.inputValue("#order-phone"), await session.page.inputValue("#order-note")];
+      const values = [await session.page.inputValue("#order-full_name"), await session.page.inputValue("#order-phone")];
+      await flows.openTime(session.page);
+      values.push(await session.page.inputValue("#order-note"));
       expect(values[0].length > 2 && values[1] === "0901234567" && values[2] === "Gọi trước 15 phút", `Form sau khi quay lại: ${JSON.stringify(values)}`);
       return `giữ nguyên: ${values.join(" | ")}`;
     },

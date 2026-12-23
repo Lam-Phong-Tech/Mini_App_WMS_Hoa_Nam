@@ -114,8 +114,8 @@ module.exports = [
   },
   {
     id: "TC_BL_006", layer: L, kind: "Negative", env: "mock", name: "Form nhận hàng chặn dữ liệu thiếu/sai",
-    pre: "Bước Nhận hàng, giao tận nơi.", steps: "1. Xóa họ tên, nhập SĐT 12345, không chọn tỉnh/phường/địa chỉ<br>2. Bấm Kiểm tra đơn hàng<br>3. Sửa từng lỗi: tên 1 ký tự, SĐT chữ cái",
-    expected: "Không sang bước Xác nhận; mỗi ô sai có thông báo riêng, ô sai đầu tiên được focus.",
+    pre: "Tấm Thông tin nhận hàng, giao tận nơi.", steps: "1. Xóa họ tên, nhập SĐT 12345, không chọn tỉnh/phường/địa chỉ<br>2. Bấm Lưu thông tin<br>3. Sửa từng lỗi: tên 1 ký tự, SĐT chữ cái",
+    expected: "Tấm không đóng, chưa đặt được hàng; mỗi ô sai có thông báo riêng, ô sai đầu tiên được focus.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
@@ -124,7 +124,7 @@ module.exports = [
       await flows.review(session);
       const errors = { name: await fieldError(session, "full_name"), phone: await fieldError(session, "phone"), province: await fieldError(session, "province_code"), address: await fieldError(session, "address") };
       expect(errors.name && errors.phone && (errors.province || errors.address), `Thiếu thông báo lỗi: ${JSON.stringify(errors)}`);
-      expect(await session.page.locator(".order-acknowledge").count() === 0, "Vẫn sang bước Xác nhận dù form sai");
+      expect(await session.page.locator(".order-form-sheet").count() === 1 && await session.page.locator(".order-place > b").count() === 0, "Tấm đóng hoặc nút Đặt hàng mở dù form sai");
       const focused = await session.page.evaluate(() => document.activeElement?.id);
       expect(focused === "order-full_name", `Focus ở ${focused}, không phải ô sai đầu tiên`);
       await session.page.fill("#order-full_name", "A");
@@ -159,7 +159,7 @@ module.exports = [
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
       await flows.fillRecipient(session, { name });
-      await session.page.fill("#order-note", note);
+      await flows.fillNote(session, note);
       await flows.review(session);
       await flows.placeOrder(session);
       const order = (await session.mockServer()).orders.at(-1);
@@ -415,7 +415,7 @@ module.exports = [
   {
     id: "TC_BL_021", layer: L, kind: "Negative", env: "http", name: "Sản phẩm trong giỏ vừa hết hàng: chặn đặt cho tới khi xóa",
     pre: "Giỏ có 1 sản phẩm; máy chủ báo sản phẩm đó không còn bán.", steps: "1. Thêm vào giỏ<br>2. Máy chủ trả sản phẩm là missing<br>3. Mở lại giỏ",
-    expected: "Dòng được đánh dấu hết hàng; nút Tiếp tục khóa kèm hướng dẫn xóa.",
+    expected: "Dòng được đánh dấu hết hàng; nút Đặt hàng khóa kèm hướng dẫn xóa.",
     run: async (t) => {
       const session = await t.open({ fakeApi: true });
       await flows.addFirstInStock(session);
@@ -423,8 +423,8 @@ module.exports = [
       await session.go("/cart", 1200);
       const text = await session.text(".hn-content");
       expect(/hết hàng|ngừng bán/i.test(text), `Không báo hết hàng: ${text.slice(0, 120)}`);
-      expect(await session.page.locator(".order-sticky-bar .order-button, .order-summary > .order-button").first().isDisabled(), "Nút Tiếp tục không bị khóa");
-      return "dòng báo hết hàng/ngừng bán, nút Tiếp tục khóa";
+      expect(await session.page.locator(".order-sticky-bar .order-button, .order-summary > .order-button").first().getAttribute("aria-disabled") === "true", "Nút Đặt hàng không bị khóa");
+      return "dòng báo hết hàng/ngừng bán, nút Đặt hàng khóa";
     },
   },
   {

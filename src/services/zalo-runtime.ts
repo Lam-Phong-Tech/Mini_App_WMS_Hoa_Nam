@@ -24,7 +24,8 @@ export const NATIVE_HEADER_TONES: Record<HeaderTone, { headerColor: string; head
   dark: { headerColor: "#062C3D", headerTextColor: "white" },
 };
 
-let currentTone: HeaderTone = "light";
+// Chưa biết máy đang ở tông nào (app-config mở bằng nền tối) nên lần gọi đầu luôn được gửi đi.
+let currentTone: HeaderTone | null = null;
 export const setNativeHeaderTone = (tone: HeaderTone): void => {
   if (tone === currentTone || !isZaloNativeHost()) return;
   currentTone = tone;

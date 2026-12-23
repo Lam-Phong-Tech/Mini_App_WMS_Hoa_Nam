@@ -106,7 +106,7 @@ module.exports = [
         const button = document.querySelector(".order-sticky-bar .order-button");
         return button ? Math.round(button.getBoundingClientRect().bottom) : null;
       });
-      expect(cart !== null && cart <= home.height - 34 + 1, `Nút Tiếp tục ở giỏ chạm thanh Home: đáy ${cart}/${home.height}`);
+      expect(cart !== null && cart <= home.height - 34 + 1, `Nút chính ở giỏ chạm thanh Home: đáy ${cart}/${home.height}`);
       return `nút đầu trang y=${home.menuTop}, đáy thanh tab ${home.tabBottom}/${home.height}, đáy nút giỏ ${cart}`;
     },
   },
@@ -147,19 +147,20 @@ module.exports = [
   },
   {
     id: "TC_UI_006", layer: L, kind: "Edge", env: "mock", name: "Bàn phím ảo không che ô đang nhập và nút gửi",
-    pre: "Màn 390×844, bàn phím mở làm vùng nhìn còn 390×420.", steps: "1. Mở bước Nhận hàng<br>2. Thu vùng nhìn còn 420px (bàn phím mở)<br>3. Chạm ô Ghi chú<br>4. Cuộn tới nút Kiểm tra đơn hàng",
+    pre: "Màn 390×844, bàn phím mở làm vùng nhìn còn 390×420.", steps: "1. Mở giỏ, mở tấm Thời gian nhận<br>2. Thu vùng nhìn còn 420px (bàn phím mở)<br>3. Chạm ô Ghi chú<br>4. Nhìn nút Xong của tấm",
     expected: "Ô đang nhập nằm trong vùng nhìn, không bị thanh dính/thanh tab che; nút gửi cuộn tới được và bấm được.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
-      await flows.openCheckout(session);
+      await session.go("/cart");
+      await flows.openTime(session.page);
       await session.page.setViewportSize({ width: 390, height: 420 });
       await session.page.locator("#order-note").tap();
       await session.page.waitForTimeout(500);
       await session.page.locator("#order-note").scrollIntoViewIfNeeded();
       const field = await measure.isTopmost(session.page, "#order-note");
       expect(field?.visible && field.topmost, `Ô ghi chú bị che hoặc ngoài vùng nhìn: ${JSON.stringify(field)}`);
-      const SUBMIT = ".order-sticky-bar .order-button";
+      const SUBMIT = ".order-form-sheet__foot .order-button";
       await session.page.locator(SUBMIT).scrollIntoViewIfNeeded();
       const submit = await measure.isTopmost(session.page, SUBMIT);
       expect(submit?.visible && submit.topmost, `Nút gửi bị che khi bàn phím mở: ${JSON.stringify(submit)}`);
@@ -312,7 +313,7 @@ module.exports = [
         // Ô nhập trong suốt trên khung nền trắng: đọc nền đục gần nhất mà mắt thấy.
         const behind = (selector) => { for (let node = document.querySelector(selector); node; node = node.parentElement) { const color = getComputedStyle(node).backgroundColor; if (!/, 0\)$/.test(color)) return color; } return "rgb(0, 0, 0)"; };
         const input = { backgroundColor: behind("#order-full_name"), color: getComputedStyle(document.querySelector("#order-full_name")).color };
-        return { page: luminance(behind(".form-block")), text: luminance(getComputedStyle(document.querySelector(".form-block h2")).color), input: luminance(input.backgroundColor), inputText: luminance(input.color) };
+        return { page: luminance(behind(".form-block")), text: luminance(getComputedStyle(document.querySelector(".form-block h3")).color), input: luminance(input.backgroundColor), inputText: luminance(input.color) };
       });
       expect(colors.page > 0.85 && colors.input > 0.9, `Nền bị tối: ${JSON.stringify(colors)}`);
       expect(colors.text < 0.3 && colors.inputText < 0.3, `Chữ bị nhạt: ${JSON.stringify(colors)}`);
@@ -426,7 +427,7 @@ module.exports = [
       expect(!small.length, small.join("; "));
       await session.go("/cart");
       const primary = await session.page.evaluate(() => Math.round(document.querySelector(".order-sticky-bar .order-button").getBoundingClientRect().height));
-      expect(primary >= 44, `Nút Tiếp tục cao ${primary}px`);
+      expect(primary >= 44, `Nút chính cao ${primary}px`);
       return `6 màn: mọi vùng chạm ≥ 24×24; nút chính cao ${primary}px`;
     },
   },
@@ -564,9 +565,9 @@ module.exports = [
     },
   },
   {
-    id: "TC_UI_025", layer: L, kind: "Positive", env: "mock", name: "Thông báo không che thanh tab, thanh mua và thanh \"Tiếp tục\"",
+    id: "TC_UI_025", layer: L, kind: "Positive", env: "mock", name: "Thông báo không che thanh tab, thanh mua và thanh \"Đặt hàng\"",
     pre: "Khung 412 × 827, giỏ trống.", steps: "1. Ở danh sách, bấm \"Thêm vào giỏ\" trên thẻ<br>2. Ở trang chi tiết, cuộn xuống rồi bấm \"Thêm\" trên thanh mua dính<br>3. Ở giỏ hàng, xóa một dòng<br>4. Bấm \"Hoàn tác\" khi thông báo còn hiện",
-    expected: "Thêm từ thẻ không bật thông báo (thẻ đổi thành bộ − số +); thông báo ở trang chi tiết nằm trọn phía trên thanh mua; thông báo \"Hoàn tác\" ở giỏ nằm trọn phía trên thanh \"Tiếp tục\" và bấm được.",
+    expected: "Thêm từ thẻ không bật thông báo (thẻ đổi thành bộ − số +); thông báo ở trang chi tiết nằm trọn phía trên thanh mua; thông báo \"Hoàn tác\" ở giỏ nằm trọn phía trên thanh \"Đặt hàng\" và bấm được.",
     run: async (t) => {
       const session = await t.open({ width: 412, height: 827 });
       const { page } = session;
@@ -594,11 +595,11 @@ module.exports = [
       await page.waitForSelector(".zaui-snackbar-bottom-visible", { timeout: 5000 });
       await page.waitForTimeout(400);
       const onCart = { snackbar: await edges(".zaui-snackbar"), bar: await edges(".order-sticky-bar") };
-      expect(onCart.snackbar[1] <= onCart.bar[0], `Giỏ hàng: thông báo (đáy ${onCart.snackbar[1]}) đè lên thanh "Tiếp tục" (đỉnh ${onCart.bar[0]})`);
+      expect(onCart.snackbar[1] <= onCart.bar[0], `Giỏ hàng: thông báo (đáy ${onCart.snackbar[1]}) đè lên thanh "Đặt hàng" (đỉnh ${onCart.bar[0]})`);
       expect(onCart.snackbar[0] > 0, "Thông báo bị đẩy ra ngoài màn hình");
       await page.locator(".zaui-snackbar-action", { hasText: "Hoàn tác" }).click({ timeout: 3000 });
       await page.waitForSelector(".order-sticky-bar .order-button", { timeout: 5000 });
-      return `Thẻ: không thông báo. Chi tiết: thông báo ${onDetail.snackbar[0]}–${onDetail.snackbar[1]}px trên thanh mua (${onDetail.bar[0]}px). Giỏ: ${onCart.snackbar[0]}–${onCart.snackbar[1]}px trên thanh "Tiếp tục" (${onCart.bar[0]}px); nút Hoàn tác bấm được`;
+      return `Thẻ: không thông báo. Chi tiết: thông báo ${onDetail.snackbar[0]}–${onDetail.snackbar[1]}px trên thanh mua (${onDetail.bar[0]}px). Giỏ: ${onCart.snackbar[0]}–${onCart.snackbar[1]}px trên thanh "Đặt hàng" (${onCart.bar[0]}px); nút Hoàn tác bấm được`;
     },
   },
   {
@@ -714,8 +715,8 @@ module.exports = [
   },
   {
     id: "TC_UI_028", layer: L, kind: "Positive", env: "mock", name: "Rà lỗi nhỏ: lớp phủ, băng cuộn, thanh dính, máy hẹp, hover trên cảm ứng",
-    pre: "Bật đặt hàng. Khung 412 × 827 và 360 × 716.", steps: "1. Mở tấm \"Lọc và sắp xếp\" và tấm chọn tỉnh: thử chạm vào logo ở đầu trang<br>2. Trang chủ: đo băng \"Sản phẩm bán chạy\" và độ tràn ngang ở 360px<br>3. Giỏ hàng: cuộn tới cuối, đo thanh \"Tiếp tục\" so với đáy màn hình<br>4. Chi tiết ở 360px: đo hàng tab và nút \"Thêm vào giỏ\"<br>5. Chi tiết đơn: đo khoảng cách hai nút cuối<br>6. Đếm luật :hover nằm ngoài @media (hover: hover)",
-    expected: "Lớp phủ che cả đầu trang (không chạm được logo/ô tìm phía sau); băng cuộn ngang chạy tới mép màn hình, trang không tràn ngang; thanh \"Tiếp tục\" tràn hai mép và nằm sát đáy màn hình (giỏ không có thanh tab); 4 tab chi tiết nằm trọn trong 360px, nút không gãy dòng; \"Mua lại đơn này\" và \"Hủy đơn\" cách nhau ≥ 8px; không còn luật :hover nào áp dụng trên màn cảm ứng.",
+    pre: "Bật đặt hàng. Khung 412 × 827 và 360 × 716.", steps: "1. Mở tấm \"Lọc và sắp xếp\" và tấm chọn tỉnh: thử chạm vào logo ở đầu trang<br>2. Trang chủ: đo khối \"Sản phẩm bán chạy\" và độ tràn ngang ở 360px<br>3. Giỏ hàng: cuộn tới cuối, đo thanh \"Đặt hàng\" so với đáy màn hình<br>4. Chi tiết ở 360px: đo hàng tab và nút \"Thêm vào giỏ\"<br>5. Chi tiết đơn: đo khoảng cách hai nút cuối<br>6. Đếm luật :hover nằm ngoài @media (hover: hover)",
+    expected: "Lớp phủ che cả đầu trang (không chạm được logo/ô tìm phía sau); khối bán chạy có một thẻ lớn rồi hai cột, nằm gọn trong lề, trang không tràn ngang; thanh \"Đặt hàng\" tràn hai mép và nằm sát đáy màn hình (giỏ không có thanh tab); 4 tab chi tiết nằm trọn trong 360px, nút không gãy dòng; \"Mua lại đơn này\" và \"Hủy đơn\" cách nhau ≥ 8px; không còn luật :hover nào áp dụng trên màn cảm ứng.",
     run: async (t) => {
       const session = await t.open({ width: 412, height: 827 });
       const { page } = session;
@@ -745,8 +746,8 @@ module.exports = [
 
       await session.go("/home");
       await page.waitForSelector(".home-best-section .product-card", { timeout: 12_000 });
-      const strip = await page.evaluate(() => { const rect = document.querySelector(".home-best-section .product-grid").getBoundingClientRect(); return [Math.round(rect.left), Math.round(rect.right), innerWidth]; });
-      expect(strip[0] <= 0 && strip[1] >= strip[2], `Băng "Sản phẩm bán chạy" bị cắt trước mép màn hình (${strip[0]}–${strip[1]} / ${strip[2]}px)`);
+      const strip = await page.evaluate(() => { const rect = document.querySelector(".home-best-section .product-grid").getBoundingClientRect(); const cards = [...document.querySelectorAll(".home-best-section .product-card")].map((card) => Math.round(card.getBoundingClientRect().width)); return [Math.round(rect.left), Math.round(rect.right), innerWidth, cards[0], cards[1]]; });
+      expect(strip[0] >= 12 && strip[2] - strip[1] >= 12 && strip[3] > strip[4] * 2, `Khối "Sản phẩm bán chạy" sai bố cục (${strip.join(", ")})`);
 
       await flows.addFirstInStock(session, 2);
       await session.go("/cart");
@@ -754,8 +755,8 @@ module.exports = [
       await session.scrollTo(99_999);
       await page.waitForTimeout(700);
       const cart = await page.evaluate(() => { const bar = document.querySelector(".order-sticky-bar").getBoundingClientRect(); return { left: Math.round(bar.left), right: Math.round(bar.right), gap: Math.round(innerHeight - bar.bottom), tabs: document.querySelectorAll(".hn-bottom-navigation").length, width: innerWidth }; });
-      expect(cart.left === 0 && cart.right === cart.width, `Thanh "Tiếp tục" không tràn hai mép (${cart.left}–${cart.right} / ${cart.width}px)`);
-      expect(Math.abs(cart.gap) <= 1 && cart.tabs === 0, `Cuối trang giỏ: thanh "Tiếp tục" cách đáy màn ${cart.gap}px, ${cart.tabs} thanh tab`);
+      expect(cart.left === 0 && cart.right === cart.width, `Thanh "Đặt hàng" không tràn hai mép (${cart.left}–${cart.right} / ${cart.width}px)`);
+      expect(Math.abs(cart.gap) <= 1 && cart.tabs === 0, `Cuối trang giỏ: thanh "Đặt hàng" cách đáy màn ${cart.gap}px, ${cart.tabs} thanh tab`);
 
       await flows.openCheckout(session);
       await flows.pick(page, 'input[name="fulfillment_method"][value="DELIVERY"]');
@@ -795,7 +796,7 @@ module.exports = [
       expect(detail.tabs.length === 4 && Math.max(...detail.tabs) <= detail.width, `360px: hàng tab chi tiết tràn (${detail.tabs.join(", ")} / ${detail.width}px)`);
       expect(Math.max(...detail.add) <= 52, `360px: nút mua gãy hai dòng (cao ${detail.add.join(", ")}px)`);
       await narrow.close();
-      return `Lớp phủ che đầu trang (tấm lọc, tấm chọn tỉnh); ${hovers.guarded} luật :hover đều trong @media (hover: hover); băng bán chạy ${strip[0]}–${strip[1]}px; thanh "Tiếp tục" tràn mép, sát đáy màn (${cart.gap}px); hai nút cuối đơn cách ${gap}px; 360px không tràn, 4 tab chi tiết vừa màn`;
+      return `Lớp phủ che đầu trang (tấm lọc, tấm chọn tỉnh); ${hovers.guarded} luật :hover đều trong @media (hover: hover); khối bán chạy ${strip[0]}–${strip[1]}px; thanh "Đặt hàng" tràn mép, sát đáy màn (${cart.gap}px); hai nút cuối đơn cách ${gap}px; 360px không tràn, 4 tab chi tiết vừa màn`;
     },
   },
   {
@@ -925,8 +926,8 @@ module.exports = [
   },
   {
     id: "TC_UI_031", layer: L, kind: "Positive", env: "mock", name: "iPhone và iPad: ô nhập không làm iOS tự phóng to, giỏ hàng máy tính bảng không đè nhau",
-    pre: "Bật đặt hàng. iPhone SE 375×647, iPhone 16 393×759, iPad 820×1136, iPad ngang 1180×776, Tab S9 ngang 1280×748. Chạy bằng Chromium với kích thước và User-Agent iOS, không phải WebKit thật.", steps: "1. Mở Tìm kiếm, Chi tiết, Yêu cầu tư vấn, Thanh toán, Đơn hàng: đo cỡ chữ mọi ô nhập và tràn ngang<br>2. Máy tính bảng: mở giỏ, cuộn cuối trang, đo dải gợi ý và khung tóm tắt; đo nút Tiếp tục ở đầu trang",
-    expected: "Mọi ô nhập từ 16px trở lên; không tràn ngang; dải gợi ý và khung tóm tắt không giao nhau; nút Tiếp tục nằm trọn trong màn ngay khi mở giỏ.",
+    pre: "Bật đặt hàng. iPhone SE 375×647, iPhone 16 393×759, iPad 820×1136, iPad ngang 1180×776, Tab S9 ngang 1280×748. Chạy bằng Chromium với kích thước và User-Agent iOS, không phải WebKit thật.", steps: "1. Mở Tìm kiếm, Chi tiết, Yêu cầu tư vấn, Thanh toán, Đơn hàng: đo cỡ chữ mọi ô nhập và tràn ngang<br>2. Máy tính bảng: mở giỏ, cuộn cuối trang, đo dải gợi ý và khung tóm tắt; đo nút đặt hàng ở đầu trang",
+    expected: "Mọi ô nhập từ 16px trở lên; không tràn ngang; dải gợi ý và khung tóm tắt không giao nhau; nút đặt hàng nằm trọn trong màn ngay khi mở giỏ.",
     run: async (t) => {
       const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
       let fields = 0;
@@ -952,7 +953,7 @@ module.exports = [
         if (width > 700) {
           const box = (selector) => page.locator(selector).first().boundingBox();
           const next = await box(".order-summary > .order-button");
-          expect(next && next.y + next.height <= height, `${width}px: nút Tiếp tục nằm dưới màn đầu`);
+          expect(next && next.y + next.height <= height, `${width}px: nút đặt hàng nằm dưới màn đầu`);
           await session.scrollTo(99999); await page.waitForTimeout(500);
           const strip = await box(".cart-suggest"), summary = await box(".order-summary");
           expect(strip && summary && (strip.x + strip.width <= summary.x || strip.y >= summary.y + summary.height), `${width}px: dải gợi ý chạy vào khung tóm tắt`);
@@ -1157,6 +1158,72 @@ module.exports = [
       expect(!issues.length, [...new Set(issues)].slice(0, 8).join("; "));
       await session.close();
       return "10 màn ở cỡ chữ 115%: đầu trang thẳng hàng, không cắt chữ, biểu tượng đúng tâm";
+    },
+  },
+  {
+    id: "TC_UI_037", layer: L, kind: "Positive", env: "mock", name: "Giỏ thu nhỏ, đầu trang đổi màu theo nền và nút quét mã",
+    pre: "Bật đặt hàng. Khung 384 × 785.", steps: "1. Giỏ trống: mở trang chủ<br>2. Thêm 2 sản phẩm, mở trang chủ, danh mục, danh sách, giỏ<br>3. Cuộn trang chủ qua khỏi ảnh lớn<br>4. Bấm giỏ thu nhỏ<br>5. Mở ngoài Zalo và trong Zalo: tìm nút quét mã",
+    expected: "Giỏ trống thì không có thanh; có hàng thì thanh nằm trọn trên thanh tab, số sản phẩm đúng, bấm vào mở giỏ (màn giỏ không hiện thanh). Đầu trang tối trên ảnh lớn, sáng khi cuộn qua. Nút quét mã chỉ có khi mở trong Zalo.",
+    run: async (t) => {
+      const session = await t.open({ width: 384, height: 785, initScript: "if (location.hash === '#zalo' || sessionStorage.qaZalo) { sessionStorage.qaZalo = '1'; window.ZJSBridge = { callCustomAction() {} }; }" });
+      const { page } = session;
+      const tone = () => page.evaluate(() => document.querySelector(".hn-shell").dataset.tone);
+      await session.go("/home", 900);
+      expect(await page.locator(".mini-cart").count() === 0, "Giỏ trống mà vẫn hiện giỏ thu nhỏ");
+      expect(await page.locator(".home-finder__scan").count() === 0, "Nút quét mã hiện khi mở ngoài Zalo (bấm sẽ không chạy)");
+      expect(await tone() === "dark", "Đầu trang không tối trên ảnh lớn");
+      await session.scrollTo(1200); await page.waitForTimeout(400);
+      expect(await tone() === "light", "Cuộn qua ảnh lớn mà đầu trang vẫn tối");
+      await flows.addFirstInStock(session, 2);
+      for (const route of ["/home", "/categories", "/products"]) {
+        await session.go(route, 700);
+        await page.waitForSelector(".mini-cart", { timeout: 8000 });
+        await page.waitForTimeout(500);
+        const box = await page.evaluate(() => { const bar = document.querySelector(".mini-cart").getBoundingClientRect(); const tabs = Math.min(...[...document.querySelectorAll(".hn-bottom-navigation__item")].map((item) => item.getBoundingClientRect().top)); return { left: bar.left, right: innerWidth - bar.right, bottom: bar.bottom, tabs, height: bar.height }; });
+        expect(box.left >= 0 && box.right >= 0 && box.bottom <= box.tabs && box.height <= 72, `${route}: giỏ thu nhỏ sai chỗ ${JSON.stringify(box)}`);
+      }
+      expect(/^2 sản phẩm/.test(await page.locator(".mini-cart small").innerText()), "Số sản phẩm trên giỏ thu nhỏ sai");
+      await page.locator(".mini-cart").click();
+      await page.waitForSelector(".order-lines--cart", { timeout: 8000 });
+      await page.waitForTimeout(1200);
+      expect(await page.locator(".mini-cart").count() === 0, "Màn giỏ hàng vẫn hiện giỏ thu nhỏ");
+      await page.evaluate(() => { sessionStorage.qaZalo = "1"; });
+      await session.go("/home", 900);
+      expect(await page.locator(".home-finder__scan").count() === 1, "Mở trong Zalo mà không có nút quét mã");
+      return "giỏ trống không có thanh; 3 màn thanh nằm trên thanh tab, mở đúng giỏ; đầu trang tối → sáng khi cuộn; nút quét mã chỉ có trong Zalo";
+    },
+  },
+  {
+    id: "TC_UI_038", layer: L, kind: "Positive", env: "mock", name: "Đặt hàng gọn trong một màn",
+    pre: "Bật đặt hàng, giỏ có 1 sản phẩm, chưa lưu người nhận.", steps: "1. Mở giỏ, tăng số lượng lên 2, bấm nút chính<br>2. Điền người nhận, lưu<br>3. Bấm Đặt hàng khi chưa tích đồng ý<br>4. Tích đồng ý, bấm Đặt hàng<br>5. Mở /checkout",
+    expected: "Dòng hàng giữ nguyên bố cục khi số lượng từ 2. Nút chính lần đầu mở tấm điền thông tin; lưu xong nút ghi Đặt hàng kèm tổng tiền; chưa đồng ý thì không gửi; đặt xong không rời màn giỏ lần nào. /checkout mở cùng màn.",
+    run: async (t) => {
+      const session = await t.open({ width: 384, height: 785 });
+      const { page } = session;
+      await flows.addFirstInStock(session);
+      await session.go("/checkout", 700);
+      expect(await page.locator(".order-lines--cart").count() === 1, "/checkout không mở màn giỏ hàng");
+      await session.go("/cart", 700);
+      await page.locator('.order-lines--cart [aria-label^="Tăng"]').first().click();
+      await page.waitForSelector(".order-lines__copy > .order-lines__remove", { timeout: 5000 });
+      const row = await page.evaluate(() => { const box = (selector) => document.querySelector(`.order-lines--cart ${selector}`).getBoundingClientRect(); return { name: Math.round(box(".order-lines__copy > h3").width), copy: Math.round(box(".order-lines__copy").width), height: Math.round(box("li").height) }; });
+      expect(row.name >= row.copy * 0.9 && row.height <= 220, `Số lượng 2 làm vỡ dòng hàng: ${JSON.stringify(row)}`);
+      const main = page.locator(".order-sticky-bar .order-button");
+      expect(/Điền thông tin nhận hàng/.test(await main.innerText()), `Nút chính ghi "${await main.innerText()}"`);
+      await main.click();
+      await page.waitForSelector(".order-form-sheet #order-full_name, .order-form-sheet .recipient-card", { timeout: 5000 });
+      await page.waitForTimeout(500);
+      await flows.fillRecipient(session, { method: "DELIVERY" });
+      await flows.fillDelivery(session);
+      await flows.review(session);
+      const label = (await main.innerText()).replace(/\s+/g, " ");
+      expect(/^Đặt hàng .*\d.*₫/.test(label), `Nút chính sau khi lưu ghi "${label}"`);
+      await main.click();
+      await page.waitForTimeout(600);
+      expect(await page.locator(".order-success").count() === 0, "Chưa đồng ý mà đơn đã gửi");
+      expect(/\/cart/.test(page.url()), "Đã rời màn giỏ khi đang đặt hàng");
+      await flows.placeOrder(session);
+      return `một màn, 1 tấm điền thông tin; nút chính: "${label}"; chưa đồng ý thì không gửi`;
     },
   },
 ];

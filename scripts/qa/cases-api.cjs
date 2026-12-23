@@ -64,7 +64,7 @@ module.exports = [
   },
   {
     id: "TC_API_003", layer: L, kind: "Edge", env: "http", name: "Sửa đơn sau lần gửi lỗi thì dùng Idempotency-Key mới",
-    pre: "Lần gửi đầu bị rớt mạng.", steps: "1. Đặt hàng (rớt mạng)<br>2. Quay lại bước Nhận hàng, đổi ghi chú<br>3. Đặt lại",
+    pre: "Lần gửi đầu bị rớt mạng.", steps: "1. Đặt hàng (rớt mạng)<br>2. Mở lại Thời gian nhận, đổi ghi chú<br>3. Đặt lại",
     expected: "Nội dung khác nên khóa khác (không bị máy chủ trả 409 do trùng khóa khác nội dung).",
     run: async (t) => {
       const session = await t.open({ fakeApi: true });
@@ -74,9 +74,7 @@ module.exports = [
       await flows.placeOrder(session, { expectSuccess: false });
       await waitFailure(session);
       offline = false;
-      await session.page.locator('button[aria-label="Quay lại"]').first().click();
-      await session.page.waitForSelector("#order-note", { timeout: 10_000 });
-      await session.page.waitForTimeout(400);
+      await flows.openTime(session.page);
       await session.page.fill("#order-note", "Đổi ghi chú sau lần lỗi");
       expect(await session.page.inputValue("#order-note") === "Đổi ghi chú sau lần lỗi", "Không sửa được ghi chú");
       await flows.review(session);
@@ -194,7 +192,7 @@ module.exports = [
       const province = await session.text("button#order-province_code");
       const ward = await session.text("#order-ward_name");
       await flows.review(session);
-      expect(await session.page.locator(".order-acknowledge").count() === 1, "Không qua được bước Nhận hàng khi dịch vụ địa chỉ sập");
+      expect(await session.page.locator(".order-form-sheet").count() === 0 && await session.page.locator(".order-row--recipient.is-missing").count() === 0, "Không qua được bước Nhận hàng khi dịch vụ địa chỉ sập");
       expect(!session.pageErrors.length, `Lỗi JavaScript: ${session.pageErrors[0]}`);
       return `dùng danh sách dự phòng: ${province.trim()} / ${ward.trim()}`;
     },

@@ -35,7 +35,6 @@ const routeLoaders = {
   SearchPage: () => import("@/pages/search"),
   QuoteRequestPage: () => import("@/pages/quote-request"),
   OrderCartPage: () => import("@/pages/order"),
-  OrderCheckoutPage: () => import("@/pages/order"),
   OrdersPage: () => import("@/pages/orders"),
   OrderDetailPage: () => import("@/pages/orders"),
 };
@@ -55,7 +54,6 @@ const RequestReceiptsPage = lazy(() => routeLoaders.RequestReceiptsPage());
 const SearchPage = lazy(() => routeLoaders.SearchPage());
 const QuoteRequestPage = lazy(() => routeLoaders.QuoteRequestPage());
 const OrderCartPage = lazy(() => routeLoaders.OrderCartPage().then((module) => ({ default: module.OrderCartPage })));
-const OrderCheckoutPage = lazy(() => routeLoaders.OrderCheckoutPage().then((module) => ({ default: module.OrderCheckoutPage })));
 const OrdersPage = lazy(() => routeLoaders.OrdersPage().then((module) => ({ default: module.OrdersPage })));
 const OrderDetailPage = lazy(() => routeLoaders.OrderDetailPage().then((module) => ({ default: module.OrderDetailPage })));
 
@@ -102,7 +100,8 @@ const Layout = () => {
                 <Route path="/quote" element={<QuoteRequestPage />}></Route>
                 <Route path="/selection" element={<ProductSelectionPage />}></Route>
                 <Route path="/cart" element={<OrderCartPage />}></Route>
-                <Route path="/checkout" element={<OrderCheckoutPage />}></Route>
+                {/* Đường dẫn cũ của màn nhận hàng: nay cùng một màn với giỏ. */}
+                <Route path="/checkout" element={<OrderCartPage />}></Route>
                 <Route path="/orders/:code" element={<OrderDetailPage />}></Route>
                 <Route path="/orders" element={<OrdersPage />}></Route>
                 <Route path="/compare" element={<ComparePage />}></Route>

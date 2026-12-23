@@ -76,7 +76,7 @@ module.exports = [
       await flows.openCheckout(session);
       await flows.fillRecipient(session, { name: `An ${XSS[0]}`, method: "DELIVERY" });
       await flows.fillDelivery(session, `12 ${XSS[2]}`);
-      await session.page.fill("#order-note", XSS[1]);
+      await flows.fillNote(session, XSS[1]);
       await flows.review(session);
       expect(!(await xssFired(session)), "Mã chạy ở bước Xác nhận");
       await flows.placeOrder(session);

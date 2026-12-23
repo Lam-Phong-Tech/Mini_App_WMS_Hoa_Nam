@@ -12,8 +12,8 @@ import { useProductLibrary } from "@/state/product-library-context";
 const RECENT_LIMIT = 8;
 
 /**
- * "Tiếp tục của bạn" ở trang chủ: nhắc giỏ còn dang dở, mua lại đơn gần
- * nhất (khi giỏ trống), và xem tiếp các sản phẩm vừa mở. Chỉ dùng dữ liệu
+ * "Tiếp tục của bạn" ở trang chủ: mua lại đơn gần nhất (khi giỏ trống; giỏ còn hàng đã
+ * có thanh giỏ thu nhỏ), và xem tiếp các sản phẩm vừa mở. Chỉ dùng dữ liệu
  * thật đã lưu trên máy; chưa có gì thì không hiện.
  */
 export const HomeResume = () => {
@@ -25,22 +25,10 @@ export const HomeResume = () => {
   const { reorder, pending } = useReorder();
 
   const lines = cart?.lines ?? [];
-  const subtotal = lines.reduce((sum, line) => sum + (line.unavailable || line.unitPrice === null ? 0 : line.unitPrice * line.quantity), 0);
   const lastOrder = !lines.length ? cart?.history.find((entry) => entry.lines?.length) : undefined;
-  if (!lines.length && !lastOrder && !recent.products.length) return null;
+  if (!lastOrder && !recent.products.length) return null;
 
   return <section className="home-resume" aria-label="Tiếp tục của bạn">
-    {lines.length ? <button type="button" className="home-resume__card" onClick={() => navigate("/cart", { animate: false })}>
-      <span className="home-resume__thumbs" aria-hidden="true">
-        {lines.slice(0, 3).map((line) => <PublicImage key={line.key} media={line.product.cover_media} alt="" className="home-resume__thumb" />)}
-      </span>
-      <span className="home-resume__copy">
-        <strong>Giỏ hàng đang chờ bạn</strong>
-        <small>{lines.length} sản phẩm{subtotal ? ` · tạm tính ${formatOrderMoney(subtotal)}` : ""}</small>
-      </span>
-      <span className="home-resume__go">Xem giỏ <UiIcon name="arrowRight" size={16} /></span>
-    </button> : null}
-
     {lastOrder ? <div className="home-resume__card">
       <span className="home-resume__icon" aria-hidden="true"><UiIcon name="reorder" size={22} /></span>
       <span className="home-resume__copy">

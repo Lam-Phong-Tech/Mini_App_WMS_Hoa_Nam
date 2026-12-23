@@ -58,10 +58,10 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
             {getAvailabilityLabel(product.availability)}
           </span>
         </div>
+        <strong className="product-card__name">{getProductDisplayName(product)}</strong>
         {primaryCode || model ? (
           <span className="product-card__identity">{primaryCode ?? model}</span>
         ) : null}
-        <strong className="product-card__name">{getProductDisplayName(product)}</strong>
         <OrderPrice product={product} />
         <span className="product-card__cta">Xem chi tiết <UiIcon name="arrowRight" size={17} /></span>
       </button>
@@ -87,7 +87,8 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
           <span>{isCompared ? "Đang so sánh" : "So sánh"}</span>
         </button>
       </footer>
-      <OrderAddButton product={product} />
+      {/* Nút mua nằm ở góc ảnh: khung này trùng đúng ô ảnh, chỉ nút bên trong nhận chạm. */}
+      <div className="product-card__corner"><OrderAddButton product={product} /></div>
     </article>
   );
 };

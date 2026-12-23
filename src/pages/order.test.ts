@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addCartLine } from "@/order/cart-model";
-import { getDateOptions, OrderCartPage, OrderCheckoutPage, reconcileDraft } from "@/pages/order";
+import { getDateOptions, OrderCartPage, reconcileDraft } from "@/pages/order";
 import { devFulfillmentOptions } from "@/services/public-api";
 import { createCheckoutSession, EMPTY_CHECKOUT_DRAFT } from "@/state/order-context";
 import { ProductCardDto } from "@/types/public-api";
@@ -33,12 +33,10 @@ describe("order screens", () => {
 
   it("shows a consultation fallback when ordering is off", () => {
     cart.mockReturnValue(null);
-    for (const page of [OrderCartPage, OrderCheckoutPage]) {
-      const html = renderToStaticMarkup(createElement(page));
-      expect(html).toContain("Đặt hàng trực tuyến chưa mở");
-      expect(html).toContain("Gửi yêu cầu tư vấn");
-      expect(html).not.toContain('name="phone"');
-    }
+    const html = renderToStaticMarkup(createElement(OrderCartPage));
+    expect(html).toContain("Đặt hàng trực tuyến chưa mở");
+    expect(html).toContain("Gửi yêu cầu tư vấn");
+    expect(html).not.toContain('name="phone"');
   });
 
   it("lists unit prices, quantity controls and an estimate that flags unpriced items", () => {
@@ -48,7 +46,7 @@ describe("order screens", () => {
     expect(html).toContain("4.980.000");
     expect(html).toContain('aria-label="Số lượng DCZC02-26"');
     expect(html).toContain("chưa công bố giá");
-    expect(html).toMatch(/class="order-button">Tiếp tục</);
+    expect(html).toContain("<span>Đặt hàng</span>");
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
 
@@ -56,7 +54,7 @@ describe("order screens", () => {
     cart.mockReturnValue(cartValue({ lines: [{ ...lines[0], unavailable: true }], mockMode: true }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("đăng ký đặt trước");
-    expect(html).toMatch(/<button type="button" class="order-button" disabled="">Tiếp tục</);
+    expect(html).toMatch(/class="order-button order-place" aria-disabled="true"/);
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
 
@@ -64,12 +62,13 @@ describe("order screens", () => {
     cart.mockReturnValue(cartValue({ lines: [], count: 0 }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("Giỏ hàng đang trống");
-    expect(html).not.toContain(">Tiếp tục<");
+    expect(html).not.toContain("order-place");
   });
 
   it("waits for fulfillment options before showing the form", () => {
-    const html = renderToStaticMarkup(createElement(OrderCheckoutPage));
+    const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("Đang tải cách nhận hàng");
+    expect(html).toMatch(/order-place" aria-disabled="true"/);
     expect(html).not.toContain('name="phone"');
   });
 });

@@ -22,6 +22,7 @@ import { HomeHeroCarousel } from "@/components/home-hero-carousel";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { HomeResume } from "@/components/home-resume";
+import { HomeSearch } from "@/components/home-search";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ProductResultsState, useProductResults } from "@/hooks/use-product-results";
 import { getFoundationRoute } from "@/routes";
@@ -30,7 +31,8 @@ import { CategoryDto, ProductCardDto, isApiSuccess } from "@/types/public-api";
 
 const homeRoute = getFoundationRoute("home");
 
-const HOME_BEST_SELLER_LIMIT = 8;
+/** Một thẻ lớn và bốn thẻ nhỏ. */
+const HOME_BEST_SELLER_LIMIT = 5;
 const HERO_PRODUCT_LIMIT = 4;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
@@ -222,6 +224,7 @@ const HomePage = () => {
       {pullToRefresh.pulling ? <p className="order-visually-hidden" role="status">Đang tải lại…</p> : null}
 
       <div className="stage-sheet">
+      <HomeSearch />
       {homeJobs.length ? (
         <section className="content-section home-jobs" aria-labelledby="home-jobs-title">
           <div className="section-heading home-section-heading">

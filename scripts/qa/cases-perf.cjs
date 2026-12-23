@@ -170,7 +170,7 @@ module.exports = [
         await session.page.waitForSelector(".hn-content a, .hn-content button", { timeout: 10_000 });
         await session.page.goto(session.url("/products"), { waitUntil: "commit" }).catch(() => undefined);
         await session.page.waitForSelector(".product-card__link", { timeout: 15_000 });
-        await session.page.locator(".product-card__link").nth(round % 6).click();
+        await session.page.locator(".product-card__link").nth(round % 6).click({ position: { x: 60, y: 60 } });
         await session.page.waitForSelector(".order-detail-purchase, .detail-template", { timeout: 15_000 });
         await session.page.waitForTimeout(350);
         await session.page.goBack();

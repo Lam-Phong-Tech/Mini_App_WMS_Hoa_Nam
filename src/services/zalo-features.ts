@@ -34,6 +34,18 @@ export const getZaloPhoneToken = async (): Promise<string | null> => {
   }
 };
 
+/** Opens Zalo's camera scanner. Null when the customer closes it or outside Zalo. */
+export const scanZaloCode = async (): Promise<string | null> => {
+  try {
+    const sdk = await loadNativeZaloSdk();
+    if (!sdk) return null;
+    const { content } = await sdk.scanQRCode({});
+    return content?.trim() || null;
+  } catch {
+    return null;
+  }
+};
+
 /** "Quan tâm" the Hoa Nam Official Account, so order updates can reach Zalo. */
 export const followZaloOa = async (oaId: string): Promise<boolean> => {
   try {

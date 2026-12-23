@@ -76,9 +76,11 @@ import {
   Disc3,
   Flame,
   Scissors,
+  ScanBarcode,
 } from "lucide-react";
 
 const ICONS = {
+  scan: ScanBarcode,
   banknote: Banknote,
   user: CircleUserRound,
   mapPin: MapPin,

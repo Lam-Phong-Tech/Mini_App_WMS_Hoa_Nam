@@ -158,7 +158,7 @@ export const VoucherRow = ({ state, items, method, code, disabled, onChange }: {
   const applied = state.phase === "applied" ? state.quote : null;
   return <div className="voucher-row-wrap">
     <button type="button" className={`voucher-row${applied ? " is-applied" : ""}`} aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
-      {applied ? <UiIcon name="ticket" size={22} /> : null}
+      <UiIcon name="ticket" size={22} />
       <span className="voucher-row__copy">{applied
         ? <><b>{applied.code}</b><small>Giảm {formatOrderMoney(getVoucherSaving(applied))}</small></>
         : <b>Mã giảm giá</b>}</span>

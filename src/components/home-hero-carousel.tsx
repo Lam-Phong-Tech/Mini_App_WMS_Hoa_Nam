@@ -6,8 +6,10 @@ import { createProductDetailPath, getProductDisplayName, visibleText } from "@/c
 import { getStageHeadline } from "@/catalogue/home-stage";
 import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { PublicImage } from "@/components/catalogue/public-image";
+import { SpecValue } from "@/components/catalogue/spec-value";
 import { UiIcon } from "@/components/ui-icon";
 import { prefersReducedMotion } from "@/motion/gsap";
+import { useKeySpecs } from "@/hooks/use-key-specs";
 import { formatOrderMoney } from "@/order/cart-model";
 import { getDiscountPercent } from "@/order/pricing";
 import { ProductCardDto } from "@/types/public-api";
@@ -116,6 +118,7 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
   const code = product ? visibleText(product.primary_code) ?? visibleText(product.model) ?? name : "";
   const percent = product ? getDiscountPercent(product.price, product.list_price) : null;
   const headline = product ? getStageHeadline(product) : ["Đúng dụng cụ,", "tốt công việc."];
+  const specs = useKeySpecs(product?.slug, products[(active + 1) % slideCount]?.slug);
   const Headline = active === 0 ? m.h1 : m.h2;
 
   return (
@@ -151,12 +154,15 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
             <m.div className="hero-slide__copy" variants={copyVariants}>
               {/* Trang chủ có đúng một h1: câu của trang banner đầu tiên. */}
               <Headline variants={copyItem}>{headline[0]}<br />{headline[1]}</Headline>
+              {specs.length ? <m.dl className="hero-slide__specs" variants={copyItem}>
+                {specs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}
+              </m.dl> : null}
               {product ? <m.div className="hero-slide__product" variants={copyItem}>
                 <strong>{code}</strong>
-                {code !== name ? <span className="hero-slide__name">{name}</span> : null}
+                {code !== name && !specs.length ? <span className="hero-slide__name">{name}</span> : null}
                 {ordering ? <span className="hero-slide__price">
                   {typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}
-                  {percent ? <em>−{percent}%</em> : null}
+                  {percent && product.list_price ? <><s aria-label={`Giá niêm yết ${formatOrderMoney(product.list_price)}`}>{formatOrderMoney(product.list_price)}</s><em>−{percent}%</em></> : null}
                 </span> : null}
               </m.div> : <m.p className="hero-slide__text" variants={copyItem}>{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</m.p>}
               <m.button
@@ -164,10 +170,10 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
                 type="button"
                 className="hero-slide__cta"
                 whileTap={{ scale: 0.94 }}
-                aria-label={product ? `Xem ${name}` : undefined}
+                aria-label={product ? `Xem máy ${name}` : undefined}
                 onClick={() => navigate(product ? createProductDetailPath(product.slug, "/home") : "/products", { animate: false })}
               >
-                {product ? "Xem máy" : "Xem sản phẩm"} <UiIcon name="arrowRight" size={18} />
+                {product ? null : "Xem sản phẩm "}<UiIcon name="arrowRight" size={product ? 22 : 18} />
               </m.button>
             </m.div>
             <m.div className="hero-slide__media" variants={mediaVariants} aria-hidden={product ? undefined : true}
