@@ -5414,3 +5414,5 @@ html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"
 .hn-shell.hn-theme .hn-bottom-navigation__item > span { white-space: nowrap; }
 .hn-shell.hn-theme .promo-strip__list button { max-width: 100%; padding-inline: 10px; white-space: normal; }
 .hn-shell.hn-theme.hn-stage .support-head.support-head > .support-head__copy { z-index: 2; }
+/* Danh sách trượt vào từ bên phải không được nới bề ngang của trang. */
+.hn-shell.hn-theme.hn-stage .stage-sheet--page { overflow-x: clip; }
