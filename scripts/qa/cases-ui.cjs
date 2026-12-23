@@ -177,6 +177,7 @@ module.exports = [
       await flows.openCheckout(session);
       await flows.fillRecipient(session);
       await flows.review(session);
+      await flows.steady(session.page, ".order-acknowledge input");
       await session.page.locator(".order-acknowledge input").check();
       await session.page.evaluate(() => {
         const button = [...document.querySelectorAll("button.order-button")].find((item) => /^Đặt hàng/.test(item.textContent.trim()));

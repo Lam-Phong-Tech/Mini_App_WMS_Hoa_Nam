@@ -203,6 +203,7 @@ module.exports = [
         const message = await session.page.locator("#order-voucher-error").innerText({ timeout: 8000 });
         messages.push(message.replace(/\s*Bỏ mã$/, ""));
         expect((await totals(session))["Mã giảm giá"] === undefined, `Mã ${code} vẫn trừ tiền`);
+        await flows.steady(session.page, ".order-acknowledge input");
         await session.page.locator(".order-acknowledge input").check();
         expect(await session.page.getByRole("button", { name: /^Đặt hàng/ }).isDisabled(), `Vẫn đặt được khi mã ${code} lỗi`);
         await session.page.locator("#order-voucher-error button").click();

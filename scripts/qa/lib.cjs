@@ -404,11 +404,51 @@ const flows = {
     await session.page.getByRole("button", { name: /Kiểm tra đơn hàng/ }).first().click();
     await session.page.waitForTimeout(700);
   },
+  /**
+   * Cuộn tới phần tử rồi chờ nó đứng yên và hiện rõ. Thẻ nội dung của app hiện dần và
+   * trượt lên 26px khi cuộn tới (use-scroll-reveal); bấm ngay lúc đó có thể trượt mục tiêu nhỏ.
+   */
+  async steady(page, selector, { quietMs = 300, timeout = 5000 } = {}) {
+    await page.locator(selector).first().scrollIntoViewIfNeeded();
+    await page.evaluate(({ selector, quietMs, timeout }) => new Promise((resolve) => {
+      const started = performance.now();
+      let last = "";
+      let since = started;
+      const read = () => {
+        const element = document.querySelector(selector);
+        if (!element) return "";
+        const box = element.getBoundingClientRect();
+        let opacity = 1;
+        let hidden = false;
+        for (let node = element; node; node = node.parentElement) { const style = getComputedStyle(node); opacity *= Number(style.opacity); if (style.visibility === "hidden") hidden = true; }
+        return `${Math.round(box.top)}:${Math.round(box.left)}:${opacity.toFixed(2)}:${hidden}`;
+      };
+      const tick = () => {
+        const now = performance.now();
+        const current = read();
+        if (current !== last) { last = current; since = now; }
+        if ((current.endsWith(":1.00:false") && now - since >= quietMs) || now - started > timeout) resolve();
+        else requestAnimationFrame(tick);
+      };
+      tick();
+    }), { selector, quietMs, timeout });
+  },
+  /** Tick đồng ý rồi đặt hàng; trả mã đơn khi màn thành công hiện. */
   async placeOrder(session, { expectSuccess = true } = {}) {
     const { page } = session;
+    await flows.steady(page, ".order-acknowledge input");
     await page.locator(".order-acknowledge input").check();
     await page.getByRole("button", { name: /^Đặt hàng/ }).click({ noWaitAfter: true });
-    if (expectSuccess) await page.waitForFunction(() => /PV-/.test(document.querySelector(".order-success")?.innerText ?? ""), null, { timeout: 15_000 });
+    if (!expectSuccess) return null;
+    return flows.orderCode(page, 15_000);
+  },
+  /**
+   * Chờ màn thành công và đọc mã đơn từ đúng phần tử chứa mã. Không dùng innerText (rỗng khi
+   * thẻ còn đang hiện dần) hay textContent của cả khối (dính chữ của dòng liền sau).
+   */
+  async orderCode(page, timeout = 15_000) {
+    const handle = await page.waitForFunction(() => { const code = document.querySelector(".order-success .order-success__meta b")?.textContent?.trim() ?? ""; return /^PV-[A-Z0-9-]+$/.test(code) ? code : false; }, null, { timeout });
+    return handle.jsonValue();
   },
   /** Mở chi tiết một đơn như khách quay lại sau: tra cứu bằng mã đơn + số điện thoại. */
   async openOrder(session, code, phone = "0901234567") {
@@ -428,8 +468,7 @@ const flows = {
     await flows.openCheckout(session);
     await flows.fillRecipient(session);
     await flows.review(session);
-    await flows.placeOrder(session);
-    return (await session.page.locator(".order-success").innerText()).match(/PV-[A-Z0-9-]+/)?.[0] ?? null;
+    return flows.placeOrder(session);
   },
 };
 

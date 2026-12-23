@@ -108,8 +108,7 @@ module.exports = [
       await flows.placeOrder(session, { expectSuccess: false });
       await session.page.waitForSelector(".order-failure", { timeout: 25_000 });
       await session.page.locator(".order-failure button", { hasText: "Thử lại" }).click();
-      await session.page.waitForFunction(() => /PV-/.test(document.querySelector(".order-success")?.innerText ?? ""), null, { timeout: 25_000 });
-      const shown = (await session.text(".order-success")).match(/PV-[A-Z0-9-]+/)[0];
+      const shown = await flows.orderCode(session.page, 25_000);
       expect(shown === createdCode && session.api.state.created === 1, `Hiện ${shown}, nút A tạo ${createdCode}, tổng ${session.api.state.created} đơn`);
       expect((await session.history()).length === 1, "Lịch sử ghi sai số đơn");
       return `502 sau khi đã ghi → thử lại nhận phát lại ${shown}; 1 đơn duy nhất`;

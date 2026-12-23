@@ -107,7 +107,7 @@ Ngoài ra còn 4 mục moderate và 1 mục low (uuid, qs, koa) trong `chii`, c�
 ## 7. Khuyến nghị (chưa làm, cần quyết định)
 
 - **CSP**: `index.html` dùng CSP mặc định của mẫu Zalo (`default-src * 'unsafe-inline' 'unsafe-eval'`), gần như không chặn gì. Siết lại cần thử trong Zalo thật vì SDK có thể phụ thuộc. Hiện rủi ro được chặn ở tầng mã: không có `dangerouslySetInnerHTML`/`eval` (TC_SEC_004) và ba ca XSS đều đạt.
-- **Gói phát hành còn tệp thừa**: 5 tệp `.ttf` trong `public/fonts` (và `src/assets/fonts`) không còn được CSS dùng nhưng vẫn bị chép vào gói. Xóa được, đang chờ đồng ý.
+- **Tệp phông thừa (đã xử lý)**: 10 tệp `.ttf` trong `public/fonts` và `src/assets/fonts` không còn được CSS dùng, đã xóa theo đồng ý của chủ dự án; gói phát hành nhẹ đi khoảng 280 kB. Ba tệp `.woff2` giữ nguyên.
 - **Danh mục tỉnh/phường**: bản thật cần máy chủ làm proxy tới AddressKit (`VITE_ADDRESS_KIT_URL`); dịch vụ sập thì app đã tự lùi về danh sách dự phòng (TC_API_008).
 - **Sass**: build in cảnh báo hàm toàn cục cũ (`nth`) và `@import` sẽ bị bỏ ở Dart Sass 3. Chưa ảnh hưởng; cần chuyển sang `@use`/`list.nth` trước khi nâng Sass bản chính.
 - **Độ trễ máy chủ**: TTFB đo từ máy kiểm thử ở nước ngoài, chỉ để tham khảo; số liệu thật phải đo trong nước bằng kịch bản k6.
@@ -118,7 +118,7 @@ Cột Trạng thái: `[x] PASS` đã chạy và đạt · `[ ] FAIL` đã chạy
 
 <!-- KET-QUA-TU-DONG -->
 
-_Lần chạy: 2026-12-22T23:40:51.539Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
+_Lần chạy: 2026-12-23T00:11:35.585Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
 
 | Lớp | Tổng | PASS | FAIL | BLOCKED | N/A |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -171,7 +171,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_004** (PASS): menu y=53, đáy thanh tab 810/844, đáy nút giỏ 769
 - **TC_UI_005** (PASS): 320px: 102–218; 360px: 122–238; 390px: 130–260
 - **TC_UI_006** (PASS): ô ghi chú y=162–258/420, nút gửi y=185–234/420, đều bấm được
-- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 332ms, /products/dev-preview-dczc02-26 337ms, /home 322ms
+- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 266ms, /products/dev-preview-dczc02-26 345ms, /home 336ms
 - **TC_UI_008** (PASS): 3 lần bấm liên tiếp → 1 khóa chống trùng, 1 đơn trong lịch sử
 - **TC_UI_009** (PASS): 1 dòng, số lượng 1, huy hiệu 1
 - **TC_UI_010** (PASS): 2 lần gửi → 1 yêu cầu, mã 00000000-0000-4000-b000-000000000001
@@ -186,7 +186,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_019** (PASS): 404 trang và 404 sản phẩm đều có thông báo + lối về
 - **TC_UI_020** (PASS): 6 màn trống đều có biểu tượng + nút hành động
 - **TC_UI_021** (PASS): 390px=2, 768px=3, 1024px=4
-- **TC_UI_022** (PASS): 203 khung trong 4s, trung vị 16.7ms, p95 33.4ms, tác vụ dài nhất 58ms (CPU chậm 4×)
+- **TC_UI_022** (PASS): 189 khung trong 4s, trung vị 16.7ms, p95 33.4ms, tác vụ dài nhất 0ms (CPU chậm 4×)
 - **TC_UI_023** (BLOCKED): Cần máy thật có Zalo. Phòng thử chỉ giả lập được (TC_UI_004, 005, 006, 011 đã đạt).
 
 </details>
@@ -292,7 +292,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_CS_001** (PASS): còn hạn: 878ms (từ bộ đệm); hết hạn: 3038ms (lấy mới)
+- **TC_CS_001** (PASS): còn hạn: 890ms (từ bộ đệm); hết hạn: 3177ms (lấy mới)
 - **TC_CS_002** (PASS): lần đầu 1 lần gọi; còn hạn 0; sau 8 ngày 1
 - **TC_CS_003** (PASS): không đồng ý: không lưu, form trống; đồng ý: form điền sẵn sau khi tải lại
 - **TC_CS_004** (PASS): dcsm03-100, D020501, D053808, DZC05-26B, DJZ03-6, DCPR16351, DDF07-100, DCMY125
@@ -324,9 +324,9 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_API_001** (PASS): key pv-Eq14yhL…, X-Request-ID client-mxzcgfn5-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
+- **TC_API_001** (PASS): key pv-w7KJlv7…, X-Request-ID client-mxzdk2ep-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
 - **TC_API_002** (PASS): 2 lần gửi cùng khóa, 1 đơn; thông báo "Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng."
-- **TC_API_003** (PASS): khóa cũ pv-A4WvKJ… ≠ khóa mới pv-yotZsr…; 1 đơn
+- **TC_API_003** (PASS): khóa cũ pv-EJ3Vq6… ≠ khóa mới pv-hVoc8D…; 1 đơn
 - **TC_API_004** (PASS): 5 lần bấm → 1 POST, 1 đơn
 - **TC_API_005** (PASS): hết giờ sau 20.4 giây, thử lại cùng khóa thành công
 - **TC_API_006** (PASS): 409→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 422→"Một số thông tin chưa hợp lệ hoặc sản phẩm khô"; 428→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 429→"Bạn thao tác quá nhanh. Vui lòng thử lại sau í"; 500→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 502→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 503→"Đặt hàng trực tuyến đang tạm dừng. Bạn có thể "
@@ -368,16 +368,16 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_SEC_002** (PASS): danh sách, chi tiết, giỏ: dữ liệu độc hại hiện dạng chữ, 0 liên kết javascript:
 - **TC_SEC_003** (PASS): PV-000001: 3 màn hiện dạng chữ; máy chủ lưu nguyên văn
 - **TC_SEC_004** (PASS): 115 tệp nguồn: 0 lần dùng
-- **TC_SEC_005** (PASS): 12 URL, 28 dòng console, bộ nhớ máy: không có PII
+- **TC_SEC_005** (PASS): 12 URL, 30 dòng console, bộ nhớ máy: không có PII
 - **TC_SEC_006** (PASS): 4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu
-- **TC_SEC_007** (PASS): 52 tệp build + 4 tệp .env: không có bí mật, không có .map
+- **TC_SEC_007** (PASS): 47 tệp build + 4 tệp .env: không có bí mật, không có .map
 - **TC_SEC_008** (PASS): liên kết ngoài đều có rel noopener; 4 URL chuyển hướng giả không rời app
 - **TC_SEC_009** (PASS): HSTS max-age=31536000; includeSubDomains; nosniff; X-Frame-Options DENY; nguồn lạ không được phép
 - **TC_SEC_010** (PASS): 21 yêu cầu: 200/404; không 500, không lộ lỗi SQL, không trễ bất thường
 - **TC_SEC_011** (FAIL): Máy chủ lộ phiên bản: nginx/1.28.3 (Ubuntu). Cách sửa (DEV backend): thêm "server_tokens off;" vào khối http của nginx rồi reload.
 - **TC_SEC_012** (PASS): high 0, critical 0, moderate 0, low 0
 - **TC_SEC_016** (PASS): npm audit: 0 critical, 3 high, 4 moderate, 1 low trong 682 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.
-- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 7931ms
+- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 8210ms
 - **TC_SEC_014** (BLOCKED): API tra cứu đơn (P4) chưa có trên máy chủ DEV (404) và không có quyền đọc nhật ký máy chủ. Phía app đã kiểm ở TC_BL_015 và TC_SEC_006.
 - **TC_SEC_015** (N/A): Không áp dụng: app không có đăng nhập/phiên/cookie (xác nhận ở TC_HA_001), nên không có bề mặt cho JWT, RBAC, Session Fixation hay CSRF dựa trên cookie.
 
@@ -399,14 +399,14 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1690ms, sản phẩm 1822ms
-- **TC_PERF_002** (PASS): JS khởi động 136 kB gzip, CSS 133 kB gzip, ảnh lớn nhất 58 kB, 4 @font-face đều woff2, tổng 2294 kB
-- **TC_PERF_003** (PASS): /home 0.001; /products 0.000; /products/dev-preview-dczc02-26 0.000
+- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1535ms, sản phẩm 1674ms
+- **TC_PERF_002** (PASS): JS khởi động 136 kB gzip, CSS 133 kB gzip, ảnh lớn nhất 58 kB, 4 @font-face đều woff2, tổng 2019 kB
+- **TC_PERF_003** (PASS): /home 0.000; /products 0.000; /products/dev-preview-dczc02-26 0.000
 - **TC_PERF_004** (PASS): 12 ảnh: 8 ảnh dưới màn hình đều lazy, decoding=async, ô ảnh giữ chỗ
 - **TC_PERF_005** (PASS): tải 220 sản phẩm bằng 11 lần gọi không trùng; DOM giữ 18 thẻ
 - **TC_PERF_006** (PASS): heap 8.0 → 8.0 MB (+0.0 MB); nút DOM 1168 → 1180
 - **TC_PERF_007** (PASS): trang chủ 9 lần gọi, 0 trùng; gõ 11 ký tự → 1 lần tìm
-- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 803ms, chậm nhất 820ms (đo từ xa, chỉ để tham khảo)
+- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 776ms, chậm nhất 1357ms (đo từ xa, chỉ để tham khảo)
 - **TC_PERF_009** (BLOCKED): Không chạy thử tải lên máy chủ DEV dùng chung khi chưa có sự đồng ý (có thể làm sập môi trường của đội khác) và không có quyền xem CSDL. Đã chuẩn bị kịch bản k6 để DEV chạy trên staging.
 
 </details>

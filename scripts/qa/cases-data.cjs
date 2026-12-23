@@ -149,7 +149,7 @@ module.exports = [
       expect((await session.cartLines()).length === 1 && (await session.history()).length === 0, "Giỏ bị dọn hoặc lịch sử đã ghi dù đơn lỗi");
       broken = false;
       await session.page.locator(".order-failure button", { hasText: "Thử lại" }).click();
-      await session.page.waitForFunction(() => /PV-/.test(document.querySelector(".order-success")?.innerText ?? ""), null, { timeout: 25_000 });
+      await flows.orderCode(session.page, 25_000);
       const posts = session.api.calls.filter((call) => call.method === "POST" && call.route === "/orders");
       expect(posts.length === 2 && posts[0].headers["idempotency-key"] === posts[1].headers["idempotency-key"], `${posts.length} lần gửi, khóa ${posts.map((call) => call.headers["idempotency-key"]).join(" / ")}`);
       expect(session.api.state.created === 1 && (await session.history()).length === 1, `Máy chủ tạo ${session.api.state.created} đơn`);

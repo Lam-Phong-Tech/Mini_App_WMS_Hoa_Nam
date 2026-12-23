@@ -12,7 +12,7 @@ const toConfirm = async (session, recipient) => {
   await flows.fillRecipient(session, recipient);
   await flows.review(session);
 };
-const waitSuccess = (session, timeout = 30_000) => session.page.waitForFunction(() => /PV-/.test(document.querySelector(".order-success")?.innerText ?? ""), null, { timeout });
+const waitSuccess = (session, timeout = 30_000) => flows.orderCode(session.page, timeout);
 const waitFailure = async (session, timeout = 30_000) => { await session.page.waitForSelector(".order-failure", { timeout }); return session.text(".order-failure"); };
 const isEnvelope = (json) => json && typeof json.success === "boolean" && "data" in json && "meta" in json;
 
@@ -96,6 +96,7 @@ module.exports = [
       const session = await t.open({ fakeApi: true });
       session.api.on((call) => call.method === "POST" && call.route === "/orders", (call, defaults) => ({ ...defaults(call), delayMs: 1500 }));
       await toConfirm(session);
+      await flows.steady(session.page, ".order-acknowledge input");
       await session.page.locator(".order-acknowledge input").check();
       const button = session.page.getByRole("button", { name: /^Đặt hàng|Đang gửi/ });
       for (let index = 0; index < 5; index += 1) await button.click({ force: true, noWaitAfter: true, timeout: 1000 }).catch(() => undefined);
