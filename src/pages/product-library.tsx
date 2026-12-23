@@ -60,12 +60,12 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
 
   return (
     <AppShell route={route} title={pageCopy.title} subtitle={pageCopy.description} onBack={() => navigate("/home", { animate: false })}>
-      {kind === "recent" ? <p className="library-storage-note library-storage-note--recent">Danh sách chỉ lưu trên máy này, không đồng bộ sang máy khác.</p> : null}
+      {kind === "recent" && library.products.length ? <p className="library-storage-note library-storage-note--recent">Danh sách chỉ lưu trên máy này, không đồng bộ sang máy khác.</p> : null}
       {kind === "recent" ? <div className="library-heading__actions library-heading__actions--recent">
         <output>{library.products.length} sản phẩm</output>
         {ids.length ? <button type="button" className="library-clear" onClick={confirmClearRecent}><UiIcon name="trash" size={20} />Xóa lịch sử xem</button> : null}
       </div> : null}
-      {kind === "saved" ? <p className="library-storage-note library-storage-note--saved">Danh sách chỉ lưu trên máy này, không đồng bộ sang máy khác.</p> : null}
+      {kind === "saved" && library.products.length ? <p className="library-storage-note library-storage-note--saved">Danh sách chỉ lưu trên máy này, không đồng bộ sang máy khác.</p> : null}
       {kind === "saved" && !storageAvailable ? <p className="library-storage-note"><UiIcon name="info" size={16} />Thiết bị đang giới hạn lưu trữ; danh sách chỉ giữ trong phiên mở app này.</p> : null}
       {kind === "saved" && library.products.length ? <section className="library-saved-request" aria-label="Gửi yêu cầu cho danh sách đã lưu">
         <output>{library.products.length} sản phẩm</output>

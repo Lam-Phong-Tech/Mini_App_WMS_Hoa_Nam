@@ -155,7 +155,7 @@ export const OrdersPage = () => {
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : null} reordering={pending === entry.code} />)}</ul>
             : <div className="order-history-empty"><span className="hn-empty__icon hn-empty__icon--sm"><UiIcon name="packageOpen" size={30} /></span><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button></div>}
         </div>
-        <p className="order-session-note"><UiIcon name="info" size={16} />Thiết bị chỉ lưu mã đơn và sản phẩm đã mua để bạn xem lại, mua lại; số điện thoại chỉ được nhớ nếu bạn chọn "Lưu thông tin nhận hàng" khi đặt.</p>
+        {shown.length ? <p className="order-session-note"><UiIcon name="info" size={16} />Đơn chỉ lưu trên máy này. Đổi máy, hãy tra cứu bằng mã đơn và số điện thoại.</p> : null}
       </section>
       <LookupForm onFound={(detail, phone) => { cart.rememberLookup(detail, phone); open(detail.code); }} />
     </div>
@@ -185,7 +185,7 @@ const OrderSuggestions = ({ receipt }: { receipt: OrderReceipt }) => {
   }, [api, receipt]);
   if (!products.length) return null;
   return <section className="order-card order-suggestions" aria-labelledby="order-suggestions-title">
-    <div className="order-section-heading"><h2 id="order-suggestions-title">Có thể bạn cần thêm</h2><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Xem thêm</button></div>
+    <div className="order-section-heading"><h2 id="order-suggestions-title">Có thể bạn cần thêm</h2><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button></div>
     <div className="cart-suggest__list">{products.map((product) => <ProductCard key={product.product_id} product={product} returnPath="/orders" />)}</div>
   </section>;
 };

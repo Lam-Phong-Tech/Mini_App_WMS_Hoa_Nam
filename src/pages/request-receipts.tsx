@@ -25,7 +25,7 @@ const RequestReceiptsPage = () => {
   return <AppShell route={route} title="Yêu cầu đã gửi" titleId="requests-screen-title" subtitle="Xem lại các yêu cầu bạn vừa gửi."
     onBack={() => navigate(ordering ? "/contact" : "/home", { animate: false })}>
     <section className="requests-screen" aria-labelledby="requests-screen-title">
-      <p className="requests-screen__privacy">Để giữ riêng tư, danh sách này không lưu trên thiết bị và sẽ trống khi bạn đóng app. Hãy lưu mã yêu cầu nếu cần liên hệ lại.</p>
+      {receipts.length ? <p className="requests-screen__privacy">Để giữ riêng tư, danh sách này không lưu trên thiết bị và sẽ trống khi bạn đóng app. Hãy lưu mã yêu cầu nếu cần liên hệ lại.</p> : null}
       <div className="requests-screen__count" role="status">{receipts.length} yêu cầu</div>
       {!receipts.length ? <section className="requests-screen__empty hn-empty" aria-labelledby="requests-empty-title">
         <span className="hn-empty__icon"><UiIcon name="send" size={20} strokeWidth={2} /></span>
