@@ -1,4 +1,6 @@
 import { FormEvent, ReactNode, Ref, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { INPUT_LIMITS, limitTyping, typePhone } from "@/validation/text-input";
+import { FieldCount } from "@/components/field-count";
 import { useBack, useNavigate } from "@/motion/nav";
 import { useSheetDrag } from "@/motion/sheet-drag";
 
@@ -525,10 +527,10 @@ export const OrderCartPage = () => {
               }} />}
             {recipientReady ? null : <>
               <div className="st-field"><label htmlFor="order-full_name">Họ và tên <span aria-hidden="true">*</span></label>
-                <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Tên người nhận" maxLength={100} value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("full_name", event.target.value)} /></div>
+                <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Tên người nhận" maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("full_name", limitTyping(event.target.value, INPUT_LIMITS.fullName))} /><FieldCount value={draft.full_name} max={INPUT_LIMITS.fullName} /></div>
               <FieldError id="full_name" errors={errors} />
               <div className="st-field"><label htmlFor="order-phone">Số điện thoại <span aria-hidden="true">*</span></label>
-                <input id="order-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="Ví dụ 0912345678" maxLength={20} value={draft.phone} required aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("phone", event.target.value)} /></div>
+                <input id="order-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="Ví dụ 0912345678" maxLength={INPUT_LIMITS.phone} value={draft.phone} required aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("phone", typePhone(event.target.value))} /></div>
               <FieldError id="phone" errors={errors} />
             </>}
           </section>
@@ -551,14 +553,14 @@ export const OrderCartPage = () => {
                     context={{ name: draft.province_name, onChange: () => document.getElementById("order-province_code")?.click() }}
                     note="Từ 01/07/2025 địa chỉ mới không còn quận, huyện. Chỉ cần chọn phường hoặc xã."
                     invalid={invalid("ward_name")} describedBy={describedBy("ward_name")} onSelect={(ward) => update("ward_name", ward.name)} />
-                  : <input id="order-ward_name" name="ward_name" autoComplete="address-level2" maxLength={100} disabled={!draft.province_code} placeholder={!draft.province_code ? "Chọn tỉnh, thành phố trước" : wardsLoading ? "Đang tải phường, xã…" : "Nhập tên phường, xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", event.target.value)} />}</div>
+                  : <input id="order-ward_name" name="ward_name" autoComplete="address-level2" maxLength={INPUT_LIMITS.ward} disabled={!draft.province_code} placeholder={!draft.province_code ? "Chọn tỉnh, thành phố trước" : wardsLoading ? "Đang tải phường, xã…" : "Nhập tên phường, xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", limitTyping(event.target.value, INPUT_LIMITS.ward))} />}</div>
               <FieldError id="ward_name" errors={errors} />
               <div className="st-field"><label htmlFor="order-address">Số nhà, tên đường <span aria-hidden="true">*</span></label>
-                <input id="order-address" name="address" autoComplete="address-line1" placeholder="Ví dụ 12 Lê Lợi" maxLength={300} value={draft.address} aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} /></div>
+                <input id="order-address" name="address" autoComplete="address-line1" placeholder="Ví dụ 12 Lê Lợi" maxLength={INPUT_LIMITS.street} value={draft.address} aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", limitTyping(event.target.value, INPUT_LIMITS.street))} /><FieldCount value={draft.address} max={INPUT_LIMITS.street} /></div>
               <FieldError id="address" errors={errors} />
             </> : provinces === "failed" ? <>
               <div className="st-field"><label htmlFor="order-address">Địa chỉ nhận hàng <span aria-hidden="true">*</span></label>
-                <textarea id="order-address" name="address" autoComplete="street-address" rows={3} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" maxLength={500} value={draft.address} required aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", event.target.value)} /></div>
+                <textarea id="order-address" name="address" autoComplete="street-address" rows={3} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" maxLength={INPUT_LIMITS.freeAddress} value={draft.address} required aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", limitTyping(event.target.value, INPUT_LIMITS.freeAddress))} /><FieldCount value={draft.address} max={INPUT_LIMITS.freeAddress} /></div>
               <FieldError id="address" errors={errors} />
             </> : null}
           </section> : <section className="form-block"><fieldset className="order-delivery" aria-invalid={invalid("pickup_point_id")}><legend>Điểm nhận hàng</legend>
@@ -580,7 +582,7 @@ export const OrderCartPage = () => {
       </> : null}
       <section className="form-block" aria-label="Ghi chú">
         <div className="st-field"><label htmlFor="order-note">Ghi chú (không bắt buộc)</label>
-          <textarea id="order-note" name="note" rows={2} maxLength={1000} placeholder="Lưu ý cho đơn hàng" value={draft.note} aria-invalid={invalid("note")} onChange={(event) => update("note", event.target.value)} /></div>
+          <textarea id="order-note" name="note" rows={2} maxLength={INPUT_LIMITS.note} placeholder="Lưu ý cho đơn hàng" value={draft.note} aria-invalid={invalid("note")} onChange={(event) => update("note", limitTyping(event.target.value, INPUT_LIMITS.note))} /><FieldCount value={draft.note} max={INPUT_LIMITS.note} /></div>
         <FieldError id="note" errors={errors} />
       </section>
     </OrderFormSheet> : null}

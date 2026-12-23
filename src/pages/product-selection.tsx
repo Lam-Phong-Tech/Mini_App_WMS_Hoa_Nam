@@ -1,4 +1,5 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { INPUT_LIMITS, limitTyping } from "@/validation/text-input";
 import { useNavigate } from "@/motion/nav";
 
 import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
@@ -131,7 +132,7 @@ const ProductSelectionPage = () => {
         <label className="selection-search">
           <UiIcon name="search" size={22} />
           <span className="sr-only">Tìm sản phẩm để thêm vào yêu cầu</span>
-          <input value={query} type="search" onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)} placeholder="Tìm tên sản phẩm hoặc model" />
+          <input value={query} type="search" onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))} maxLength={INPUT_LIMITS.search} autoComplete="off" placeholder="Tìm tên sản phẩm hoặc model" />
         </label>
         <section className="selection-screen__products" aria-labelledby="selection-products-title">
           <div className="selection-toolbar">

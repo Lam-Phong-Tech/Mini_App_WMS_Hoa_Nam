@@ -1,3 +1,4 @@
+import { toAllowedName } from "@/validation/text-input";
 import { isZaloNativeHost, loadNativeZaloSdk } from "@/services/zalo-runtime";
 
 /**
@@ -13,7 +14,7 @@ export const getZaloDisplayName = async (): Promise<string | null> => {
     if (!sdk) return null;
     const { userInfo } = await sdk.getUserInfo({ autoRequestPermission: true });
     const name = userInfo?.name?.trim();
-    return name && name.length >= 2 ? name.slice(0, 100) : null;
+    return toAllowedName(name);
   } catch {
     return null;
   }

@@ -143,7 +143,7 @@ Ví dụ request: [`p2-order.request.json`](examples/p2-order.request.json)
 |---|---|---|
 | `items[]` | `{ product_id, quantity }` | 1–20 dòng, không trùng `product_id`. `quantity` là số nguyên 1–9.999. |
 | `items[].product_id` | string | ID SKU (mục 2). |
-| `full_name` | string | 2–100 ký tự, đã cắt khoảng trắng đầu cuối. |
+| `full_name` | string | 2–60 ký tự, đã làm sạch; luật ký tự ở [`LUAT_NHAP_LIEU.md`](LUAT_NHAP_LIEU.md). |
 | `phone` | string | Di động VN dạng **`0xxxxxxxxx`** (10 số, đầu 03/05/07/08/09). |
 | `fulfillment_method` | `"DELIVERY"` \| `"PICKUP"` | Phải đang `enabled` trong P1. |
 | `pickup_point_id` | string \| null | Bắt buộc với PICKUP, phải có trong P1. **`null`** với DELIVERY. |
@@ -152,7 +152,7 @@ Ví dụ request: [`p2-order.request.json`](examples/p2-order.request.json)
 | `district_name` | string \| null | Tùy chọn (xem mục 7, địa giới mới). |
 | `requested_date` | `YYYY-MM-DD` | Trong khoảng `date_from..date_to` của P1. Với PICKUP, phải là ngày điểm nhận mở cửa. |
 | `time_slot` | string \| null | Bắt buộc và phải nằm trong `time_slots` nếu P1 có khung giờ. |
-| `note` | string \| null | ≤ 1.000 ký tự. |
+| `note` | string \| null | App gửi ≤ 500 ký tự, không có `<` `>`. |
 | `zalo_user_id`, `zalo_name` | string | **Có thể không có trong body.** App chỉ gửi khi đã có sẵn. |
 | `consent` | `true` | Luôn `true`. |
 | `privacy_version` | string | Đúng giá trị `privacy_version` của P1. |

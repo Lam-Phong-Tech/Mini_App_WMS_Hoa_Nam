@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { CountBadge } from "@/components/count-badge";
 import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useNavigate } from "@/motion/nav";
@@ -90,7 +91,7 @@ export const SupportBody = (props: SupportProps) => {
         <button type="button" className={`support-tile support-tile--${tile.id}`} onClick={tile.onClick}>
           <UiIcon name={tile.icon} size={24} strokeWidth={1.8} />
           <span>{tile.title}</span>
-          {tile.badge ? <output aria-label={`${tile.badge} đơn đang xử lý`}>{tile.badge}</output> : null}
+          <CountBadge count={tile.badge ?? 0} label="đơn đang xử lý" />
         </button>
       </li>)}
     </ul>

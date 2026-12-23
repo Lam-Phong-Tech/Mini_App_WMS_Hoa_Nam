@@ -1,5 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
+import { INPUT_LIMITS, limitTyping, typePhone } from "@/validation/text-input";
+import { FieldCount } from "@/components/field-count";
 import { useNavigate } from "@/motion/nav";
 
 import { getProductDisplayName, getVisibleVariants, isEligiblePublicProduct, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
@@ -276,9 +278,9 @@ const QuoteRequestPage = () => {
         setFieldErrors((current) => ({ ...current, ...(values.full_name ? { full_name: [] } : {}), ...(values.phone ? { phone: [] } : {}) }));
         retryAttempt.current = null;
       }} />
-      <div className="st-field"><label htmlFor="quote-full_name">Họ và tên <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-full_name" value={form.full_name} onChange={(event) => update("full_name", event.target.value)} maxLength={100} autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Tên người liên hệ" /></div>
+      <div className="st-field"><label htmlFor="quote-full_name">Họ và tên <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-full_name" value={form.full_name} onChange={(event) => update("full_name", limitTyping(event.target.value, INPUT_LIMITS.fullName))} maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Tên người liên hệ" /></div>
       {quoteFieldError(fieldErrors, "full_name") ? <span className="field-error" role="alert">{quoteFieldError(fieldErrors, "full_name")}</span> : null}
-      <div className="st-field"><label htmlFor="quote-phone">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-phone" type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value.slice(0, 30))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={30} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Ví dụ 0912345678" /></div>
+      <div className="st-field"><label htmlFor="quote-phone">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-phone" type="tel" value={form.phone} onChange={(event) => update("phone", typePhone(event.target.value))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={INPUT_LIMITS.phone} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Ví dụ 0912345678" /></div>
       {quoteFieldError(fieldErrors, "phone") ? <span className="field-error" role="alert">{quoteFieldError(fieldErrors, "phone", form.phone)}</span> : null}
       {preorderFlow ? null : <section className="quote-form__product-picker" aria-labelledby="quote-product-picker-title">
         <div>
@@ -300,7 +302,7 @@ const QuoteRequestPage = () => {
         {quoteFieldError(fieldErrors, "items") ? <span className="field-error">{quoteFieldError(fieldErrors, "items")}</span> : null}
       </section>}
       {preorderLabels.length && !preorderFlow ? <p className="quote-selection-note quote-preorder-note" role="note"><UiIcon name="clock" size={16} /><span>Yêu cầu được ghi nhận là <strong>đặt trước</strong> cho {preorderLabels.join(", ")}. Hoa Nam sẽ liên hệ khi có hàng.</span></p> : null}
-      <div className="st-field"><label htmlFor="quote-note">Ghi chú <span className="quote-form__optional">(không bắt buộc)</span></label><textarea id="quote-note" value={form.note} onChange={(event) => update("note", event.target.value)} maxLength={1000} rows={3} disabled={submitting} placeholder="Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn" /><span className="field-hint">{form.note.length}/1.000 ký tự</span></div>{inputError(fieldErrors, "note") ? <span className="field-error">{inputError(fieldErrors, "note")}</span> : null}
+      <div className="st-field"><label htmlFor="quote-note">Ghi chú <span className="quote-form__optional">(không bắt buộc)</span></label><textarea id="quote-note" value={form.note} onChange={(event) => update("note", limitTyping(event.target.value, INPUT_LIMITS.note))} maxLength={INPUT_LIMITS.note} rows={3} disabled={submitting} placeholder="Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn" /><FieldCount value={form.note} max={INPUT_LIMITS.note} /></div>{inputError(fieldErrors, "note") ? <span className="field-error">{inputError(fieldErrors, "note")}</span> : null}
       <section className="quote-privacy-notice" aria-label="Cách Hoa Nam sử dụng thông tin">
         <UiIcon name="info" size={22} />
         <div>

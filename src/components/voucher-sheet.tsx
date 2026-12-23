@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import { INPUT_LIMITS, typeVoucher } from "@/validation/text-input";
 import { SheetPortal } from "@/components/sheet-portal";
 import { UiIcon } from "@/components/ui-icon";
 import { useSheetDrag } from "@/motion/sheet-drag";
@@ -129,9 +130,9 @@ const VoucherSheet = ({ code, items, method, onClose, onApply }: {
         <button type="button" aria-label="Đóng" onClick={onClose}><UiIcon name="x" size={22} /></button>
       </header>
       <form className="voucher-sheet__form" onSubmit={(event) => void submit(event)}>
-        <input aria-label="Nhập mã giảm giá" placeholder="Nhập mã khác" maxLength={20} autoCapitalize="characters" autoComplete="off" value={text}
+        <input aria-label="Nhập mã giảm giá" placeholder="Nhập mã khác" maxLength={INPUT_LIMITS.voucher} autoCorrect="off" spellCheck={false} autoCapitalize="characters" autoComplete="off" value={text}
           aria-invalid={Boolean(typed.error)} aria-describedby={typed.error ? "voucher-sheet-error" : undefined}
-          onChange={(event) => { setText(event.target.value.toUpperCase()); setTyped({ pending: false, error: null }); }} />
+          onChange={(event) => { setText(typeVoucher(event.target.value)); setTyped({ pending: false, error: null }); }} />
         <button type="submit" disabled={!text.trim() || typed.pending}>{typed.pending ? "Đang kiểm tra…" : "Áp dụng"}</button>
       </form>
       {typed.error ? <p id="voucher-sheet-error" className="order-field-error" role="alert">{typed.error}</p> : null}

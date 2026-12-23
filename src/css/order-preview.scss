@@ -356,8 +356,6 @@
 .order-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: 12px; background: #eef2f5;
   button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 6px; color: var(--hn-text-muted); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; border: 0; border-radius: 9px; background: transparent; }
   button.is-active { color: var(--hn-primary); background: #fff; box-shadow: 0 2px 8px var(--hn-dark-a12); }
-  button span { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding: 0 6px; color: #fff; font-size: 12px; border-radius: 999px; background: var(--hn-primary); }
-  button:not(.is-active) span { background: #98a2b3; }
 }
 .order-history-card { display: grid; overflow: hidden; border: 1px solid var(--hn-border); border-radius: 12px; background: #fff;
   .order-history-item { border: 0 !important; border-radius: 0 !important; }
@@ -2887,22 +2885,9 @@
   }
 }
 
-/* Thanh tab dưới: vạch chỉ báo trượt giữa các tab (layoutId). */
 .hn-page .hn-bottom-navigation__item.is-active::before {
   content: none !important;
   display: none !important;
-}
-
-.hn-page .hn-bottom-navigation__indicator {
-  position: absolute;
-  top: 2px;
-  left: 50%;
-  width: 22px;
-  height: 3px;
-  margin-left: -11px;
-  border-radius: 0 0 3px 3px;
-  background: var(--app-navy, #0c2d48);
-  pointer-events: none;
 }
 
 /* Bộ lọc tình trạng hàng: viên nền trượt sang lựa chọn mới. */
@@ -3572,11 +3557,11 @@
 
 /* Thanh tiến trình đầu màn hình khi chuyển trang / đang tải. */
 .hn-route-progress { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; height: 3px; pointer-events: none; opacity: 0; transition: opacity .3s ease .1s;
-  i { display: block; height: 100%; width: 0; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #12a594, var(--hn-primary, #0b5c7a)); box-shadow: 0 0 8px rgba(18, 165, 148, .55); }
+  i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: 0 50%; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #12a594, var(--hn-primary, #0b5c7a)); box-shadow: 0 0 8px rgba(18, 165, 148, .55); }
   &.is-running { opacity: 1; transition: none; i { animation: hn-progress-run 2.4s cubic-bezier(.1, .7, .2, 1) forwards; } }
-  &.is-done { opacity: 0; i { width: 100%; transition: width .25s ease; } }
+  &.is-done { opacity: 0; i { transform: scaleX(1); transition: transform .25s ease; } }
 }
-@keyframes hn-progress-run { 0% { width: 0; } 30% { width: 55%; } 100% { width: 88%; } }
+@keyframes hn-progress-run { 0% { transform: scaleX(0); } 30% { transform: scaleX(.55); } 100% { transform: scaleX(.88); } }
 
 /* Chữ "Đang tải…" trong thẻ có vòng xoay đi kèm. */
 .hn-shell.hn-theme .order-card[aria-busy="true"] > p,
@@ -3900,7 +3885,6 @@ html[data-nav="hero"] .detail-template__gallery .product-gallery__main img:first
 .hn-page, .hn-menu-layer.hn-theme { --brand-navy: #0b4f6e; --brand-teal: #1186b4; --brand-amber: #f59e0b; --brand-amber-soft: #fff4dc; --brand-amber-ink: #8a4b00; }
 .hn-shell.hn-theme { --b-brand: #0b4f6e; }
 /* Dấu chấm cam là chữ ký: tab đang mở, trang banner đang chiếu, số lượng trong giỏ. */
-.hn-page .hn-bottom-navigation__indicator { top: 3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--brand-amber); }
 .hn-page .hn-nav-badge { color: #3b2300 !important; background: var(--brand-amber) !important; font-weight: 800; }
 .hero-carousel__dots span > i { background: var(--brand-amber); }
 /* Ô biểu tượng tiêu đề mục dùng chung một tông cam nhạt. */
@@ -4338,7 +4322,6 @@ body:has(.filter-sheet__content) .hn-bottom-navigation { visibility: hidden; }
 
 /* --- Thanh tab ---------------------------------------------------------- */
 /* Tab Giỏ hàng đang mở và có số: chỉ còn số (cam), bỏ chấm cam báo "đang mở" đứng ngay cạnh nó. */
-.hn-page .hn-bottom-navigation__item:has(.hn-nav-badge) .hn-bottom-navigation__indicator { visibility: hidden; }
 
 /* --- Máy hẹp (≤ 380px) -------------------------------------------------- */
 @media (max-width: 380px) {
@@ -4860,7 +4843,6 @@ html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"
 .hn-shell.hn-theme .promo-strip__icon { display: none; }
 
 /* Thanh tab: tab đang mở là chữ và hình navy đậm; chấm cam chỉ còn ở logo. */
-.hn-bottom-navigation .hn-bottom-navigation__indicator { display: none; }
 .hn-bottom-navigation .hn-nav-badge { color: #fff !important; background: var(--st-navy) !important; }
 .hn-shell.hn-theme.hn-stage .detail-template__availability, .hn-shell.hn-theme.hn-stage .detail-template__classification dd { color: var(--st-ink); }
 .hn-shell.hn-theme.hn-stage .detail-template__availability { padding: 0; font-weight: 600; border: 0; background: none; svg { color: var(--st-navy) !important; stroke: currentColor; } }
@@ -5629,7 +5611,7 @@ body:has(.order-sheet) .mini-cart, body:has(.filter-sheet__content) .mini-cart {
     .order-lines__row { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 5px; }
     .order-lines__row > .order-lines__price.order-lines__price { margin: 0; font-size: 16.5px; letter-spacing: -.02em; }
     .order-lines__copy > .order-lines__remove { display: inline-flex; grid-column: 1; justify-self: start; width: auto; height: 44px; margin: -6px 0 -12px; padding: 0; font: inherit; font-size: 14px; font-weight: 500; border-radius: 8px; }
-    .order-quantity { grid-template-columns: 44px 34px 44px; border-radius: 22px; background: var(--st-quiet); > .order-lines__remove { grid-column: 1; color: var(--st-ink); } input { width: 34px; } }
+    .order-quantity { border-radius: 22px; background: var(--st-quiet); > .order-lines__remove { grid-column: 1; color: var(--st-ink); } }
   }
 }
 .hn-shell.hn-theme.hn-stage .order-rows { display: grid; margin: 0; padding: 0; border-block: 1px solid var(--st-line); > * + * { border-top: 1px solid var(--st-line); } .order-field-error { margin: 0 0 12px; } }
@@ -5664,3 +5646,47 @@ body:has(.order-sheet) .mini-cart, body:has(.filter-sheet__content) .mini-cart {
   .hn-shell.hn-theme.hn-stage .home-best-section .product-grid > .product-card.product-card:first-child { .product-card__media .public-image { inset: 40px 20% 56px !important; } .product-card__media::before { right: 30%; bottom: 46px; left: 30%; } }
 }
 .hn-shell.hn-theme.hn-stage .detail-template__related.detail-template__related > div { row-gap: 24px; }
+
+/* ---------------------------------------------------------------------------
+ * (36) Chống vỡ giao diện: dữ liệu dài, số lớn, cỡ chữ máy tới 200%.
+ * Android phóng chữ mà không phóng khung, nên khung chứa chữ không được cao cố định:
+ * dùng min-height, đệm trong và cho xuống dòng.
+ * ------------------------------------------------------------------------- */
+/* Số đếm "99+": viên cao theo đúng một dòng chữ, rộng tối đa ba ký tự. */
+.count-badge.count-badge { box-sizing: border-box; display: inline-block; flex: none; width: max-content; min-width: 20px; height: auto; margin: 0; padding: 2px 6px; color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.34; letter-spacing: 0; text-align: center; white-space: nowrap; border: 0; border-radius: 999px; background: var(--st-navy, #0b4f6e); }
+.hn-bottom-navigation .hn-bottom-navigation__item .count-badge.hn-nav-badge { top: 3px; left: calc(50% + 5px); display: block; min-width: 19px !important; max-width: none; height: auto !important; padding: 0 5px !important; font-size: 11px; line-height: 15px; line-height: 1.4; border: 2px solid #fff; }
+.hn-shell.hn-theme .support-tile > .count-badge { min-width: 26px; height: auto; padding: 3px 8px; font-size: 14px; line-height: 1.45; border-radius: 999px; }
+.hn-shell.hn-theme.hn-stage .order-tabs > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: auto; min-height: 44px;
+  > .count-badge { color: var(--st-ink); background: rgba(13, 31, 41, .1); }
+  &.is-active > .count-badge { color: var(--st-ink); background: #fff; }
+}
+/* Bộ đếm ký tự khi gần chạm giới hạn. */
+.field-count { justify-self: end; margin-top: 2px; color: var(--st-muted, #40535e); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.35; &.is-full { color: var(--st-ink, #0d1f29); font-weight: 600; } }
+.hn-shell.hn-theme .st-field.st-field > textarea { max-height: 168px; margin-top: 5px !important; padding-top: 0 !important; field-sizing: content; overflow-y: auto; overscroll-behavior: contain; }
+/* Ô số lượng rộng theo số chữ số, đủ chỗ cho 9.999. */
+.hn-shell.hn-theme.hn-stage .order-quantity.order-quantity { grid-template-columns: 44px auto 44px; height: auto;
+  > button { display: grid; height: auto; place-items: center; line-height: 1; }
+  > input { width: 52px; min-width: 40px; height: auto; min-height: 44px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  @supports (field-sizing: content) { > input { width: auto; max-width: 130px; padding: 0 3px; field-sizing: content; } }
+}
+/* Tiền dài: xuống dòng nguyên con số, không cắt và không đè chữ bên cạnh. */
+.hn-shell.hn-theme.hn-stage .order-place { flex-wrap: wrap; gap: 0 12px; padding-block: 8px; > * { max-width: 100%; } > b { white-space: normal; overflow-wrap: anywhere; } }
+.hn-page .mini-cart { flex-wrap: wrap; gap: 4px 11px; .mini-cart__copy { flex: 1 1 auto; max-width: 100%; b { overflow-wrap: anywhere; } } .mini-cart__go { margin-left: auto; white-space: nowrap; } }
+.hn-shell.hn-theme.hn-stage :is(.order-review-lines, .order-detail-lines) > li { display: flex; flex-wrap: wrap; gap: 4px 12px;
+  > .public-image { flex: none; }
+  > :is(span, div):not(.public-image) { flex: 1 1 150px; overflow-wrap: anywhere; }
+  > strong { flex: 0 1 auto; margin-left: auto; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+}
+.hn-shell.hn-theme.hn-stage :is(.order-totals, .order-success dl, .order-shipping-details) > div { flex-wrap: wrap; min-width: 0; > dd { min-width: 0; max-width: 100%; margin-left: auto; overflow-wrap: anywhere; } }
+.hn-shell.hn-theme .order-preview-price > strong { max-width: 100%; white-space: normal !important; overflow-wrap: anywhere; }
+/* Địa chỉ, ghi chú dài: gọn lại trong giỏ (bấm "Đổi" để xem đủ), trang đơn hàng vẫn hiện đủ. */
+.hn-shell.hn-theme.hn-stage .order-row__copy > :is(b, small) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.hn-shell.hn-theme.hn-stage .order-row__copy > b { -webkit-line-clamp: 3; }
+/* Chữ máy chủ trả về (tên, ghi chú, mã) không được đẩy ngang trang. */
+.hn-shell.hn-theme.hn-stage :is(h1, h2, h3, p, dd, li, small, .order-history-item__copy) { overflow-wrap: anywhere; }
+.order-sheet :is(h2, p, b, small, span) { overflow-wrap: anywhere; }
+/* --- Chuyển động ------------------------------------------------------------ */
+.hn-shell.hn-theme .hero-carousel__stage { touch-action: pan-y; }
+.availability-filter__pill { animation: hn-pill-in .2s cubic-bezier(.2, .8, .2, 1); }
+@keyframes hn-pill-in { from { opacity: 0; transform: scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .availability-filter__pill { animation: none; } }

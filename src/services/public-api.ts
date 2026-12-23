@@ -1,3 +1,4 @@
+import { isSafePathSegment } from "@/validation/text-input";
 import { MACHINE_IMAGES, MachineImageCode } from "@/catalogue/machine-images";
 import { runtimeSettings, RuntimeSettings } from "@/config/runtime";
 import {
@@ -437,6 +438,8 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
   }
 
   async getProduct(slug: string): Promise<ApiEnvelope<ProductDetailDto>> {
+    // ".." hay ký tự lạ trên đường dẫn không được trở thành một địa chỉ API khác.
+    if (!isSafePathSegment(slug)) return createSafeFailure("RESOURCE_NOT_FOUND");
     return this.mapResponse(this.get(`/products/${encodeURIComponent(slug)}`), mapBackendProductDetail);
   }
 

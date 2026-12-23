@@ -1,3 +1,4 @@
+import { INPUT_LIMITS, limitTyping } from "@/validation/text-input";
 import { useSheetDrag } from "@/motion/sheet-drag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SheetPortal } from "@/components/sheet-portal";
@@ -69,7 +70,7 @@ export const LocationPicker = ({ id, label, placeholder, items, value, disabled,
         {context ? <p className="order-location-sheet__context"><b>{context.name}</b><button type="button" className="stage-link" onClick={() => { setOpen(false); window.setTimeout(context.onChange, 0); }}>Đổi</button></p> : null}
         <label className="order-location-sheet__search">
           <UiIcon name="search" size={18} />
-          <input ref={searchRef} type="search" value={query} placeholder={`Tìm ${total ?? "nhanh"}`} aria-label={`Tìm ${label.toLocaleLowerCase("vi")}`} onChange={(event) => setQuery(event.target.value)} />
+          <input ref={searchRef} type="search" value={query} placeholder={`Tìm ${total ?? "nhanh"}`} aria-label={`Tìm ${label.toLocaleLowerCase("vi")}`} maxLength={INPUT_LIMITS.search} autoComplete="off" onChange={(event) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))} />
         </label>
         {!query.trim() && shortcuts.length ? <div className="order-location-sheet__popular"><p>Hay chọn</p>
           {shortcuts.map((item) => <button key={item.code} type="button" className={item.name === value ? "is-selected" : ""} onClick={() => { onSelect(item); setOpen(false); }}>{shortName(item.name) === "Hồ Chí Minh" ? "TP. Hồ Chí Minh" : shortName(item.name)}</button>)}

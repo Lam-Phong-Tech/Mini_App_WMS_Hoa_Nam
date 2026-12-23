@@ -23,7 +23,7 @@ describe("UAT_Dev_v8 TC_UI_15 multi-product request", () => {
     expect(quote).toContain("Chỉnh sửa danh sách sản phẩm");
     expect(quote).toContain("quote-form__selected-summary");
     expect(quote).toContain('UiIcon name="send"');
-    expect(quote).toContain("1.000 ký tự");
+    expect(quote).toContain("<FieldCount value={form.note} max={INPUT_LIMITS.note} />");
     expect(quote).toContain("Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn");
   });
 });

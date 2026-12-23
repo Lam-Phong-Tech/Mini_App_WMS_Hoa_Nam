@@ -68,25 +68,34 @@ module.exports = [
   },
   {
     id: "TC_SEC_003", layer: L, kind: "Negative", env: "mock", name: "XSS qua dữ liệu khách nhập (họ tên, địa chỉ, ghi chú)",
-    pre: "Họ tên, địa chỉ, ghi chú chứa thẻ img/script.", steps: "1. Đặt đơn giao tận nơi với dữ liệu độc hại<br>2. Xem bước Xác nhận, màn thành công, chi tiết đơn",
-    expected: "Dữ liệu hiện dạng chữ ở cả ba màn; mã không chạy; dữ liệu lưu nguyên văn (không tự ý cắt).",
+    pre: "Họ tên, địa chỉ, ghi chú chứa thẻ img/script.", steps: "1. Nhập dữ liệu độc hại vào từng ô rồi Lưu<br>2. Sửa lại cho đúng, đặt hàng<br>3. Xem màn thành công, chi tiết đơn",
+    expected: "Từng ô báo lỗi rõ ràng, tấm không đóng, không gửi gì tới máy chủ; mã không chạy ở màn nào.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
       await flows.fillRecipient(session, { name: `An ${XSS[0]}`, method: "DELIVERY" });
       await flows.fillDelivery(session, `12 ${XSS[2]}`);
-      await flows.fillNote(session, XSS[1]);
       await flows.review(session);
-      expect(!(await xssFired(session)), "Mã chạy ở bước Xác nhận");
+      const error = (field) => session.page.locator(`#order-${field}-error`).innerText().catch(() => null);
+      const shown = { name: await error("full_name"), address: await error("address") };
+      expect(shown.name && shown.address && await session.page.locator(".order-form-sheet").count() === 1, `Dữ liệu độc hại lọt qua: ${JSON.stringify(shown)}`);
+      await session.page.fill("#order-full_name", "Nguyễn Văn An");
+      await session.page.fill("#order-address", "12 Lê Lợi");
+      await flows.fillNote(session, XSS[1]);
+      expect(await error("note"), "Ghi chú chứa thẻ script lọt qua");
+      expect((await session.mockServer()).orders.length === 0, "Đã gửi đơn dù dữ liệu sai");
+      await session.page.fill("#order-note", "Gọi trước & để ở bảo vệ");
+      await flows.review(session);
+      expect(!(await xssFired(session)), "Mã chạy ở màn giỏ");
       await flows.placeOrder(session);
       expect(!(await xssFired(session)), "Mã chạy ở màn thành công");
       const code = (await session.history())[0].code;
       await flows.openOrder(session, code);
       expect(!(await xssFired(session)), "Mã chạy ở chi tiết đơn");
       const order = (await session.mockServer()).orders.at(-1);
-      expect(order.full_name.includes("onerror") && order.note === XSS[1], "Dữ liệu bị thay đổi khi lưu");
-      return `${code}: 3 màn hiện dạng chữ; máy chủ lưu nguyên văn`;
+      expect(!/[<>]/.test(order.full_name + order.address + order.note), "Máy chủ vẫn nhận thẻ HTML");
+      return `${code}: tên "${shown.name}"; địa chỉ "${shown.address}"; ghi chú bị chặn`;
     },
   },
   {
@@ -133,7 +142,7 @@ module.exports = [
         await session.go(`/orders/${code}`, 900);
         const text = await session.text(".hn-content");
         expect(!/090\d{7}|Thành tiền|Tổng cộng|Giao đến|Lê Lợi|chiếc ×/.test(text), `${code}: lộ dữ liệu đơn "${text.slice(0, 160)}"`);
-        expect(await session.page.locator("#lookup-phone").count() === 1 || /không tìm thấy|không tồn tại/i.test(text), `${code}: không yêu cầu SĐT`);
+        expect(await session.page.locator("#lookup-phone").count() === 1 || /không tìm thấy|không tồn tại|không hợp lệ/i.test(text), `${code}: không yêu cầu SĐT`);
       }
       return "4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu";
     },

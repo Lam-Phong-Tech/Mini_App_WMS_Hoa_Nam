@@ -1,3 +1,4 @@
+import { cleanLine, toSearchTerm } from "@/validation/text-input";
 import { isPackagedImage } from "@/catalogue/machine-images";
 import {
   CategoryDto,
@@ -232,20 +233,26 @@ export const getSearchMatchRank = (
   return 3;
 };
 
+/** Giá trị lọc đến từ đường dẫn nên được giới hạn như mọi ô nhập khác. */
+const MAX_FILTER_VALUES = 20;
+const filterText = (value: unknown): string | null =>
+  typeof value === "string" ? visibleText(cleanLine(value).slice(0, 100)) : null;
+
 const uniqueTextValues = (values: string[] | undefined): string[] | undefined => {
   const unique = Array.from(
-    new Set((values ?? []).map((value) => visibleText(value)).filter((value): value is string => Boolean(value))),
+    new Set((values ?? []).slice(0, MAX_FILTER_VALUES).map((value) => filterText(value)).filter((value): value is string => Boolean(value))),
   );
   return unique.length ? unique : undefined;
 };
 
 export const normalizeProductQuery = (query: ProductQuery): ProductQuery => {
-  const q = visibleText(query.q);
-  const powerSource = visibleText(query.power_source);
+  const q = visibleText(toSearchTerm(query.q));
+  const category = filterText(query.category);
+  const powerSource = filterText(query.power_source);
   const feature = uniqueTextValues(query.feature);
   const spec = Object.entries(query.spec ?? {}).reduce<Record<string, string | string[]>>(
     (result, [code, value]) => {
-      if (!/^[a-z][a-z0-9_]*$/.test(code)) return result;
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(code)) return result;
       const values = uniqueTextValues(Array.isArray(value) ? value : [value]);
       if (values?.length) result[code] = values.length === 1 ? values[0] : values;
       return result;
@@ -256,7 +263,7 @@ export const normalizeProductQuery = (query: ProductQuery): ProductQuery => {
   return {
     ...(q ? { q } : {}),
     ...(query.domain && DOMAIN_CODES.includes(query.domain) ? { domain: query.domain } : {}),
-    ...(visibleText(query.category) ? { category: visibleText(query.category) ?? undefined } : {}),
+    ...(category ? { category } : {}),
     ...(query.home_category === "CONCRETE" ? { home_category: "CONCRETE" as const } : {}),
     ...(powerSource ? { power_source: powerSource } : {}),
     ...(feature ? { feature } : {}),
@@ -269,7 +276,8 @@ export const normalizeProductQuery = (query: ProductQuery): ProductQuery => {
 
 export const parseProductQuery = (search: string): ProductQuery => {
   const params = new URLSearchParams(search);
-  const spec: Record<string, string[]> = {};
+  // Không có prototype: "spec.constructor=x" trên đường dẫn không được chạm vào thuộc tính sẵn có của Object.
+  const spec: Record<string, string[]> = Object.create(null);
   params.forEach((value, key) => {
     if (!key.startsWith("spec.")) return;
     const code = key.slice("spec.".length);

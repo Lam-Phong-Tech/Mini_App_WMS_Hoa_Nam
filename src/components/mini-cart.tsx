@@ -1,3 +1,4 @@
+import { formatQuantity } from "@/components/count-badge";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { UiIcon } from "@/components/ui-icon";
 import { AnimatedNumber } from "@/motion/animated-number";
@@ -15,7 +16,7 @@ export const MiniCart = () => {
   const latest = cart.lines[cart.lines.length - 1];
   return <button type="button" className="mini-cart" onClick={() => navigate("/cart", { animate: false })}>
     <PublicImage media={latest.product.cover_media} alt="" className="mini-cart__photo" />
-    <span className="mini-cart__copy"><small>{cart.count} sản phẩm</small>
+    <span className="mini-cart__copy"><small>{formatQuantity(cart.count)} sản phẩm</small>
       <b>{subtotal ? <AnimatedNumber value={subtotal} format={formatOrderMoney} /> : "Chờ báo giá"}</b></span>
     <span className="mini-cart__go">Xem giỏ<UiIcon name="chevronRight" size={18} /></span>
   </button>;

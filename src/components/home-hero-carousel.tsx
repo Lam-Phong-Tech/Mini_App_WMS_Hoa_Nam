@@ -1,4 +1,4 @@
-import { AnimatePresence, m, PanInfo, Variants } from "framer-motion";
+import { AnimatePresence, m, Variants } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@/motion/nav";
 
@@ -9,14 +9,13 @@ import { PublicImage } from "@/components/catalogue/public-image";
 import { SpecValue } from "@/components/catalogue/spec-value";
 import { UiIcon } from "@/components/ui-icon";
 import { prefersReducedMotion } from "@/motion/gsap";
+import { useSwipe } from "@/motion/swipe";
 import { useKeySpecs } from "@/hooks/use-key-specs";
 import { formatOrderMoney } from "@/order/cart-model";
 import { getDiscountPercent } from "@/order/pricing";
 import { ProductCardDto } from "@/types/public-api";
 
 const AUTOPLAY_MS = 4500;
-const SWIPE_DISTANCE = 56;
-const SWIPE_VELOCITY = 420;
 
 interface HomeHeroCarouselProps {
   /** Sản phẩm nổi bật thật từ catalogue (không bịa nhãn "bán chạy"). */
@@ -68,19 +67,18 @@ const mediaVariants: Variants = {
 export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) => {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLElement | null>(null);
-  const draggedRef = useRef(false);
   const [[index, direction], setPage] = useState<[number, number]>([0, 0]);
-  const [dragging, setDragging] = useState(false);
   const [visible, setVisible] = useState(true);
   const [reducedMotion] = useState(prefersReducedMotion);
   // Chưa có sản phẩm nào (đang tải, lỗi) thì còn một trang giới thiệu.
   const slideCount = Math.max(1, products.length);
   const active = ((index % slideCount) + slideCount) % slideCount;
-  const playing = slideCount > 1 && !dragging && visible && !reducedMotion;
 
   const paginate = useCallback((step: number) => {
     setPage(([current]) => [current + step, step]);
   }, []);
+  const { handlers, dragging, swiped } = useSwipe(slideCount > 1, paginate);
+  const playing = slideCount > 1 && !dragging && visible && !reducedMotion;
 
   // Tự chạy: mỗi lần đổi trang thì hẹn giờ lại từ đầu.
   useEffect(() => {
@@ -105,14 +103,6 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
     };
   }, []);
 
-  const onDragEnd = (_event: unknown, info: PanInfo) => {
-    setDragging(false);
-    const swipe = info.offset.x;
-    if (swipe < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) paginate(1);
-    else if (swipe > SWIPE_DISTANCE || info.velocity.x > SWIPE_VELOCITY) paginate(-1);
-    window.setTimeout(() => { draggedRef.current = false; }, 0);
-  };
-
   const product: ProductCardDto | undefined = products[active];
   const name = product ? getProductDisplayName(product) ?? product.name : "";
   const code = product ? visibleText(product.primary_code) ?? visibleText(product.model) ?? name : "";
@@ -129,10 +119,10 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
       aria-label="Nổi bật"
       onClickCapture={(event) => {
         // Một cú vuốt không được tính là bấm nút trong trang.
-        if (draggedRef.current) { event.preventDefault(); event.stopPropagation(); }
+        if (swiped.current) { event.preventDefault(); event.stopPropagation(); }
       }}
     >
-      <div className="hero-carousel__stage">
+      <div className="hero-carousel__stage" {...handlers}>
         <AnimatePresence initial={false} custom={direction}>
           <m.article
             key={index}
@@ -144,12 +134,6 @@ export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) 
             initial="enter"
             animate="center"
             exit="exit"
-            drag={slideCount > 1 ? "x" : false}
-            dragDirectionLock
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.22}
-            onDragStart={() => { draggedRef.current = true; setDragging(true); }}
-            onDragEnd={onDragEnd}
           >
             <m.div className="hero-slide__copy" variants={copyVariants}>
               {/* Trang chủ có đúng một h1: câu của trang banner đầu tiên. */}

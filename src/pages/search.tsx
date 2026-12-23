@@ -1,5 +1,6 @@
 import { KeyboardEvent, useEffect, useMemo, useState } from "react";
 import { useLocation } from "zmp-ui";
+import { INPUT_LIMITS, limitTyping } from "@/validation/text-input";
 import { useNavigate } from "@/motion/nav";
 
 import {
@@ -100,7 +101,7 @@ const SearchPage = () => {
     navigate(`/search${serializeProductQuery({ ...filters, q: term })}`, { replace: true, animate: false });
   };
 
-  const handleSearchChange = (value: string) => setSearchInput(value);
+  const handleSearchChange = (value: string) => setSearchInput(limitTyping(value, INPUT_LIMITS.search));
   const handleCompositionStart = () => setIsComposing(true);
   const handleCompositionEnd = () => setIsComposing(false);
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -128,7 +129,7 @@ const SearchPage = () => {
         placeholder="Tên máy hoặc model"
         enterKeyHint="search"
         autoComplete="off"
-        maxLength={160}
+        maxLength={INPUT_LIMITS.search}
       />
       {searchInput ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => handleSearchChange("")}><UiIcon name="x" size={18} /></button> : null}
     </div>,

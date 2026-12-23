@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, limitTyping, toAllowedName, toSearchTerm, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
+
+describe("làm sạch", () => {
+  it("bỏ ký tự ẩn, ký tự đảo chiều và gộp khoảng trắng", () => {
+    expect(cleanLine("  An\u200B \u202EBình\u0000\t Lê ")).toBe("An Bình Lê");
+    expect(cleanParagraph("a\r\n\r\n\r\n\r\nb \u2066c")).toBe("a\n\nb c");
+  });
+  it("giữ nguyên tiếng Việt gõ kiểu tổ hợp nhưng cắt dấu chồng", () => {
+    expect(cleanLine("Nguyễn Thị Ánh".normalize("NFD"))).toBe("Nguyễn Thị Ánh");
+    expect(cleanLine(`x${"\u0336".repeat(40)}`)).toHaveLength(3);
+  });
+  it("lúc gõ: giới hạn độ dài, không cắt đôi emoji, không đụng giá trị bình thường", () => {
+    expect(limitTyping("Lê Văn ", 60)).toBe("Lê Văn ");
+    expect(limitTyping("a".repeat(500), 60)).toHaveLength(60);
+    expect(limitTyping("ab😀", 3)).toBe("ab");
+  });
+});
+
+describe("họ tên", () => {
+  it.each(["Nguyễn Thị Ánh Tuyết", "O'Brien-Lê", "Cty TNHH XD & TM Số 1 (CN 2)", "Y Lan", "李小龙"])("nhận %s", (name) => expect(getNameError(name)).toBeNull());
+  it.each(["", "A", "1234", "<script>alert(1)</script>", "An<img src=x>", "=HYPERLINK(1)", "@cmd", "An 🔧", "'; DROP TABLE x;--", "a".repeat(INPUT_LIMITS.fullName + 1)])("chặn %s", (name) => expect(getNameError(name)).not.toBeNull());
+  it("tên Zalo có emoji thì bỏ emoji, toàn emoji thì để trống", () => {
+    expect(toAllowedName("🌸 An Shop 🌸")).toBe("An Shop");
+    expect(toAllowedName("🌸🌸")).toBeNull();
+    expect(toAllowedName("ơ".repeat(200))).toHaveLength(INPUT_LIMITS.fullName);
+  });
+});
+
+describe("địa chỉ, ghi chú", () => {
+  it.each(["12 Lê Lợi", "Số 5/2 ngõ 10, P.3 (cạnh chợ)", "Lô A-12, KCN Tân Bình; cổng #3", "K1+200 QL1A"])("nhận %s", (text) => expect(getAddressError(text, 5, 200)).toBeNull());
+  it.each(["12", "<b>12 Lê Lợi</b>", "=1+1 Lê Lợi", "12 Lê Lợi {{x}}", "1".repeat(201)])("chặn %s", (text) => expect(getAddressError(text, 5, 200)).not.toBeNull());
+  it("ghi chú nhận emoji và xuống dòng, chặn thẻ HTML và quá dài", () => {
+    expect(getNoteError("- Gọi trước 😀\n\"cổng sau\" & bảo vệ")).toBeNull();
+    expect(getNoteError("<img src=x onerror=alert(1)>")).not.toBeNull();
+    expect(getNoteError("a".repeat(501))).not.toBeNull();
+  });
+});
+
+describe("số điện thoại, mã, từ khóa", () => {
+  it("chỉ giữ ký tự hợp lệ", () => {
+    expect(typePhone("０９０１ 234 567abc<")).toBe("0901 234 567");
+    expect(typeVoucher(" hoanam5'; --")).toBe("HOANAM5--");
+    expect(typeVoucher("đồng")).toBe("DONG");
+    expect(typeQuantity("-1e3")).toBe("13");
+    expect(typeQuantity("999999999")).toBe("99999");
+    expect(["may-khoan_2.0", "..", ".", "a/b", "a\\b", "", "x".repeat(201)].map(isSafePathSegment)).toEqual([true, false, false, false, false, false, false]);
+    expect(typeOrderCode("pv-000123<x>")).toBe("PV-000123X");
+    expect(isOrderCode("PV-000123")).toBe(true);
+    expect(isOrderCode("../../etc")).toBe(false);
+    expect(toSearchTerm(`máy\u200B  khoan ${"x".repeat(200)}`)).toHaveLength(INPUT_LIMITS.search);
+  });
+  it("chuỗi rất dài vẫn chạy nhanh (không ReDoS)", () => {
+    const evil = `${"a ".repeat(50_000)}<`;
+    const start = performance.now();
+    getNameError(evil); getAddressError(evil, 5, 200); getNoteError(evil); toAllowedName(evil); toSearchTerm(evil);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

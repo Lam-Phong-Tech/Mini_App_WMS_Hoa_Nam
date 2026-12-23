@@ -78,7 +78,7 @@ module.exports = [
       await session.go("/cart");
       const seen = [];
       for (const value of ["0", "-5", "1.5", "9999", "10000"]) {
-        const input = session.page.locator('.order-lines input[type="number"]').first();
+        const input = session.page.locator('.order-lines .order-quantity input').first();
         await input.fill(value);
         await input.press("Enter");
         await session.page.waitForTimeout(450);
@@ -149,13 +149,13 @@ module.exports = [
     },
   },
   {
-    id: "TC_BL_008", layer: L, kind: "Edge", env: "mock", name: "Họ tên 100 ký tự, có dấu, emoji; ghi chú 1.000 ký tự",
-    pre: "Tên dài đúng 100 ký tự gồm dấu tiếng Việt và emoji; ghi chú 1.000 ký tự.", steps: "1. Điền form<br>2. Đặt hàng<br>3. So dữ liệu máy chủ nhận",
+    id: "TC_BL_008", layer: L, kind: "Edge", env: "mock", name: "Họ tên 60 ký tự có dấu; ghi chú 500 ký tự có emoji",
+    pre: "Tên dài đúng 60 ký tự gồm dấu tiếng Việt, dấu nháy, gạch nối; ghi chú 500 ký tự.", steps: "1. Điền form<br>2. Đặt hàng<br>3. So dữ liệu máy chủ nhận",
     expected: "Đơn tạo được; tên và ghi chú lưu nguyên vẹn, không cắt, không lỗi mã hóa.",
     run: async (t) => {
       const session = await t.open();
-      const name = `Nguyễn Thị Ánh Tuyết 🔧 O'Brien-Lê ${"ơ".repeat(100)}`.slice(0, 100);
-      const note = `Giao giờ hành chính 😀 "gọi trước" & để ở bảo vệ. ${"ghi chú ".repeat(200)}`.slice(0, 1000);
+      const name = `Nguyễn Thị Ánh Tuyết O'Brien-Lê ${"ơ".repeat(100)}`.slice(0, 60);
+      const note = `Giao giờ hành chính 😀 "gọi trước" & để ở bảo vệ. ${"ghi chú ".repeat(200)}`.slice(0, 500);
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);
       await flows.fillRecipient(session, { name });
@@ -244,7 +244,7 @@ module.exports = [
       await session.go("/cart");
       const got = [];
       for (const [quantity, unit] of [[23, 90_000], [24, 87_300], [119, 87_300], [120, 84_600]]) {
-        const input = session.page.locator('.order-lines input[type="number"]').first();
+        const input = session.page.locator('.order-lines .order-quantity input').first();
         await input.fill(String(quantity));
         await input.press("Enter");
         const shown = await totals(session);

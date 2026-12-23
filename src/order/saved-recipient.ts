@@ -1,4 +1,5 @@
 import { FulfillmentMethodCode } from "@/types/public-api";
+import { cleanLine, toAllowedName } from "@/validation/text-input";
 
 /**
  * Recipient details the customer chose to keep on this device ("Lưu thông
@@ -50,8 +51,10 @@ export const parseSavedRecipient = (raw: string | null): SavedRecipient | null =
     for (const [field, max] of FIELDS) {
       const text = record[field];
       if (typeof text !== "string" || text.length > max) return null;
-      (result as unknown as Record<string, string>)[field] = text;
+      (result as unknown as Record<string, string>)[field] = cleanLine(text);
     }
+    // Bản lưu từ phiên bản cũ có thể chứa tên không còn hợp lệ: làm sạch, không được thì coi như chưa lưu.
+    result.full_name = toAllowedName(result.full_name) ?? "";
     return result.full_name && result.phone ? result : null;
   } catch {
     return null;

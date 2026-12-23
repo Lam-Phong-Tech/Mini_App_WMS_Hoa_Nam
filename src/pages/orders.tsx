@@ -1,3 +1,5 @@
+import { cleanParagraph, INPUT_LIMITS, isOrderCode, limitTyping, typeOrderCode, typePhone } from "@/validation/text-input";
+import { CountBadge, formatCount } from "@/components/count-badge";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { useSheetDrag } from "@/motion/sheet-drag";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -83,7 +85,7 @@ const LookupForm = ({ initialCode = "", initialPhone = "", onFound, compact = fa
     event.preventDefault();
     if (pending) return;
     const next: Record<string, string> = {};
-    if (!/^[A-Za-z0-9-]{4,32}$/.test(code.trim())) next.code = "Nhập mã đơn, ví dụ PV-000123.";
+    if (!isOrderCode(code)) next.code = "Nhập mã đơn, ví dụ PV-000123.";
     const phoneError = getVietnamesePhoneValidationError(phone);
     if (phoneError) next.phone = phoneError;
     setErrors(next);
@@ -91,7 +93,7 @@ const LookupForm = ({ initialCode = "", initialPhone = "", onFound, compact = fa
     if (Object.keys(next).length) return;
     setPending(true);
     const normalizedPhone = toOrderPhone(phone);
-    const response = await api.lookupOrder({ code: code.trim().toUpperCase(), phone: normalizedPhone });
+    const response = await api.lookupOrder({ code, phone: normalizedPhone });
     setPending(false);
     if (response.success) { onFound(response.data, normalizedPhone); return; }
     const described = describeFailure(response);
@@ -102,10 +104,10 @@ const LookupForm = ({ initialCode = "", initialPhone = "", onFound, compact = fa
     <h2 id="order-lookup-title">Tra cứu đơn hàng</h2>
     <p className="order-muted-note">Nhập mã đơn và số điện thoại đã dùng khi đặt hàng.</p>
     <label htmlFor="lookup-code">Mã đơn hàng</label>
-    <input id="lookup-code" value={code} autoCapitalize="characters" placeholder="Ví dụ PV-000123" maxLength={32} aria-invalid={Boolean(errors.code)} onChange={(event) => setCode(event.target.value)} />
+    <input id="lookup-code" value={code} autoCapitalize="characters" placeholder="Ví dụ PV-000123" maxLength={INPUT_LIMITS.orderCode} autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={Boolean(errors.code)} onChange={(event) => setCode(typeOrderCode(event.target.value))} />
     {errors.code ? <p className="order-field-error" role="alert">{errors.code}</p> : null}
     <label htmlFor="lookup-phone">Số điện thoại đặt hàng</label>
-    <input id="lookup-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} placeholder="Ví dụ 0912345678" maxLength={20} aria-invalid={Boolean(errors.phone)} onChange={(event) => setPhone(event.target.value)} />
+    <input id="lookup-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} placeholder="Ví dụ 0912345678" maxLength={INPUT_LIMITS.phone} aria-invalid={Boolean(errors.phone)} onChange={(event) => setPhone(typePhone(event.target.value))} />
     {errors.phone ? <p className="order-field-error" role="alert">{errors.phone}</p> : null}
     {failure?.message ? <p className="order-field-error order-lookup__failure" role="alert">{failure.message}</p> : null}
     <button type="submit" className="order-button" disabled={pending} aria-busy={pending}>{pending ? "Đang tra cứu…" : <><UiIcon name="search" size={19} />Tra cứu</>}</button>
@@ -149,7 +151,7 @@ export const OrdersPage = () => {
       <section className="order-card" aria-labelledby="orders-device-title">
         <h2 id="orders-device-title" className="order-visually-hidden">Đơn trên thiết bị này</h2>
         <div className="order-tabs" role="tablist" aria-label="Lọc đơn hàng">{tabs.map(([key, label, count]) =>
-          <button key={key} type="button" role="tab" id={`orders-tab-${key}`} aria-selected={tab === key} aria-controls="orders-panel" className={tab === key ? "is-active" : undefined} onClick={() => setTab(key)}>{label}{count ? ` (${count})` : null}</button>)}</div>
+          <button key={key} type="button" role="tab" id={`orders-tab-${key}`} aria-selected={tab === key} aria-controls="orders-panel" className={tab === key ? "is-active" : undefined} onClick={() => setTab(key)}>{label}<CountBadge count={count} label="đơn" /></button>)}</div>
         <div id="orders-panel" role="tabpanel" aria-labelledby={`orders-tab-${tab}`}>
           {shown.length ? <ul className="order-history">{shown.map((entry) => <HistoryItem key={entry.code} entry={entry} onOpen={() => open(entry.code)}
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : null} reordering={pending === entry.code} />)}</ul>
@@ -267,7 +269,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
   const submit = async () => {
     if (!reason || pending) return;
     setPending(true); setFailure(null); setSent(true);
-    const response = await api.cancelOrder(detail.code, { phone, reason_code: reason, note: note.trim() || null }, key.current);
+    const response = await api.cancelOrder(detail.code, { phone, reason_code: reason, note: cleanParagraph(note) || null }, key.current);
     setPending(false);
     if (response.success) onDone(response.data);
     else setFailure(describeFailure(response));
@@ -279,7 +281,7 @@ const CancelSheet = ({ detail, phone, onClose, onDone }: { detail: PublicOrderDe
       <fieldset className="order-delivery" aria-label="Lý do hủy">
         {CANCEL_REASONS.map(([code, label]) => <label key={code}><input type="radio" name="cancel-reason" value={code} checked={reason === code} disabled={pending || sent} onChange={() => setReason(code)} /><span><b>{label}</b></span></label>)}
       </fieldset>
-      {reason === "OTHER" ? <textarea className="order-sheet__note" rows={3} maxLength={500} value={note} placeholder="Lý do cụ thể (không bắt buộc)" aria-label="Lý do cụ thể" readOnly={sent} onChange={(event) => setNote(event.target.value)} /> : null}
+      {reason === "OTHER" ? <textarea className="order-sheet__note" rows={3} maxLength={INPUT_LIMITS.cancelNote} value={note} placeholder="Lý do cụ thể (không bắt buộc)" aria-label="Lý do cụ thể" readOnly={sent} onChange={(event) => setNote(limitTyping(event.target.value.replace(/[<>]/g, ""), INPUT_LIMITS.cancelNote))} /> : null}
       {failure ? <p className="order-field-error" role="alert">{failure.message}</p> : null}
       <div className="order-sheet__actions">
         <button type="button" className="order-button order-button--secondary" disabled={pending} onClick={onClose}>Giữ đơn</button>
@@ -317,6 +319,8 @@ export const OrderDetailPage = () => {
   const thumbs = useOrderThumbs(reorderLines, 20);
 
   const load = useCallback(async (lookupPhone: string) => {
+    // Mã trên đường dẫn có thể bị sửa tay: sai dạng thì báo không tìm thấy, không gọi API.
+    if (!isOrderCode(code)) { setState({ phase: "error", failure: { message: "Mã đơn không hợp lệ. Mã đơn có dạng PV-000123.", fieldErrors: {}, retry: false } }); return; }
     setState({ phase: "loading" });
     const response = await api.lookupOrder({ code, phone: lookupPhone });
     if (response.success) {
@@ -331,7 +335,7 @@ export const OrderDetailPage = () => {
 
   useEffect(() => {
     if (!cart) return;
-    if (phone) void load(phone);
+    if (phone || !isOrderCode(code)) void load(phone ?? "");
     else setState({ phase: "need-phone" });
     // Load once per order code; later refreshes are explicit.
   }, [code, Boolean(cart)]);
@@ -351,7 +355,7 @@ export const OrderDetailPage = () => {
       <p>Hoa Nam sẽ gọi xác nhận trong giờ làm việc.</p>
       <ul className="order-success__thumbs" aria-label="Sản phẩm đã đặt">{receipt.lines.slice(0, 3).map((line) =>
         <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} className="order-success__thumb" /></li>)}
-        {receipt.lines.length > 3 ? <li className="order-success__more">+{receipt.lines.length - 3}</li> : null}</ul>
+        {receipt.lines.length > 3 ? <li className="order-success__more">+{formatCount(receipt.lines.length - 3, 9)}</li> : null}</ul>
     </header>}>
       <section className="order-screen order-screen--success" aria-labelledby="order-success-title">
         <dl className="order-success__meta">

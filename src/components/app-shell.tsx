@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { Page, useLocation } from "zmp-ui";
+import { CountBadge } from "@/components/count-badge";
 import { BrandLogo } from "@/components/brand-logo";
 import { isNavTransitionActive, setNavPath, useNavigate } from "@/motion/nav";
 
@@ -22,7 +23,6 @@ import { useAppContext } from "@/state/app-context";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
-import { m } from "framer-motion";
 import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { useScrollEffects } from "@/motion/use-scroll-effects";
 import { useHeaderTone } from "@/hooks/use-header-tone";
@@ -103,7 +103,7 @@ export const AppShell = ({
   const navigate = useNavigate();
   const orderCart = useOrderCart();
   const ordering = orderCart !== null;
-  const cartBadge = orderCart?.count ? <output key={orderCart.count} className="hn-nav-badge" aria-label={`${orderCart.count} sản phẩm trong giỏ`}>{orderCart.count > 99 ? "99+" : orderCart.count}</output> : null;
+  const cartBadge = <CountBadge count={orderCart?.count ?? 0} label="sản phẩm trong giỏ" className="hn-nav-badge" />;
   const { recentIds, savedIds } = useProductLibrary();
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
   const { systemState, refresh } = useAppContext();
@@ -354,7 +354,6 @@ export const AppShell = ({
                 else smoothScrollTo(0);
               }}
             >
-              {activeKey === item.key ? <m.span className="hn-bottom-navigation__indicator" layoutId="hn-bottom-indicator" aria-hidden="true" /> : null}
               <BottomNavigationIcon itemKey={item.key} />
               <span>{item.label}</span>
               {item.key === "cart" ? cartBadge : null}

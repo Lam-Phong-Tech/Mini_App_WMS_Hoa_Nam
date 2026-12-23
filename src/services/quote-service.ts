@@ -1,4 +1,5 @@
 import { createSafeFailure } from "@/services/api-client";
+import { cleanLine, cleanParagraph, getNameError, getNoteError, INPUT_LIMITS } from "@/validation/text-input";
 import { PublicApiAdapter } from "@/services/public-api";
 import {
   ApiEnvelope,
@@ -76,8 +77,7 @@ export const getVietnamesePhoneValidationError = (phone: string): string | null 
 };
 
 const normalizeNote = (note: string | null | undefined): string | null => {
-  const normalized = (note ?? "").replace(/\r\n?/g, "\n").trim();
-  return normalized || null;
+  return cleanParagraph(note) || null;
 };
 
 const QUOTE_NOTE_MAX = 1_000;
@@ -120,7 +120,7 @@ export const validateQuoteDraft = (
   limits: QuoteLimits = DEFAULT_QUOTE_LIMITS,
 ): QuoteValidationResult => {
   const errors: QuoteFieldErrors = {};
-  const fullName = draft.full_name.trim();
+  const fullName = cleanLine(draft.full_name);
   const normalizedPhone = normalizeVietnamesePhone(draft.phone);
   const customerNote = normalizeNote(draft.note);
   const note = tagPreorderNote(customerNote, draft.preorder_labels);
@@ -141,10 +141,12 @@ export const validateQuoteDraft = (
       errors[`items.${index}.quantity`] = [`Số lượng cần là số nguyên từ 1 đến ${maxQuantity.toLocaleString("vi-VN")}.`];
     }
   });
-  if (fullName.length < 1 || fullName.length > 100) errors.full_name = ["Họ tên cần từ 1 đến 100 ký tự."];
+  const nameError = getNameError(fullName);
+  if (nameError) errors.full_name = [nameError];
   const phoneError = getVietnamesePhoneValidationError(draft.phone);
   if (phoneError) errors.phone = [phoneError];
-  if (note && note.length > QUOTE_NOTE_MAX) errors.note = [`Ghi chú tối đa ${noteLimit.toLocaleString("vi-VN")} ký tự.`];
+  const noteError = customerNote ? getNoteError(customerNote, Math.min(INPUT_LIMITS.note, noteLimit)) : null;
+  if (noteError) errors.note = [noteError];
   if (draft.consent !== true) errors.consent = ["Bạn cần đồng ý với chính sách dữ liệu."];
   if (!privacyVersion || privacyVersion.length > 64 || !/^[ -~]+$/.test(privacyVersion)) {
     errors.privacy_version = ["Chính sách dữ liệu chưa sẵn sàng."];

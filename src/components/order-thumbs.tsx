@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { formatCount } from "@/components/count-badge";
 import { PublicImage } from "@/components/catalogue/public-image";
 import type { OrderHistoryLine } from "@/order/order-history";
 import { useAppContext } from "@/state/app-context";
@@ -33,6 +34,6 @@ export const OrderThumbs = ({ lines, total }: { lines: OrderHistoryLine[]; total
   const thumbs = Array.from(useOrderThumbs(lines).values());
   return <span className="order-thumbs">
     {thumbs.map((thumb, index) => <PublicImage key={index} media={thumb.media} alt={thumb.name} />)}
-    {thumbs.length && total > thumbs.length ? <small>+{total - thumbs.length}</small> : null}
+    {thumbs.length && total > thumbs.length ? <small aria-label={`và ${total - thumbs.length} sản phẩm khác`}>+{formatCount(total - thumbs.length, 9)}</small> : null}
   </span>;
 };

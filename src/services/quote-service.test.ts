@@ -151,8 +151,9 @@ describe("G4 quote validation and submission", () => {
     expect(tracker.getKey(changed)).toBe("key-changed-000003");
   });
 
-  it("rejects duplicate products and accepts 1,000-character notes", () => {
-    expect(validateQuoteDraft({ ...validDraft(), note: "x".repeat(1_000) }).valid).toBe(true);
+  it("rejects duplicate products and accepts notes up to the input limit", () => {
+    expect(validateQuoteDraft({ ...validDraft(), note: "x".repeat(500) }).valid).toBe(true);
+    expect(validateQuoteDraft({ ...validDraft(), note: "x".repeat(501) }).valid).toBe(false);
     const duplicate = validateQuoteDraft({
       ...validDraft(),
       items: [
@@ -216,8 +217,8 @@ describe("preorder requests (P3 has no preorder field)", () => {
     expect(validateQuoteDraft({ ...validDraft(), note: "Cần 5 cái", preorder_labels: [] }).value?.note).toBe("Cần 5 cái");
   });
   it("keeps the tagged note within the 1.000-character API limit", () => {
-    const result = validateQuoteDraft({ ...validDraft(), note: "a".repeat(990), preorder_labels: ["DCMY125"] });
+    const result = validateQuoteDraft({ ...validDraft(), note: "a".repeat(500), preorder_labels: ["X".repeat(600)] });
     expect(result.valid).toBe(false);
-    expect(result.errors.note?.[0]).toBe("Ghi chú tối đa 979 ký tự.");
+    expect(result.errors.note?.[0]).toBe("Ghi chú tối đa 386 ký tự.");
   });
 });

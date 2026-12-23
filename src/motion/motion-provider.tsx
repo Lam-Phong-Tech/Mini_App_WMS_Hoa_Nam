@@ -2,7 +2,7 @@ import { LazyMotion, MotionConfig } from "framer-motion";
 import { ReactNode } from "react";
 
 /**
- * Framer Motion cho toàn app: gói tính năng `domMax` (kéo, layout chung) nạp
+ * Framer Motion cho toàn app: gói tính năng `domAnimation` nạp
  * một lần ở tệp riêng, bắt đầu tải ngay khi mô-đun này chạy. Trong lúc chờ,
  * các thành phần `m.*` hiện như phần tử thường (không có nội dung nào chờ gói
  * này mới hiện). Tôn trọng cài đặt "giảm chuyển động" của máy và dùng lò xo

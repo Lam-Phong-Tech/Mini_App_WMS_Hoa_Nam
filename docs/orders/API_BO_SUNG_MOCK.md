@@ -467,3 +467,4 @@ Xóa key `hn-dev-mock-commerce-v1` trong localStorage để làm lại từ đ�
 - [ ] P11 và P2 dùng **chung một hàm** tính mã; mã không hợp lệ lúc đặt thì trả 422, không tự đổi giá.
 - [ ] P10 chỉ trả chương trình đang chạy, `ends_at` là thời điểm thật; không dùng đếm ngược giả.
 - [ ] P11 có giới hạn tần suất để chống dò mã.
+- [ ] Kiểm dữ liệu vào theo [`LUAT_NHAP_LIEU.md`](LUAT_NHAP_LIEU.md) (độ dài, ký tự cho phép, làm sạch ký tự ẩn).

@@ -1,6 +1,7 @@
 import { createSafeFailure } from "@/services/api-client";
 import { PublicApiAdapter } from "@/services/public-api";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
+import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS } from "@/validation/text-input";
 import {
   ApiEnvelope,
   ApiFailure,
@@ -169,19 +170,19 @@ export const validateOrderDraft = (
     }
   });
 
-  const fullName = draft.full_name.trim();
-  if (!fullName) add("full_name", "Vui lòng nhập họ và tên.");
-  else if (fullName.length < 2 || fullName.length > 100) add("full_name", fullName.length < 2 ? "Họ và tên cần ít nhất 2 ký tự." : "Họ và tên tối đa 100 ký tự.");
+  const fullName = cleanLine(draft.full_name);
+  const nameError = getNameError(fullName);
+  if (nameError) add("full_name", nameError);
   // Ô còn trống thì nhắc nhập; đã gõ mà sai mới giải thích định dạng.
   if (!draft.phone.trim()) add("phone", "Vui lòng nhập số điện thoại.");
-  else if (getVietnamesePhoneValidationError(draft.phone)) add("phone", "Số điện thoại gồm 10 chữ số, ví dụ 0901 234 567.");
+  else if (getVietnamesePhoneValidationError(draft.phone)) add("phone", "Số điện thoại gồm 10 chữ số, ví dụ 0901\u00a0234\u00a0567.");
 
   const method = options.methods.find((candidate) => candidate.code === draft.fulfillment_method);
   if (!method?.enabled) add("fulfillment_method", "Cách nhận hàng này hiện không khả dụng.");
 
-  const street = optionalText(draft.address);
+  const street = cleanLine(draft.address) || null;
   const provinceName = optionalText(draft.province_name);
-  const wardName = optionalText(draft.ward_name);
+  const wardName = cleanLine(draft.ward_name) || null;
   const address = draft.structured_address
     ? [street, wardName, provinceName].filter(Boolean).join(", ") || null
     : street;
@@ -192,13 +193,14 @@ export const validateOrderDraft = (
     const hasProvince = Boolean(optionalText(draft.province_code) && provinceName);
     if (!hasProvince) add("province_code", "Vui lòng chọn tỉnh/thành phố.");
     // Ô phường/xã còn khóa cho tới khi chọn tỉnh: chỉ báo lỗi khi khách đã sửa được nó.
-    else if (!wardName || wardName.length < 2 || wardName.length > 100) add("ward_name", "Vui lòng chọn phường/xã.");
-    if (!street) add("address", "Vui lòng nhập số nhà, tên đường.");
-    else if (street.length < 5 || street.length > 300) add("address", street.length < 5 ? "Địa chỉ cần ít nhất 5 ký tự (số nhà, tên đường)." : "Địa chỉ tối đa 300 ký tự.");
+    else if (!wardName || getAddressError(wardName, 2, INPUT_LIMITS.ward)) add("ward_name", "Vui lòng chọn phường/xã.");
+    const streetError = street ? getAddressError(street, 5, INPUT_LIMITS.street) : "Vui lòng nhập số nhà, tên đường.";
+    if (streetError) add("address", streetError);
   } else if (draft.fulfillment_method === "DELIVERY") {
-    if (!address || address.length < 10 || address.length > 500) {
-      add("address", "Nhập địa chỉ đầy đủ từ 10 đến 500 ký tự (số nhà, đường, phường/xã, tỉnh/thành).");
-    }
+    const addressError = address && address.length >= 10
+      ? getAddressError(address, 10, INPUT_LIMITS.freeAddress)
+      : "Nhập địa chỉ đầy đủ, ít nhất 10 ký tự (số nhà, đường, phường/xã, tỉnh/thành).";
+    if (addressError) add("address", addressError);
     if (optionalText(draft.province_code) && !optionalText(draft.province_name)) add("province_name", "Chọn tỉnh/thành phố.");
   } else if (draft.fulfillment_method === "PICKUP" && !pickupPoint) {
     add("pickup_point_id", "Chọn điểm nhận hàng.");
@@ -216,8 +218,9 @@ export const validateOrderDraft = (
     add("time_slot", "Chọn khung giờ nhận hàng.");
   }
 
-  const note = optionalText(draft.note);
-  if (note && note.length > 1_000) add("note", "Ghi chú tối đa 1.000 ký tự.");
+  const note = cleanParagraph(draft.note) || null;
+  const noteError = note ? getNoteError(note) : null;
+  if (noteError) add("note", noteError);
   if (draft.consent !== true) add("consent", "Bạn cần đồng ý với chính sách dữ liệu để đặt hàng.");
 
   const valid = Object.keys(errors).length === 0;

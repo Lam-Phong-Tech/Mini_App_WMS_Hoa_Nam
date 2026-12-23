@@ -1,3 +1,4 @@
+import { typeQuantity } from "@/validation/text-input";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@/motion/nav";
 
@@ -144,7 +145,7 @@ export const OrderQuantity = ({ quantity, onChange, label, onRemove }: { quantit
   return <><div className="order-quantity" role="group" aria-label={`Số lượng ${label}`}>
     {onRemove && quantity <= 1 ? <button type="button" className="order-lines__remove" aria-label={`Xóa ${label} khỏi giỏ`} onClick={onRemove}><UiIcon name="trash" size={18} /></button>
       : <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}>−</button>}
-    <input type="number" inputMode="numeric" min={1} max={MAX_CART_QUANTITY} step={1} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = event.target.value; setText(value); setOverMax(false); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={commit} />
+    <input type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={8} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = typeQuantity(event.target.value); setText(value); setOverMax(false); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={commit} />
     <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}>+</button>
   </div>{overMax ? <small className="order-quantity__max" role="status">Tối đa {MAX_CART_QUANTITY.toLocaleString("vi-VN")} mỗi sản phẩm</small> : null}</>;
 };

@@ -1,4 +1,3 @@
-import { m } from "framer-motion";
 import { RefObject, useEffect, useState } from "react";
 
 import { smoothScrollTo } from "@/motion/smooth-scroll";
@@ -56,7 +55,7 @@ export const DetailTabs = ({ hostRef, resetKey }: { hostRef: RefObject<HTMLEleme
   return <nav className={`detail-tabs${shown ? " is-shown" : ""}`} style={{ top }} aria-label="Các mục của trang" aria-hidden={!shown}>
     {TABS.filter((tab) => keys.includes(tab.key)).map((tab) => <button key={tab.key} type="button" tabIndex={shown ? 0 : -1}
       aria-current={active === tab.key ? "true" : undefined} onClick={() => jump(tab.key)}>
-      {tab.label}{active === tab.key ? <m.span className="detail-tabs__line" layoutId="detail-tabs-line" aria-hidden="true" /> : null}
+      {tab.label}{active === tab.key ? <span className="detail-tabs__line" aria-hidden="true" /> : null}
     </button>)}
   </nav>;
 };

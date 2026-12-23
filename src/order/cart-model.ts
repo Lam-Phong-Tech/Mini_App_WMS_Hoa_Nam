@@ -222,9 +222,9 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
   }
 };
 
-export const formatOrderMoney = (amount: number) => new Intl.NumberFormat("vi-VN", {
-  style: "currency", currency: "VND", maximumFractionDigits: 0,
-}).format(amount);
+/** Tạo một lần: dựng Intl.NumberFormat tốn hơn định dạng hàng chục lần, mà mỗi trang gọi cả trăm lượt. */
+const MONEY_FORMAT = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
+export const formatOrderMoney = (amount: number) => MONEY_FORMAT.format(amount);
 
 export const formatUnitPrice = (price: number | null, unit: string): string =>
   price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)} / ${unit.toLocaleLowerCase("vi")}`;

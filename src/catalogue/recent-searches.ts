@@ -1,11 +1,13 @@
+import { toSearchTerm } from "@/validation/text-input";
+
 /** Searches typed on this device, newest first ("Tìm gần đây"). */
 export const RECENT_SEARCHES_STORAGE_KEY = "hn-search-recent-v1";
 export const MAX_RECENT_SEARCHES = 8;
 
-const normalize = (term: string): string => term.replace(/\s+/g, " ").trim();
+const normalize = toSearchTerm;
 
 export const addRecentSearch = (terms: string[], term: string): string[] => {
-  const clean = normalize(term).slice(0, 80);
+  const clean = normalize(term);
   if (clean.length < 2) return terms;
   const key = clean.toLocaleLowerCase("vi");
   return [clean, ...terms.filter((item) => item.toLocaleLowerCase("vi") !== key)].slice(0, MAX_RECENT_SEARCHES);
