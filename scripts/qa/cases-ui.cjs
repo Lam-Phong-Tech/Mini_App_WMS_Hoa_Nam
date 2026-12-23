@@ -813,4 +813,66 @@ module.exports = [
       return `Khung di động ở cả ba cỡ; ${notes.join("; ")}.`;
     },
   },
+  {
+    id: "TC_UI_030", layer: L, kind: "Positive", env: "mock", name: "Bố cục máy tính bảng: chi tiết, So sánh, chọn nhiều sản phẩm, đơn hàng, ảnh lớn",
+    pre: "Bật đặt hàng. Khung 712, 800, 920 và 1280px.", steps: "1. Mỗi khung: mở chi tiết, So sánh (2 model), Yêu cầu nhiều sản phẩm; đo cột và tràn ngang<br>2. 800px: mở ảnh lớn, đo bề rộng hộp<br>3. 800px: đặt một đơn, đo tiến trình đơn",
+    expected: "Chi tiết: ảnh và giá nằm cạnh nhau, nút mua thấy ngay màn đầu; So sánh: mỗi model một cột, hai model chung nhóm thông số nằm cùng một hàng; danh sách yêu cầu dính ở cột phải; hộp ảnh lớn rộng hơn 700px; tiến trình đơn nằm ngang; không màn nào tràn ngang.",
+    run: async (t) => {
+      for (const [width, height] of [[712, 1000], [800, 1228], [920, 700], [1280, 748]]) {
+        const session = await t.open({ width, height });
+        const { page } = session;
+        const noOverflow = async (label) => {
+          const extra = await page.evaluate(() => { const scroller = document.querySelector(".hn-page"); return scroller.scrollWidth - scroller.clientWidth; });
+          expect(extra <= 0, `${width}px, ${label}: tràn ngang ${extra}px`);
+        };
+        await session.go("/products/dev-preview-dcpl2045", 1300);
+        const detail = await page.evaluate(() => { const box = (selector) => { const rect = document.querySelector(selector).getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }; }; return { gallery: box(".detail-template__gallery"), summary: box(".detail-template__summary") }; });
+        expect(detail.summary.left >= detail.gallery.right && detail.summary.top < detail.gallery.bottom, `${width}px: ảnh và thông tin giá không nằm cạnh nhau`);
+        const buy = await page.getByRole("button", { name: /Mua ngay/ }).first().boundingBox();
+        expect(buy && buy.y + buy.height <= height, `${width}px: nút Mua ngay nằm dưới màn đầu (đáy ${Math.round(buy ? buy.y + buy.height : -1)})`);
+        await noOverflow("chi tiết");
+        if (width === 800) {
+          await page.locator(".detail-template__zoom").first().click();
+          await page.waitForTimeout(500);
+          const dialog = await page.locator(".product-gallery-modal .product-gallery--full").boundingBox();
+          expect(dialog && dialog.width > 700 && dialog.y >= 0 && dialog.y + dialog.height <= height, `Hộp ảnh lớn ${JSON.stringify(dialog)}`);
+        }
+
+        await session.go("/compare", 1200);
+        await page.locator(".compare-picker__list button").first().click();
+        await page.locator(".compare-add").click();
+        await page.locator(".compare-add-modal__list button").first().click();
+        await page.waitForSelector(".compare-spec-row", { timeout: 8000 });
+        const compare = await page.evaluate(() => {
+          const lefts = (selector) => [...document.querySelectorAll(selector)].map((node) => Math.round(node.getBoundingClientRect().left));
+          return { cards: new Set(lefts(".compare-roster .compare-card")).size, groups: document.querySelectorAll(".compare-spec-group").length, power: [...document.querySelectorAll(".compare-spec-row")].filter((row) => row.querySelector("strong").textContent.trim() === "Nguồn điện").map((row) => [...row.querySelectorAll("b")].map((value) => value.textContent.trim())) };
+        });
+        expect(compare.cards === 2, `${width}px: So sánh có ${compare.cards} cột model`);
+        expect(compare.groups === 1 && compare.power.length === 1 && !compare.power[0].includes("—"), `Thông số "Nguồn điện" không đối chiếu trên một hàng: ${JSON.stringify(compare.power)}`);
+        await noOverflow("So sánh");
+
+        await session.go("/selection", 1200);
+        await page.locator(".selection-product").first().click();
+        await session.scrollTo(400);
+        await page.waitForTimeout(400);
+        const summary = await page.evaluate(() => { const box = document.querySelector(".selection-summary").getBoundingClientRect(); const list = document.querySelector(".selection-list").getBoundingClientRect(); return { beside: box.left >= list.right, top: Math.round(box.top), header: Math.round(document.querySelector(".hn-topbar").getBoundingClientRect().bottom) }; });
+        expect(summary.beside && summary.top >= summary.header && summary.top < height / 2, `${width}px: danh sách yêu cầu không dính ở cột phải ${JSON.stringify(summary)}`);
+        await noOverflow("chọn nhiều sản phẩm");
+
+        if (width === 800) {
+          await flows.addFirstInStock(session, 1);
+          await flows.openCheckout(session);
+          await flows.fillRecipient(session, {});
+          await flows.review(session);
+          await flows.placeOrder(session);
+          await page.waitForSelector(".order-timeline li", { timeout: 8000 });
+          const rows = await page.evaluate(() => new Set([...document.querySelectorAll(".order-timeline__dot")].map((node) => Math.round(node.getBoundingClientRect().top))).size);
+          expect(rows === 1, `Tiến trình đơn không nằm ngang (${rows} hàng)`);
+          await noOverflow("đơn hàng");
+        }
+        await session.close();
+      }
+      return "Chi tiết hai cột, So sánh theo cột, danh sách yêu cầu dính cột phải ở 712/800/920/1280px; ảnh lớn và tiến trình đơn đúng ở 800px.";
+    },
+  },
 ];

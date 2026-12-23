@@ -4465,7 +4465,83 @@ body:has(.filter-sheet__content) .hn-bottom-navigation { visibility: hidden; }
   .zaui-sheet-content:has(> .filter-sheet__content) { left: 0; right: 0; width: min(640px, 100%); margin-inline: auto; }
 }
 
+/* ==========================================================================
+   Bố cục máy tính bảng (28): dùng bề ngang của máy bảng thay vì kéo giãn bố cục điện thoại.
+   ========================================================================== */
+
+/* Giá trong thẻ so sánh: giá niêm yết và nhãn giảm không dính vào "/ chiếc". */
+.hn-shell.hn-theme .compare-card-copy > .order-preview-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; overflow: visible; }
+
+@media (min-width: 701px) {
+  /* Đơn hàng: tiến trình nằm ngang, các bước chia đều thẻ. */
+  .hn-shell.hn-theme .order-timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 12px; }
+  .hn-shell.hn-theme .order-timeline li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 0 12px 0 0; }
+  .hn-shell.hn-theme .order-timeline li:not(:last-child)::before { top: 11px; right: 0; bottom: auto; left: 24px; width: auto; height: 2px; }
+  .hn-shell.hn-theme .order-lookup--compact { max-width: 560px; }
+
+  /* Dòng sản phẩm ở bước xác nhận: thành tiền nằm bên phải cùng dòng, như ở chi tiết đơn. */
+  .hn-shell.hn-theme .order-review-lines li { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .hn-shell.hn-theme .order-review-lines li > strong { grid-column: 3; grid-row: 1; text-align: right; white-space: nowrap; }
+
+  /* Thẻ quan tâm Zalo: nút nằm cùng hàng. */
+  .hn-shell.hn-theme .zalo-engage { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .hn-shell.hn-theme .zalo-engage .order-button { grid-column: auto; width: auto; }
+
+  /* Ảnh lớn: hộp thật sự lớn hơn ảnh trên trang. */
+  .product-gallery-modal .product-gallery--full { width: min(100%, 920px); max-height: 100%; }
+  .product-gallery-modal .product-gallery__main { min-height: clamp(360px, 62dvh, 720px); }
+
+  /* So sánh: mỗi model một cột, thông số nằm thẳng cột với model. */
+  .hn-shell.hn-theme .compare-picker__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hn-shell.hn-theme .compare-picker__list .public-image { height: 64px; min-height: 0; }
+  .hn-shell.hn-theme :is(.compare-roster, .compare-model-facts, .compare-spec-values) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .hn-shell.hn-theme .compare-card { position: relative; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 16px; border-radius: 16px; }
+  .hn-shell.hn-theme .compare-open { flex-direction: column; align-items: stretch; }
+  .hn-shell.hn-theme .compare-open .public-image { width: 100%; height: 132px; min-height: 0; }
+  .hn-shell.hn-theme .compare-open .public-image__source { object-position: center; margin-inline: auto; }
+  .hn-shell.hn-theme .compare-roster .compare-remove { position: absolute; top: 8px; right: 8px; }
+  .hn-shell.hn-theme .compare-roster .compare-one-request { align-self: end; margin-left: 0; }
+  .hn-shell.hn-theme .compare-model-fact { border-bottom: 0; }
+  .hn-shell.hn-theme .compare-model-fact + .compare-model-fact { border-left: 1px solid var(--hn-border); }
+  .hn-shell.hn-theme .compare-spec-values { gap: 10px; }
+  .hn-shell.hn-theme .compare-spec-values > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .hn-shell.hn-theme .compare-spec-values b { text-align: left; }
+
+  /* Yêu cầu nhiều sản phẩm: danh sách đã chọn dính ở cột phải, không phải cuộn hết trang mới thấy. */
+  .hn-shell.hn-theme .selection-screen__products:has(> .selection-list) { grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto auto 1fr; column-gap: 20px; }
+  .hn-shell.hn-theme .selection-screen__products:has(> .selection-list) > * { grid-column: 1; }
+  .hn-shell.hn-theme .selection-screen__products:has(> .selection-list) > .selection-summary { position: sticky; top: calc(var(--hn-header-h) + 16px); grid-column: 2; grid-row: 1 / span 3; align-self: start; margin: 0; }
+  .hn-shell.hn-theme .selection-screen__products > .selection-summary ul { max-height: 42vh; overflow-y: auto; }
+  .hn-shell.hn-theme .selection-screen__products > .selection-summary h2 { font-size: 18px; white-space: nowrap; }
+  .hn-shell.hn-theme .selection-screen__products > .selection-summary > button { padding-inline: 10px; font-size: 14px; white-space: nowrap; }
+
+  /* Liên hệ (bản chưa bật đặt hàng): gọi và Zalo cạnh nhau, thẻ bo góc như các màn khác. */
+  .hn-shell.hn-theme .contact-screen__methods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .hn-shell.hn-theme .contact-screen__card { display: flex; flex-direction: column; border-radius: 16px !important; box-shadow: var(--b-card) !important; }
+  .hn-shell.hn-theme .contact-screen__card > .contact-screen__button { margin-top: auto; }
+  .hn-shell.hn-theme .contact-screen__methods > :is(.contact-screen__card--primary, .contact-screen__hours) { grid-column: 1 / -1; }
+}
+
+/* Chi tiết cầm dọc: ảnh bên trái, giá và nút mua bên phải — thấy đủ ngay màn đầu. */
+@media (min-width: 701px) and (max-width: 899px) {
+  .hn-shell.hn-theme .product-detail-template .detail-template__layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
+  .hn-shell.hn-theme .detail-template__gallery { position: sticky; top: calc(var(--hn-header-h) + 16px); height: auto; max-height: none; padding: 20px; aspect-ratio: 1 / 1; }
+}
+@media (min-width: 900px) {
+  /* Hai cột bằng nhau, cùng khe 20px với hai thẻ "Thông tin" và "Thông số" bên dưới. */
+  .hn-shell.hn-theme .product-detail-template .detail-template__layout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .hn-shell.hn-theme .detail-template__gallery { top: calc(var(--hn-header-h) + 16px); height: min(528px, calc(100vh - 220px)); aspect-ratio: auto; }
+}
 @media (min-width: 1000px) {
-  /* Trang chi tiết cầm ngang: cột ảnh vừa khít thẻ ảnh (trước thừa 74px làm khe giữa hai cột rộng 114px). */
-  .hn-shell.hn-theme .product-detail-template .detail-template__layout { grid-template-columns: 528px minmax(0, 1fr); }
+  .hn-shell.hn-theme .selection-screen__products:has(> .selection-list) { grid-template-columns: minmax(0, 1fr) 340px; }
+}
+
+/* "Có thể bạn cần thêm": băng chạy tới mép thẻ bọc thay vì bị cắt ở lề trong. */
+.hn-shell.hn-theme .order-suggestions { overflow: hidden; }
+.hn-shell.hn-theme .order-suggestions > ul { margin-inline: -24px; padding-inline: 24px; scroll-padding-inline: 24px; }
+
+@media (min-width: 701px) {
+  /* Hướng dẫn: hai nút hỗ trợ vừa chữ, không kéo giãn một nút và ép nút kia. */
+  .hn-shell.hn-theme .help-support__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hn-shell.hn-theme .help-support__actions > button { flex: 0 1 auto; width: auto; min-width: 200px; }
 }

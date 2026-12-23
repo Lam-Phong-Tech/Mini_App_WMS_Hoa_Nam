@@ -32,4 +32,12 @@ describe("Máy tính bảng (27)", () => {
     expect(section).toContain("grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;");
     expect(section).toContain(".order-summary .cart-vouchers ul { flex-wrap: wrap; overflow: visible; }");
   });
+
+  it("Bố cục máy tính bảng (28): dùng cột thay vì kéo giãn bố cục điện thoại", () => {
+    const layout = css.slice(css.indexOf("Bố cục máy tính bảng (28):"));
+    expect(layout).toContain(".order-timeline { display: grid; grid-auto-flow: column;");
+    expect(layout).toContain(":is(.compare-roster, .compare-model-facts, .compare-spec-values)");
+    expect(layout).toContain(".selection-screen__products:has(> .selection-list) > .selection-summary { position: sticky;");
+    expect(layout).toContain(".detail-template__layout { grid-template-columns: repeat(2, minmax(0, 1fr));");
+  });
 });

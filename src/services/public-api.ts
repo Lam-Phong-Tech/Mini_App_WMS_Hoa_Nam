@@ -164,7 +164,9 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
     // template can accept a production DTO without presentation changes.
     description: content.description,
     features: content.features.map((label, featureIndex) => ({ code: `dev-feature-${index}-${featureIndex}`, label })),
-    spec_groups: [{ code: `dev-spec-group-${index}`, label: "Thông tin sản phẩm", items: content.specs }],
+    // Same group code for every product, as the backend mapper does: Compare
+    // merges specification rows by group code.
+    spec_groups: [{ code: "specifications", label: "Thông tin sản phẩm", items: content.specs }],
     variants: [],
     bundle_items: [],
     compatibility: [],
