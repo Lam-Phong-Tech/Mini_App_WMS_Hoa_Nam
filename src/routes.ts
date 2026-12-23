@@ -51,6 +51,19 @@ export const BOTTOM_NAVIGATION = [
   { key: "contact", label: "Liên hệ", path: "/contact" },
 ] as const;
 
+/**
+ * Khi bật đặt hàng: tab thứ ba là giỏ hàng, tab thứ tư "Hỗ trợ" mở trang liên hệ
+ * và thay cho nút hỗ trợ nổi (nút nổi che nội dung trên màn hình điện thoại).
+ */
+export const ORDER_BOTTOM_NAVIGATION = [
+  { key: "home", label: "Trang chủ", path: "/home" },
+  { key: "categories", label: "Danh mục", path: "/categories" },
+  { key: "cart", label: "Giỏ hàng", path: "/cart" },
+  { key: "support", label: "Hỗ trợ", path: "/contact" },
+] as const;
+
+export const getBottomNavigation = (ordering: boolean) => (ordering ? ORDER_BOTTOM_NAVIGATION : BOTTOM_NAVIGATION);
+
 export const getBottomNavigationKey = (pathname: string): string => {
   if (pathname === "/home" || pathname === "/") return "home";
   // A quote below Product Detail is a contact task, even though its URL is
@@ -62,13 +75,15 @@ export const getBottomNavigationKey = (pathname: string): string => {
 };
 
 /**
- * With ordering on, the third tab is the cart: it is active on the order
- * screens only, never on the contact/quote pages that own it otherwise.
+ * With ordering on, the third tab is the cart (active on the order screens
+ * only) and the fourth is support: the contact hub and the pages it links to.
+ * Quote forms light no tab: they are reached from product cards as well.
  */
 export const getActiveNavigationKey = (pathname: string, ordering: boolean, routeKey: string): string => {
   const key = getBottomNavigationKey(pathname);
   if (!ordering) return key;
-  if (routeKey === "orders") return "contact";
+  if (routeKey === "orders") return "cart";
+  if (routeKey === "contact" || routeKey === "help" || routeKey === "requests") return "support";
   return key === "contact" ? "" : key;
 };
 

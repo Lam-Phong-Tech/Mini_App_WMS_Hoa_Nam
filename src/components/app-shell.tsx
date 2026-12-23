@@ -10,7 +10,7 @@ import { Page, useLocation } from "zmp-ui";
 import { BrandLogo } from "@/components/brand-logo";
 import { isNavTransitionActive, setNavPath, useNavigate } from "@/motion/nav";
 
-import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey } from "@/routes";
+import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey, getBottomNavigation, ORDER_BOTTOM_NAVIGATION } from "@/routes";
 import { ShortcutMenuButton } from "@/components/zalo-engage";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useCompare } from "@/state/compare-context";
@@ -24,7 +24,7 @@ import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { useScrollEffects } from "@/motion/use-scroll-effects";
 import { useOrderCart } from "@/state/order-context";
 
-type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"];
+type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"] | (typeof ORDER_BOTTOM_NAVIGATION)[number]["key"];
 
 const MENU_DESTINATIONS = [
   { label: "Trang chủ", path: "/home", icon: "home" },
@@ -40,13 +40,15 @@ const MENU_DESTINATIONS = [
   { label: "Liên hệ", path: "/contact", icon: "phone" },
 ] as const satisfies ReadonlyArray<{ label: string; path: string; icon: UiIconName }>;
 
-const BottomNavigationIcon = ({ itemKey, ordering }: { itemKey: BottomNavigationKey; ordering: boolean }) => {
+const BottomNavigationIcon = ({ itemKey }: { itemKey: BottomNavigationKey }) => {
   const iconByItemKey: Record<BottomNavigationKey, UiIconName> = {
     home: "home",
     categories: "grid",
     contact: "phone",
+    cart: "shoppingCart",
+    support: "headset",
   };
-  return <UiIcon name={ordering && itemKey === "contact" ? "shoppingCart" : iconByItemKey[itemKey]} size={22} strokeWidth={1.8} />;
+  return <UiIcon name={iconByItemKey[itemKey]} size={22} strokeWidth={1.8} />;
 };
 
 interface AppShellProps {
@@ -93,6 +95,7 @@ export const AppShell = ({
   const { systemState, refresh } = useAppContext();
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
   const activeKey = getActiveNavigationKey(location.pathname, ordering, route.key);
+  const bottomNavigation = getBottomNavigation(ordering);
   const [menuOpen, setMenuOpen] = useState(false);
   // Trang mới mờ dần vào, trừ khi trình duyệt đang tự chạy hiệu ứng chuyển trang (View Transitions).
   const [fadeIn] = useState(() => !isNavTransitionActive());
@@ -194,10 +197,10 @@ export const AppShell = ({
               <BrandLogo className="hn-wordmark__lockup" decorative />
             </button>
             <nav className="hn-desktop-navigation" aria-label="Điều hướng trên máy tính">
-              {BOTTOM_NAVIGATION.map((item) => (
+              {bottomNavigation.map((item) => (
                 <button key={item.key} type="button" aria-current={activeKey === item.key ? "page" : undefined}
-                  onClick={() => navigate(ordering && item.key === "contact" ? "/cart" : item.path, { animate: false })}>
-                  <BottomNavigationIcon itemKey={item.key} ordering={ordering} /><span>{ordering && item.key === "contact" ? "Giỏ hàng" : item.label}</span>{ordering && item.key === "contact" ? cartBadge : null}
+                  onClick={() => navigate(item.path, { animate: false })}>
+                  <BottomNavigationIcon itemKey={item.key} /><span>{item.label}</span>{item.key === "cart" ? cartBadge : null}
                 </button>
               ))}
             </nav>
@@ -335,27 +338,26 @@ export const AppShell = ({
       ) : null}
 
       {showNavigation && !keyboardOpen ? (
-        <nav className="hn-bottom-navigation" aria-label="Điều hướng chính">
-          {BOTTOM_NAVIGATION.map((item) => (
+        <nav className={`hn-bottom-navigation${bottomNavigation.length === 4 ? " hn-bottom-navigation--four" : ""}`} aria-label="Điều hướng chính">
+          {bottomNavigation.map((item) => (
             <button
               key={item.key}
               type="button"
               className={`hn-bottom-navigation__item${activeKey === item.key ? " is-active" : ""}`}
               aria-current={activeKey === item.key ? "page" : undefined}
-              data-cart-target={ordering && item.key === "contact" ? "" : undefined}
+              data-cart-target={item.key === "cart" ? "" : undefined}
               onClick={() => {
                 // A highlighted section can contain child routes (quote or
                 // product detail). Its tab must still return to the section.
                 // Bấm lại tab đang mở: cuộn mượt lên đầu trang (Lenis).
-                if (ordering && item.key === "contact") { if (location.pathname !== "/cart") navigate("/cart", { animate: false }); else smoothScrollTo(0); return; }
                 if (location.pathname !== item.path) navigate(item.path, { animate: false });
                 else smoothScrollTo(0);
               }}
             >
               {activeKey === item.key ? <m.span className="hn-bottom-navigation__indicator" layoutId="hn-bottom-indicator" aria-hidden="true" /> : null}
-              <BottomNavigationIcon itemKey={item.key} ordering={ordering} />
-              <span>{ordering && item.key === "contact" ? "Giỏ hàng" : item.label}</span>
-              {ordering && item.key === "contact" ? cartBadge : null}
+              <BottomNavigationIcon itemKey={item.key} />
+              <span>{item.label}</span>
+              {item.key === "cart" ? cartBadge : null}
             </button>
           ))}
         </nav>

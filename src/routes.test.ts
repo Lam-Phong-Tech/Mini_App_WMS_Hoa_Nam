@@ -45,10 +45,26 @@ describe("foundation routing", () => {
 describe("active bottom tab with ordering", async () => {
   const { getActiveNavigationKey } = await import("./routes");
   it("lights the cart tab only on order screens", () => {
-    expect(getActiveNavigationKey("/contact", true, "contact")).toBe("");
     expect(getActiveNavigationKey("/quote", true, "quote-request")).toBe("");
-    expect(getActiveNavigationKey("/cart", true, "orders")).toBe("contact");
+    expect(getActiveNavigationKey("/cart", true, "orders")).toBe("cart");
+    expect(getActiveNavigationKey("/orders", true, "orders")).toBe("cart");
     expect(getActiveNavigationKey("/products/x", true, "product-detail")).toBe("categories");
     expect(getActiveNavigationKey("/contact", false, "contact")).toBe("contact");
+  });
+
+  it("adds a fourth support tab that owns the contact hub and its self-service pages", async () => {
+    const { ORDER_BOTTOM_NAVIGATION, getBottomNavigation, BOTTOM_NAVIGATION: base } = await import("./routes");
+    expect(ORDER_BOTTOM_NAVIGATION).toEqual([
+      { key: "home", label: "Trang chủ", path: "/home" },
+      { key: "categories", label: "Danh mục", path: "/categories" },
+      { key: "cart", label: "Giỏ hàng", path: "/cart" },
+      { key: "support", label: "Hỗ trợ", path: "/contact" },
+    ]);
+    expect(getBottomNavigation(true)).toBe(ORDER_BOTTOM_NAVIGATION);
+    expect(getBottomNavigation(false)).toBe(base);
+    expect(getActiveNavigationKey("/contact", true, "contact")).toBe("support");
+    expect(getActiveNavigationKey("/help", true, "help")).toBe("support");
+    expect(getActiveNavigationKey("/requests", true, "requests")).toBe("support");
+    expect(getActiveNavigationKey("/help", false, "help")).toBe("");
   });
 });

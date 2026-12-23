@@ -6,12 +6,15 @@ import { getFoundationRoute } from "@/routes";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import { openDeviceDialer } from "@/services/phone-dialer";
 import { useAppContext } from "@/state/app-context";
+import { useOrderCart } from "@/state/order-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 
 const route = getFoundationRoute("requests");
 
 const RequestReceiptsPage = () => {
   const navigate = useNavigate();
+  // Bật đặt hàng: trang này nằm dưới tab "Hỗ trợ", nút quay lại về đó.
+  const ordering = useOrderCart() !== null;
   const { receipts, removeReceipt } = useQuoteWorkflow();
   const { config } = useAppContext();
   const hotline = getPublicHotline(config);
@@ -20,7 +23,7 @@ const RequestReceiptsPage = () => {
   return <AppShell route={route}>
     <section className="requests-screen" aria-labelledby="requests-screen-title">
       <header className="requests-screen__heading">
-        <button type="button" className="requests-screen__back" onClick={() => navigate("/home", { animate: false })}><UiIcon name="arrowLeft" size={20} strokeWidth={2} />Trang chủ</button>
+        <button type="button" className="requests-screen__back" onClick={() => navigate(ordering ? "/contact" : "/home", { animate: false })}><UiIcon name="arrowLeft" size={20} strokeWidth={2} />{ordering ? "Hỗ trợ" : "Trang chủ"}</button>
         <h1 id="requests-screen-title">Yêu cầu đã gửi</h1>
         <p>Xem lại nội dung yêu cầu đã được tiếp nhận trong lần mở trang này.</p>
       </header>

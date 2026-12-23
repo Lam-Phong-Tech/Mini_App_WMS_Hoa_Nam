@@ -43,8 +43,9 @@ const HelpPage = () => {
   return <AppShell route={route}>
     <section className="help-screen" aria-labelledby="help-screen-title">
       <header className="help-screen__intro">
-        <button className="help-screen__back" type="button" onClick={() => navigate("/home", { animate: false })}>
-          <UiIcon name="arrowLeft" size={21} /> Trang chủ
+        {/* Bật đặt hàng: trang này nằm dưới tab "Hỗ trợ", nút quay lại về đó. */}
+        <button className="help-screen__back" type="button" onClick={() => (ordering ? navigate("/contact", { animate: false }) : navigate("/home", { animate: false }))}>
+          <UiIcon name="arrowLeft" size={21} /> {ordering ? "Hỗ trợ" : "Trang chủ"}
         </button>
         <h1 id="help-screen-title">Hướng dẫn &amp; câu hỏi thường gặp</h1>
         <p>{ordering ? "Đặt hàng sản phẩm còn hàng, đăng ký đặt trước sản phẩm tạm hết." : "Tìm sản phẩm, gửi nhu cầu và kết nối với Hoa Nam."}</p>

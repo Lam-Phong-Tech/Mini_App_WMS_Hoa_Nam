@@ -544,4 +544,50 @@ module.exports = [
       return `Thông báo ${box.snackbar[0]}–${box.snackbar[1]}px, thanh tab từ ${box.nav[0]}px; tab Giỏ hàng bấm được`;
     },
   },
+  {
+    id: "TC_UI_026", layer: L, kind: "Positive", env: "mock", name: "Tab Hỗ trợ thay nút hỗ trợ nổi",
+    pre: "Bật đặt hàng. Khung 412 × 827 và 360 × 716.", steps: "1. Mở trang chủ, đọc thanh tab<br>2. Mở danh sách, danh mục, đơn hàng, hướng dẫn: tìm nút hỗ trợ nổi<br>3. Bấm tab \"Hỗ trợ\"<br>4. Bấm \"Chat Zalo\", rồi \"Hướng dẫn\", rồi quay lại và bấm \"Gửi yêu cầu tư vấn\"",
+    expected: "Thanh tab có 4 mục (Trang chủ, Danh mục, Giỏ hàng, Hỗ trợ), chữ không bị cắt; không màn nào còn nút hỗ trợ nổi; trang Hỗ trợ có đủ Chat Zalo, Gọi hotline (hiện số), Gửi yêu cầu tư vấn và ba lối tự tra cứu, bấm vào mở đúng đích; tab Hỗ trợ sáng ở trang Hỗ trợ và Hướng dẫn.",
+    run: async (t) => {
+      for (const [width, height] of [[412, 827], [360, 716]]) {
+        const session = await t.open({ width, height });
+        await session.go("/home");
+        const tabs = await session.page.evaluate(() => [...document.querySelectorAll(".hn-bottom-navigation__item")].map((item) => { const label = item.querySelector("span:not(.hn-bottom-navigation__indicator)"); return { text: label.textContent.trim(), cut: label.scrollWidth > label.clientWidth + 1 }; }));
+        expect(tabs.map((tab) => tab.text).join("|") === "Trang chủ|Danh mục|Giỏ hàng|Hỗ trợ", `${width}px: thanh tab là "${tabs.map((tab) => tab.text).join("|")}"`);
+        expect(!tabs.some((tab) => tab.cut), `${width}px: chữ trên tab bị cắt`);
+        const floating = [];
+        for (const route of ["/home", "/products", "/categories", "/orders", "/help"]) {
+          await session.go(route, 500);
+          if (await session.page.locator(".floating-support").count()) floating.push(route);
+        }
+        expect(!floating.length, `${width}px: còn nút hỗ trợ nổi ở ${floating.join(", ")}`);
+        await session.go("/home");
+        await session.page.locator(".hn-bottom-navigation__item", { hasText: "Hỗ trợ" }).click();
+        await session.page.waitForSelector(".support-hub", { timeout: 8000 });
+        const hub = await session.page.evaluate(() => ({
+          rows: [...document.querySelectorAll(".support-hub__row strong")].map((row) => row.textContent.trim()),
+          hotline: document.querySelector(".support-hub__row--hotline small")?.textContent.trim() ?? "",
+          active: document.querySelector(".hn-bottom-navigation__item.is-active")?.textContent.trim() ?? "",
+        }));
+        expect(hub.rows.join("|") === "Chat Zalo|Gọi hotline|Gửi yêu cầu tư vấn|Đơn hàng của tôi|Hướng dẫn & câu hỏi thường gặp|Yêu cầu đã gửi", `${width}px: trang Hỗ trợ có "${hub.rows.join("|")}"`);
+        expect(/^[\d\s.]{8,}$/.test(hub.hotline), `${width}px: hàng hotline không hiện số ("${hub.hotline}")`);
+        expect(hub.active === "Hỗ trợ", `${width}px: tab đang sáng là "${hub.active}"`);
+        await session.page.evaluate(() => { window.__opened = []; window.open = (url) => { window.__opened.push(String(url)); return null; }; });
+        await session.page.locator(".support-hub__row--zalo").click();
+        await session.page.waitForFunction(() => window.__opened.length > 0, null, { timeout: 5000 });
+        const opened = await session.page.evaluate(() => window.__opened[0]);
+        expect(/^https:\/\/zalo\.me\//.test(opened), `${width}px: Chat Zalo mở "${opened}"`);
+        await session.page.locator(".support-hub__row", { hasText: "Hướng dẫn" }).click();
+        await session.page.waitForSelector(".help-screen", { timeout: 8000 });
+        const help = await session.page.evaluate(() => ({ active: document.querySelector(".hn-bottom-navigation__item.is-active")?.textContent.trim() ?? "", back: document.querySelector(".help-screen__back").textContent.trim() }));
+        expect(help.active === "Hỗ trợ" && help.back === "Hỗ trợ", `${width}px: ở Hướng dẫn tab sáng "${help.active}", nút quay lại "${help.back}"`);
+        await session.page.locator(".help-screen__back").click();
+        await session.page.waitForSelector(".support-hub", { timeout: 8000 });
+        await session.page.locator(".support-hub__row--request").click();
+        await session.page.waitForFunction(() => location.pathname === "/quote" && new URLSearchParams(location.search).get("source") === "contact", null, { timeout: 8000 });
+        await session.close();
+      }
+      return "412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline, gửi yêu cầu và ba lối tự tra cứu hoạt động";
+    },
+  },
 ];

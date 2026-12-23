@@ -7,7 +7,7 @@ import { prefersReducedMotion } from "./gsap";
 export type NavDirection = "forward" | "back" | "fade";
 
 /** Trang gốc của thanh tab: đổi qua lại chỉ mờ dần, không trượt. */
-const TAB_ROOTS = new Set(["/", "/home", "/categories", "/cart"]);
+const TAB_ROOTS = new Set(["/", "/home", "/categories", "/cart", "/contact"]);
 /** Luồng đặt hàng đi theo bước dù đường dẫn cùng độ sâu. */
 const STEP_RANK: Record<string, number> = { "/cart": 0, "/checkout": 1 };
 

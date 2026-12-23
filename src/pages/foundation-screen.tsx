@@ -3,6 +3,7 @@ import { Button } from "zmp-ui";
 import { useNavigate } from "zmp-ui";
 
 import { AppShell } from "@/components/app-shell";
+import { SupportHub } from "@/components/support-hub";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { FoundationRouteKey, getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
@@ -127,6 +128,15 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
     return (
       <AppShell route={route}>
         <SystemStatePanel state={systemState} onRetry={() => void refresh()} />
+      </AppShell>
+    );
+  }
+
+  // Bật đặt hàng: đây là trang của tab "Hỗ trợ" (thay nút hỗ trợ nổi).
+  if (routeKey === "contact" && ordering) {
+    return (
+      <AppShell route={route}>
+        <SupportHub config={config} />
       </AppShell>
     );
   }
