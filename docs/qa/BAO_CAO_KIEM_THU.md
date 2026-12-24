@@ -142,7 +142,7 @@ Cột Trạng thái: `[x] PASS` đã chạy và đạt · `[ ] FAIL` đã chạy
 
 <!-- KET-QUA-TU-DONG -->
 
-_Lần chạy: 2026-12-23T18:26:04.309Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
+_Lần chạy: 2026-12-24T00:57:30.789Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
 
 | Lớp | Tổng | PASS | FAIL | BLOCKED | N/A |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -218,7 +218,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_004** (PASS): nút đầu trang y=51, đáy thanh tab 810/844, đáy nút giỏ 799
 - **TC_UI_005** (PASS): 320px: 110–210; 360px: 130–230; 390px: 145–245
 - **TC_UI_006** (PASS): ô ghi chú y=288–316/420, nút gửi y=356–408/420, đều bấm được
-- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 334ms, /products/dev-preview-dczc02-26 345ms, /home 334ms
+- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 310ms, /products/dev-preview-dczc02-26 338ms, /home 493ms
 - **TC_UI_008** (PASS): 3 lần bấm liên tiếp → 1 khóa chống trùng, 1 đơn trong lịch sử
 - **TC_UI_009** (PASS): 1 dòng, số lượng 1, huy hiệu 1
 - **TC_UI_010** (PASS): 2 lần gửi → 1 yêu cầu, mã 00000000-0000-4000-b000-000000000001
@@ -233,7 +233,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_019** (PASS): 404 trang và 404 sản phẩm đều có thông báo + lối về
 - **TC_UI_020** (PASS): 6 màn trống đều có biểu tượng + nút hành động
 - **TC_UI_021** (PASS): 390px=2, 768px=3, 1024px=4
-- **TC_UI_022** (PASS): 236 khung trong 4s, trung vị 16.7ms, p95 16.8ms, tác vụ dài nhất 0ms (CPU chậm 4×)
+- **TC_UI_022** (PASS): 227 khung trong 4s, trung vị 16.7ms, p95 16.8ms, tác vụ dài nhất 62ms (CPU chậm 4×)
 - **TC_UI_023** (BLOCKED): Cần máy thật có Zalo. Phòng thử chỉ giả lập được (TC_UI_004, 005, 006, 011 đã đạt).
 - **TC_UI_024** (PASS): 412px đạt, 360px đạt: bấm Áp dụng được, danh sách sắp theo tên
 - **TC_UI_025** (PASS): Thẻ: không thông báo. Chi tiết: thông báo 685–749px trên thanh mua (759px). Giỏ: 679–743px trên thanh "Đặt hàng" (753px); nút Hoàn tác bấm được
@@ -256,7 +256,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_042** (PASS): 9 màn: 0 lỗi bố cục
 - **TC_UI_043** (PASS): 9 màn: 0 lỗi bố cục
 - **TC_UI_044** (PASS): 9 màn: 0 lỗi bố cục
-- **TC_UI_045** (PASS): tác vụ dài nhất từng thao tác (CPU chậm 4×): thêm giỏ 138ms, mở chi tiết 71ms, quay lại 53ms, tab Trang chủ 145ms, tab Hỗ trợ 51ms, tab Danh mục <50ms, mở giỏ 63ms, mở tấm 91ms, đóng tấm <50ms
+- **TC_UI_045** (PASS): tác vụ dài nhất từng thao tác (CPU chậm 4×): thêm giỏ 110ms, mở chi tiết 69ms, quay lại 93ms, tab Trang chủ 221ms, tab Hỗ trợ 56ms, tab Danh mục 57ms, mở giỏ 103ms, mở tấm 110ms, đóng tấm <50ms
 - **TC_UI_046** (PASS): vuốt trái/phải đổi đúng một trang, vuốt nhẹ giữ nguyên, nút vẫn mở trang chi tiết
 
 </details>
@@ -266,7 +266,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | Test ID | Tầng hệ thống | Phân loại | Tên kịch bản | Điều kiện & Dữ liệu mẫu | Các bước thực hiện | Kết quả mong đợi | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | TC_BL_024 | Logic | Edge | Mọi ô nhập đều có giới hạn độ dài, dán 5.000 ký tự không vượt được | Chuỗi 5.000 ký tự liền không dấu cách. | 1. Dán vào từng ô: họ tên, SĐT, địa chỉ, ghi chú, mã giảm giá, mã đơn, SĐT tra cứu, tìm kiếm, tìm tỉnh, chọn sản phẩm, yêu cầu tư vấn<br>2. Đọc độ dài còn lại | Họ tên 60, SĐT 20, số nhà 200, ghi chú 500, mã giảm giá 20, mã đơn 32, tìm kiếm 80; gần đầy thì hiện bộ đếm ký tự. | `[x] PASS` |
-| TC_BL_025 | Logic | Negative | Ô chuyên dụng chỉ nhận đúng loại ký tự (SĐT, số lượng, mã giảm giá, mã đơn) | Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng. | 1. Dán "0901abc<b>234 567" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0, 99999 vào số lượng<br>3. Dán "hoanam5';--<x>" vào mã giảm giá, "pv-000123<x>" vào mã đơn | Ký tự lạ bị loại ngay khi gõ; số lượng luôn là số nguyên từ 1 đến 9.999. | `[x] PASS` |
+| TC_BL_025 | Logic | Negative | Ô chuyên dụng chỉ nhận đúng loại ký tự (họ tên, SĐT, số lượng, mã giảm giá, mã đơn) | Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng. | 1. Dán "Trần-Lê @Ánh* 2 🔧" vào họ tên ở form đặt hàng và form tư vấn; dán "0901abc<b>234 567" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0, 99999 vào số lượng<br>3. Dán "hoanam5';--<x>" vào mã giảm giá, "pv-000123<x>" vào mã đơn | Ký tự lạ bị loại ngay khi gõ; họ tên chỉ còn chữ, số, dấu cách; số lượng luôn là số nguyên từ 1 đến 9.999. | `[x] PASS` |
 | TC_BL_001 | Logic | Positive | Đặt hàng nhận tại cửa hàng (luồng chính) | Sản phẩm còn hàng DCPL2045 giá 1.290.000 ₫. | 1. Thêm vào giỏ<br>2. Điền người nhận, chọn Nhận tại cửa hàng<br>3. Kiểm tra đơn, đồng ý, Đặt hàng<br>4. Mở Đơn hàng của tôi | Màn thành công có mã đơn PV-…; đơn nằm ở tab Đang xử lý; giỏ được dọn; không tính phí giao. | `[x] PASS` |
 | TC_BL_002 | Logic | Positive | Đặt hàng giao tận nơi với địa chỉ tỉnh/phường | Tạm tính 1.290.000 ₫ (dưới mức miễn phí giao 2.000.000 ₫). | 1. Thêm vào giỏ<br>2. Chọn Giao đến địa chỉ, chọn tỉnh, phường, nhập số nhà<br>3. Đặt hàng | Đơn tạo thành công; phí giao 30.000 ₫; tổng = tạm tính + phí; địa chỉ lưu đủ số nhà, phường, tỉnh. | `[x] PASS` |
 | TC_BL_003 | Logic | Negative | Hàng tạm hết không vào giỏ, chuyển sang đăng ký đặt trước | Sản phẩm DCMY125 đang ở trạng thái đặt trước. | 1. Mở chi tiết sản phẩm<br>2. Tìm nút Thêm vào giỏ/Mua ngay<br>3. Bấm nút đặt trước | Không có nút mua; nút Đăng ký đặt trước mở form yêu cầu; giỏ không đổi. | `[x] PASS` |
@@ -274,7 +274,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | TC_BL_005 | Logic | Edge | Giỏ tối đa 20 dòng sản phẩm | Giỏ đã có đủ 20 dòng (nạp sẵn). | 1. Mở danh sách<br>2. Thêm một sản phẩm chưa có trong giỏ | Dòng thứ 21 bị từ chối kèm thông báo; giỏ vẫn 20 dòng. | `[x] PASS` |
 | TC_BL_006 | Logic | Negative | Form nhận hàng chặn dữ liệu thiếu/sai | Tấm Thông tin nhận hàng, giao tận nơi. | 1. Xóa họ tên, nhập SĐT 12345, không chọn tỉnh/phường/địa chỉ<br>2. Bấm Lưu thông tin<br>3. Sửa từng lỗi: tên 1 ký tự, SĐT chữ cái | Tấm không đóng, chưa đặt được hàng; mỗi ô sai có thông báo riêng, ô sai đầu tiên được focus. | `[x] PASS` |
 | TC_BL_007 | Logic | Edge | Số điện thoại +84 / có dấu cách được nhận và chuẩn hóa | SĐT nhập "+84 901 234 567". | 1. Điền form với SĐT dạng quốc tế có dấu cách<br>2. Đặt hàng<br>3. Đọc SĐT máy chủ nhận | Form chấp nhận; máy chủ nhận dạng chuẩn 0901234567. | `[x] PASS` |
-| TC_BL_008 | Logic | Edge | Họ tên 60 ký tự có dấu; ghi chú 500 ký tự có emoji | Tên dài đúng 60 ký tự gồm dấu tiếng Việt, dấu nháy, gạch nối; ghi chú 500 ký tự. | 1. Điền form<br>2. Đặt hàng<br>3. So dữ liệu máy chủ nhận | Đơn tạo được; tên và ghi chú lưu nguyên vẹn, không cắt, không lỗi mã hóa. | `[x] PASS` |
+| TC_BL_008 | Logic | Edge | Họ tên 60 ký tự có dấu và số; ghi chú 500 ký tự có emoji | Tên dài đúng 60 ký tự gồm chữ có dấu tiếng Việt và số; ghi chú 500 ký tự. | 1. Điền form<br>2. Đặt hàng<br>3. So dữ liệu máy chủ nhận | Đơn tạo được; tên và ghi chú lưu nguyên vẹn, không cắt, không lỗi mã hóa. | `[x] PASS` |
 | TC_BL_009 | Logic | Positive | Mã HOANAM5 giảm 5% (làm tròn xuống nghìn, tối đa 200.000 ₫) | Tạm tính 1.290.000 ₫, mã HOANAM5 áp dụng cho đơn từ 1.000.000 ₫. | 1. Tới bước Xác nhận<br>2. Nhập HOANAM5, Áp dụng<br>3. Đặt hàng | Giảm 64.000 ₫ (5% = 64.500, làm tròn xuống nghìn); tổng = tạm tính − giảm; máy chủ tính đúng như màn hình. | `[x] PASS` |
 | TC_BL_010 | Logic | Negative | Mã sai và mã chưa đủ điều kiện bị từ chối rõ ràng | Giỏ 790.000 ₫ (DDF07-100), dưới mức 1.000.000 ₫ của HOANAM5. | 1. Nhập mã SAIMA<br>2. Nhập HOANAM5<br>3. Đóng tấm chọn mã rồi đặt hàng | Cả hai mã báo lỗi kèm lý do, không trừ tiền; mã lỗi không bao giờ được gắn vào đơn; đóng tấm chọn mã thì đặt hàng bình thường. | `[x] PASS` |
 | TC_BL_011 | Logic | Edge | Ngưỡng miễn phí giao hàng 2.000.000 ₫ | DJZ03-6 giá 590.000 ₫/chiếc; phí giao 30.000 ₫. | 1. Giao tận nơi với 3 chiếc (1.770.000 ₫)<br>2. Tăng lên 4 chiếc (2.360.000 ₫) | Dưới ngưỡng tính 30.000 ₫; đạt ngưỡng thì phí = 0 và hiện Miễn phí. | `[x] PASS` |
@@ -294,7 +294,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
 - **TC_BL_024** (PASS): 13 ô: họ tên 60, SĐT 20, số nhà 200, tìm tỉnh 80, ghi chú 500, mã giảm giá 20, mã đơn 32, SĐT tra cứu 20, tìm kiếm 80, chọn sản phẩm 80, tên tư vấn 60, SĐT tư vấn 20, ghi chú tư vấn 500
-- **TC_BL_025** (PASS): số lượng "-5"→5, "1e3"→13, "0"→13, "99999"→9999, ""→9999; SĐT, mã giảm giá, mã đơn đã lọc
+- **TC_BL_025** (PASS): họ tên "Trần Lê Ánh 2"; số lượng "-5"→5, "1e3"→13, "0"→13, "99999"→9999, ""→9999; SĐT, mã giảm giá, mã đơn đã lọc
 - **TC_BL_001** (PASS): PV-000001: tạm tính 1290000, phí giao 0, tổng 1290000
 - **TC_BL_002** (PASS): tổng 1320000 = 1290000 + 30.000; địa chỉ "12 Lê Lợi, Phường Ba Đình, Thành phố Hà Nội"
 - **TC_BL_003** (PASS): không có nút mua; mở form Đăng ký đặt trước; giỏ trống
@@ -366,7 +366,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_CS_001** (PASS): còn hạn: 880ms (từ bộ đệm); hết hạn: 2954ms (lấy mới)
+- **TC_CS_001** (PASS): còn hạn: 895ms (từ bộ đệm); hết hạn: 2998ms (lấy mới)
 - **TC_CS_002** (PASS): lần đầu 1 lần gọi; còn hạn 0; sau 8 ngày 1
 - **TC_CS_003** (PASS): không đồng ý: không lưu, form trống; đồng ý: form điền sẵn sau khi tải lại
 - **TC_CS_004** (PASS): dcsm03-100, D020501, D053808, DZC05-26B, DJZ03-6, DCPR16351, DDF07-100, DCMY125
@@ -398,9 +398,9 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_API_001** (PASS): key pv-5Cn_Qiw…, X-Request-ID client-my0gnimk-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
+- **TC_API_001** (PASS): key pv-aXuL6jJ…, X-Request-ID client-my0umoe5-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
 - **TC_API_002** (PASS): 2 lần gửi cùng khóa, 1 đơn; thông báo "Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng."
-- **TC_API_003** (PASS): khóa cũ pv-sCnRV6… ≠ khóa mới pv-8nw4Ts…; 1 đơn
+- **TC_API_003** (PASS): khóa cũ pv-pP0jEz… ≠ khóa mới pv-biMv8F…; 1 đơn
 - **TC_API_004** (PASS): 5 lần bấm → 1 POST, 1 đơn
 - **TC_API_005** (PASS): hết giờ sau 20.4 giây, thử lại cùng khóa thành công
 - **TC_API_006** (PASS): 409→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 422→"Một số thông tin chưa hợp lệ hoặc sản phẩm khô"; 428→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 429→"Bạn thao tác quá nhanh. Vui lòng thử lại sau í"; 500→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 502→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 503→"Đặt hàng trực tuyến đang tạm dừng. Bạn có thể "
@@ -424,7 +424,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | TC_SEC_019 | Security | Negative | Bộ nhớ máy bị sửa tay: dữ liệu bẩn được làm sạch hoặc bỏ qua | Sửa localStorage: người nhận có thẻ script, giỏ có số lượng 1.000.000.000 và −5, từ khóa gần đây dài 9.000 ký tự. | 1. Ghi dữ liệu bẩn vào bộ nhớ máy<br>2. Mở trang chủ, giỏ, tấm nhận hàng, tìm kiếm | App mở bình thường; không số lượng nào ngoài 1–9.999; không chuỗi nào vượt giới hạn; mã không chạy. | `[x] PASS` |
 | TC_SEC_001 | Security | Negative | XSS phản chiếu qua ô tìm kiếm và tham số URL | 4 chuỗi tấn công: &lt;img src=x onerror="window.__xss=1"> , &lt;script>window.__xss=1&lt;/script> , ">&lt;svg onload=window.__xss=1> , javascript:window.__xss=1 | 1. Mở /products?q=<chuỗi> và /search?q=<chuỗi><br>2. Gõ chuỗi vào ô tìm kiếm | Chuỗi hiện ra như chữ thường; không thẻ script/img nào được tạo; mã không chạy. | `[x] PASS` |
 | TC_SEC_002 | Security | Negative | XSS lưu trữ qua dữ liệu máy chủ (tên, mô tả, thông số, ảnh) | Máy chủ trả sản phẩm có tên/mô tả/thông số chứa mã độc, URL ảnh dạng javascript:. | 1. Mở danh sách, chi tiết, thêm vào giỏ, mở giỏ | Mọi nơi hiện dạng chữ; không có thuộc tính onerror/onload, không có href/src javascript:. | `[x] PASS` |
-| TC_SEC_003 | Security | Negative | XSS qua dữ liệu khách nhập (họ tên, địa chỉ, ghi chú) | Họ tên, địa chỉ, ghi chú chứa thẻ img/script. | 1. Nhập dữ liệu độc hại vào từng ô rồi Lưu<br>2. Sửa lại cho đúng, đặt hàng<br>3. Xem màn thành công, chi tiết đơn | Từng ô báo lỗi rõ ràng, tấm không đóng, không gửi gì tới máy chủ; mã không chạy ở màn nào. | `[x] PASS` |
+| TC_SEC_003 | Security | Negative | XSS qua dữ liệu khách nhập (họ tên, địa chỉ, ghi chú) | Họ tên, địa chỉ, ghi chú chứa thẻ img/script. | 1. Nhập dữ liệu độc hại vào từng ô rồi Lưu<br>2. Sửa lại cho đúng, đặt hàng<br>3. Xem màn thành công, chi tiết đơn | Họ tên tự bỏ mọi ký tự đặc biệt; địa chỉ và ghi chú báo lỗi rõ ràng, tấm không đóng, không gửi gì tới máy chủ; mã không chạy ở màn nào. | `[x] PASS` |
 | TC_SEC_004 | Security | Negative | Mã nguồn không dùng hàm chèn HTML/chạy chuỗi nguy hiểm | Thư mục src (trừ tệp kiểm thử). | 1. Quét dangerouslySetInnerHTML, innerHTML =, outerHTML =, insertAdjacentHTML, document.write, eval(, new Function( | Không có lần dùng nào. | `[x] PASS` |
 | TC_SEC_005 | Security | Negative | Không rò PII: URL, console, bộ nhớ máy | Đặt một đơn với họ tên, SĐT, địa chỉ; không tích lưu thông tin. | 1. Đặt đơn<br>2. Quét mọi URL đã gọi, mọi dòng console, localStorage và sessionStorage | SĐT/họ tên/địa chỉ chỉ có trong thân POST /orders; không có trên URL, console hay bộ nhớ máy. | `[x] PASS` |
 | TC_SEC_006 | Security | Negative | IDOR: không xem được đơn người khác bằng cách đoán mã đơn | Đơn PV-900001, PV-900002 thuộc khách khác; máy này chưa từng đặt. | 1. Mở thẳng /orders/PV-900001 và /orders/PV-900002<br>2. Mở /orders/PV-000001, /orders/../admin | Chỉ hiện form tra cứu (cần cả SĐT); không lộ tên, SĐT, địa chỉ, sản phẩm, tổng tiền. | `[x] PASS` |
@@ -446,9 +446,9 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_SEC_019** (PASS): 3 màn mở bình thường; tên khôi phục: (bỏ qua bản lưu)
 - **TC_SEC_001** (PASS): 4 chuỗi × 3 đường dẫn + ô tìm kiếm: hiện dạng chữ, không chạy mã
 - **TC_SEC_002** (PASS): danh sách, chi tiết, giỏ: dữ liệu độc hại hiện dạng chữ, 0 liên kết javascript:
-- **TC_SEC_003** (PASS): PV-000001: tên "Họ và tên chỉ gồm chữ, số và các dấu . , ' - & ( ) /"; địa chỉ "Địa chỉ chỉ gồm chữ, số và các dấu . , / - ( ) : #"; ghi chú bị chặn
+- **TC_SEC_003** (PASS): PV-000001: ô tên còn "An img src x onerror window xss 1"; địa chỉ "Địa chỉ chỉ gồm chữ, số và các dấu . , / - ( ) : #"; ghi chú bị chặn
 - **TC_SEC_004** (PASS): 133 tệp nguồn: 0 lần dùng
-- **TC_SEC_005** (PASS): 14 URL, 39 dòng console, bộ nhớ máy: không có PII
+- **TC_SEC_005** (PASS): 14 URL, 32 dòng console, bộ nhớ máy: không có PII
 - **TC_SEC_006** (PASS): 4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu
 - **TC_SEC_007** (PASS): 68 tệp build + 3 tệp .env: không có bí mật, không có .map
 - **TC_SEC_008** (PASS): liên kết ngoài đều có rel noopener; 4 URL chuyển hướng giả không rời app
@@ -456,8 +456,8 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_SEC_010** (PASS): 21 yêu cầu: 200/404; không 500, không lộ lỗi SQL, không trễ bất thường
 - **TC_SEC_011** (FAIL): Máy chủ lộ phiên bản: nginx/1.28.3 (Ubuntu). Cách sửa (DEV backend): thêm "server_tokens off;" vào khối http của nginx rồi reload.
 - **TC_SEC_012** (PASS): high 0, critical 0, moderate 0, low 0
-- **TC_SEC_016** (PASS): npm audit: 0 critical, 3 high, 4 moderate, 1 low trong 682 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.
-- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 7989ms
+- **TC_SEC_016** (PASS): npm audit: 0 critical, 3 high, 6 moderate, 1 low trong 682 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.
+- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 7360ms
 - **TC_SEC_014** (BLOCKED): API tra cứu đơn (P4) chưa có trên máy chủ DEV (404) và không có quyền đọc nhật ký máy chủ. Phía app đã kiểm ở TC_BL_015 và TC_SEC_006.
 - **TC_SEC_015** (N/A): Không áp dụng: app không có đăng nhập/phiên/cookie (xác nhận ở TC_HA_001), nên không có bề mặt cho JWT, RBAC, Session Fixation hay CSRF dựa trên cookie.
 
@@ -479,14 +479,14 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1148ms, sản phẩm 1254ms
+- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1838ms, sản phẩm 1943ms
 - **TC_PERF_002** (PASS): JS khởi động 128 kB gzip, CSS 143 kB gzip, ảnh lớn nhất 66 kB, 4 @font-face đều woff2, tổng 2521 kB
 - **TC_PERF_003** (PASS): /home 0.000; /products 0.000; /products/dev-preview-dczc02-26 0.000
 - **TC_PERF_004** (PASS): 12 ảnh: 8 ảnh dưới màn hình đều lazy, decoding=async, ô ảnh giữ chỗ
 - **TC_PERF_005** (PASS): tải 220 sản phẩm bằng 11 lần gọi không trùng; DOM giữ 20 thẻ
-- **TC_PERF_006** (PASS): heap 7.3 → 7.3 MB (+0.0 MB); nút DOM 1077 → 1089
+- **TC_PERF_006** (PASS): heap 7.4 → 7.3 MB (-0.0 MB); nút DOM 1077 → 1089
 - **TC_PERF_007** (PASS): trang chủ 10 lần gọi, 0 trùng; gõ 11 ký tự → 1 lần tìm
-- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 886ms, chậm nhất 1065ms (đo từ xa, chỉ để tham khảo)
+- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 768ms, chậm nhất 1005ms (đo từ xa, chỉ để tham khảo)
 - **TC_PERF_009** (BLOCKED): Không chạy thử tải lên máy chủ DEV dùng chung khi chưa có sự đồng ý (có thể làm sập môi trường của đội khác) và không có quyền xem CSDL. Đã chuẩn bị kịch bản k6 để DEV chạy trên staging.
 
 </details>
