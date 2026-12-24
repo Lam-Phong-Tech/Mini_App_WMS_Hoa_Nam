@@ -9,10 +9,11 @@ import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
-import { ProductCarousel } from "@/components/catalogue/product-slide";
+import { ProductRail } from "@/components/catalogue/product-rail";
 import { useRelatedProducts } from "@/hooks/use-product-detail";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { SheetPortal } from "@/components/sheet-portal";
+import { StoreMapCard } from "@/components/store-map-card";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, toOrderLines } from "@/order/cart-model";
 import { formatTimeRange } from "@/order/order-history";
@@ -88,11 +89,11 @@ const CartSuggestions = ({ lines }: { lines: CartLine[] }) => {
   const { api } = useAppContext();
   const related = useRelatedProducts(api, lines.find((line) => !line.unavailable)?.product.slug);
   const inCart = new Set(lines.map((line) => line.product.product_id));
-  const products = related.products.filter((product) => !inCart.has(product.product_id) && product.availability === "IN_STOCK").slice(0, 6);
+  const products = related.products.filter((product) => !inCart.has(product.product_id) && product.availability === "IN_STOCK").slice(0, 8);
   if (!products.length) return null;
   return <section className="cart-suggest" aria-labelledby="cart-suggest-title">
     <h2 id="cart-suggest-title">Gợi ý thêm cho đơn này</h2>
-    <ProductCarousel products={products} returnPath="/cart" label="Gợi ý thêm cho đơn này" />
+    <ProductRail products={products} returnPath="/cart" label="Gợi ý thêm cho đơn này" />
   </section>;
 };
 
@@ -569,7 +570,7 @@ export const OrderCartPage = () => {
               <input type="radio" name="pickup_point_id" value={point.id} checked={draft.pickup_point_id === point.id} onChange={() => update("pickup_point_id", point.id)} />
               <span><b>{point.name}</b><small>{point.address}{point.open_time && point.close_time ? ` · ${point.open_time}–${point.close_time}` : ""}</small></span>
             </label>)}
-          </fieldset><FieldError id="pickup_point_id" errors={errors} /></section>}
+          </fieldset>{pickupPoint ? <StoreMapCard key={pickupPoint.id} name={pickupPoint.name} address={pickupPoint.address} mapsUrl={pickupPoint.maps_url} /> : null}<FieldError id="pickup_point_id" errors={errors} /></section>}
           <label className="order-remember"><input type="checkbox" checked={cart.rememberRecipient} onChange={(event) => cart.setRememberRecipient(event.target.checked)} /><span><b>Lưu thông tin nhận hàng cho lần đặt sau</b><small>Chỉ lưu trên thiết bị này. Bạn có thể xóa bất cứ lúc nào.</small></span></label>
     </OrderFormSheet> : null}
 

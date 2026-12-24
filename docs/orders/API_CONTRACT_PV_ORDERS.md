@@ -113,7 +113,7 @@ Ví dụ: [`p1-fulfillment-options.200.json`](examples/p1-fulfillment-options.20
 | `open_days` | string | | 7 ký tự `0/1`, **Thứ 2 → Chủ nhật**. Sai định dạng thì app coi như mở cả tuần. |
 | `open_time`, `close_time` | `HH:MM` \| null | | |
 | `ready_after` | `SAME_DAY_4H`\|`NEXT_DAY`\|`TWO_DAYS`\|null | | |
-| `maps_url` | string \| null | | Chỉ nhận `https://…`. |
+| `maps_url` | string \| null | | Chỉ nhận `https://…`. App mở đúng đường dẫn này khi khách chạm bản đồ nhỏ; để `null` thì app tự tìm theo `address`. Hình bản đồ nhỏ luôn dựng theo `address`, nên `address` phải đủ số nhà, đường, phường, tỉnh. |
 
 **App xử lý:**
 - Thiếu trường bắt buộc, sai kiểu, hoặc `date_from > date_to`: app báo lỗi và không cho đặt hàng.

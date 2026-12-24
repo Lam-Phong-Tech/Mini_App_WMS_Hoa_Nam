@@ -6,10 +6,11 @@ import { MACHINE_IMAGES, type MachineImageCode } from "@/catalogue/machine-image
 import { AutoCarousel } from "@/components/auto-carousel";
 import { FaqList } from "@/components/faq-list";
 import { OrderThumbs } from "@/components/order-thumbs";
+import { SupportHours } from "@/components/support-hours";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useNavigate } from "@/motion/nav";
 import { getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry } from "@/order/order-history";
-import { formatSupportDays, getSupportStatus, getSupportWeek } from "@/services/contact-config";
+import { getSupportStatus } from "@/services/contact-config";
 import { executeSupportAction } from "@/services/floating-support-actions";
 import { getFloatingSupportActions, getSupportHotline, SupportAction, SupportActionId } from "@/services/floating-support-config";
 import { useOrderCart } from "@/state/order-context";
@@ -139,17 +140,10 @@ export const SupportBody = (props: SupportProps) => {
       <FaqList questions={(cart ? ORDER_QUESTIONS : REQUEST_QUESTIONS).slice(0, 4)} />
     </section>
     {failure ? <p className="order-field-error" role="alert">{failure}</p> : null}
-    <section className="support-facts" aria-label="Hotline và giờ hỗ trợ">
-      <div className="support-facts__call">
-        <span><small>Hotline</small><b className="support-facts__hotline">{hotline.display}</b></span>
-        <button type="button" aria-label={`Gọi hotline ${hotline.display}`} onClick={() => void open(channel("hotline"))}><UiIcon name="phoneCall" size={22} /></button>
-      </div>
-      {hours.length ? <div className="support-facts__hours">
-        <small>Giờ hỗ trợ</small>
-        <ol className="support-week">{getSupportWeek(hours, clock).map((day) => <li key={day.day} className={`${day.open ? "is-open" : ""}${day.today ? " is-today" : ""}`.trim() || undefined}
-          aria-label={`${day.label}: ${day.open ? "làm việc" : "nghỉ"}${day.today ? " (hôm nay)" : ""}`}>{day.short}</li>)}</ol>
-        <p>{hours.map((interval, index) => <span key={`${interval.days.join("-")}:${interval.opens_at}:${index}`}>{formatSupportDays(interval.days)}: {interval.opens_at}–{interval.closes_at}</span>)}</p>
-      </div> : null}
+    <section className="support-call" aria-label="Hotline">
+      <span><small>Hotline</small><b className="support-call__number">{hotline.display}</b></span>
+      <button type="button" aria-label={`Gọi hotline ${hotline.display}`} onClick={() => void open(channel("hotline"))}><UiIcon name="phoneCall" size={22} /></button>
     </section>
+    {hours.length ? <SupportHours intervals={hours} now={clock} /> : null}
   </section>;
 };

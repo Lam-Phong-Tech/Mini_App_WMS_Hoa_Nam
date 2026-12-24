@@ -9,7 +9,7 @@ import { SpecValue } from "@/components/catalogue/spec-value";
 import { ContactActions } from "@/components/catalogue/contact-actions";
 import { DetailTabs } from "@/components/catalogue/detail-tabs";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
-import { ProductCard } from "@/components/catalogue/product-card";
+import { ProductRail } from "@/components/catalogue/product-rail";
 import { UiIcon } from "@/components/ui-icon";
 import {
   ProductCardDto,
@@ -109,7 +109,6 @@ export const ProductDetailTemplate = ({
   const hasGalleryMedia = getProductMedia(product, selectedVariant).length > 0;
   const visibleBundleItems = product.bundle_items?.filter((item) => visibleText(item.label)) ?? [];
   const visibleCompatibility = product.compatibility?.filter((item) => visibleText(item.label)) ?? [];
-  const visibleRelated = relatedProducts;
   const relatedAreSameCategory = relatedProducts.length > 0 && relatedProducts.every((item) => item.category.code === product.category.code);
   const descriptionHighlights = description
     ?.split(/\r?\n+/)
@@ -262,12 +261,7 @@ export const ProductDetailTemplate = ({
         <section className="detail-template__related" aria-label="Sản phẩm liên quan">
           <h2>Sản phẩm liên quan</h2>
           <p>{relatedAreSameCategory ? "Khám phá thêm sản phẩm cùng danh mục." : "Khám phá thêm sản phẩm cùng nhóm."}</p>
-          <div>
-            {visibleRelated.map((related) => (
-              <ProductCard key={related.product_id} product={related} onOpen={() => onOpenProduct(related.slug)} />
-            ))}
-          </div>
-          <p className="detail-template__related-progress">Đã hiển thị {visibleRelated.length} / {relatedProducts.length} sản phẩm</p>
+          <ProductRail products={relatedProducts} label="Sản phẩm liên quan" onOpen={(related) => onOpenProduct(related.slug)} />
         </section>
       ) : null}
 

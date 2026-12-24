@@ -120,7 +120,7 @@ Dùng **POST** để số điện thoại nằm trong body, không lộ trong UR
 | `payment_method` | có | `COD` khi giao tận nơi, `AT_STORE` khi nhận tại cửa hàng |
 | `recipient_name`, `recipient_phone` | có | **Phải che bớt**, ví dụ `N. V. An` và `0901***567`. Không trả nguyên văn |
 | `address` | không | Che số nhà và đường; chỉ giữ phường/xã và tỉnh/thành |
-| `pickup_point` | khi PICKUP | `{name, address, phone, open_time, close_time, maps_url}`. `maps_url` phải là `https://` |
+| `pickup_point` | khi PICKUP | `{name, address, phone, open_time, close_time, maps_url}`. `maps_url` phải là `https://`; app dùng nó để mở Google Maps, bản đồ nhỏ dựng theo `address` |
 | `items` | có, ≥ 1 dòng | Giá **chốt tại lúc đặt**, không phải giá hiện tại. `unit_price: null` nghĩa là sản phẩm chưa có giá |
 | `history` | có (có thể rỗng) | App tự sắp xếp theo `at`. `note` là ghi chú công khai, **không** chứa ghi chú nội bộ |
 | `can_cancel` | có | BE quyết định; app vẫn tự chặn khi trạng thái không phải `NEW`/`CONFIRMED` |

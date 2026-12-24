@@ -1,6 +1,5 @@
 import { cleanParagraph, INPUT_LIMITS, isOrderCode, limitTyping, typeOrderCode, typePhone } from "@/validation/text-input";
 import { CountBadge, formatCount } from "@/components/count-badge";
-import { ProductCard } from "@/components/catalogue/product-card";
 import { useSheetDrag } from "@/motion/sheet-drag";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
@@ -8,11 +7,13 @@ import { useNavigate } from "@/motion/nav";
 import { smoothScrollTo } from "@/motion/smooth-scroll";
 
 import { AppShell } from "@/components/app-shell";
+import { ProductRail } from "@/components/catalogue/product-rail";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { useReorder } from "@/components/order-controls";
 import { OrderThumbs, useOrderThumbs } from "@/components/order-thumbs";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { SheetPortal } from "@/components/sheet-portal";
+import { StoreMapCard } from "@/components/store-map-card";
 import { UiIcon } from "@/components/ui-icon";
 import { FollowOaCard } from "@/components/zalo-engage";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
@@ -186,9 +187,9 @@ const OrderSuggestions = ({ receipt }: { receipt: OrderReceipt }) => {
     return () => { active = false; };
   }, [api, receipt]);
   if (!products.length) return null;
-  return <section className="order-card order-suggestions" aria-labelledby="order-suggestions-title">
+  return <section className="order-suggestions" aria-labelledby="order-suggestions-title">
     <div className="order-section-heading"><h2 id="order-suggestions-title">Có thể bạn cần thêm</h2><button type="button" className="order-text-button" onClick={() => navigate("/products", { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button></div>
-    <div className="cart-suggest__list">{products.map((product) => <ProductCard key={product.product_id} product={product} returnPath="/orders" />)}</div>
+    <ProductRail products={products} returnPath="/orders" label="Có thể bạn cần thêm" />
   </section>;
 };
 
@@ -349,7 +350,7 @@ export const OrderDetailPage = () => {
 
   if (justPlaced && receipt) {
     const place = receipt.order.fulfillment_method === "DELIVERY" ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng khi nhận";
-    return <AppShell route={route} showNavigation={false} head={<header className="stage-head stage-head--success order-success" role="status">
+    return <AppShell route={route} head={<header className="stage-head stage-head--success order-success" role="status">
       <span className="order-success__check"><UiIcon name="check" size={34} strokeWidth={2.6} /></span>
       <h1 id="order-success-title">Đã nhận đơn của bạn</h1>
       <p>Hoa Nam sẽ gọi xác nhận trong giờ làm việc.</p>
@@ -415,11 +416,12 @@ export const OrderDetailPage = () => {
                 <div><dt>Thời gian</dt><dd>{formatOrderDate(detail.requested_date)}{detail.time_slot_label ? ` · ${formatTimeRange(detail.time_slot_label)}` : ""}</dd></div>
                 {detail.fulfillment_method === "DELIVERY"
                   ? <div><dt>Địa chỉ</dt><dd>{[detail.address, detail.ward_name && !detail.address?.includes(detail.ward_name) ? detail.ward_name : null, detail.province_name && !detail.address?.includes(detail.province_name) ? detail.province_name : null].filter(Boolean).join(", ")}</dd></div>
-                  : detail.pickup_point ? <div><dt>Điểm nhận</dt><dd>{detail.pickup_point.name}{detail.pickup_point.address ? <><br />{detail.pickup_point.address}</> : null}{detail.pickup_point.open_time && detail.pickup_point.close_time ? <><br />Mở cửa {detail.pickup_point.open_time}–{detail.pickup_point.close_time}</> : null}{detail.pickup_point.maps_url ? <><br /><a href={detail.pickup_point.maps_url} target="_blank" rel="noopener noreferrer">Xem bản đồ <UiIcon name="arrowUpRight" size={14} /></a></> : null}</dd></div> : null}
+                  : detail.pickup_point ? <div><dt>Điểm nhận</dt><dd>{detail.pickup_point.name}{detail.pickup_point.address ? <><br />{detail.pickup_point.address}</> : null}{detail.pickup_point.open_time && detail.pickup_point.close_time ? <><br />Mở cửa {detail.pickup_point.open_time}–{detail.pickup_point.close_time}</> : null}</dd></div> : null}
                 <div><dt>Người nhận</dt><dd>{detail.recipient_name} · {detail.recipient_phone}</dd></div>
                 <div><dt>Thanh toán</dt><dd>{detail.payment_method === "COD" ? "Khi nhận hàng" : "Tại cửa hàng"}</dd></div>
                 {detail.note ? <div><dt>Ghi chú</dt><dd>{detail.note}</dd></div> : null}
               </dl>
+              {detail.pickup_point ? <StoreMapCard name={detail.pickup_point.name} address={detail.pickup_point.address} mapsUrl={detail.pickup_point.maps_url} /> : null}
             </section>
           </div>
           <aside className="order-card order-summary"><h2>Thanh toán</h2>

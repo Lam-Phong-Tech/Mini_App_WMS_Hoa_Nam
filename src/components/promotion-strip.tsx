@@ -3,7 +3,7 @@ import { useNavigate } from "@/motion/nav";
 
 import { AutoCarousel } from "@/components/auto-carousel";
 import { useCartActions } from "@/components/order-controls";
-import { UiIcon } from "@/components/ui-icon";
+import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
 import { isApiSuccess, PromotionDto } from "@/types/public-api";
@@ -13,6 +13,8 @@ const formatEnd = (iso: string) => {
   const vn = new Date(Date.parse(iso) + 7 * 3_600_000);
   return `${String(vn.getUTCDate()).padStart(2, "0")}/${String(vn.getUTCMonth() + 1).padStart(2, "0")}`;
 };
+
+const OFFER_ICONS: Record<PromotionDto["tone"], UiIconName> = { primary: "ticket", warm: "package", success: "truck" };
 
 /**
  * Home promotions (P10). Shows only running campaigns with their real end
@@ -46,20 +48,24 @@ export const PromotionStrip = () => {
     navigate(`/products${query.toString() ? `?${query.toString()}` : ""}`, { animate: false });
   };
 
-  return <section className="promo-strip" aria-labelledby="promo-strip-title">
-    <div className="promo-strip__head"><h2 id="promo-strip-title">Ưu đãi đang diễn ra</h2></div>
-    <AutoCarousel className="offer-carousel" label="Ưu đãi đang diễn ra" slides={promotions.map((promotion) => {
+  return <section className="offer-strip" aria-labelledby="offer-strip-title">
+    <h2 id="offer-strip-title">Ưu đãi đang diễn ra</h2>
+    <AutoCarousel className="offer-rail" align="start" label="Ưu đãi đang diễn ra" slides={promotions.map((promotion) => {
       const code = promotion.voucher_code;
       const selected = Boolean(code) && cart.draft.voucher_code === code;
-      return { key: promotion.id, label: promotion.title, render: () => <article className={`offer-card offer-card--${promotion.tone}${selected ? " is-selected" : ""}`}>
-        <div className="offer-card__stub" aria-hidden="true"><strong>{promotion.badge ?? "Ưu đãi"}</strong></div>
-        <div className="offer-card__body">
+      const badge = promotion.badge ?? "Ưu đãi";
+      return { key: promotion.id, label: promotion.title, render: () => <article className={`offer-ticket${selected ? " is-selected" : ""}`}>
+        {/* Cuống vé rộng theo chữ dài nhất trong nhãn, nên nhãn nào cũng nằm gọn bên trong. */}
+        <div className="offer-ticket__stub" aria-hidden="true"><UiIcon name={OFFER_ICONS[promotion.tone]} size={20} /><strong className={badge.length <= 4 ? "is-short" : undefined}>{badge}</strong></div>
+        <div className="offer-ticket__body">
           <h3>{promotion.title}</h3>
           {promotion.subtitle ? <p>{promotion.subtitle}</p> : null}
-          <small>{promotion.ends_at ? `Đến hết ${formatEnd(promotion.ends_at)}` : "Áp dụng thường xuyên"}</small>
-          {code
-            ? <button type="button" aria-pressed={selected} onClick={() => applyCode(code)}>{selected ? <UiIcon name="check" size={18} /> : null}{selected ? `Đã chọn ${code}` : `Dùng mã ${code}`}</button>
-            : promotion.link ? <button type="button" onClick={() => open(promotion.link as NonNullable<PromotionDto["link"]>)}>Xem sản phẩm <UiIcon name="arrowRight" size={18} /></button> : null}
+          <div className="offer-ticket__foot">
+            <small>{promotion.ends_at ? `Đến hết ${formatEnd(promotion.ends_at)}` : "Thường xuyên"}</small>
+            {code
+              ? <button type="button" aria-pressed={selected} aria-label={selected ? `Đã chọn mã ${code}` : `Dùng mã ${code}`} onClick={() => applyCode(code)}><span>{selected ? <><UiIcon name="check" size={16} />Đã chọn</> : "Dùng mã"}</span></button>
+              : promotion.link ? <button type="button" aria-label={`Xem hàng: ${promotion.title}`} onClick={() => open(promotion.link as NonNullable<PromotionDto["link"]>)}><span>Xem hàng</span></button> : null}
+          </div>
         </div>
       </article> };
     })} />

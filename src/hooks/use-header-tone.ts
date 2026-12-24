@@ -3,8 +3,8 @@ import { RefObject, useEffect, useState } from "react";
 import { HeaderTone, setNativeHeaderTone } from "@/services/zalo-runtime";
 
 /** Khu ảnh nền tối: banner trang chủ, ảnh trang chi tiết (máy bảng: cả hàng ảnh + thông tin). */
-const PHONE_STAGE = ".home-hero, .detail-template__gallery, .detail-skeleton__media";
-const TABLET_STAGE = ".home-hero, .detail-template__layout, .detail-skeleton";
+const PHONE_STAGE = ".home-stage, .detail-template__gallery, .detail-skeleton__media";
+const TABLET_STAGE = ".home-stage, .detail-template__layout, .detail-skeleton";
 
 /**
  * Đầu trang tối khi đang nằm trên khu ảnh máy, sáng ở mọi chỗ khác. Thanh trạng thái của Zalo

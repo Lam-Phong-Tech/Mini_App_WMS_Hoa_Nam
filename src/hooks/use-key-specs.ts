@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { getKeySpecs } from "@/catalogue/key-specs";
 import { useAppContext } from "@/state/app-context";
@@ -27,26 +27,19 @@ const readKeySpecs = (api: ReturnType<typeof useAppContext>["api"], slug: string
 };
 
 /**
- * Thông số nổi bật của máy đang hiện trên banner. Danh sách sản phẩm không kèm thông số nên đọc
- * từ API chi tiết; máy nào không có thông số ngắn gọn thì banner hiện tên máy như cũ.
+ * Thông số nổi bật của một máy trên banner. Danh sách sản phẩm không kèm thông số nên đọc từ API chi tiết;
+ * `eager` cho máy đang xem, máy kề bên đọc trễ hơn một nhịp để không tranh mạng lúc mở app.
  */
-export const useKeySpecs = (slug: string | undefined, nextSlug: string | undefined): KeySpecs => {
+export const useKeySpecs = (slug: string | undefined, eager: boolean): KeySpecs => {
   const { api } = useAppContext();
-  const [specs, setSpecs] = useState<Record<string, KeySpecs>>({});
-  const requested = useRef(new Set<string>());
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [specs, setSpecs] = useState<KeySpecs>([]);
   useEffect(() => {
-    const load = (target: string | undefined) => {
-      if (!target || requested.current.has(target)) return;
-      requested.current.add(target);
-      void readKeySpecs(api, target).then((value) => {
-        if (mounted.current) setSpecs((current) => ({ ...current, [target]: value }));
-      }, () => { requested.current.delete(target); });
-    };
-    load(slug);
-    const timer = window.setTimeout(() => load(nextSlug), PREFETCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [api, slug, nextSlug]);
-  return specs[slug ?? ""] ?? [];
+    if (!slug) return undefined;
+    let mounted = true;
+    const timer = window.setTimeout(() => {
+      void readKeySpecs(api, slug).then((value) => { if (mounted) setSpecs(value); }, () => undefined);
+    }, eager ? 0 : PREFETCH_DELAY_MS);
+    return () => { mounted = false; window.clearTimeout(timer); };
+  }, [api, slug, eager]);
+  return specs;
 };

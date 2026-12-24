@@ -1,21 +1,17 @@
-import { AnimatePresence, m, Variants } from "framer-motion";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "@/motion/nav";
+import { SyntheticEvent } from "react";
 
+import { useNavigate } from "@/motion/nav";
 import { createProductDetailPath, getProductDisplayName, visibleText } from "@/catalogue/catalogue-utils";
 import { getStageHeadline } from "@/catalogue/home-stage";
 import { MACHINE_IMAGES } from "@/catalogue/machine-images";
+import { AutoCarousel } from "@/components/auto-carousel";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { SpecValue } from "@/components/catalogue/spec-value";
 import { UiIcon } from "@/components/ui-icon";
-import { prefersReducedMotion } from "@/motion/gsap";
-import { useSwipe } from "@/motion/swipe";
 import { useKeySpecs } from "@/hooks/use-key-specs";
 import { formatOrderMoney } from "@/order/cart-model";
 import { getDiscountPercent } from "@/order/pricing";
 import { ProductCardDto } from "@/types/public-api";
-
-const AUTOPLAY_MS = 4500;
 
 interface HomeHeroCarouselProps {
   /** Sản phẩm nổi bật thật từ catalogue (không bịa nhãn "bán chạy"). */
@@ -23,183 +19,67 @@ interface HomeHeroCarouselProps {
   ordering: boolean;
 }
 
-/* Trang mới trượt vào từ cạnh; trang cũ lùi sâu (thu nhỏ, mờ) — cảm giác lớp. */
-const slideVariants: Variants = {
-  enter: (direction: number) => ({ x: direction > 0 ? "100%" : "-100%", opacity: 1, scale: 1, zIndex: 2 }),
-  center: {
-    x: 0,
-    opacity: 1,
-    scale: 1,
-    zIndex: 2,
-    transition: { x: { type: "spring", stiffness: 260, damping: 32, mass: 0.9 } },
-  },
-  exit: (direction: number) => ({
-    x: direction > 0 ? "-28%" : "28%",
-    opacity: 0.35,
-    scale: 0.92,
-    zIndex: 1,
-    transition: { duration: 0.55, ease: [0.22, 0.8, 0.24, 1] },
-  }),
+/** Trang chủ có đúng một h1: câu của trang banner đầu tiên. */
+const Headline = ({ first, lines }: { first: boolean; lines: readonly [string, string] }) => {
+  const Tag = first ? "h1" : "h2";
+  return <Tag>{lines[0]}<br />{lines[1]}</Tag>;
 };
 
-const copyVariants: Variants = {
-  enter: {},
-  center: { transition: { delayChildren: 0.16, staggerChildren: 0.07 } },
+/** Máy nằm ngang (kéo cắt cành, bàn cắt) đặt sát đáy khung để không lơ lửng giữa khoảng trống. */
+const markWide = (event: SyntheticEvent<HTMLElement>) => {
+  const image = event.target as HTMLImageElement;
+  event.currentTarget.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight * 1.6);
 };
 
-const copyItem: Variants = {
-  enter: { opacity: 0, y: 16 },
-  center: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 320, damping: 28 } },
+const ProductSlide = ({ product, ordering, first, active, near }: { product: ProductCardDto; ordering: boolean; first: boolean; active: boolean; near: boolean }) => {
+  const navigate = useNavigate();
+  const specs = useKeySpecs(near ? product.slug : undefined, active);
+  const name = getProductDisplayName(product) ?? product.name;
+  const code = visibleText(product.primary_code) ?? visibleText(product.model) ?? name;
+  const percent = getDiscountPercent(product.price, product.list_price);
+  return <article className="hero-slide">
+    <Headline first={first} lines={getStageHeadline(product)} />
+    <div className="hero-slide__media" onLoadCapture={markWide}><PublicImage media={product.cover_media} alt={product.name} eager={first} /></div>
+    <div className="hero-slide__copy">
+      {/* Hai thông số quan trọng nhất; đủ bộ nằm ở trang chi tiết. */}
+      {specs.length ? <dl className="hero-slide__specs">{specs.slice(0, 2).map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}</dl> : null}
+      <p className="hero-slide__product">
+        <span className="hero-slide__code">{code}</span>
+        {ordering ? <span className="hero-slide__price"><strong>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</strong>
+          {percent && product.list_price ? <span className="hero-slide__sale"><s aria-label={`Giá niêm yết ${formatOrderMoney(product.list_price)}`}>{formatOrderMoney(product.list_price)}</s><em>−{percent}%</em></span> : null}
+        </span> : null}
+      </p>
+      <button type="button" className="hero-slide__cta" tabIndex={active ? undefined : -1} aria-label={`Xem máy ${name}`} onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}>
+        <span>Xem máy <UiIcon name="arrowRight" size={16} /></span>
+      </button>
+    </div>
+  </article>;
 };
 
-const mediaVariants: Variants = {
-  enter: { opacity: 0, scale: 0.82, x: 36, rotate: -6 },
-  center: { opacity: 1, scale: 1, x: 0, rotate: 0, transition: { type: "spring", stiffness: 200, damping: 22, delay: 0.12 } },
+/** Chưa có sản phẩm nào (đang tải, lỗi) thì còn một trang giới thiệu. */
+const BrandSlide = ({ ordering }: { ordering: boolean }) => {
+  const navigate = useNavigate();
+  return <article className="hero-slide">
+    <Headline first lines={["Đúng dụng cụ,", "tốt công việc."]} />
+    <div className="hero-slide__media" aria-hidden="true"><img src={MACHINE_IMAGES.DCPB968} alt="" draggable={false} /></div>
+    <div className="hero-slide__copy">
+      <p className="hero-slide__text">{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</p>
+      <button type="button" className="hero-slide__cta" onClick={() => navigate("/products", { animate: false })}><span>Xem sản phẩm <UiIcon name="arrowRight" size={16} /></span></button>
+    </div>
+  </article>;
 };
 
 /**
- * Banner trang chủ dạng trượt (Framer Motion):
- * - Tự chạy mỗi 4,5 giây, lặp vòng; tạm dừng khi đang vuốt, khi banner khuất
- *   khỏi màn hình hoặc app chạy nền, rồi tự chạy tiếp.
- * - Vuốt ngang để đổi trang (kéo có lực đàn hồi), cuộn dọc trang vẫn bình thường.
- * - Chữ và ảnh ở hai cột riêng, không đè lên nhau.
+ * Banner trang chủ, chạy bằng carousel dùng chung (Swiper): hai trang nằm nối nhau trên cùng một dải nên lúc
+ * chuyển không bao giờ chồng lên nhau, trang đi theo đúng ngón tay. Nền xanh đứng yên phía sau; chữ và máy
+ * lệch lớp nhẹ theo biến `--p`.
  */
-export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) => {
-  const navigate = useNavigate();
-  const rootRef = useRef<HTMLElement | null>(null);
-  const [[index, direction], setPage] = useState<[number, number]>([0, 0]);
-  const [visible, setVisible] = useState(true);
-  const [reducedMotion] = useState(prefersReducedMotion);
-  // Chưa có sản phẩm nào (đang tải, lỗi) thì còn một trang giới thiệu.
-  const slideCount = Math.max(1, products.length);
-  const active = ((index % slideCount) + slideCount) % slideCount;
-
-  const paginate = useCallback((step: number) => {
-    setPage(([current]) => [current + step, step]);
-  }, []);
-  const { handlers, dragging, swiped } = useSwipe(slideCount > 1, paginate);
-  const playing = slideCount > 1 && !dragging && visible && !reducedMotion;
-
-  // Tự chạy: mỗi lần đổi trang thì hẹn giờ lại từ đầu.
-  useEffect(() => {
-    if (!playing) return undefined;
-    const timer = window.setTimeout(() => paginate(1), AUTOPLAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [active, paginate, playing]);
-
-  // Dừng khi banner khuất hoặc app chạy nền (tiết kiệm pin, không "nhảy" trang ngầm).
-  useEffect(() => {
-    const root = rootRef.current;
-    const onVisibility = () => setVisible(document.visibilityState !== "hidden");
-    document.addEventListener("visibilitychange", onVisibility);
-    let observer: IntersectionObserver | undefined;
-    if (root && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting && document.visibilityState !== "hidden"), { threshold: 0.35 });
-      observer.observe(root);
-    }
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      observer?.disconnect();
-    };
-  }, []);
-
-  const product: ProductCardDto | undefined = products[active];
-  const name = product ? getProductDisplayName(product) ?? product.name : "";
-  const code = product ? visibleText(product.primary_code) ?? visibleText(product.model) ?? name : "";
-  const percent = product ? getDiscountPercent(product.price, product.list_price) : null;
-  const headline = product ? getStageHeadline(product) : ["Đúng dụng cụ,", "tốt công việc."];
-  const specs = useKeySpecs(product?.slug, products[(active + 1) % slideCount]?.slug);
-  const Headline = active === 0 ? m.h1 : m.h2;
-
-  return (
-    <section
-      ref={rootRef}
-      className="hero-carousel home-hero"
-      aria-roledescription="carousel"
-      aria-label="Nổi bật"
-      onClickCapture={(event) => {
-        // Một cú vuốt không được tính là bấm nút trong trang.
-        if (swiped.current) { event.preventDefault(); event.stopPropagation(); }
-      }}
-    >
-      <div className="hero-carousel__stage" {...handlers}>
-        <AnimatePresence initial={false} custom={direction}>
-          <m.article
-            key={index}
-            className={`hero-slide ${product ? "hero-slide--product" : "hero-slide--brand"}`}
-            aria-roledescription="slide"
-            aria-label={`${active + 1} / ${slideCount}`}
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-          >
-            <m.div className="hero-slide__copy" variants={copyVariants}>
-              {/* Trang chủ có đúng một h1: câu của trang banner đầu tiên. */}
-              <Headline variants={copyItem}>{headline[0]}<br />{headline[1]}</Headline>
-              {specs.length ? <m.dl className="hero-slide__specs" variants={copyItem}>
-                {specs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}
-              </m.dl> : null}
-              {product ? <m.div className="hero-slide__product" variants={copyItem}>
-                <strong>{code}</strong>
-                {code !== name && !specs.length ? <span className="hero-slide__name">{name}</span> : null}
-                {ordering ? <span className="hero-slide__price">
-                  {typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}
-                  {percent && product.list_price ? <><s aria-label={`Giá niêm yết ${formatOrderMoney(product.list_price)}`}>{formatOrderMoney(product.list_price)}</s><em>−{percent}%</em></> : null}
-                </span> : null}
-              </m.div> : <m.p className="hero-slide__text" variants={copyItem}>{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</m.p>}
-              <m.button
-                variants={copyItem}
-                type="button"
-                className="hero-slide__cta"
-                whileTap={{ scale: 0.94 }}
-                aria-label={product ? `Xem máy ${name}` : undefined}
-                onClick={() => navigate(product ? createProductDetailPath(product.slug, "/home") : "/products", { animate: false })}
-              >
-                {product ? null : "Xem sản phẩm "}<UiIcon name="arrowRight" size={product ? 22 : 18} />
-              </m.button>
-            </m.div>
-            <m.div className="hero-slide__media" variants={mediaVariants} aria-hidden={product ? undefined : true}
-              onLoadCapture={(event) => {
-                // Máy nằm ngang (kéo cắt cành, bàn cắt) dùng khung rộng hơn để không bị thu nhỏ giữa khoảng trống.
-                const image = event.target as HTMLImageElement;
-                event.currentTarget.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight * 1.6);
-              }}>
-              {product
-                ? <PublicImage media={product.cover_media} alt={product.name} eager />
-                : <img src={MACHINE_IMAGES.DCPB968} alt="" draggable={false} />}
-            </m.div>
-          </m.article>
-        </AnimatePresence>
-      </div>
-
-      {slideCount > 1 ? (
-        <div className="hero-carousel__dots" role="tablist" aria-label="Chọn trang banner">
-          {Array.from({ length: slideCount }, (_, dot) => (
-            <button
-              key={dot}
-              type="button"
-              role="tab"
-              aria-selected={active === dot}
-              aria-label={`Trang ${dot + 1}`}
-              className={active === dot ? "is-active" : undefined}
-              onClick={() => { if (dot !== active) setPage(([current]) => [current + dot - active, dot > active ? 1 : -1]); }}
-            >
-              <span>
-                {active === dot ? (
-                  <m.i
-                    key={`${index}-${playing}`}
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: playing ? 1 : 0.0001 }}
-                    transition={{ duration: playing ? AUTOPLAY_MS / 1000 : 0, ease: "linear" }}
-                  />
-                ) : null}
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </section>
-  );
-};
+export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) => <section className="home-stage" aria-label="Nổi bật">
+  <AutoCarousel className="home-stage__carousel" label="Nổi bật" gap={0} interval={4800} slides={products.length
+    ? products.map((product, index) => ({
+      key: product.product_id,
+      label: getProductDisplayName(product) ?? product.name,
+      render: ({ active, near }) => <ProductSlide product={product} ordering={ordering} first={index === 0} active={active} near={near} />,
+    }))
+    : [{ key: "brand", render: () => <BrandSlide ordering={ordering} /> }]} />
+</section>;

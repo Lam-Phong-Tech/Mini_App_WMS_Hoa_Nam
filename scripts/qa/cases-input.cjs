@@ -394,9 +394,9 @@ module.exports = [
       const session = await t.open({ width: 384, height: 785, mobile: false });
       const { page } = session;
       await session.go("/home", 900);
-      const active = () => page.evaluate(() => [...document.querySelectorAll(".hero-carousel__dots button")].findIndex((dot) => dot.classList.contains("is-active")));
+      const active = () => page.evaluate(() => [...document.querySelectorAll(".home-stage .carousel__dots button")].findIndex((dot) => dot.classList.contains("is-active")));
       const swipe = async (dx, stepMs = 25) => {
-        const box = await page.locator(".hero-carousel__stage").boundingBox();
+        const box = await page.locator(".home-stage .carousel__view").boundingBox();
         const x = box.x + box.width / 2; const y = box.y + box.height * 0.45;
         await page.mouse.move(x, y); await page.mouse.down();
         for (let index = 1; index <= 8; index += 1) { await page.mouse.move(x + (dx * index) / 8, y); await page.waitForTimeout(stepMs); }
@@ -411,11 +411,11 @@ module.exports = [
       await swipe(120);
       expect(await active() === first, "Vuốt phải không về trang trước");
       expect(/\/home$/.test(new URL(page.url()).pathname), "Cú vuốt bị tính là bấm nút");
-      const rest = await page.evaluate(() => document.querySelector(".hero-carousel__stage > :last-child").style.translate);
-      expect(rest === "" || /^0(px)?( 0(px)?)?$/.test(rest), `Banner còn lệch ${rest}`);
-      const touch = await page.evaluate(() => getComputedStyle(document.querySelector(".hero-carousel__stage")).touchAction);
+      const rest = await page.evaluate(() => Math.min(...[...document.querySelectorAll(".home-stage .swiper-slide")].map((slide) => Math.abs(slide.getBoundingClientRect().left))));
+      expect(rest <= 1, `Banner còn lệch ${rest}px`);
+      const touch = await page.evaluate(() => getComputedStyle(document.querySelector(".home-stage .carousel__view")).touchAction);
       expect(touch === "pan-y", `touch-action là ${touch}`);
-      await page.locator(".hero-slide__cta").last().click();
+      await page.locator(".home-stage .swiper-slide-active .hero-slide__cta").click();
       await page.waitForFunction(() => /\/products\//.test(location.pathname), null, { timeout: 8000 });
       return "vuốt trái/phải đổi đúng một trang, vuốt nhẹ giữ nguyên, nút vẫn mở trang chi tiết";
     },

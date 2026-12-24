@@ -319,7 +319,7 @@ const openSession = async (browser, server, options = {}) => {
     /** Chờ app dựng xong và hết khung chờ tải. */
     async settle(timeout = 15_000) {
       await page.waitForSelector(".hn-shell, .hn-page, .route-loading", { timeout });
-      await page.waitForFunction(() => !document.querySelector('.route-loading, .catalogue-skeleton, .detail-skeleton, .row-skeleton, .hero-carousel__skeleton, [aria-busy="true"]:not(button)'), null, { timeout }).catch(() => undefined);
+      await page.waitForFunction(() => !document.querySelector('.route-loading, .catalogue-skeleton, .detail-skeleton, .row-skeleton, .home-stage__skeleton, [aria-busy="true"]:not(button)'), null, { timeout }).catch(() => undefined);
       await page.waitForTimeout(250);
     },
     scrollTo: (y) => page.evaluate((top) => document.querySelector(".hn-page")?.scrollTo(0, top), y),

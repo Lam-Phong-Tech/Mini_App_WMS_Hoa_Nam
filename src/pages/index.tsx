@@ -14,7 +14,7 @@ import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { CatalogueSkeleton, EmptyCatalogue } from "@/components/catalogue/catalogue-feedback";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
 import { ProductGrid } from "@/components/catalogue/product-grid";
-import { ProductCarousel } from "@/components/catalogue/product-slide";
+import { ProductRail } from "@/components/catalogue/product-rail";
 import { AppShell } from "@/components/app-shell";
 import { BrandLogo, BrandMark } from "@/components/brand-logo";
 import { useOrderCart } from "@/state/order-context";
@@ -32,7 +32,7 @@ import { CategoryDto, ProductCardDto, isApiSuccess } from "@/types/public-api";
 
 const homeRoute = getFoundationRoute("home");
 
-const HOME_BEST_SELLER_LIMIT = 6;
+const HOME_BEST_SELLER_LIMIT = 8;
 const HERO_PRODUCT_LIMIT = 4;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
@@ -160,8 +160,8 @@ const HomePage = () => {
   if (phase === "loading") {
     return (
       <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-        <section className="hero-carousel home-hero is-loading" aria-busy="true" aria-label="Đang tải banner">
-          <div className="hero-carousel__skeleton" />
+        <section className="home-stage is-loading" aria-busy="true" aria-label="Đang tải banner">
+          <div className="home-stage__skeleton" />
         </section>
         <div className="stage-sheet"><CatalogueSkeleton /></div>
       </AppShell>
@@ -259,8 +259,8 @@ const HomePage = () => {
             <h2 id="best-products-title">Sản phẩm bán chạy</h2>
             <button type="button" onClick={() => navigate(`/products${serializeProductQuery({ sort: "best_selling" })}`, { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button>
           </div>
-          {bestSellerLoading ? <div className="product-slide-skeleton" aria-busy="true" aria-label="Đang tải sản phẩm bán chạy" /> : null}
-          {bestSellers.length ? <ProductCarousel products={bestSellers} returnPath="/home" label="Sản phẩm bán chạy" /> : null}
+          {bestSellerLoading ? <div className="product-rail-skeleton" aria-busy="true" aria-label="Đang tải sản phẩm bán chạy" /> : null}
+          {bestSellers.length ? <ProductRail products={bestSellers} returnPath="/home" label="Sản phẩm bán chạy" /> : null}
         </section>
       ) : null}
 

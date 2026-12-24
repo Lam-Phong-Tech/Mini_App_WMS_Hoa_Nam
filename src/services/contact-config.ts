@@ -91,14 +91,32 @@ export const getSupportStatus = (intervals: SupportInterval[], now: Date): Suppo
   return null;
 };
 
-/** Bảy ngày trong tuần, từ Thứ Hai: ngày nào làm việc, hôm nay là ngày nào (giờ Việt Nam). */
-export const getSupportWeek = (intervals: SupportInterval[], now: Date): Array<{ day: SupportDay; short: string; label: string; open: boolean; today: boolean }> => {
-  const today = (new Date(now.getTime() + 7 * 60 * 60 * 1000).getUTCDay() + 6) % 7;
-  return SUPPORT_DAY_ORDER.map((day, index) => ({
-    day,
+export interface SupportDayPlan {
+  /** YYYY-MM-DD theo giờ Việt Nam. */
+  date: string;
+  dayOfMonth: number;
+  month: number;
+  short: string;
+  label: string;
+  today: boolean;
+  /** Các ca trong ngày, theo giờ mở. Rỗng là ngày nghỉ. */
+  shifts: Array<{ opens_at: string; closes_at: string }>;
+}
+
+/** Bảy ngày tính từ hôm nay (giờ Việt Nam), kèm giờ làm việc từng ngày. */
+export const getSupportDays = (intervals: SupportInterval[], now: Date): SupportDayPlan[] => Array.from({ length: 7 }, (_, offset) => {
+  const date = new Date(now.getTime() + 7 * 3_600_000 + offset * 86_400_000);
+  const index = (date.getUTCDay() + 6) % 7;
+  const day = SUPPORT_DAY_ORDER[index];
+  return {
+    date: date.toISOString().slice(0, 10),
+    dayOfMonth: date.getUTCDate(),
+    month: date.getUTCMonth() + 1,
     short: day === "SUN" ? "CN" : `T${index + 2}`,
     label: SUPPORT_DAY_LABELS[day],
-    open: intervals.some((interval) => interval.days.includes(day)),
-    today: index === today,
-  }));
-};
+    today: offset === 0,
+    shifts: intervals.filter((interval) => interval.days.includes(day))
+      .sort((a, b) => toMinutes(a.opens_at) - toMinutes(b.opens_at))
+      .map(({ opens_at, closes_at }) => ({ opens_at, closes_at })),
+  };
+});

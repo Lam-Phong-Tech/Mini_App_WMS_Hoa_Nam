@@ -25,26 +25,21 @@ interface AutoCarouselProps {
   controller?: MutableRefObject<((index: number) => void) | null>;
   initialIndex?: number;
   showControls?: boolean;
+  /** "start": hàng nhiều thẻ, thẻ đang xem nằm sát lề trái. "center": mỗi trang một thẻ ở giữa khung. */
+  align?: "center" | "start";
 }
 
 /** Chạm vào carousel xong thì để yên từng này rồi mới tự chạy tiếp. */
-const RESUME_AFTER_TOUCH_MS = 5000;
+const RESUME_AFTER_TOUCH_MS = 4000;
+/** Chỉ đặt tay để cuộn trang thì gần như chạy tiếp ngay. */
+const RESUME_AFTER_TAP_MS = 500;
 const SLIDE_SPEED_MS = 620;
 
-/* Trạng thái chung của mọi carousel: khách bấm "Tạm dừng" ở một chỗ thì dừng cả app,
-   và mỗi lúc chỉ một carousel (cái vừa hiện ra sau cùng) được tự chạy. */
+/* Khách bấm "Tạm dừng" ở một carousel thì mọi carousel trong app cùng dừng. */
 let userPaused = false;
-let visible: symbol[] = [];
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const setPaused = (value: boolean) => { userPaused = value; emit(); };
-const setVisible = (id: symbol, shown: boolean) => {
-  const next = visible.filter((item) => item !== id);
-  if (shown) next.push(id);
-  visible = next;
-  emit();
-};
+const setPaused = (value: boolean) => { userPaused = value; listeners.forEach((listener) => listener()); };
 
 export const isNearSlide = (index: number, active: number, count: number): boolean => {
   const distance = Math.abs(index - active);
@@ -58,17 +53,22 @@ export const isNearSlide = (index: number, active: number, count: number): boole
  * - Tự chạy theo chính thanh tiến độ của chấm đang sáng (hết thanh thì sang trang), nên thứ khách thấy
  *   và lúc đổi trang luôn khớp nhau. Dừng khi: khuất màn hình, đang chạm, có tấm chọn mở, khách bấm
  *   "Tạm dừng", máy bật giảm chuyển động.
+ * - Không bao giờ treo: khi trình duyệt giành cú chạm để cuộn trang (pointercancel), Swiper không nhận được
+ *   lúc nhấc tay. Vì vậy mỗi lần chạm chỉ giữ yên có hạn, hết hạn thì tự đưa trang về đúng chỗ và chạy tiếp.
  * - Mỗi trang nhận biến `--p` (−1…1, vị trí so với giữa khung) để ảnh máy lệch lớp theo tay vuốt.
  */
-export const AutoCarousel = ({ label, slides, className = "", interval = 5200, gap = 12, onActiveChange, controller, initialIndex = 0, showControls = true }: AutoCarouselProps) => {
+export const AutoCarousel = ({ label, slides, className = "", interval = 5200, gap = 12, onActiveChange, controller, initialIndex = 0, showControls = true, align = "center" }: AutoCarouselProps) => {
   const count = slides.length;
-  const [id] = useState(() => Symbol("carousel"));
   const [active, setActive] = useState(() => Math.min(initialIndex, Math.max(0, count - 1)));
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
   const [held, setHeld] = useState(false);
   const [reduced] = useState(prefersReducedMotion);
+  const [onScreen, setOnScreen] = useState(false);
+  /** Mọi thẻ đã nằm gọn trong khung (máy tính bảng, ít sản phẩm): không có gì để chạy. */
+  const [locked, setLocked] = useState(false);
+  /** Đếm lượt tự chạy, để thanh tiến độ luôn chạy lại từ đầu kể cả khi trang không đổi. */
+  const [turn, setTurn] = useState(0);
   const paused = useSyncExternalStore(subscribe, () => userPaused, () => false);
-  const leading = useSyncExternalStore(subscribe, () => visible[visible.length - 1] === id, () => false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<HTMLDivElement | null>(null);
   const swiperRef = useRef<SwiperInstance | null>(null);
@@ -76,8 +76,25 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
   const onActiveRef = useRef(onActiveChange);
   onActiveRef.current = onActiveChange;
   const signature = slides.map((slide) => slide.key).join("|");
-  const autoplays = interval > 0 && count > 1 && !reduced;
-  const playing = autoplays && leading && !held && !paused;
+  const autoplays = interval > 0 && count > 1 && !reduced && !locked;
+  const playing = autoplays && onScreen && !held && !paused;
+
+  /** Quên cú chạm dang dở và đưa trang về đúng chỗ. */
+  const settle = useCallback(() => {
+    const swiper = swiperRef.current;
+    if (!swiper || swiper.destroyed) return;
+    Object.assign(swiper.touchEventsData, { isTouched: false, isMoved: false, startMoving: false, pointerId: null, touchId: null });
+    if (!swiper.animating) swiper.slideToClosest();
+  }, []);
+  const advance = () => {
+    setTurn((value) => value + 1);
+    const swiper = swiperRef.current;
+    if (!swiper) { goTo((active + 1) % count); return; }
+    // App vừa chạy nền giữa lúc chuyển trang thì Swiper tưởng vẫn đang chuyển và từ chối sang trang.
+    swiper.animating = false;
+    settle();
+    swiper.slideNext();
+  };
 
   useEffect(() => {
     const view = viewRef.current;
@@ -86,6 +103,23 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     if (!view || !root || count < 2) return undefined;
     let disposed = false;
     let resumeTimer = 0;
+    let touching = false;
+    const hold = (ms: number) => {
+      window.clearTimeout(resumeTimer);
+      setHeld(true);
+      resumeTimer = window.setTimeout(() => { settle(); setHeld(false); }, ms);
+    };
+    const onDown = () => { touching = true; hold(RESUME_AFTER_TOUCH_MS); };
+    const onUp = () => {
+      if (!touching) return;
+      touching = false;
+      hold(Date.now() - draggedAt.current < 400 ? RESUME_AFTER_TOUCH_MS : RESUME_AFTER_TAP_MS);
+      // Swiper xử lý nhấc tay trước; nếu nó bỏ lỡ thì trang vẫn được đưa về đúng chỗ.
+      window.setTimeout(settle, 60);
+    };
+    const ends = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
+    view.addEventListener("pointerdown", onDown, { passive: true });
+    ends.forEach((type) => window.addEventListener(type, onUp, { capture: true, passive: true }));
     void import("swiper").then(({ Swiper }) => {
       if (disposed) return;
       const paint = (swiper: SwiperInstance) => {
@@ -98,10 +132,15 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
         }
       };
       const shown = view.clientWidth / ((view.querySelector<HTMLElement>(".swiper-slide")?.offsetWidth ?? view.clientWidth) + gap);
-      const loop = count > Math.ceil(shown);
+      const centered = align === "center";
+      // Hàng nhiều thẻ cần đủ thẻ cho hai khung hình thì chạy vòng mới không hở chỗ trống.
+      const loop = count >= (centered ? Math.ceil(shown) + 1 : 2 * Math.ceil(shown));
+      const gutter = centered ? 0 : parseFloat(getComputedStyle(view).getPropertyValue("--hn-gutter")) || 16;
       swiperRef.current = new Swiper(view, {
         slidesPerView: "auto",
-        centeredSlides: true,
+        centeredSlides: centered,
+        slidesOffsetBefore: gutter,
+        slidesOffsetAfter: gutter,
         spaceBetween: gap,
         speed: reduced ? 0 : SLIDE_SPEED_MS,
         loop,
@@ -116,9 +155,9 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
           setTranslate: paint,
           setTransition: (_swiper, duration) => root.style.setProperty("--slide-ms", `${duration}ms`),
           realIndexChange: (swiper) => { setActive(swiper.realIndex); onActiveRef.current?.(swiper.realIndex); },
-          touchStart: () => { window.clearTimeout(resumeTimer); setHeld(true); },
-          sliderMove: () => { draggedAt.current = Date.now(); },
-          touchEnd: () => { window.clearTimeout(resumeTimer); resumeTimer = window.setTimeout(() => setHeld(false), RESUME_AFTER_TOUCH_MS); },
+          sliderMove: () => { draggedAt.current = Date.now(); hold(RESUME_AFTER_TOUCH_MS); },
+          lock: () => setLocked(true),
+          unlock: () => setLocked(false),
         },
       });
       // Lớp `swiper-initialized` vừa bật có thể đổi bề rộng trang: đo lại một lần.
@@ -128,14 +167,15 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     const observer = typeof IntersectionObserver === "undefined" ? null
       : new IntersectionObserver(([entry]) => {
         if (entry.isIntersecting) setSeen(true);
-        setVisible(id, entry.isIntersecting && entry.intersectionRatio >= 0.55);
-      }, { threshold: [0, 0.55] });
+        setOnScreen(entry.isIntersecting && entry.intersectionRatio >= 0.5);
+      }, { threshold: [0, 0.5] });
     observer?.observe(view);
     return () => {
       disposed = true;
       window.clearTimeout(resumeTimer);
       observer?.disconnect();
-      setVisible(id, false);
+      view.removeEventListener("pointerdown", onDown);
+      ends.forEach((type) => window.removeEventListener(type, onUp, { capture: true }));
       // cleanStyles = false: React gỡ cả khung ngay sau đó.
       swiperRef.current?.destroy(true, false);
       swiperRef.current = null;
@@ -148,12 +188,12 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     if (!swiper) {
       const view = viewRef.current;
       const slide = view?.querySelectorAll<HTMLElement>(".swiper-slide")[index];
-      if (view && slide) view.scrollTo({ left: slide.offsetLeft - (view.clientWidth - slide.offsetWidth) / 2, behavior: "smooth" });
+      if (view && slide) view.scrollTo({ left: align === "start" ? slide.offsetLeft - 16 : slide.offsetLeft - (view.clientWidth - slide.offsetWidth) / 2, behavior: "smooth" });
       setActive(index);
       onActiveRef.current?.(index);
     } else if (swiper.params.loop) swiper.slideToLoop(index);
     else swiper.slideTo(index);
-  }, []);
+  }, [align]);
   useEffect(() => {
     if (!controller) return undefined;
     controller.current = goTo;
@@ -161,7 +201,7 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
   }, [controller, goTo]);
 
   if (!count) return null;
-  return <div ref={rootRef} className={`carousel ${className}`.trim()} role="group" aria-roledescription="carousel" aria-label={label}
+  return <div ref={rootRef} className={`carousel ${align === "start" ? "carousel--rail " : ""}${className}`.trim()} role="group" aria-roledescription="carousel" aria-label={label}
     data-playing={playing || undefined} style={{ "--gap": `${gap}px`, "--interval": `${interval}ms` } as CSSProperties}>
     {/* Nhả tay sau khi vuốt không phải là bấm. Swiper tự chặn nhưng đôi khi chậm hơn sự kiện click một nhịp. */}
     <div key={signature} ref={viewRef} className={`swiper carousel__view${count === 1 ? " is-single" : ""}`}
@@ -172,11 +212,11 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
         </li>)}
       </ul>
     </div>
-    {showControls && count > 1 ? <div className="carousel__bar">
+    {showControls && count > 1 && !locked ? <div className="carousel__bar">
       <div className="carousel__dots">
         {slides.map((slide, index) => <button key={slide.key} type="button" className={index === active ? "is-active" : undefined}
           aria-label={`Trang ${index + 1} / ${count}${slide.label ? `: ${slide.label}` : ""}`} aria-current={index === active ? "true" : undefined} onClick={() => goTo(index)}>
-          <span>{index === active ? <i className={autoplays ? "carousel__progress" : undefined} onAnimationEnd={() => { if (swiperRef.current) swiperRef.current.slideNext(); else goTo((active + 1) % count); }} /> : null}</span>
+          <span>{index === active ? <i key={turn} className={autoplays ? "carousel__progress" : undefined} onAnimationEnd={advance} /> : null}</span>
         </button>)}
       </div>
       {autoplays ? <button type="button" className="carousel__pause" aria-label={paused ? "Tiếp tục tự chạy" : "Tạm dừng tự chạy"} onClick={() => setPaused(!paused)}>

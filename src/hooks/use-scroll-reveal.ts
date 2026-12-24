@@ -7,10 +7,8 @@ import { isReturningFromBack, markNavBack } from "@/motion/nav";
 export const REVEAL_SELECTOR = [
   ".product-card",
   ".home-category-item",
-  ".promo-card",
   ".domain-card",
   ".content-section > .section-heading",
-  ".promo-strip__head",
   ".order-card",
   ".order-lines > li",
   ".order-session-orders > li",

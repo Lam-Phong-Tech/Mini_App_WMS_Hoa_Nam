@@ -15,6 +15,6 @@ export const ORDER_QUESTIONS: readonly HelpQuestion[] = [
   ["Sản phẩm nào đặt hàng được trên app?", "Sản phẩm đang có hàng. Sản phẩm tạm hết hàng có nút “Đăng ký đặt trước” để Hoa Nam liên hệ khi có hàng."],
   ["Giá trên app đã là giá cuối cùng chưa?", "Tổng tiền trong giỏ là tạm tính. Số tiền chính xác do Hoa Nam xác nhận khi tạo đơn; sản phẩm “Liên hệ báo giá” sẽ được báo giá khi gọi xác nhận."],
   ["Một đơn đặt được bao nhiêu sản phẩm?", "Tối đa 20 dòng sản phẩm, mỗi dòng tối đa 9.999 đơn vị (mặc định tính theo chiếc)."],
-  ["Thông tin nhận hàng được lưu ở đâu?", "Giỏ hàng được lưu trên thiết bị. Họ tên, số điện thoại và địa chỉ chỉ gửi kèm đơn tới Hoa Nam, không lưu lại trên thiết bị."],
+  ["Thông tin nhận hàng được lưu ở đâu?", "Giỏ hàng được lưu trên thiết bị. Họ tên, số điện thoại và địa chỉ gửi kèm đơn tới Hoa Nam, và chỉ lưu lại trên thiết bị này khi ô “Lưu thông tin nhận hàng cho lần đặt sau” được chọn. Bỏ chọn ô đó thì thông tin được xóa."],
   ["Có thanh toán trực tuyến không?", "Chưa. Bạn thanh toán khi nhận hàng hoặc tại cửa hàng."],
 ];

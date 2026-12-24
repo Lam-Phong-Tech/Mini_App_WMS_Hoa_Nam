@@ -327,7 +327,7 @@ module.exports = [
     run: async (t) => {
       const session = await t.open({ reducedMotion: "reduce" });
       await session.go("/home");
-      const dot = () => session.page.evaluate(() => [...document.querySelectorAll(".hero-carousel__dots button")].findIndex((item) => item.classList.contains("is-active")));
+      const dot = () => session.page.evaluate(() => [...document.querySelectorAll(".home-stage .carousel__dots button")].findIndex((item) => item.classList.contains("is-active")));
       const first = await dot();
       await session.page.waitForTimeout(7000);
       const last = await dot();
@@ -624,7 +624,7 @@ module.exports = [
         await session.page.waitForSelector(".support-hub", { timeout: 8000 });
         const hub = await session.page.evaluate(() => ({
           rows: [...document.querySelectorAll(".support-channels button, .support-row b")].map((row) => row.textContent.trim()),
-          hotline: document.querySelector(".support-facts__hotline")?.textContent.trim() ?? "",
+          hotline: document.querySelector(".support-call__number")?.textContent.trim() ?? "",
           main: document.querySelector(".support-head__main")?.textContent.trim() ?? "",
           status: document.querySelector(".support-head__status")?.textContent.trim() ?? "",
           active: document.querySelector(".hn-bottom-navigation__item.is-active")?.textContent.trim() ?? "",
@@ -747,7 +747,7 @@ module.exports = [
       await session.go("/home");
       await page.waitForSelector(".home-best-section .swiper-slide-active", { timeout: 12_000 });
       const strip = await page.evaluate(() => { const box = document.querySelector(".home-best-section .swiper-slide-active").getBoundingClientRect(); return [Math.round(box.left), Math.round(innerWidth - box.right)]; });
-      expect(strip[0] >= 12 && Math.abs(strip[0] - strip[1]) <= 1, `Khối "Sản phẩm bán chạy" sai bố cục (${strip.join(", ")})`);
+      expect(strip[0] === 16 && strip[1] > 150, `Khối "Sản phẩm bán chạy" sai bố cục (${strip.join(", ")})`);
 
       await flows.addFirstInStock(session, 2);
       await session.go("/cart");
@@ -820,7 +820,7 @@ module.exports = [
         });
         expect(home.tab !== null && home.desktop === null, `${width}px: phải là khung di động (thanh tab ${JSON.stringify(home.tab)}, menu máy tính ${JSON.stringify(home.desktop)})`);
         expect(home.search && home.search[0] >= 0 && home.search[1] - home.search[0] >= 44, `${width}px: nút tìm ở đầu trang ${JSON.stringify(home.search)}`);
-        expect(home.firstCard && Math.abs(home.firstCard[0] + home.firstCard[1] - width) <= 2, `${width}px: trang "Sản phẩm bán chạy" lệch khỏi giữa màn (${home.firstCard?.join("–")})`);
+        expect(home.firstCard && Math.abs(home.firstCard[0] - home.gutter) <= 1, `${width}px: thẻ đầu "Sản phẩm bán chạy" lệch lề nội dung (${home.firstCard?.join("–")}, lề ${home.gutter})`);
         expect(home.overflow <= 0, `${width}px: trang chủ tràn ngang ${home.overflow}px`);
         expect(home.cut.length === 0, `${width}px: tên danh mục bị cắt: ${home.cut.join(", ")}`);
         notes.push(`${width}px lề ${home.gutter}`);
@@ -1011,9 +1011,9 @@ module.exports = [
               const problems = [], page = document.querySelector(".hn-page");
               if (page.scrollWidth > page.clientWidth + 1) problems.push(`tràn ngang ${page.scrollWidth - page.clientWidth}px`);
               const text = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
-              for (const button of document.querySelectorAll(".hero-slide__cta, .order-sticky-buy__add, .detail-template__request, .order-detail-purchase__now, .order-add-button--preorder, .home-job")) {
+              for (const button of document.querySelectorAll(".hero-slide__cta > span, .offer-ticket__stub, .offer-ticket button > span, .order-sticky-buy__add, .detail-template__request, .order-detail-purchase__now, .order-add-button--preorder, .home-job")) {
                 const box = button.getBoundingClientRect(), inner = text(button);
-                if (box.width && (inner.left < box.left - 1 || inner.right > box.right + 1 || inner.bottom > box.bottom + 2)) problems.push(`chữ tràn nút ${button.className.split(" ")[0]}`);
+                if (box.width && (inner.left < box.left - 1 || inner.right > box.right + 1 || inner.bottom > box.bottom + 2)) problems.push(`chữ tràn ${button.className.split(" ")[0] || button.parentElement.className || button.parentElement.tagName}`);
               }
               for (const card of document.querySelectorAll(".product-card")) {
                 const add = card.querySelector(".order-add-button")?.getBoundingClientRect();
@@ -1227,16 +1227,20 @@ module.exports = [
     },
   },
   {
-    id: "TC_UI_047", layer: L, kind: "Positive", env: "mock", name: "Carousel tự chạy, dừng được và không giành nhau",
-    pre: "Bật đặt hàng, giỏ có 1 sản phẩm. Khung 384 × 785, chuyển động bật; một máy bật giảm chuyển động.", steps: "1. Cuộn tới từng carousel (Sản phẩm bán chạy, Ưu đãi, Hỗ trợ, Gợi ý thêm trong giỏ), đợi sang trang<br>2. Bấm Tạm dừng, đợi lâu hơn một trang<br>3. Mở máy bật giảm chuyển động",
-    expected: "Mỗi carousel tự sang trang và trang đang xem đứng giữa khung; mỗi lúc chỉ một carousel chạy; bấm Tạm dừng thì đứng yên; máy bật giảm chuyển động thì không tự chạy.",
+    id: "TC_UI_047", layer: L, kind: "Positive", env: "mock", name: "Carousel tự chạy, dừng được, trang đứng đúng chỗ",
+    pre: "Bật đặt hàng, giỏ có 1 sản phẩm. Khung 384 × 785, chuyển động bật; một máy bật giảm chuyển động.", steps: "1. Cuộn tới từng carousel (banner, Sản phẩm bán chạy, Ưu đãi, Hỗ trợ, Gợi ý thêm trong giỏ), đợi sang trang<br>2. Bấm Tạm dừng, đợi lâu hơn một trang<br>3. Mở máy bật giảm chuyển động",
+    expected: "Mỗi carousel tự sang trang; banner và Hỗ trợ một trang nằm giữa khung, hàng sản phẩm thấy 2–3 thẻ và thẻ đang xem sát lề trái; bấm Tạm dừng thì đứng yên; máy bật giảm chuyển động thì không tự chạy.",
     run: async (t) => {
       const state = (page, selector) => page.evaluate((target) => {
-        const root = document.querySelector(target), frame = root.querySelector(".swiper").getBoundingClientRect(), middle = frame.left + frame.width / 2;
-        const offsets = [...root.querySelectorAll(".swiper-slide")].map((slide) => { const box = slide.getBoundingClientRect(); return Math.abs(box.left + box.width / 2 - middle); });
-        return { page: [...root.querySelectorAll(".carousel__dots button")].findIndex((dot) => dot.classList.contains("is-active")), off: Math.min(...offsets), width: Math.round(frame.width), playing: document.querySelectorAll(".carousel[data-playing]").length };
+        const root = document.querySelector(target), frame = root.querySelector(".swiper").getBoundingClientRect(), rail = root.classList.contains("carousel--rail");
+        const anchor = (box) => rail ? box.left - frame.left - 16 : box.left + box.width / 2 - frame.left - frame.width / 2;
+        const boxes = [...root.querySelectorAll(".swiper-slide")].map((slide) => slide.getBoundingClientRect());
+        return {
+          page: [...root.querySelectorAll(".carousel__dots button")].findIndex((dot) => dot.classList.contains("is-active")), playing: Boolean(root.dataset.playing), width: Math.round(frame.width),
+          off: Math.min(...boxes.map((box) => Math.abs(anchor(box)))), shown: boxes.reduce((sum, box) => sum + Math.max(0, Math.min(box.right, frame.right) - Math.max(box.left, frame.left + 15)) / box.width, 0),
+        };
       }, selector);
-      const seen = await Promise.all([["/home", ".home-best-section .carousel"], ["/home", ".offer-carousel"], ["/contact", ".support-stage"], ["/cart", ".cart-suggest .carousel"]].map(async ([route, selector]) => {
+      const seen = await Promise.all([["/home", ".home-stage .carousel"], ["/home", ".home-best-section .carousel"], ["/home", ".offer-rail"], ["/contact", ".support-stage"], ["/cart", ".cart-suggest .carousel"]].map(async ([route, selector]) => {
         const session = await t.open({ width: 384, height: 785, reducedMotion: "no-preference" });
         const { page } = session;
         if (route === "/cart") await flows.addFirstInStock(session);
@@ -1244,16 +1248,16 @@ module.exports = [
         await page.locator(selector).evaluate((node) => node.scrollIntoView({ block: "center" }));
         await page.waitForFunction((target) => document.querySelector(`${target} .swiper-initialized`) && document.querySelector(target).dataset.playing, selector, { timeout: 8000 });
         const first = await state(page, selector);
-        expect(first.playing === 1, `${selector}: ${first.playing} carousel cùng chạy`);
         expect(first.width === 384, `${selector}: khung rộng ${first.width}px, không hết chiều ngang màn`);
         await page.waitForFunction(([target, before]) => [...document.querySelectorAll(`${target} .carousel__dots button`)].findIndex((dot) => dot.classList.contains("is-active")) !== before, [selector, first.page], { timeout: 9000 });
         await page.locator(`${selector} .carousel__pause`).click();
-        await page.waitForTimeout(900);
+        await page.waitForTimeout(1100);
         const stopped = await state(page, selector);
-        expect(stopped.off <= 1, `${selector}: trang đang xem lệch giữa khung ${stopped.off.toFixed(1)}px`);
+        expect(stopped.off <= 1, `${selector}: trang đang xem lệch ${stopped.off.toFixed(1)}px`);
+        if (/best|suggest/.test(selector)) expect(stopped.shown >= 2 && stopped.shown <= 3, `${selector}: một khung hình thấy ${stopped.shown.toFixed(1)} thẻ`);
         await page.waitForTimeout(6000);
         const later = await state(page, selector);
-        expect(later.page === stopped.page && later.playing === 0, `${selector}: đã bấm Tạm dừng mà vẫn chạy`);
+        expect(later.page === stopped.page && !later.playing, `${selector}: đã bấm Tạm dừng mà vẫn chạy`);
         await session.close();
         return selector;
       }));
@@ -1261,7 +1265,7 @@ module.exports = [
       await calm.go("/contact", 900);
       expect(await calm.page.locator(".carousel[data-playing], .carousel__pause").count() === 0, "Máy bật giảm chuyển động mà carousel vẫn tự chạy");
       await calm.close();
-      return `${seen.length} carousel tự sang trang, đứng giữa, dừng được; giảm chuyển động: đứng yên`;
+      return `${seen.length} carousel tự sang trang, đứng đúng chỗ, dừng được; hàng sản phẩm thấy 2–3 thẻ; giảm chuyển động: đứng yên`;
     },
   },
   {
@@ -1333,6 +1337,116 @@ module.exports = [
         return width;
       }));
       return `${notes.join(", ")}px: 4 mục, thanh mua nằm sát trên thanh menu, cuối trang không bị che`;
+    },
+  },
+  {
+    id: "TC_UI_050", layer: L, kind: "Edge", env: "mock", name: "Carousel không bị treo khi trình duyệt giành cú chạm",
+    pre: "Khung 384 × 785, chuyển động bật, cảm ứng thật.", steps: "1. Đặt ngón tay lên hàng \"Sản phẩm bán chạy\" rồi cuộn trang, đợi 7 giây<br>2. Vuốt ngang nửa chừng rồi cú chạm bị hủy, đợi 1 giây rồi 9 giây<br>3. Đẩy app xuống nền đúng lúc đang chuyển trang rồi mở lại",
+    expected: "Sau mỗi lần, thẻ nằm đúng lề và carousel tự chạy tiếp, không đứng yên và không kẹt lệch.",
+    run: async (t) => {
+      const session = await t.open({ width: 384, height: 785, reducedMotion: "no-preference" });
+      const { page } = session;
+      const touch = await session.context.newCDPSession(page);
+      const send = (type, x, y) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+      const rail = ".home-best-section .carousel";
+      const read = () => page.evaluate((target) => {
+        const root = document.querySelector(target), box = root.querySelector(".swiper").getBoundingClientRect();
+        return { page: [...root.querySelectorAll(".carousel__dots button")].findIndex((dot) => dot.className), top: box.top, off: Math.min(...[...root.querySelectorAll(".swiper-slide")].map((slide) => Math.abs(slide.getBoundingClientRect().left - 16))) };
+      }, rail);
+      const runs = async (label) => {
+        const before = (await read()).page;
+        await page.waitForFunction(([target, was]) => [...document.querySelectorAll(`${target} .carousel__dots button`)].findIndex((dot) => dot.className) !== was, [rail, before], { timeout: 11_000 }).catch(() => { throw new Error(`${label}: carousel đứng yên, không tự chạy tiếp`); });
+        await page.waitForTimeout(900);
+        const after = await read();
+        expect(after.off <= 1, `${label}: thẻ kẹt lệch ${after.off.toFixed(1)}px`);
+      };
+      await session.go("/home", 900);
+      await page.locator(rail).evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.waitForSelector(`${rail} .swiper-initialized`, { timeout: 8000 });
+      await page.waitForTimeout(900);
+      const y = (await read()).top + 120;
+      await send("touchStart", 190, y);
+      for (let index = 1; index <= 10; index += 1) { await send("touchMove", 192, y - index * 9); await page.waitForTimeout(16); }
+      await send("touchEnd");
+      await runs("Cuộn dọc");
+      const at = (await read()).top + 90;
+      await send("touchStart", 250, at);
+      for (let index = 1; index <= 8; index += 1) { await send("touchMove", 250 - index * 5, at); await page.waitForTimeout(16); }
+      const held = await read();
+      expect(held.off > 8, "Vuốt ngang mà thẻ không đi theo tay");
+      await send("touchCancel");
+      await page.waitForTimeout(1000);
+      const free = await read();
+      expect(free.off <= 1, `Cú chạm bị hủy: thẻ kẹt lệch ${free.off.toFixed(1)}px`);
+      await runs("Cú chạm bị hủy");
+      await page.evaluate((target) => { document.querySelector(`${target} .swiper`).swiper.animating = true; }, rail);
+      await runs("App chạy nền giữa lúc chuyển trang");
+      await session.close();
+      return "cuộn dọc, cú chạm bị hủy và app chạy nền: thẻ về đúng lề, tự chạy tiếp";
+    },
+  },
+  {
+    id: "TC_UI_051", layer: L, kind: "Positive", env: "mock", name: "Bản đồ nhỏ của cửa hàng mở Google Maps đúng địa chỉ",
+    pre: "Bật đặt hàng, giỏ có 1 sản phẩm.", steps: "1. Tấm Thông tin nhận hàng, chọn Đến cửa hàng, chạm bản đồ<br>2. Đặt đơn, mở chi tiết đơn, chạm bản đồ<br>3. Chọn Giao tận nơi",
+    expected: "Có bản đồ nhỏ cho điểm nhận đang chọn; chạm thì mở Google Maps với địa chỉ đặt sẵn; không tới được Google thì vẫn có hình bản đồ, không hiện trang lỗi; giao tận nơi thì không có bản đồ.",
+    run: async (t) => {
+      const session = await t.open({ width: 384, height: 785 });
+      const { page } = session;
+      const tapMap = async (label) => {
+        await page.evaluate(() => { window.__opened = []; window.open = (url) => { window.__opened.push(String(url)); return null; }; });
+        const map = page.locator(".store-map__open");
+        await map.scrollIntoViewIfNeeded();
+        await map.click();
+        await page.waitForFunction(() => window.__opened.length > 0, null, { timeout: 5000 });
+        const url = new URL(await page.evaluate(() => window.__opened[0]));
+        expect(url.hostname === "www.google.com" && url.pathname.startsWith("/maps/") && url.searchParams.get("query")?.length > 8, `${label}: mở ${url.href}`);
+        expect(await page.locator(".store-map__sketch").count() === 1 && await page.locator(".store-map iframe").count() === 0, `${label}: không tới được Google mà khung bản đồ vẫn gắn vào`);
+        return url.searchParams.get("query");
+      };
+      await flows.addFirstInStock(session);
+      await session.go("/cart", 500);
+      await flows.openRecipient(page);
+      await flows.pick(page, 'input[name="fulfillment_method"][value="PICKUP"]');
+      const first = await tapMap("Tấm nhận hàng");
+      await flows.pick(page, 'input[name="fulfillment_method"][value="DELIVERY"]');
+      expect(await page.locator(".store-map").count() === 0, "Giao tận nơi mà vẫn hiện bản đồ cửa hàng");
+      await session.go("/cart", 500);
+      const code = await flows.orderPickup(session);
+      await flows.openOrder(session, code);
+      const second = await tapMap("Chi tiết đơn");
+      expect(first === second, `Hai nơi mở hai địa chỉ khác nhau (${first} / ${second})`);
+      await session.close();
+      return `mở Google Maps: "${first}"; không có mạng Google thì còn hình vẽ`;
+    },
+  },
+  {
+    id: "TC_UI_052", layer: L, kind: "Positive", env: "mock", name: "Giờ hỗ trợ: ngày tháng đúng, chạm từng ngày để xem giờ",
+    pre: "Giờ máy giả: thứ Tư 23/12/2026 10:00 và thứ Bảy 26/12/2026 13:00 (giờ Việt Nam).", steps: "1. Mở Hỗ trợ, đọc tờ lịch và bảy ngày tới<br>2. Chạm Chủ Nhật, chạm Thứ Bảy<br>3. Lặp lại vào chiều thứ Bảy",
+    expected: "Tờ lịch đúng ngày hôm nay, có vạch giờ hiện tại; bảy ngày bắt đầu từ hôm nay; Chủ Nhật ghi Nghỉ, Thứ Bảy 08:00 – 12:00; ngoài giờ thì báo mở lại khi nào.",
+    run: async (t) => {
+      const read = (page) => page.evaluate(() => {
+        const text = (selector) => document.querySelector(selector)?.textContent.trim() ?? "";
+        const days = [...document.querySelectorAll(".support-hours__week button")];
+        return { leaf: `${text(".support-hours__leaf b")} ${text(".support-hours__leaf small")}`, name: text(".support-hours__name"), time: text(".support-hours__time"), state: text(".support-hours__state"), now: document.querySelectorAll(".support-hours__bar i").length, days: days.map((day) => day.textContent.trim()).join(" "), small: days.filter((day) => day.getBoundingClientRect().height < 44).length };
+      });
+      const session = await t.open({ width: 384, height: 785, timezone: "Asia/Ho_Chi_Minh", initScript: CLOCK(23, 3) });
+      await session.go("/contact", 700);
+      const today = await read(session.page);
+      expect(today.leaf === "23 Tháng 12" && today.name.startsWith("Thứ Tư, hôm nay") && today.time === "08:00 – 17:30", `Hôm nay: ${JSON.stringify(today)}`);
+      expect(today.state === "Đang làm việc, còn hơn 7 giờ" && today.now === 1, `Trạng thái "${today.state}", ${today.now} vạch giờ`);
+      expect(today.days === "T423 T524 T625 T726 CN27 T228 T329" && !today.small, `Bảy ngày: ${today.days}`);
+      await session.page.locator(".support-hours__week button").nth(4).click();
+      const sunday = await read(session.page);
+      expect(sunday.time === "Nghỉ" && sunday.leaf.startsWith("27") && !sunday.state && !sunday.now, `Chủ Nhật: ${JSON.stringify(sunday)}`);
+      await session.page.locator(".support-hours__week button").nth(3).click();
+      expect((await read(session.page)).time === "08:00 – 12:00", "Thứ Bảy sai giờ");
+      await session.close();
+      const late = await t.open({ width: 384, height: 785, timezone: "Asia/Ho_Chi_Minh", initScript: CLOCK(26, 6) });
+      await late.go("/contact", 700);
+      const closed = await read(late.page);
+      expect(closed.state === "Hết giờ hôm nay, mở lại 08:00 Thứ Hai", `Chiều thứ Bảy: "${closed.state}"`);
+      await late.close();
+      return `${today.name.split(",")[0]} ${today.leaf}: ${today.time}; Chủ Nhật nghỉ; chiều thứ Bảy: ${closed.state}`;
     },
   },
 ];

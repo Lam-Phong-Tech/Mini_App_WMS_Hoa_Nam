@@ -53,15 +53,18 @@ describe("support entry after the floating button was removed", () => {
     expect(working).toContain("1800 0000");
     expect(working).not.toContain("098 636 6675");
     expect(working).toContain("Giờ hỗ trợ");
-    expect(working).toContain("Thứ Hai – Thứ Sáu");
+    expect(working).toContain("Thứ Tư, hôm nay");
+    expect(working).toContain("08:00 – 17:30");
+    expect(working).toContain("Đang làm việc, còn hơn 7 giờ");
     expect(working).toContain("Đang làm việc, đến 17:30");
     expect(working).toContain("support-head__main--zalo");
     const evening = render(config, new Date("2026-12-23T13:15:00Z"));
     expect(evening).toContain("Ngoài giờ, mở lại 08:00 Thứ Năm");
     expect(evening).toContain("support-head__main--request");
     expect(evening).toContain("support-head__side--zalo");
-    // Lịch tuần: hôm nay (thứ Tư) sáng lên, ngày nghỉ được nói bằng chữ chứ không chỉ bằng màu.
-    expect(working.match(/class="is-today"|is-today/g)?.length).toBe(1);
+    // Lịch bảy ngày: hôm nay được chọn sẵn, ngày nghỉ được nói bằng chữ chứ không chỉ bằng màu.
+    expect(working.match(/aria-pressed="true"/g)?.length).toBe(1);
+    expect(working).toContain("Chủ Nhật 27/12: nghỉ");
   });
 
   it("keeps the same channels on the contact page of the catalogue-only app", () => {

@@ -38,4 +38,9 @@ describe("auto carousel", () => {
     expect(render({}, 1)).toContain("is-single");
     expect(render({}, 0)).toBe("");
   });
+
+  it("lays product rails out from the left edge", () => {
+    expect(render({ align: "start" })).toContain("carousel carousel--rail");
+    expect(render()).not.toContain("carousel--rail");
+  });
 });

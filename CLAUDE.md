@@ -14,6 +14,11 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Tài liệu API cho DEV backend: `docs/orders/API_CONTRACT_PV_ORDERS.md`, `docs/orders/API_BO_SUNG_MOCK.md`, phân tích: `docs/orders/PHAN_TICH_DAT_HANG_PV.md`.
 
 ## Đã làm (mới nhất trên cùng)
+- **Carousel hết treo, hàng sản phẩm ngang, ưu đãi, bản đồ nhỏ, giờ hỗ trợ / 38** (người dùng gửi ảnh lỗi bản 81; CSS mục (38), cuối `order-preview.scss`; ca QA TC_UI_047, 050, 051, 052):
+  - Carousel đứng yên trên máy thật vì Swiper bỏ qua `pointercancel` khi trình duyệt giành cú chạm để cuộn dọc. `AutoCarousel` tự nghe `pointercancel/touchcancel`, gọi `settle()` và cờ giữ `hold(ms)` luôn tự hết hạn. Mọi carousel hiện từ nửa khung trở lên đều tự chạy (không còn luật "một carousel mỗi lúc").
+  - Mọi carousel, gồm banner trang chủ, dùng chung `AutoCarousel`. `align="start"` là hàng thẻ sát lề trái (`ProductRail`: bán chạy, gợi ý trong giỏ, sau khi đặt, liên quan; thấy 2–3 thẻ). Thẻ trong hàng đặt `container-type: normal` để chữ phóng to nới được thẻ.
+  - `StoreMapCard` + `src/services/store-map.ts`: chạm mở Google Maps bằng `openOutApp`, không được thì mở trình duyệt trong Zalo. Khung Google thật chỉ gắn khi dò được mạng Google, còn lại là hình vẽ. **Địa chỉ cửa hàng trong mock là địa chỉ mẫu (Chợ Bến Thành), chờ chủ dự án gửi địa chỉ thật.**
+  - `SupportHours`: tờ lịch, vạch giờ hiện tại, bảy ngày tính từ hôm nay (`getSupportDays`, giờ Việt Nam).
 - **Carousel, Danh mục, Hỗ trợ, thanh menu ở giỏ và chi tiết / 37** (bản thử Zalo 81; CSS mục (37), cuối `order-preview.scss`):
   - `AutoCarousel` (`src/components/auto-carousel.tsx`) là khung carousel duy nhất ngoài banner trang chủ, chạy bằng Swiper (chỉ lõi, `import("swiper")` tải sau, không dùng CSS của Swiper). React vẽ sẵn mọi trang nên không giật khi Swiper tới. Tự chạy theo thanh tiến độ của chấm (CSS animation, hết thanh thì sang trang); chỉ một carousel chạy mỗi lúc, dừng khi khuất, đang chạm, có tấm mở, bấm Tạm dừng (dừng cả app), máy bật giảm chuyển động. Đặt `margin` cho trang chỉ khi chưa có lớp `swiper-initialized` (Swiper tự cộng `spaceBetween`).
   - `ProductCarousel` (bán chạy, gợi ý thêm trong giỏ), `PromotionStrip`, `SupportHead` dùng khung này. Sân khấu Danh mục (`CategoryBrowser`) **cố ý không tự chạy** vì đổi trang là đổi luôn sản phẩm bên dưới.
