@@ -45,6 +45,8 @@ describe("Máy tính bảng (27)", () => {
     const section = css.slice(css.indexOf("iOS và giỏ hàng máy tính bảng (29):"));
     expect(section).toMatch(/select, textarea\) \{ font-size: 16px !important; \}/);
     expect(section).toContain(".order-summary { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / span 2; }");
-    expect(section).toContain(".cart-suggest { grid-column: 1; grid-row: 2; }");
+    // Gợi ý thêm đứng ngoài khung hai cột, chiếm trọn hàng ở mọi cỡ máy.
+    const order = readFileSync(new URL("../pages/order.tsx", import.meta.url), "utf8");
+    expect(order).toMatch(/<\/aside>\s*<\/div>[^<]*<CartSuggestions/);
   });
 });

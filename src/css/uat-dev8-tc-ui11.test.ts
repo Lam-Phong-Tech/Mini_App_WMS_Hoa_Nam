@@ -2,13 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const page = readFileSync(new URL("../pages/help.tsx", import.meta.url), "utf8");
+const faq = readFileSync(new URL("../components/faq-list.tsx", import.meta.url), "utf8");
 const style = readFileSync(new URL("./uat-dev8-tc-ui11.scss", import.meta.url), "utf8");
 
 describe("UAT_Dev_v8 TC_UI_11 Help and FAQ", () => {
   it("uses the approved Home return, help steps, FAQ accordion, and support card", () => {
     expect(page).toContain('navigate("/home", { animate: false })');
     expect(page).toContain('Ba bước gửi yêu cầu tư vấn');
-    expect(page).toContain('details key={title}');
+    expect(page).toContain('<FaqList');
+    expect(faq).toContain('details key={title}');
     expect(page).toContain('Bạn cần hỗ trợ thêm?');
     expect(page).toContain('navigate("/selection", { animate: false })');
   });

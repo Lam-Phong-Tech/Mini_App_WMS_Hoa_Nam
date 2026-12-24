@@ -9,7 +9,7 @@ import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
-import { ProductCard } from "@/components/catalogue/product-card";
+import { ProductCarousel } from "@/components/catalogue/product-slide";
 import { useRelatedProducts } from "@/hooks/use-product-detail";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { SheetPortal } from "@/components/sheet-portal";
@@ -92,7 +92,7 @@ const CartSuggestions = ({ lines }: { lines: CartLine[] }) => {
   if (!products.length) return null;
   return <section className="cart-suggest" aria-labelledby="cart-suggest-title">
     <h2 id="cart-suggest-title">Gợi ý thêm cho đơn này</h2>
-    <div className="cart-suggest__list">{products.map((product) => <ProductCard key={product.product_id} product={product} returnPath="/cart" />)}</div>
+    <ProductCarousel products={products} returnPath="/cart" label="Gợi ý thêm cho đơn này" />
   </section>;
 };
 
@@ -435,7 +435,7 @@ export const OrderCartPage = () => {
     {pending || missing ? null : <b><AnimatedNumber value={estimate.total} format={formatOrderMoney} /></b>}
   </button>;
 
-  return <AppShell route={route} title="Giỏ hàng" titleId="order-cart-title" onBack={() => { if (!pending) goBack(); }} showNavigation={false}>
+  return <AppShell route={route} title="Giỏ hàng" titleId="order-cart-title" onBack={() => { if (!pending) goBack(); }} navigationLocked={pending}>
     <section className="order-screen order-screen--cart" aria-labelledby="order-cart-title">
       {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại.</p> : null}
       <div className="order-layout">
@@ -488,8 +488,9 @@ export const OrderCartPage = () => {
             {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
           </div> : <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />}
         </aside>
-        <CartSuggestions lines={cart.lines} />
       </div>
+      {/* Ngoài khung hai cột: máy bảng cũng có trọn một hàng, khung tóm tắt dính không đè lên. */}
+      <CartSuggestions lines={cart.lines} />
       {/* Điện thoại dùng thanh này, máy tính bảng dùng nút trong Tóm tắt: CSS chỉ hiện một nút. */}
       <div className="order-sticky-bar order-sticky-bar--single">
         {blocked ? <p className="order-sticky-bar__blocked">Bỏ sản phẩm hết hàng khỏi giỏ để đặt hàng.</p>

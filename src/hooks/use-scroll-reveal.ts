@@ -19,6 +19,11 @@ export const REVEAL_SELECTOR = [
   ".catalogue-skeleton__card",
   ".help-steps > li",
   ".faq-list > *",
+  ".carousel",
+  ".category-thumbs",
+  ".support-channels",
+  ".support-order",
+  ".support-hub > *",
 ].join(", ");
 
 /** Lướt nhanh hơn ngưỡng này (px/ms) thì bỏ hiệu ứng: khối phải có sẵn khi tới nơi, không để màn hình trống. */
@@ -100,6 +105,8 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
       root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((element) => {
         if (seen.has(element)) return;
         seen.add(element);
+        // Trong carousel, Swiper lo chuyển động của từng trang; cả khung carousel hiện một lần.
+        if (element.closest(".swiper")) return;
         element.setAttribute("data-reveal", "");
         observer.observe(element);
       });

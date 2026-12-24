@@ -237,7 +237,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     }
     if (detail.variants?.length === 1 && !sellable.length) { openDetail(); return; }
     actions.add(detail, 1, sellable[0] ?? null, { silent: true });
-    flyToCart(buttonRef.current?.closest(".product-card")?.querySelector(".public-image__source"));
+    flyToCart(buttonRef.current?.closest(".product-card, .product-slide")?.querySelector(".public-image__source"));
   };
   // Đã có đúng một dòng trong giỏ: thẻ thành bộ tăng/giảm "− số +" để bớt ngay tại chỗ.
   const cardLines = cart.lines.filter((line) => line.product.product_id === product.product_id);
@@ -251,7 +251,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
       </button>
       <output aria-live="polite"><b>{line.quantity}</b><small>trong giỏ</small></output>
       <button type="button" aria-label={`Thêm 1 ${product.name}`} disabled={atMax}
-        onClick={() => { cart.updateQuantity(line.key, line.quantity + 1); flyToCart(stepperRef.current?.closest(".product-card")?.querySelector(".public-image__source")); }}>
+        onClick={() => { cart.updateQuantity(line.key, line.quantity + 1); flyToCart(stepperRef.current?.closest(".product-card, .product-slide")?.querySelector(".public-image__source")); }}>
         <UiIcon name="plus" size={17} />
       </button>
     </div>;

@@ -142,20 +142,20 @@ Cột Trạng thái: `[x] PASS` đã chạy và đạt · `[ ] FAIL` đã chạy
 
 <!-- KET-QUA-TU-DONG -->
 
-_Lần chạy: 2026-12-24T00:57:30.789Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
+_Lần chạy: 2026-12-24T01:37:01.512Z · máy chủ DEV: https://khohoanamdev.lptech.info.vn_
 
 | Lớp | Tổng | PASS | FAIL | BLOCKED | N/A |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| 1. UI/UX & Frontend | 46 | 45 | 0 | 1 | 0 |
+| 1. UI/UX & Frontend | 49 | 47 | 0 | 2 | 0 |
 | 2. Business Logic & Workflow | 25 | 24 | 0 | 0 | 1 |
 | 3. Data & Database | 10 | 9 | 0 | 1 | 0 |
 | 4. Cache & State | 8 | 7 | 0 | 1 | 0 |
 | 5. API & Integration | 14 | 12 | 0 | 1 | 1 |
 | 6. Security | 19 | 16 | 1 | 1 | 1 |
-| 7. Performance | 9 | 8 | 0 | 1 | 0 |
+| 7. Performance | 9 | 7 | 1 | 1 | 0 |
 | 8. Server & Infrastructure | 4 | 3 | 0 | 1 | 0 |
 | 9. Load Balancing & HA | 4 | 3 | 0 | 1 | 0 |
-| **Tổng** | **139** | **127** | **1** | **8** | **3** |
+| **Tổng** | **142** | **128** | **2** | **9** | **3** |
 
 Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
@@ -178,7 +178,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | TC_UI_013 | UI | Edge | Tôn trọng cài đặt Giảm chuyển động | Máy bật Giảm chuyển động. | 1. Mở trang chủ, chờ 7 giây<br>2. Kiểm tra banner và nội dung | Banner không tự chạy; nội dung hiện đủ ngay, không lỗi. | `[x] PASS` |
 | TC_UI_014 | UI | Edge | Tên sản phẩm dài (dữ liệu thật) không vỡ thẻ | Dữ liệu thật từ máy chủ DEV, tên tới 60+ ký tự. Khung 320px. | 1. Mở danh sách sản phẩm với dữ liệu thật<br>2. Đo chiều cao tên và bề ngang thẻ | Tên cắt gọn tối đa 2 dòng; nội dung không tràn khỏi thẻ. | `[x] PASS` |
 | TC_UI_015 | UI | Negative | Ảnh sản phẩm lỗi tải hiện khung thay thế | Máy chủ ảnh bị chặn (mất mạng tới CDN ảnh). | 1. Mở danh sách và chi tiết với dữ liệu thật<br>2. Kiểm tra từng ảnh | Không có biểu tượng ảnh vỡ; mỗi ảnh lỗi được thay bằng khung "chưa có hình"; app không lỗi. | `[x] PASS` |
-| TC_UI_016 | UI | Positive | Trợ năng: không lỗi nghiêm trọng (axe-core, WCAG 2.1 AA) | Cần gói axe-core. 10 màn chính. | 1. Chạy axe-core trên từng màn<br>2. Lọc lỗi mức serious/critical | 0 lỗi serious/critical (tương phản, nhãn, vai trò, tên nút). | `[x] PASS` |
+| TC_UI_016 | UI | Positive | Trợ năng: không lỗi nghiêm trọng (axe-core, WCAG 2.1 AA) | Cần gói axe-core. 10 màn chính. | 1. Chạy axe-core trên từng màn<br>2. Lọc lỗi mức serious/critical | 0 lỗi serious/critical (tương phản, nhãn, vai trò, tên nút). | `[ ] BLOCKED` |
 | TC_UI_017 | UI | Positive | Vùng chạm đủ lớn (tối thiểu 24×24, nút chính ≥ 44) | Khung 390px, 6 màn chính. | 1. Với mỗi nút/đường dẫn/ô nhập đang thấy, thử chạm 4 điểm cách tâm 11px<br>2. Đo chiều cao nút chính | Mọi điểm thử đều trúng đúng phần tử (WCAG 2.2 mục 2.5.8); nút hành động chính cao ≥ 44px. | `[x] PASS` |
 | TC_UI_018 | UI | Positive | Menu là hộp thoại đúng chuẩn: giữ focus, Esc để đóng | Màn Danh mục. | 1. Mở menu<br>2. Kiểm tra focus nằm trong menu<br>3. Nhấn Esc | Menu có role=dialog, focus nằm trong menu, Esc đóng menu và trả focus về nút mở. | `[x] PASS` |
 | TC_UI_019 | UI | Negative | Đường dẫn không tồn tại hiện trang 404 có lối về | Đường dẫn /khong-co-trang-nay và /products/khong-ton-tai. | 1. Mở đường dẫn sai<br>2. Bấm nút về trang chủ | Hiện thông báo không tìm thấy kèm nút quay về; không màn trắng, không lỗi JS. | `[x] PASS` |
@@ -188,7 +188,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | TC_UI_023 | UI | Edge | Trên Zalo thật: vùng an toàn, bàn phím iOS, vuốt mép để quay lại | iPhone có Dynamic Island + Android, mở Mini App trong Zalo. | 1. Mở app trong Zalo<br>2. Nhập form thanh toán với bàn phím thật<br>3. Vuốt mép trái để quay lại ở từng màn | Không bị che bởi tai thỏ/thanh Home/bàn phím; vuốt quay lại về màn trước, không thoát app. | `[ ] BLOCKED` |
 | TC_UI_024 | UI | Positive | Tấm Lọc và sắp xếp: nút Áp dụng không bị thanh tab che | Khung Galaxy S25 Ultra trong Zalo (412 × 827) và điện thoại nhỏ (360 × 716). | 1. Mở danh sách sản phẩm<br>2. Bấm "Bộ lọc & sắp xếp"<br>3. Chọn sắp xếp theo tên<br>4. Bấm "Áp dụng" | Hai nút "Xóa bộ lọc" và "Áp dụng" nằm trên cùng, bấm được; tấm lọc đóng và danh sách nhận tiêu chí sắp xếp. | `[x] PASS` |
 | TC_UI_025 | UI | Positive | Thông báo không che thanh tab, thanh mua và thanh "Đặt hàng" | Khung 412 × 827, giỏ trống. | 1. Ở danh sách, bấm "Thêm vào giỏ" trên thẻ<br>2. Ở trang chi tiết, cuộn xuống rồi bấm "Thêm" trên thanh mua dính<br>3. Ở giỏ hàng, xóa một dòng<br>4. Bấm "Hoàn tác" khi thông báo còn hiện | Thêm từ thẻ không bật thông báo (thẻ đổi thành bộ − số +); thông báo ở trang chi tiết nằm trọn phía trên thanh mua; thông báo "Hoàn tác" ở giỏ nằm trọn phía trên thanh "Đặt hàng" và bấm được. | `[x] PASS` |
-| TC_UI_026 | UI | Positive | Tab Hỗ trợ thay nút hỗ trợ nổi | Bật đặt hàng. Khung 412 × 827 và 360 × 716. | 1. Mở trang chủ, đọc thanh tab<br>2. Mở danh sách, danh mục, đơn hàng, hướng dẫn: tìm nút hỗ trợ nổi<br>3. Bấm tab "Hỗ trợ"<br>4. Bấm "Chat Zalo", rồi "Hướng dẫn", rồi quay lại và bấm "Gửi yêu cầu báo giá" | Thanh tab có 4 mục (Trang chủ, Danh mục, Giỏ hàng, Hỗ trợ), chữ không bị cắt; không màn nào còn nút hỗ trợ nổi; trang Hỗ trợ có đủ Chat Zalo, gọi hotline (hiện số), trạng thái giờ làm việc và bốn ô việc hay làm; ngoài giờ thì nút chính là Gửi yêu cầu, bấm vào mở đúng đích; tab Hỗ trợ sáng ở trang Hỗ trợ và Hướng dẫn. | `[x] PASS` |
+| TC_UI_026 | UI | Positive | Tab Hỗ trợ thay nút hỗ trợ nổi | Bật đặt hàng. Khung 412 × 827 và 360 × 716. | 1. Mở trang chủ, đọc thanh tab<br>2. Mở danh sách, danh mục, đơn hàng, hướng dẫn: tìm nút hỗ trợ nổi<br>3. Bấm tab "Hỗ trợ"<br>4. Bấm "Chat Zalo", rồi "Hướng dẫn", rồi quay lại và bấm "Gửi yêu cầu" | Thanh tab có 4 mục (Trang chủ, Danh mục, Giỏ hàng, Hỗ trợ), chữ không bị cắt; không màn nào còn nút hỗ trợ nổi; trang Hỗ trợ có đủ Chat Zalo, gọi hotline (hiện số), trạng thái giờ làm việc ba hàng việc hay làm, câu hỏi mở tại chỗ và lịch trong tuần; ngoài giờ thì nút chính là Gửi yêu cầu, bấm vào mở đúng đích; tab Hỗ trợ sáng ở trang Hỗ trợ và Hướng dẫn. | `[x] PASS` |
 | TC_UI_027 | UI | Positive | Bản chưa bật đặt hàng: trang chi tiết luôn có nút gửi yêu cầu, gọi và chat | Chưa bật đặt hàng (chế độ dev-preview). Khung 412 × 827 và 360 × 716. Cấu hình công khai không có hotline và Zalo OA. | 1. Mở trang chi tiết một sản phẩm sẵn hàng, KHÔNG cuộn: đo thanh dính<br>2. Đọc nút gọi, bấm nút chat<br>3. Bấm nút gửi yêu cầu ngay ở màn đầu<br>4. Mở sản phẩm đặt trước<br>5. Bấm "So sánh", chờ thông báo<br>6. Mở /orders<br>7. Đối chiếu: mở cùng trang ở bản bật đặt hàng | Thanh dính hiện ngay ở màn hình đầu và bấm được ("Gửi yêu cầu đặt hàng", sản phẩm đặt trước là "Đăng ký đặt trước"); nút gọi có số, nút chat mở Zalo (không còn nút xám hay báo "chưa sẵn sàng"); bấm gửi yêu cầu vào danh sách đã chọn sẵn sản phẩm; thông báo so sánh tự tắt, nút vẫn "Đã chọn"; /orders có nút về Trang chủ và "Xem sản phẩm". Bản bật đặt hàng: thanh số lượng và nút Thêm vào giỏ cũng hiện và bấm được ngay màn đầu. | `[x] PASS` |
 | TC_UI_028 | UI | Positive | Rà lỗi nhỏ: lớp phủ, băng cuộn, thanh dính, máy hẹp, hover trên cảm ứng | Bật đặt hàng. Khung 412 × 827 và 360 × 716. | 1. Mở tấm "Lọc và sắp xếp" và tấm chọn tỉnh: thử chạm vào logo ở đầu trang<br>2. Trang chủ: đo khối "Sản phẩm bán chạy" và độ tràn ngang ở 360px<br>3. Giỏ hàng: cuộn tới cuối, đo thanh "Đặt hàng" so với đáy màn hình<br>4. Chi tiết ở 360px: đo hàng tab và nút "Thêm vào giỏ"<br>5. Chi tiết đơn: đo khoảng cách hai nút cuối<br>6. Đếm luật :hover nằm ngoài @media (hover: hover) | Lớp phủ che cả đầu trang (không chạm được logo/ô tìm phía sau); khối bán chạy có một thẻ lớn rồi hai cột, nằm gọn trong lề, trang không tràn ngang; thanh "Đặt hàng" tràn hai mép và nằm sát đáy màn hình (giỏ không có thanh tab); 4 tab chi tiết nằm trọn trong 360px, nút không gãy dòng; "Mua lại đơn này" và "Hủy đơn" cách nhau ≥ 8px; không còn luật :hover nào áp dụng trên màn cảm ứng. | `[x] PASS` |
 | TC_UI_029 | UI | Positive | Máy tính bảng: dọc 800 × 1228, ngang 1280 × 748, máy bảng nhỏ 600 × 912 | Bật đặt hàng. Ba khung máy tính bảng. | 1. Mỗi khung: mở trang chủ, đo thanh tab, hàng menu kiểu máy tính, nút tìm, thẻ đầu của băng "Sản phẩm bán chạy", tràn ngang<br>2. 600px: đo tên các ô "Hôm nay bạn làm gì?"<br>3. Ngang: mở tấm lọc, tìm "may", thêm hàng rồi cuộn giỏ để đo thẻ tóm tắt dính<br>4. Dọc: đo dòng mã giảm giá trong cột tóm tắt của giỏ, mở tấm chọn mã và chạm vé đầu tiên | Ở cả ba khung vẫn là khung di động (thanh tab nổi, không có hàng menu kiểu máy tính); nút tìm ở đầu trang bấm được, thẻ đầu của băng cuộn thẳng lề nội dung; không tràn ngang; tên danh mục không bị cắt; tấm lọc không rộng quá 640px; kết quả tìm kiếm chia cột; thẻ tóm tắt dính nằm dưới đầu trang; dòng mã giảm giá nằm trọn trong cột; tấm chọn mã nằm trên mọi thứ khác. | `[x] PASS` |
@@ -201,6 +201,9 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | TC_UI_036 | UI | Edge | Cỡ chữ hệ thống 115% (Android phóng chữ trong Zalo): đầu trang thẳng hàng viên nút Zalo, không chữ nào bị cắt | Màn 384×785 như ảnh máy thật; mọi cỡ chữ nhân 1,15 còn khung giữ nguyên. | 1. Mở các màn chính<br>2. Đo tâm logo và nút so với tâm viên nút "⋯ ✕" (20px)<br>3. Dò chữ bị cắt, biểu tượng lệch tâm, hàng lọc xuống dòng | Logo và nút lệch viên nút không quá 2px; không cắt chữ; biểu tượng đúng tâm; hàng lọc và nhãn thanh tab một dòng. | `[x] PASS` |
 | TC_UI_037 | UI | Positive | Giỏ thu nhỏ, đầu trang đổi màu theo nền và nút quét mã | Bật đặt hàng. Khung 384 × 785. | 1. Giỏ trống: mở trang chủ<br>2. Thêm 2 sản phẩm, mở trang chủ, danh mục, danh sách, giỏ<br>3. Cuộn trang chủ qua khỏi ảnh lớn<br>4. Bấm giỏ thu nhỏ<br>5. Mở ngoài Zalo và trong Zalo: tìm nút quét mã | Giỏ trống thì không có thanh; có hàng thì thanh nằm trọn trên thanh tab, số sản phẩm đúng, bấm vào mở giỏ (màn giỏ không hiện thanh). Đầu trang tối trên ảnh lớn, sáng khi cuộn qua. Nút quét mã chỉ có khi mở trong Zalo. | `[x] PASS` |
 | TC_UI_038 | UI | Positive | Đặt hàng gọn trong một màn | Bật đặt hàng, giỏ có 1 sản phẩm, chưa lưu người nhận. | 1. Mở giỏ, tăng số lượng lên 2, bấm nút chính<br>2. Điền người nhận, lưu<br>3. Bấm Đặt hàng khi chưa tích đồng ý<br>4. Tích đồng ý, bấm Đặt hàng<br>5. Mở /checkout | Dòng hàng giữ nguyên bố cục khi số lượng từ 2. Nút chính lần đầu mở tấm điền thông tin; lưu xong nút ghi Đặt hàng kèm tổng tiền; chưa đồng ý thì không gửi; đặt xong không rời màn giỏ lần nào. /checkout mở cùng màn. | `[x] PASS` |
+| TC_UI_047 | UI | Positive | Carousel tự chạy, dừng được và không giành nhau | Bật đặt hàng, giỏ có 1 sản phẩm. Khung 384 × 785, chuyển động bật; một máy bật giảm chuyển động. | 1. Cuộn tới từng carousel (Sản phẩm bán chạy, Ưu đãi, Hỗ trợ, Gợi ý thêm trong giỏ), đợi sang trang<br>2. Bấm Tạm dừng, đợi lâu hơn một trang<br>3. Mở máy bật giảm chuyển động | Mỗi carousel tự sang trang và trang đang xem đứng giữa khung; mỗi lúc chỉ một carousel chạy; bấm Tạm dừng thì đứng yên; máy bật giảm chuyển động thì không tự chạy. | `[x] PASS` |
+| TC_UI_048 | UI | Positive | Danh mục: vuốt hoặc chạm để đổi, sản phẩm hiện ngay bên dưới | Bật đặt hàng. Khung 384 × 785. | 1. Mở Danh mục<br>2. Vuốt sân khấu sang trái<br>3. Chạm ảnh nhỏ thứ tư<br>4. Chọn "Dụng cụ cầm tay"<br>5. Quay lại "Máy công cụ"<br>6. Bấm "Xem tất cả" | Vuốt hay chạm đều đổi cùng một danh mục ở sân khấu, hàng ảnh nhỏ và nút Xem tất cả; sản phẩm đúng danh mục; danh mục có hàng đứng trước; quay lại nhóm cũ vẫn ở danh mục vừa xem; Xem tất cả mở đúng danh mục. | `[x] PASS` |
+| TC_UI_049 | UI | Positive | Thanh menu dưới có ở giỏ hàng và trang chi tiết | Bật đặt hàng, giỏ có 1 sản phẩm. Khung 384 × 785, 320 × 640 và 820 × 1180. | 1. Mở giỏ hàng, trang chi tiết: đo thanh menu và thanh mua<br>2. Cuộn hết trang<br>3. Từ trang chi tiết bấm tab Giỏ hàng, rồi tab Trang chủ | Thanh menu đủ 4 mục, hiện trọn; thanh Đặt hàng / Thêm vào giỏ nằm sát trên, không đè nhau; nội dung cuối trang không bị che; bấm tab chuyển đúng màn. | `[x] PASS` |
 | TC_UI_039 | UI | Edge | Số đếm 1 / 99 / 99+: không xô biểu tượng, không đè chữ | Giỏ lần lượt có 1, 9, 99, 100 và 9.999 chiếc; cỡ chữ máy 100% và 150%. | 1. Đặt số lượng trong giỏ<br>2. Đọc huy hiệu ở thanh tab<br>3. So vị trí biểu tượng và nhãn giữa các mức | 1, 9, 99 hiện đúng số; từ 100 hiện 99+; số đúng nằm trong nhãn đọc màn hình; biểu tượng và nhãn không xê dịch; huy hiệu không chạm biểu tượng tab bên cạnh. | `[x] PASS` |
 | TC_UI_040 | UI | Edge | Dữ liệu dài hết mức không vỡ giao diện: điện thoại Galaxy S25 Ultra trong Zalo (384 × 785, cỡ chữ 115%) | Họ tên 60, số nhà 200, ghi chú 500 ký tự liền không dấu cách; 4 dòng hàng × 9.999 chiếc (tổng hàng chục tỷ). | 1. Trang chủ, giỏ<br>2. Hai tấm nhập liệu<br>3. Đặt hàng, màn thành công, chi tiết đơn, danh sách đơn<br>4. Yêu cầu tư vấn<br>5. Dò lỗi bố cục từng màn | Không trang nào tràn ngang; không chữ nào ra khỏi màn, tràn nút, bị cắt cụt hay đè nhau. | `[x] PASS` |
 | TC_UI_041 | UI | Edge | Dữ liệu dài hết mức không vỡ giao diện: điện thoại nhỏ, chữ lớn (320 × 568, cỡ chữ 150%) | Họ tên 60, số nhà 200, ghi chú 500 ký tự liền không dấu cách; 4 dòng hàng × 9.999 chiếc (tổng hàng chục tỷ). | 1. Trang chủ, giỏ<br>2. Hai tấm nhập liệu<br>3. Đặt hàng, màn thành công, chi tiết đơn, danh sách đơn<br>4. Yêu cầu tư vấn<br>5. Dò lỗi bố cục từng màn | Không trang nào tràn ngang; không chữ nào ra khỏi màn, tràn nút, bị cắt cụt hay đè nhau. | `[x] PASS` |
@@ -215,10 +218,10 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_001** (PASS): 320×568, 360×740, 390×844, 430×932 × 12 màn: không tràn ngang, không lỗi JS
 - **TC_UI_002** (PASS): 768×1024, 1024×768, 844×390 × 12 màn: không tràn ngang, không lỗi JS
 - **TC_UI_003** (PASS): 4 màn, mọi nút chính nằm trọn trong 320px
-- **TC_UI_004** (PASS): nút đầu trang y=51, đáy thanh tab 810/844, đáy nút giỏ 799
+- **TC_UI_004** (PASS): nút đầu trang y=51, đáy thanh tab 810/844, đáy nút giỏ 738
 - **TC_UI_005** (PASS): 320px: 110–210; 360px: 130–230; 390px: 145–245
 - **TC_UI_006** (PASS): ô ghi chú y=288–316/420, nút gửi y=356–408/420, đều bấm được
-- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 310ms, /products/dev-preview-dczc02-26 338ms, /home 493ms
+- **TC_UI_007** (PASS): khung chờ hiện rồi được thay bằng dữ liệu ở /products 327ms, /products/dev-preview-dczc02-26 345ms, /home 342ms
 - **TC_UI_008** (PASS): 3 lần bấm liên tiếp → 1 khóa chống trùng, 1 đơn trong lịch sử
 - **TC_UI_009** (PASS): 1 dòng, số lượng 1, huy hiệu 1
 - **TC_UI_010** (PASS): 2 lần gửi → 1 yêu cầu, mã 00000000-0000-4000-b000-000000000001
@@ -227,36 +230,39 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_UI_013** (PASS): banner đứng ở trang 1 sau 7 giây
 - **TC_UI_014** (PASS): 20 thẻ dữ liệu thật, tên dài nhất 57 ký tự, tối đa 2 dòng
 - **TC_UI_015** (PASS): 20 khung thay thế, 0 ảnh vỡ
-- **TC_UI_016** (PASS): 10 màn, 0 lỗi serious/critical
+- **TC_UI_016** (BLOCKED): Chưa cài axe-core (npm i -D axe-core hoặc đặt NODE_PATH).
 - **TC_UI_017** (PASS): 6 màn: mọi vùng chạm ≥ 24×24; nút chính cao 52px
 - **TC_UI_018** (PASS): role=dialog, focus trong menu, Esc đóng và trả focus
 - **TC_UI_019** (PASS): 404 trang và 404 sản phẩm đều có thông báo + lối về
 - **TC_UI_020** (PASS): 6 màn trống đều có biểu tượng + nút hành động
 - **TC_UI_021** (PASS): 390px=2, 768px=3, 1024px=4
-- **TC_UI_022** (PASS): 227 khung trong 4s, trung vị 16.7ms, p95 16.8ms, tác vụ dài nhất 62ms (CPU chậm 4×)
+- **TC_UI_022** (PASS): 228 khung trong 4s, trung vị 16.7ms, p95 16.8ms, tác vụ dài nhất 71ms (CPU chậm 4×)
 - **TC_UI_023** (BLOCKED): Cần máy thật có Zalo. Phòng thử chỉ giả lập được (TC_UI_004, 005, 006, 011 đã đạt).
 - **TC_UI_024** (PASS): 412px đạt, 360px đạt: bấm Áp dụng được, danh sách sắp theo tên
-- **TC_UI_025** (PASS): Thẻ: không thông báo. Chi tiết: thông báo 685–749px trên thanh mua (759px). Giỏ: 679–743px trên thanh "Đặt hàng" (753px); nút Hoàn tác bấm được
-- **TC_UI_026** (PASS): 412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline và bốn ô việc hoạt động. 20:00: "Ngoài giờ, mở lại 08:00 Thứ Năm", nút chính "Gửi yêu cầu"
+- **TC_UI_025** (PASS): Thẻ: không thông báo. Chi tiết: thông báo 618–682px trên thanh mua (692px). Giỏ: 618–682px trên thanh "Đặt hàng" (692px); nút Hoàn tác bấm được
+- **TC_UI_026** (PASS): 412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline, gửi yêu cầu và hướng dẫn hoạt động. 20:00: "Ngoài giờ, mở lại 08:00 Thứ Năm", nút chính "Gửi yêu cầu"
 - **TC_UI_027** (PASS): 412px và 360px: thanh gửi yêu cầu hiện và bấm được ngay màn đầu (kể cả sản phẩm đặt trước); nút gọi có số, nút chat mở zalo.me; thông báo so sánh tự tắt; /orders đủ lối thoát. Bản bật đặt hàng: thanh mua hiện ngay màn đầu
-- **TC_UI_028** (PASS): Lớp phủ che đầu trang (tấm lọc, tấm chọn tỉnh); 61 luật :hover đều trong @media (hover: hover); khối bán chạy 16–396px; thanh "Đặt hàng" tràn mép, sát đáy màn (-1px); hai nút cuối đơn cách 16px; 360px không tràn, 4 tab chi tiết vừa màn
-- **TC_UI_029** (PASS): Khung di động ở cả ba cỡ; 800px lề 32; 1280px lề 32; tấm lọc 640px, tìm kiếm 2 cột, thẻ dính y=92; 600px lề 16.
+- **TC_UI_028** (PASS): Lớp phủ che đầu trang (tấm lọc, tấm chọn tỉnh); 61 luật :hover đều trong @media (hover: hover); khối bán chạy 16–16px; thanh "Đặt hàng" tràn mép, sát đáy màn (-1px); hai nút cuối đơn cách 16px; 360px không tràn, 4 tab chi tiết vừa màn
+- **TC_UI_029** (PASS): Khung di động ở cả ba cỡ; 800px lề 32; 1280px lề 32; tấm lọc 640px, tìm kiếm 2 cột, thẻ dính y=-239; 600px lề 16.
 - **TC_UI_030** (PASS): Chi tiết hai cột, So sánh theo cột, danh sách yêu cầu dính cột phải ở 712/800/920/1280px; ảnh lớn và tiến trình đơn đúng ở 800px.
 - **TC_UI_031** (PASS): 65 lượt ô nhập đều từ 16px; giỏ hàng máy tính bảng không đè nhau ở 820, 1180 và 1280px.
 - **TC_UI_032** (PASS): 13 màn × 2 cỡ máy đều có logo
 - **TC_UI_033** (PASS): 60 lượt đo không vỡ
 - **TC_UI_034** (PASS): 126 lượt đo, vùng viên nút luôn trống
-- **TC_UI_035** (PASS): 52 ảnh hiện đủ, không tệp nào 404
+- **TC_UI_035** (PASS): 63 ảnh hiện đủ, không tệp nào 404
 - **TC_UI_036** (PASS): 10 màn ở cỡ chữ 115%: đầu trang thẳng hàng, không cắt chữ, biểu tượng đúng tâm
 - **TC_UI_037** (PASS): giỏ trống không có thanh; 3 màn thanh nằm trên thanh tab, mở đúng giỏ; đầu trang tối → sáng khi cuộn; nút quét mã chỉ có trong Zalo
 - **TC_UI_038** (PASS): một màn, 1 tấm điền thông tin; nút chính: "Đặt hàng 2.580.000 ₫"; chưa đồng ý thì không gửi
+- **TC_UI_047** (PASS): 4 carousel tự sang trang, đứng giữa, dừng được; giảm chuyển động: đứng yên
+- **TC_UI_048** (PASS): vuốt: khoan và siết/vặn → bê tông và xây dựng; chạm: cưa & cắt; nhớ danh mục của từng nhóm; Xem tất cả mở đúng danh sách
+- **TC_UI_049** (PASS): 384, 320, 820px: 4 mục, thanh mua nằm sát trên thanh menu, cuối trang không bị che
 - **TC_UI_039** (PASS): 100%: 1, 9, 99, 99+, 99+; 150%: 1, 9, 99, 99+, 99+; biểu tượng và nhãn đứng yên
 - **TC_UI_040** (PASS): 9 màn: 0 lỗi bố cục
 - **TC_UI_041** (PASS): 9 màn: 0 lỗi bố cục
 - **TC_UI_042** (PASS): 9 màn: 0 lỗi bố cục
 - **TC_UI_043** (PASS): 9 màn: 0 lỗi bố cục
 - **TC_UI_044** (PASS): 9 màn: 0 lỗi bố cục
-- **TC_UI_045** (PASS): tác vụ dài nhất từng thao tác (CPU chậm 4×): thêm giỏ 110ms, mở chi tiết 69ms, quay lại 93ms, tab Trang chủ 221ms, tab Hỗ trợ 56ms, tab Danh mục 57ms, mở giỏ 103ms, mở tấm 110ms, đóng tấm <50ms
+- **TC_UI_045** (PASS): tác vụ dài nhất từng thao tác (CPU chậm 4×): thêm giỏ 97ms, mở chi tiết 112ms, quay lại 111ms, tab Trang chủ 149ms, tab Hỗ trợ 109ms, tab Danh mục 58ms, mở giỏ 106ms, mở tấm 226ms, đóng tấm 89ms
 - **TC_UI_046** (PASS): vuốt trái/phải đổi đúng một trang, vuốt nhẹ giữ nguyên, nút vẫn mở trang chi tiết
 
 </details>
@@ -366,12 +372,12 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_CS_001** (PASS): còn hạn: 895ms (từ bộ đệm); hết hạn: 2998ms (lấy mới)
+- **TC_CS_001** (PASS): còn hạn: 1076ms (từ bộ đệm); hết hạn: 3474ms (lấy mới)
 - **TC_CS_002** (PASS): lần đầu 1 lần gọi; còn hạn 0; sau 8 ngày 1
 - **TC_CS_003** (PASS): không đồng ý: không lưu, form trống; đồng ý: form điền sẵn sau khi tải lại
 - **TC_CS_004** (PASS): dcsm03-100, D020501, D053808, DZC05-26B, DJZ03-6, DCPR16351, DDF07-100, DCMY125
 - **TC_CS_005** (PASS): giữ nguyên: Nguyễn Văn An \| 0901234567 \| Gọi trước 15 phút
-- **TC_CS_006** (PASS): 49 tệp JS/CSS đều có mã băm; index.html trỏ 2 tệp hợp lệ; không có .map
+- **TC_CS_006** (PASS): 55 tệp JS/CSS đều có mã băm; index.html trỏ 2 tệp hợp lệ; không có .map
 - **TC_CS_007** (PASS): /products: no-store, private; /config: no-store, private
 - **TC_CS_008** (BLOCKED): Không có quyền vào Redis/hàng đợi/WMS của máy chủ DEV từ môi trường này. Bàn giao DEV backend chạy.
 
@@ -398,9 +404,9 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_API_001** (PASS): key pv-aXuL6jJ…, X-Request-ID client-my0umoe5-6, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
+- **TC_API_001** (PASS): key pv-hXb0da9…, X-Request-ID client-my0w1i62-9, trường: items,full_name,phone,fulfillment_method,pickup_point_id,address,province_code,province_name,district_name,ward_name,requested_date,time_slot,note,consent,privacy_version
 - **TC_API_002** (PASS): 2 lần gửi cùng khóa, 1 đơn; thông báo "Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng."
-- **TC_API_003** (PASS): khóa cũ pv-pP0jEz… ≠ khóa mới pv-biMv8F…; 1 đơn
+- **TC_API_003** (PASS): khóa cũ pv-7BMaG4… ≠ khóa mới pv-Og-aQB…; 1 đơn
 - **TC_API_004** (PASS): 5 lần bấm → 1 POST, 1 đơn
 - **TC_API_005** (PASS): hết giờ sau 20.4 giây, thử lại cùng khóa thành công
 - **TC_API_006** (PASS): 409→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 422→"Một số thông tin chưa hợp lệ hoặc sản phẩm khô"; 428→"Đơn hàng đã thay đổi so với lần gửi trước. Vui"; 429→"Bạn thao tác quá nhanh. Vui lòng thử lại sau í"; 500→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 502→"Không gửi được đơn hàng lúc này. Vui lòng thử "; 503→"Đặt hàng trực tuyến đang tạm dừng. Bạn có thể "
@@ -447,17 +453,17 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 - **TC_SEC_001** (PASS): 4 chuỗi × 3 đường dẫn + ô tìm kiếm: hiện dạng chữ, không chạy mã
 - **TC_SEC_002** (PASS): danh sách, chi tiết, giỏ: dữ liệu độc hại hiện dạng chữ, 0 liên kết javascript:
 - **TC_SEC_003** (PASS): PV-000001: ô tên còn "An img src x onerror window xss 1"; địa chỉ "Địa chỉ chỉ gồm chữ, số và các dấu . , / - ( ) : #"; ghi chú bị chặn
-- **TC_SEC_004** (PASS): 133 tệp nguồn: 0 lần dùng
-- **TC_SEC_005** (PASS): 14 URL, 32 dòng console, bộ nhớ máy: không có PII
+- **TC_SEC_004** (PASS): 140 tệp nguồn: 0 lần dùng
+- **TC_SEC_005** (PASS): 17 URL, 29 dòng console, bộ nhớ máy: không có PII
 - **TC_SEC_006** (PASS): 4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu
-- **TC_SEC_007** (PASS): 68 tệp build + 3 tệp .env: không có bí mật, không có .map
+- **TC_SEC_007** (PASS): 74 tệp build + 3 tệp .env: không có bí mật, không có .map
 - **TC_SEC_008** (PASS): liên kết ngoài đều có rel noopener; 4 URL chuyển hướng giả không rời app
 - **TC_SEC_009** (PASS): HSTS max-age=31536000; includeSubDomains; nosniff; X-Frame-Options DENY; nguồn lạ không được phép
 - **TC_SEC_010** (PASS): 21 yêu cầu: 200/404; không 500, không lộ lỗi SQL, không trễ bất thường
 - **TC_SEC_011** (FAIL): Máy chủ lộ phiên bản: nginx/1.28.3 (Ubuntu). Cách sửa (DEV backend): thêm "server_tokens off;" vào khối http của nginx rồi reload.
 - **TC_SEC_012** (PASS): high 0, critical 0, moderate 0, low 0
-- **TC_SEC_016** (PASS): npm audit: 0 critical, 3 high, 6 moderate, 1 low trong 682 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.
-- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 7360ms
+- **TC_SEC_016** (PASS): npm audit: 0 critical, 3 high, 6 moderate, 1 low trong 683 gói. Mọi mục high đều thuộc ngoại lệ đã ghi nhận: tar@7.5.24 (high). Lý do ở scripts/qa/audit-exceptions.json.
+- **TC_SEC_013** (PASS): GET giới hạn 180/cửa sổ; thân 2 MB → 428 sau 8036ms
 - **TC_SEC_014** (BLOCKED): API tra cứu đơn (P4) chưa có trên máy chủ DEV (404) và không có quyền đọc nhật ký máy chủ. Phía app đã kiểm ở TC_BL_015 và TC_SEC_006.
 - **TC_SEC_015** (N/A): Không áp dụng: app không có đăng nhập/phiên/cookie (xác nhận ở TC_HA_001), nên không có bề mặt cho JWT, RBAC, Session Fixation hay CSRF dựa trên cookie.
 
@@ -473,20 +479,20 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 | TC_PERF_004 | Performance | Positive | Ảnh ngoài màn hình tải lười, giải mã không chặn | Danh sách 12 sản phẩm trên điện thoại. | 1. Mở danh sách<br>2. Đọc thuộc tính loading/decoding của ảnh dưới màn hình đầu | Mọi ảnh sản phẩm dưới màn hình đầu có loading=lazy; ảnh có decoding=async; ô ảnh giữ chỗ sẵn (cao > 0) trước khi ảnh về. | `[x] PASS` |
 | TC_PERF_005 | Performance | Edge | Danh sách dài 300 sản phẩm: cuộn tải thêm, DOM không phình | Máy chủ trả 300 sản phẩm, 20 sản phẩm mỗi trang (con trỏ); danh sách từ 80 sản phẩm chuyển sang lưới ảo hóa. | 1. Mở danh sách<br>2. Cuộn xuống cuối, bấm Xem thêm sản phẩm 10 lần (220 sản phẩm)<br>3. Đếm thẻ trong DOM và số lần gọi API | Mỗi trang gọi đúng 1 lần, không trùng con trỏ; số thẻ thật trong DOM ≤ 120 (ảo hóa) dù đã tải hơn 200 sản phẩm. | `[x] PASS` |
 | TC_PERF_006 | Performance | Edge | Không rò bộ nhớ khi đi lại nhiều lần (Memory Leak) | Bản build production. | 1. Lặp 14 vòng: danh sách → chi tiết → quay lại → trang chủ<br>2. Sau vòng 4 và vòng 14: ép thu gom rác, đo heap và số nút DOM | Heap tăng không quá 6 MB và số nút DOM tăng không quá 20% giữa vòng 4 và vòng 14. | `[x] PASS` |
-| TC_PERF_007 | Performance | Edge | Tiết kiệm yêu cầu: không gọi trùng, ô tìm kiếm có debounce | Bộ nối HTTP thật của app, máy chủ giả lập ghi lại mọi lần gọi. | 1. Mở trang chủ, đếm lần gọi API và lần gọi trùng URL<br>2. Gõ nhanh 11 ký tự vào ô tìm kiếm | Trang chủ gọi ≤ 10 API, không URL nào bị gọi quá 1 lần; 11 ký tự gõ liền chỉ sinh ≤ 2 lần tìm. | `[x] PASS` |
+| TC_PERF_007 | Performance | Edge | Tiết kiệm yêu cầu: không gọi trùng, ô tìm kiếm có debounce | Bộ nối HTTP thật của app, máy chủ giả lập ghi lại mọi lần gọi. | 1. Mở trang chủ, đếm lần gọi API và lần gọi trùng URL<br>2. Gõ nhanh 11 ký tự vào ô tìm kiếm | Trang chủ gọi ≤ 10 API, không URL nào bị gọi quá 1 lần; 11 ký tự gõ liền chỉ sinh ≤ 2 lần tìm. | `[ ] FAIL` |
 | TC_PERF_008 | Performance | Positive | Máy chủ DEV thật: nén phản hồi, dung lượng và độ trễ | Máy chủ DEV thật, chỉ đọc. Đo từ máy kiểm thử ở nước ngoài qua proxy nên độ trễ cao hơn thực tế trong nước. | 1. GET /home, /products?limit=20 có Accept-Encoding gzip<br>2. Gọi /products 5 lần, lấy trung vị thời gian tới byte đầu | Có nén gzip/br; /home ≤ 400 kB sau giải nén; trung vị TTFB dưới 3 giây (ngưỡng nới vì đo từ xa). | `[x] PASS` |
 | TC_PERF_009 | Performance | Edge | Tải lớn phía máy chủ: Load/Stress/Spike Test, N+1 Query, Connection Pool | Cần môi trường staging riêng và sự đồng ý của chủ hệ thống; kịch bản k6 có sẵn ở scripts/qa/load/k6-catalogue.js. | 1. Chạy k6 tăng dần tới 500 người dùng đồng thời trong 10 phút<br>2. Spike 0 → 500 trong 10 giây<br>3. Bật slow query log, đếm truy vấn cho 1 lần GET /products (N+1 Query)<br>4. Theo dõi Connection Pool và hàng đợi | p95 dưới 800ms, lỗi dưới 1%; không truy vấn N+1; pool không cạn; hệ thống tự hồi sau spike. | `[ ] BLOCKED` |
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1838ms, sản phẩm 1943ms
-- **TC_PERF_002** (PASS): JS khởi động 128 kB gzip, CSS 143 kB gzip, ảnh lớn nhất 66 kB, 4 @font-face đều woff2, tổng 2521 kB
+- **TC_PERF_001** (PASS): trung vị 3 lần: khung app 1536ms, sản phẩm 1668ms
+- **TC_PERF_002** (PASS): JS khởi động 129 kB gzip, CSS 144 kB gzip, ảnh lớn nhất 66 kB, 4 @font-face đều woff2, tổng 2618 kB
 - **TC_PERF_003** (PASS): /home 0.000; /products 0.000; /products/dev-preview-dczc02-26 0.000
 - **TC_PERF_004** (PASS): 12 ảnh: 8 ảnh dưới màn hình đều lazy, decoding=async, ô ảnh giữ chỗ
 - **TC_PERF_005** (PASS): tải 220 sản phẩm bằng 11 lần gọi không trùng; DOM giữ 20 thẻ
-- **TC_PERF_006** (PASS): heap 7.4 → 7.3 MB (-0.0 MB); nút DOM 1077 → 1089
-- **TC_PERF_007** (PASS): trang chủ 10 lần gọi, 0 trùng; gõ 11 ký tự → 1 lần tìm
-- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 768ms, chậm nhất 1005ms (đo từ xa, chỉ để tham khảo)
+- **TC_PERF_006** (PASS): heap 7.6 → 7.7 MB (+0.1 MB); nút DOM 1052 → 1064
+- **TC_PERF_007** (FAIL): 13 lần gọi: /config, /home, /promotions, /products, /products, /products, /categories, /products/khoan-bua-dung-pin-khong-choi-than-dczc02-26-emfkh2kz-dczc02-26, /products/khoan-bua-dung-pin-khong-choi-than-dczc02-26-emfkh2kz-dczc02-26, /products/may-van-vit-dung-pin-khong-choi-than-dcpl2045-admamz-dcpl2045, /products/may-van-vit-va-dap-dung-pin-khong-choi-than-dcpl16-162s-e-dcpl16-162s, /products, /products; trùng: GET /products/khoan-bua-dung-pin-khong-choi-than-dczc02-26-emfkh2kz-dczc02-26?
+- **TC_PERF_008** (PASS): nén gzip; /home 69 kB (đã giải nén); TTFB /products trung vị 820ms, chậm nhất 1017ms (đo từ xa, chỉ để tham khảo)
 - **TC_PERF_009** (BLOCKED): Không chạy thử tải lên máy chủ DEV dùng chung khi chưa có sự đồng ý (có thể làm sập môi trường của đội khác) và không có quyền xem CSDL. Đã chuẩn bị kịch bản k6 để DEV chạy trên staging.
 
 </details>
@@ -520,7 +526,7 @@ Trong số PASS có 1 ca đạt kèm ngoại lệ đã ghi nhận: TC_SEC_016.
 
 <details><summary>Bằng chứng / số đo của lớp này</summary>
 
-- **TC_HA_001** (PASS): 14 yêu cầu API: 0 cookie, 0 token phiên; máy chủ thật không Set-Cookie
+- **TC_HA_001** (PASS): 17 yêu cầu API: 0 cookie, 0 token phiên; máy chủ thật không Set-Cookie
 - **TC_HA_002** (PASS): 502 sau khi đã ghi → thử lại nhận phát lại PV-QA-00001; 1 đơn duy nhất
 - **TC_HA_003** (PASS): 6/6 lần giống nhau: contract_version 1.2.0, 933 sản phẩm, cùng thứ tự
 - **TC_HA_004** (BLOCKED): Không có quyền vào Load Balancer/cụm máy chủ. Phía app đã chứng minh chịu được failover (TC_HA_001, TC_HA_002, TC_API_002). Bàn giao DEV/vận hành diễn tập.

@@ -35,12 +35,12 @@ describe("support entry after the floating button was removed", () => {
 
   it("offers the three support channels on the support tab, in the locked order, with the deployment fallbacks", () => {
     const html = render(null);
-    const order = ["Chat Zalo", "Gọi hotline", "Gửi yêu cầu báo giá"].map((title) => html.indexOf(title));
+    const order = ["Chat Zalo<", "Gọi hotline<", "Gửi yêu cầu<"].map((title) => html.indexOf(title));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain("098 636 6675");
     expect(html).toContain("Đơn hàng của tôi");
-    expect(html).toContain("Hướng dẫn, câu hỏi hay gặp");
+    expect(html).toContain("Hướng dẫn đặt hàng");
     expect(html).toContain("Yêu cầu đã gửi");
     expect(html).not.toContain("Giờ hỗ trợ");
     expect(html).not.toContain("Ngoài giờ");
@@ -60,7 +60,8 @@ describe("support entry after the floating button was removed", () => {
     expect(evening).toContain("Ngoài giờ, mở lại 08:00 Thứ Năm");
     expect(evening).toContain("support-head__main--request");
     expect(evening).toContain("support-head__side--zalo");
-    expect(evening).toContain("Gọi điện trong giờ");
+    // Lịch tuần: hôm nay (thứ Tư) sáng lên, ngày nghỉ được nói bằng chữ chứ không chỉ bằng màu.
+    expect(working.match(/class="is-today"|is-today/g)?.length).toBe(1);
   });
 
   it("keeps the same channels on the contact page of the catalogue-only app", () => {

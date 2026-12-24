@@ -604,8 +604,8 @@ module.exports = [
   },
   {
     id: "TC_UI_026", layer: L, kind: "Positive", env: "mock", name: "Tab Hỗ trợ thay nút hỗ trợ nổi",
-    pre: "Bật đặt hàng. Khung 412 × 827 và 360 × 716.", steps: "1. Mở trang chủ, đọc thanh tab<br>2. Mở danh sách, danh mục, đơn hàng, hướng dẫn: tìm nút hỗ trợ nổi<br>3. Bấm tab \"Hỗ trợ\"<br>4. Bấm \"Chat Zalo\", rồi \"Hướng dẫn\", rồi quay lại và bấm \"Gửi yêu cầu báo giá\"",
-    expected: "Thanh tab có 4 mục (Trang chủ, Danh mục, Giỏ hàng, Hỗ trợ), chữ không bị cắt; không màn nào còn nút hỗ trợ nổi; trang Hỗ trợ có đủ Chat Zalo, gọi hotline (hiện số), trạng thái giờ làm việc và bốn ô việc hay làm; ngoài giờ thì nút chính là Gửi yêu cầu, bấm vào mở đúng đích; tab Hỗ trợ sáng ở trang Hỗ trợ và Hướng dẫn.",
+    pre: "Bật đặt hàng. Khung 412 × 827 và 360 × 716.", steps: "1. Mở trang chủ, đọc thanh tab<br>2. Mở danh sách, danh mục, đơn hàng, hướng dẫn: tìm nút hỗ trợ nổi<br>3. Bấm tab \"Hỗ trợ\"<br>4. Bấm \"Chat Zalo\", rồi \"Hướng dẫn\", rồi quay lại và bấm \"Gửi yêu cầu\"",
+    expected: "Thanh tab có 4 mục (Trang chủ, Danh mục, Giỏ hàng, Hỗ trợ), chữ không bị cắt; không màn nào còn nút hỗ trợ nổi; trang Hỗ trợ có đủ Chat Zalo, gọi hotline (hiện số), trạng thái giờ làm việc ba hàng việc hay làm, câu hỏi mở tại chỗ và lịch trong tuần; ngoài giờ thì nút chính là Gửi yêu cầu, bấm vào mở đúng đích; tab Hỗ trợ sáng ở trang Hỗ trợ và Hướng dẫn.",
     run: async (t) => {
       for (const [width, height] of [[412, 827], [360, 716]]) {
         const session = await t.open({ width, height, timezone: "Asia/Ho_Chi_Minh", initScript: CLOCK(23, 3) });
@@ -623,13 +623,13 @@ module.exports = [
         await session.page.locator(".hn-bottom-navigation__item", { hasText: "Hỗ trợ" }).click();
         await session.page.waitForSelector(".support-hub", { timeout: 8000 });
         const hub = await session.page.evaluate(() => ({
-          rows: [...document.querySelectorAll(".support-tile > span")].map((row) => row.textContent.trim()),
+          rows: [...document.querySelectorAll(".support-channels button, .support-row b")].map((row) => row.textContent.trim()),
           hotline: document.querySelector(".support-facts__hotline")?.textContent.trim() ?? "",
           main: document.querySelector(".support-head__main")?.textContent.trim() ?? "",
           status: document.querySelector(".support-head__status")?.textContent.trim() ?? "",
           active: document.querySelector(".hn-bottom-navigation__item.is-active")?.textContent.trim() ?? "",
         }));
-        expect(hub.rows.join("|") === "Đơn hàng của tôi|Gửi yêu cầu báo giá|Yêu cầu đã gửi|Hướng dẫn, câu hỏi hay gặp" && hub.main === "Chat Zalo" && hub.status === "Đang làm việc, đến 17:30", `${width}px: trang Hỗ trợ có "${hub.rows.join("|")}", nút chính "${hub.main}", trạng thái "${hub.status}"`);
+        expect(hub.rows.join("|") === "Chat Zalo|Gọi hotline|Gửi yêu cầu|Đơn hàng của tôi|Yêu cầu đã gửi|Hướng dẫn đặt hàng" && hub.main === "Chat Zalo" && hub.status === "Đang làm việc, đến 17:30", `${width}px: trang Hỗ trợ có "${hub.rows.join("|")}", nút chính "${hub.main}", trạng thái "${hub.status}"`);
         expect(/^[\d\s.]{8,}$/.test(hub.hotline), `${width}px: hàng hotline không hiện số ("${hub.hotline}")`);
         expect(hub.active === "Hỗ trợ", `${width}px: tab đang sáng là "${hub.active}"`);
         await session.page.evaluate(() => { window.__opened = []; window.open = (url) => { window.__opened.push(String(url)); return null; }; });
@@ -637,13 +637,13 @@ module.exports = [
         await session.page.waitForFunction(() => window.__opened.length > 0, null, { timeout: 5000 });
         const opened = await session.page.evaluate(() => window.__opened[0]);
         expect(/^https:\/\/zalo\.me\//.test(opened), `${width}px: Chat Zalo mở "${opened}"`);
-        await session.page.locator(".support-tile--help").click();
+        await session.page.locator(".support-row--help").click();
         await session.page.waitForSelector(".help-screen", { timeout: 8000 });
         const help = await session.page.evaluate(() => ({ active: document.querySelector(".hn-bottom-navigation__item.is-active")?.textContent.trim() ?? "", back: document.querySelector('button[aria-label="Quay lại"]') !== null }));
         expect(help.active === "Hỗ trợ" && help.back, `${width}px: ở Hướng dẫn tab sáng "${help.active}", có nút quay lại: ${help.back}`);
         await session.page.locator('button[aria-label="Quay lại"]').click();
         await session.page.waitForSelector(".support-hub", { timeout: 8000 });
-        await session.page.locator(".support-tile--request").click();
+        await session.page.locator(".support-head__side--request").click();
         await session.page.waitForFunction(() => location.pathname === "/quote" && new URLSearchParams(location.search).get("source") === "contact", null, { timeout: 8000 });
         await session.close();
       }
@@ -652,7 +652,7 @@ module.exports = [
       const off = await late.page.evaluate(() => ({ main: document.querySelector(".support-head__main").textContent.trim(), status: document.querySelector(".support-head__status").textContent.trim() }));
       expect(off.main === "Gửi yêu cầu" && /^Ngoài giờ, mở lại 08:00/.test(off.status), `Ngoài giờ: ${JSON.stringify(off)}`);
       await late.close();
-      return `412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline và bốn ô việc hoạt động. 20:00: "${off.status}", nút chính "${off.main}"`;
+      return `412px và 360px: 4 tab, không còn nút nổi; Chat Zalo, hotline, gửi yêu cầu và hướng dẫn hoạt động. 20:00: "${off.status}", nút chính "${off.main}"`;
     },
   },
   {
@@ -745,18 +745,18 @@ module.exports = [
       expect(hovers.guarded > 20, `Chỉ thấy ${hovers.guarded} luật :hover trong @media (hover: hover): bộ lọc PostCSS có chạy không?`);
 
       await session.go("/home");
-      await page.waitForSelector(".home-best-section .product-card", { timeout: 12_000 });
-      const strip = await page.evaluate(() => { const rect = document.querySelector(".home-best-section .product-grid").getBoundingClientRect(); const cards = [...document.querySelectorAll(".home-best-section .product-card")].map((card) => Math.round(card.getBoundingClientRect().width)); return [Math.round(rect.left), Math.round(rect.right), innerWidth, cards[0], cards[1]]; });
-      expect(strip[0] >= 12 && strip[2] - strip[1] >= 12 && strip[3] > strip[4] * 2, `Khối "Sản phẩm bán chạy" sai bố cục (${strip.join(", ")})`);
+      await page.waitForSelector(".home-best-section .swiper-slide-active", { timeout: 12_000 });
+      const strip = await page.evaluate(() => { const box = document.querySelector(".home-best-section .swiper-slide-active").getBoundingClientRect(); return [Math.round(box.left), Math.round(innerWidth - box.right)]; });
+      expect(strip[0] >= 12 && Math.abs(strip[0] - strip[1]) <= 1, `Khối "Sản phẩm bán chạy" sai bố cục (${strip.join(", ")})`);
 
       await flows.addFirstInStock(session, 2);
       await session.go("/cart");
       await page.waitForSelector(".order-sticky-bar", { timeout: 8000 });
       await session.scrollTo(99_999);
       await page.waitForTimeout(700);
-      const cart = await page.evaluate(() => { const bar = document.querySelector(".order-sticky-bar").getBoundingClientRect(); return { left: Math.round(bar.left), right: Math.round(bar.right), gap: Math.round(innerHeight - bar.bottom), tabs: document.querySelectorAll(".hn-bottom-navigation").length, width: innerWidth }; });
+      const cart = await page.evaluate(() => { const bar = document.querySelector(".order-sticky-bar").getBoundingClientRect(); return { left: Math.round(bar.left), right: Math.round(bar.right), gap: Math.round(document.querySelector(".hn-bottom-navigation").getBoundingClientRect().top - bar.bottom), width: innerWidth }; });
       expect(cart.left === 0 && cart.right === cart.width, `Thanh "Đặt hàng" không tràn hai mép (${cart.left}–${cart.right} / ${cart.width}px)`);
-      expect(Math.abs(cart.gap) <= 1 && cart.tabs === 0, `Cuối trang giỏ: thanh "Đặt hàng" cách đáy màn ${cart.gap}px, ${cart.tabs} thanh tab`);
+      expect(Math.abs(cart.gap) <= 2, `Cuối trang giỏ: thanh "Đặt hàng" cách thanh tab ${cart.gap}px`);
 
       await flows.openCheckout(session);
       await flows.pick(page, 'input[name="fulfillment_method"][value="DELIVERY"]');
@@ -781,7 +781,7 @@ module.exports = [
 
       const narrow = await t.open({ width: 360, height: 716 });
       await narrow.go("/home");
-      await narrow.page.waitForSelector(".home-best-section .product-card", { timeout: 12_000 });
+      await narrow.page.waitForSelector(".home-best-section .swiper-slide-active", { timeout: 12_000 });
       const overflow = await narrow.page.evaluate(() => { const scroller = document.querySelector(".hn-page"); return scroller.scrollWidth - scroller.clientWidth; });
       expect(overflow <= 0, `Trang chủ 360px tràn ngang ${overflow}px`);
       await narrow.go("/products/dev-preview-dcpl2045");
@@ -809,18 +809,18 @@ module.exports = [
         const session = await t.open({ width, height });
         const { page } = session;
         await session.go("/home");
-        await page.waitForSelector(".home-best-section .product-card", { timeout: 12_000 });
+        await page.waitForSelector(".home-best-section .swiper-slide-active", { timeout: 12_000 });
         await page.waitForTimeout(500);
         const home = await page.evaluate(() => {
           const rect = (selector) => { const node = document.querySelector(selector); if (!node || getComputedStyle(node).display === "none") return null; const box = node.getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; };
           const scroller = document.querySelector(".hn-page");
           const gutter = Math.round(parseFloat(getComputedStyle(document.querySelector(".hn-content")).paddingLeft));
           const cut = [...document.querySelectorAll(".home-job > span")].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent.trim());
-          return { gutter, tab: rect(".hn-bottom-navigation"), desktop: rect(".hn-desktop-navigation"), search: rect(".hn-header-action--stage"), firstCard: rect(".home-best-section .product-card"), overflow: scroller.scrollWidth - scroller.clientWidth, cut };
+          return { gutter, tab: rect(".hn-bottom-navigation"), desktop: rect(".hn-desktop-navigation"), search: rect(".hn-header-action--stage"), firstCard: rect(".home-best-section .swiper-slide-active"), overflow: scroller.scrollWidth - scroller.clientWidth, cut };
         });
         expect(home.tab !== null && home.desktop === null, `${width}px: phải là khung di động (thanh tab ${JSON.stringify(home.tab)}, menu máy tính ${JSON.stringify(home.desktop)})`);
         expect(home.search && home.search[0] >= 0 && home.search[1] - home.search[0] >= 44, `${width}px: nút tìm ở đầu trang ${JSON.stringify(home.search)}`);
-        expect(home.firstCard && Math.abs(home.firstCard[0] - home.gutter) <= 2, `${width}px: thẻ đầu băng "Sản phẩm bán chạy" ở x=${home.firstCard?.[0]}, lề nội dung ${home.gutter}px`);
+        expect(home.firstCard && Math.abs(home.firstCard[0] + home.firstCard[1] - width) <= 2, `${width}px: trang "Sản phẩm bán chạy" lệch khỏi giữa màn (${home.firstCard?.join("–")})`);
         expect(home.overflow <= 0, `${width}px: trang chủ tràn ngang ${home.overflow}px`);
         expect(home.cut.length === 0, `${width}px: tên danh mục bị cắt: ${home.cut.join(", ")}`);
         notes.push(`${width}px lề ${home.gutter}`);
@@ -1224,6 +1224,115 @@ module.exports = [
       expect(/\/cart/.test(page.url()), "Đã rời màn giỏ khi đang đặt hàng");
       await flows.placeOrder(session);
       return `một màn, 1 tấm điền thông tin; nút chính: "${label}"; chưa đồng ý thì không gửi`;
+    },
+  },
+  {
+    id: "TC_UI_047", layer: L, kind: "Positive", env: "mock", name: "Carousel tự chạy, dừng được và không giành nhau",
+    pre: "Bật đặt hàng, giỏ có 1 sản phẩm. Khung 384 × 785, chuyển động bật; một máy bật giảm chuyển động.", steps: "1. Cuộn tới từng carousel (Sản phẩm bán chạy, Ưu đãi, Hỗ trợ, Gợi ý thêm trong giỏ), đợi sang trang<br>2. Bấm Tạm dừng, đợi lâu hơn một trang<br>3. Mở máy bật giảm chuyển động",
+    expected: "Mỗi carousel tự sang trang và trang đang xem đứng giữa khung; mỗi lúc chỉ một carousel chạy; bấm Tạm dừng thì đứng yên; máy bật giảm chuyển động thì không tự chạy.",
+    run: async (t) => {
+      const state = (page, selector) => page.evaluate((target) => {
+        const root = document.querySelector(target), frame = root.querySelector(".swiper").getBoundingClientRect(), middle = frame.left + frame.width / 2;
+        const offsets = [...root.querySelectorAll(".swiper-slide")].map((slide) => { const box = slide.getBoundingClientRect(); return Math.abs(box.left + box.width / 2 - middle); });
+        return { page: [...root.querySelectorAll(".carousel__dots button")].findIndex((dot) => dot.classList.contains("is-active")), off: Math.min(...offsets), width: Math.round(frame.width), playing: document.querySelectorAll(".carousel[data-playing]").length };
+      }, selector);
+      const seen = await Promise.all([["/home", ".home-best-section .carousel"], ["/home", ".offer-carousel"], ["/contact", ".support-stage"], ["/cart", ".cart-suggest .carousel"]].map(async ([route, selector]) => {
+        const session = await t.open({ width: 384, height: 785, reducedMotion: "no-preference" });
+        const { page } = session;
+        if (route === "/cart") await flows.addFirstInStock(session);
+        await session.go(route, 700);
+        await page.locator(selector).evaluate((node) => node.scrollIntoView({ block: "center" }));
+        await page.waitForFunction((target) => document.querySelector(`${target} .swiper-initialized`) && document.querySelector(target).dataset.playing, selector, { timeout: 8000 });
+        const first = await state(page, selector);
+        expect(first.playing === 1, `${selector}: ${first.playing} carousel cùng chạy`);
+        expect(first.width === 384, `${selector}: khung rộng ${first.width}px, không hết chiều ngang màn`);
+        await page.waitForFunction(([target, before]) => [...document.querySelectorAll(`${target} .carousel__dots button`)].findIndex((dot) => dot.classList.contains("is-active")) !== before, [selector, first.page], { timeout: 9000 });
+        await page.locator(`${selector} .carousel__pause`).click();
+        await page.waitForTimeout(900);
+        const stopped = await state(page, selector);
+        expect(stopped.off <= 1, `${selector}: trang đang xem lệch giữa khung ${stopped.off.toFixed(1)}px`);
+        await page.waitForTimeout(6000);
+        const later = await state(page, selector);
+        expect(later.page === stopped.page && later.playing === 0, `${selector}: đã bấm Tạm dừng mà vẫn chạy`);
+        await session.close();
+        return selector;
+      }));
+      const calm = await t.open({ width: 384, height: 785, reducedMotion: "reduce" });
+      await calm.go("/contact", 900);
+      expect(await calm.page.locator(".carousel[data-playing], .carousel__pause").count() === 0, "Máy bật giảm chuyển động mà carousel vẫn tự chạy");
+      await calm.close();
+      return `${seen.length} carousel tự sang trang, đứng giữa, dừng được; giảm chuyển động: đứng yên`;
+    },
+  },
+  {
+    id: "TC_UI_048", layer: L, kind: "Positive", env: "mock", name: "Danh mục: vuốt hoặc chạm để đổi, sản phẩm hiện ngay bên dưới",
+    pre: "Bật đặt hàng. Khung 384 × 785.", steps: "1. Mở Danh mục<br>2. Vuốt sân khấu sang trái<br>3. Chạm ảnh nhỏ thứ tư<br>4. Chọn \"Dụng cụ cầm tay\"<br>5. Quay lại \"Máy công cụ\"<br>6. Bấm \"Xem tất cả\"",
+    expected: "Vuốt hay chạm đều đổi cùng một danh mục ở sân khấu, hàng ảnh nhỏ và nút Xem tất cả; sản phẩm đúng danh mục; danh mục có hàng đứng trước; quay lại nhóm cũ vẫn ở danh mục vừa xem; Xem tất cả mở đúng danh mục.",
+    run: async (t) => {
+      const session = await t.open({ width: 384, height: 785, reducedMotion: "no-preference" });
+      const { page } = session;
+      await session.go("/categories?domain=POWER_TOOLS", 600);
+      await page.waitForSelector(".category-stage .swiper-initialized", { timeout: 8000 });
+      const name = () => page.evaluate(() => document.querySelector(".category-thumbs [aria-pressed=true]")?.textContent.trim() ?? "");
+      const settled = async () => { const label = (await name()).toLocaleLowerCase("vi"); await page.waitForFunction((target) => document.querySelector(".category-picks__all")?.textContent.toLocaleLowerCase("vi").includes(target), label, { timeout: 6000 }); return label; };
+      const first = await settled();
+      const box = await page.locator(".category-stage .swiper").boundingBox();
+      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForTimeout(900);
+      const swiped = await settled();
+      expect(swiped !== first && /\/categories/.test(page.url()), `Vuốt không đổi danh mục (${first} → ${swiped}, ${page.url()})`);
+      await page.locator(".category-thumbs button").nth(3).click();
+      await page.waitForTimeout(900);
+      const tapped = await settled();
+      expect(tapped !== swiped, `Chạm ảnh nhỏ không đổi danh mục (${tapped})`);
+      expect(await page.locator(".category-picks .product-card").count() > 0, `"${tapped}" không có sản phẩm`);
+      await page.locator(".segmented-tabs button", { hasText: "Dụng cụ cầm tay" }).click();
+      await page.waitForTimeout(900);
+      await settled();
+      expect(await page.locator(".category-picks .product-card").count() > 0, "Danh mục đầu của Dụng cụ cầm tay không có sản phẩm");
+      await page.locator(".segmented-tabs button", { hasText: "Máy công cụ" }).click();
+      await page.waitForTimeout(900);
+      expect(await settled() === tapped, `Quay lại Máy công cụ không còn ở "${tapped}"`);
+      await page.locator(".category-picks__all").click();
+      await page.waitForFunction(() => location.pathname === "/products" && new URLSearchParams(location.search).get("category"), null, { timeout: 6000 });
+      return `vuốt: ${first} → ${swiped}; chạm: ${tapped}; nhớ danh mục của từng nhóm; Xem tất cả mở đúng danh sách`;
+    },
+  },
+  {
+    id: "TC_UI_049", layer: L, kind: "Positive", env: "mock", name: "Thanh menu dưới có ở giỏ hàng và trang chi tiết",
+    pre: "Bật đặt hàng, giỏ có 1 sản phẩm. Khung 384 × 785, 320 × 640 và 820 × 1180.", steps: "1. Mở giỏ hàng, trang chi tiết: đo thanh menu và thanh mua<br>2. Cuộn hết trang<br>3. Từ trang chi tiết bấm tab Giỏ hàng, rồi tab Trang chủ",
+    expected: "Thanh menu đủ 4 mục, hiện trọn; thanh Đặt hàng / Thêm vào giỏ nằm sát trên, không đè nhau; nội dung cuối trang không bị che; bấm tab chuyển đúng màn.",
+    run: async (t) => {
+      const notes = await Promise.all([[384, 785], [320, 640], [820, 1180]].map(async ([width, height]) => {
+        const session = await t.open({ width, height });
+        const { page } = session;
+        await flows.addFirstInStock(session);
+        for (const [route, bar] of [["/cart", ".order-sticky-bar"], [DETAIL, ".detail-template__conversion"]]) {
+          await session.go(route, 900);
+          await session.scrollTo(99_999);
+          await page.waitForTimeout(600);
+          const found = await page.evaluate((target) => {
+            const rect = (selector) => { const node = document.querySelector(selector); if (!node || getComputedStyle(node).display === "none") return null; const box = node.getBoundingClientRect(); return { top: Math.round(box.top), bottom: Math.round(box.bottom) }; };
+            const last = [...document.querySelectorAll(".hn-content *")].filter((node) => node.children.length === 0 && node.textContent.trim() && node.getClientRects().length && !node.closest(".order-sticky-bar, .detail-template__conversion, .swiper, [aria-hidden=true]") && getComputedStyle(node).position !== "absolute");
+            return { items: document.querySelectorAll(".hn-bottom-navigation__item").length, nav: rect(".hn-bottom-navigation"), bar: rect(target), end: Math.round(Math.max(...last.map((node) => node.getBoundingClientRect().bottom))), height: innerHeight };
+          }, bar);
+          expect(found.items === 4 && found.nav && found.nav.bottom <= found.height + 1, `${width}px ${route}: thanh menu ${JSON.stringify(found)}`);
+          const top = found.bar && found.bar.bottom > found.bar.top ? found.bar.top : found.nav.top;
+          if (top !== found.nav.top) expect(Math.abs(found.bar.bottom - found.nav.top) <= 2, `${width}px ${route}: thanh mua (đáy ${found.bar.bottom}) và thanh menu (đỉnh ${found.nav.top}) không liền nhau`);
+          expect(found.end <= top, `${width}px ${route}: cuối trang (${found.end}) bị thanh dưới (${top}) che`);
+        }
+        await page.locator(".hn-bottom-navigation__item", { hasText: "Giỏ hàng" }).click();
+        await page.waitForSelector(".order-lines--cart", { timeout: 8000 });
+        await page.waitForFunction(() => document.querySelectorAll(".hn-bottom-navigation").length === 1, null, { timeout: 8000 });
+        await page.locator(".hn-bottom-navigation__item", { hasText: "Trang chủ" }).click();
+        await page.waitForFunction(() => location.pathname === "/home", null, { timeout: 8000 });
+        await session.close();
+        return width;
+      }));
+      return `${notes.join(", ")}px: 4 mục, thanh mua nằm sát trên thanh menu, cuối trang không bị che`;
     },
   },
 ];

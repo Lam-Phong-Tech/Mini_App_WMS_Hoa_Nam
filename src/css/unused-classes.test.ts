@@ -22,7 +22,7 @@ describe("release build: unused class rules", () => {
   });
 
   it("keeps classes built from a prefix, zmp-ui classes and names inside :not()", async () => {
-    const source = ".support-tile--orders { a: b } .zaui-snackbar { a: b } .stage-head:not(.lop-da-bo-tu-lau) { a: b }";
+    const source = ".support-row--orders { a: b } .zaui-snackbar { a: b } .stage-head:not(.lop-da-bo-tu-lau) { a: b }";
     expect(await run(source, "src/css/order-preview.scss")).toBe(source);
   });
 

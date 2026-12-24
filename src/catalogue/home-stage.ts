@@ -41,7 +41,7 @@ export const getVisibleHomeJobs = (categories: Iterable<CategoryDto>): Array<Hom
 
 /** Ảnh cho những danh mục không nằm trong "Hôm nay bạn làm gì?" nhưng có máy thật trong bộ ảnh đóng gói. */
 const EXTRA_CATEGORY_IMAGES: Readonly<Record<string, MachineImageCode>> = {
-  DEV_CLAMPING: "D020501", DEV_HAND_CUTTING: "D130109",
+  DEV_FASTENING: "D020501", DEV_HAND_MEASURING: "D130109", MEASURING_TOOLS: "D130109", DEV_WALL_FINISHING: "D211508",
 };
 
 /** Ảnh máy thật đại diện cho một danh mục; không có thì trang Danh mục dùng biểu tượng. */

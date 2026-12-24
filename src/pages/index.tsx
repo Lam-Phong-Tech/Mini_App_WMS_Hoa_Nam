@@ -14,6 +14,7 @@ import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { CatalogueSkeleton, EmptyCatalogue } from "@/components/catalogue/catalogue-feedback";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
 import { ProductGrid } from "@/components/catalogue/product-grid";
+import { ProductCarousel } from "@/components/catalogue/product-slide";
 import { AppShell } from "@/components/app-shell";
 import { BrandLogo, BrandMark } from "@/components/brand-logo";
 import { useOrderCart } from "@/state/order-context";
@@ -31,8 +32,7 @@ import { CategoryDto, ProductCardDto, isApiSuccess } from "@/types/public-api";
 
 const homeRoute = getFoundationRoute("home");
 
-/** Một thẻ lớn và bốn thẻ nhỏ. */
-const HOME_BEST_SELLER_LIMIT = 5;
+const HOME_BEST_SELLER_LIMIT = 6;
 const HERO_PRODUCT_LIMIT = 4;
 // Two first pages plus at most four further pages per domain. Continue only
 // with an explicit customer action if real stock candidates are still absent.
@@ -259,8 +259,8 @@ const HomePage = () => {
             <h2 id="best-products-title">Sản phẩm bán chạy</h2>
             <button type="button" onClick={() => navigate(`/products${serializeProductQuery({ sort: "best_selling" })}`, { animate: false })}>Xem thêm <UiIcon name="chevronRight" size={20} /></button>
           </div>
-          {bestSellerLoading ? <CatalogueSkeleton cards={2} /> : null}
-          {bestSellers.length ? <ProductGrid products={bestSellers} returnPath="/home" label="Sản phẩm bán chạy" loadedCount={bestSellers.length} /> : null}
+          {bestSellerLoading ? <div className="product-slide-skeleton" aria-busy="true" aria-label="Đang tải sản phẩm bán chạy" /> : null}
+          {bestSellers.length ? <ProductCarousel products={bestSellers} returnPath="/home" label="Sản phẩm bán chạy" /> : null}
         </section>
       ) : null}
 

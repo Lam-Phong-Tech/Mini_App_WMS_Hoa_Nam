@@ -90,3 +90,15 @@ export const getSupportStatus = (intervals: SupportInterval[], now: Date): Suppo
   }
   return null;
 };
+
+/** Bảy ngày trong tuần, từ Thứ Hai: ngày nào làm việc, hôm nay là ngày nào (giờ Việt Nam). */
+export const getSupportWeek = (intervals: SupportInterval[], now: Date): Array<{ day: SupportDay; short: string; label: string; open: boolean; today: boolean }> => {
+  const today = (new Date(now.getTime() + 7 * 60 * 60 * 1000).getUTCDay() + 6) % 7;
+  return SUPPORT_DAY_ORDER.map((day, index) => ({
+    day,
+    short: day === "SUN" ? "CN" : `T${index + 2}`,
+    label: SUPPORT_DAY_LABELS[day],
+    open: intervals.some((interval) => interval.days.includes(day)),
+    today: index === today,
+  }));
+};

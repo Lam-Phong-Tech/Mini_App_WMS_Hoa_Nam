@@ -27,6 +27,7 @@ import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { useScrollEffects } from "@/motion/use-scroll-effects";
 import { useHeaderTone } from "@/hooks/use-header-tone";
 import { useOrderCart } from "@/state/order-context";
+import { useTabBarHeight } from "@/hooks/use-tab-bar-height";
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"] | (typeof ORDER_BOTTOM_NAVIGATION)[number]["key"];
 
@@ -59,6 +60,8 @@ interface AppShellProps {
   route: FoundationRoute;
   children: ReactNode;
   showNavigation?: boolean;
+  /** Đang gửi đơn: thanh tab vẫn hiện nhưng không cho rời trang. */
+  navigationLocked?: boolean;
   /** Có thì nút trái đầu trang là "Quay lại"; không có thì là nút Tìm (trang Danh mục: nút Menu). */
   onBack?: () => void;
   /** Tiêu đề trên nền tối; nội dung trang nằm trong tấm trắng bên dưới. */
@@ -87,6 +90,7 @@ export const AppShell = ({
   route,
   children,
   showNavigation = true,
+  navigationLocked = false,
   onBack,
   title,
   titleId,
@@ -127,6 +131,7 @@ export const AppShell = ({
   const showsMiniCart = MINI_CART_ROUTES.has(route.key) && !keyboardOpen && Boolean(orderCart?.lines.length);
   // Danh mục có sẵn ô tìm ngay dưới tiêu đề nên nút trái mở menu tiện ích.
   const showsMenu = !onBack && route.key === "categories";
+  const navRef = useTabBarHeight(showNavigation && !keyboardOpen);
   const hasHead = head !== undefined || title !== undefined;
 
   const closeMenu = () => setMenuOpen(false);
@@ -337,7 +342,7 @@ export const AppShell = ({
       ) : null}
 
       {showNavigation && !keyboardOpen ? (
-        <nav className={`hn-bottom-navigation${bottomNavigation.length === 4 ? " hn-bottom-navigation--four" : ""}`} aria-label="Điều hướng chính">
+        <nav ref={navRef} className={`hn-bottom-navigation${bottomNavigation.length === 4 ? " hn-bottom-navigation--four" : ""}`} aria-label="Điều hướng chính">
           {showsMiniCart ? <Suspense fallback={null}><MiniCart /></Suspense> : null}
           {bottomNavigation.map((item) => (
             <button
@@ -346,7 +351,9 @@ export const AppShell = ({
               className={`hn-bottom-navigation__item${activeKey === item.key ? " is-active" : ""}`}
               aria-current={activeKey === item.key ? "page" : undefined}
               data-cart-target={item.key === "cart" ? "" : undefined}
+              aria-disabled={navigationLocked || undefined}
               onClick={() => {
+                if (navigationLocked) return;
                 // A highlighted section can contain child routes (quote or
                 // product detail). Its tab must still return to the section.
                 // Bấm lại tab đang mở: cuộn mượt lên đầu trang (Lenis).
