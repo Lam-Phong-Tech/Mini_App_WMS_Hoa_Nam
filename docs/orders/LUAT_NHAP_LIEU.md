@@ -8,7 +8,7 @@ Dùng cho cả app (đã áp dụng, `src/validation/text-input.ts`) và máy ch
 
 | Trường | API | Độ dài (sau khi làm sạch) | Luật |
 |---|---|---|---|
-| `full_name` | P2, P3 | 2–60 | `^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&()/+-]*$` (cờ Unicode) và có ít nhất 2 chữ cái |
+| `full_name` | P2, P3 | 2–60 | Chỉ chữ, số và dấu cách: `^[\p{L}\p{N}][\p{L}\p{M}\p{N} ]*$` (cờ Unicode), có ít nhất 2 chữ cái |
 | `phone` | P2, P3, P4, P5 | 10 số | `^0[35789]\d{8}$` hoặc `^\+84[35789]\d{8}$`; bỏ dấu cách, chấm, gạch trước khi so |
 | `address` (gửi lên) | P2 | 10–500 | App ghép số nhà (≤ 200) + phường/xã + tỉnh; `^[\p{L}\p{N}(][\p{L}\p{M}\p{N} .,'’"&()/+:;#–_-]*$` |
 | `ward_name` | P2 | 2–60 | Như địa chỉ; nên đối chiếu danh mục theo `province_code` |
@@ -23,7 +23,7 @@ Dùng cho cả app (đã áp dụng, `src/validation/text-input.ts`) và máy ch
 
 Làm sạch trước khi so: chuẩn hóa Unicode NFC; bỏ ký tự điều khiển, ký tự rộng 0 (`U+200B–200F`), ký tự đảo chiều (`U+202A–202E`, `U+2066–2069`), `U+FEFF`; giữ tối đa 2 dấu chồng trên một chữ; gộp khoảng trắng.
 
-**Không** chặn theo từ khóa SQL (`select`, `drop`, dấu nháy đơn): vừa chặn nhầm tên thật (O'Brien), vừa không ngăn được tấn công. Chống SQL Injection bằng truy vấn tham số hóa.
+**Không** chặn theo từ khóa SQL (`select`, `drop`, dấu nháy đơn): vừa chặn nhầm dữ liệu thật (địa chỉ có dấu nháy), vừa không ngăn được tấn công. Chống SQL Injection bằng truy vấn tham số hóa.
 
 ## 2. Việc DEV cần làm ở máy chủ
 

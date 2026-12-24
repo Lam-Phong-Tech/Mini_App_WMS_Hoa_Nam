@@ -69,7 +69,7 @@ module.exports = [
   {
     id: "TC_SEC_003", layer: L, kind: "Negative", env: "mock", name: "XSS qua dữ liệu khách nhập (họ tên, địa chỉ, ghi chú)",
     pre: "Họ tên, địa chỉ, ghi chú chứa thẻ img/script.", steps: "1. Nhập dữ liệu độc hại vào từng ô rồi Lưu<br>2. Sửa lại cho đúng, đặt hàng<br>3. Xem màn thành công, chi tiết đơn",
-    expected: "Từng ô báo lỗi rõ ràng, tấm không đóng, không gửi gì tới máy chủ; mã không chạy ở màn nào.",
+    expected: "Họ tên tự bỏ mọi ký tự đặc biệt; địa chỉ và ghi chú báo lỗi rõ ràng, tấm không đóng, không gửi gì tới máy chủ; mã không chạy ở màn nào.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
@@ -78,8 +78,8 @@ module.exports = [
       await flows.fillDelivery(session, `12 ${XSS[2]}`);
       await flows.review(session);
       const error = (field) => session.page.locator(`#order-${field}-error`).innerText().catch(() => null);
-      const shown = { name: await error("full_name"), address: await error("address") };
-      expect(shown.name && shown.address && await session.page.locator(".order-form-sheet").count() === 1, `Dữ liệu độc hại lọt qua: ${JSON.stringify(shown)}`);
+      const shown = { name: await session.page.inputValue("#order-full_name"), address: await error("address") };
+      expect(/^[\p{L}\p{N} ]+$/u.test(shown.name) && shown.address && await session.page.locator(".order-form-sheet").count() === 1, `Dữ liệu độc hại lọt qua: ${JSON.stringify(shown)}`);
       await session.page.fill("#order-full_name", "Nguyễn Văn An");
       await session.page.fill("#order-address", "12 Lê Lợi");
       await flows.fillNote(session, XSS[1]);
@@ -95,7 +95,7 @@ module.exports = [
       expect(!(await xssFired(session)), "Mã chạy ở chi tiết đơn");
       const order = (await session.mockServer()).orders.at(-1);
       expect(!/[<>]/.test(order.full_name + order.address + order.note), "Máy chủ vẫn nhận thẻ HTML");
-      return `${code}: tên "${shown.name}"; địa chỉ "${shown.address}"; ghi chú bị chặn`;
+      return `${code}: ô tên còn "${shown.name}"; địa chỉ "${shown.address}"; ghi chú bị chặn`;
     },
   },
   {

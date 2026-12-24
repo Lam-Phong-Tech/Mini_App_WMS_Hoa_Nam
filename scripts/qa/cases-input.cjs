@@ -178,9 +178,9 @@ module.exports = [
     },
   },
   {
-    id: "TC_BL_025", layer: "Logic", kind: "Negative", env: "mock", name: "Ô chuyên dụng chỉ nhận đúng loại ký tự (SĐT, số lượng, mã giảm giá, mã đơn)",
-    pre: "Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng.", steps: "1. Dán \"0901abc<b>234 567\" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0, 99999 vào số lượng<br>3. Dán \"hoanam5';--<x>\" vào mã giảm giá, \"pv-000123<x>\" vào mã đơn",
-    expected: "Ký tự lạ bị loại ngay khi gõ; số lượng luôn là số nguyên từ 1 đến 9.999.",
+    id: "TC_BL_025", layer: "Logic", kind: "Negative", env: "mock", name: "Ô chuyên dụng chỉ nhận đúng loại ký tự (họ tên, SĐT, số lượng, mã giảm giá, mã đơn)",
+    pre: "Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng.", steps: "1. Dán \"Trần-Lê @Ánh* 2 🔧\" vào họ tên ở form đặt hàng và form tư vấn; dán \"0901abc<b>234 567\" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0, 99999 vào số lượng<br>3. Dán \"hoanam5';--<x>\" vào mã giảm giá, \"pv-000123<x>\" vào mã đơn",
+    expected: "Ký tự lạ bị loại ngay khi gõ; họ tên chỉ còn chữ, số, dấu cách; số lượng luôn là số nguyên từ 1 đến 9.999.",
     run: async (t) => {
       const session = await t.open();
       const { page } = session;
@@ -200,6 +200,8 @@ module.exports = [
       }
       await flows.openCheckout(session);
       await flows.editRecipient(page);
+      const name = await paste(page, "#order-full_name", "Trần-Lê @Ánh* 2 🔧");
+      expect(name.trim() === "Trần Lê Ánh 2", `Họ tên còn "${name}"`);
       const phone = await paste(page, "#order-phone", "0901abc<b>234 567");
       expect(phone === "0901234 567", `SĐT còn "${phone}"`);
       const wide = await paste(page, "#order-phone", "０９０１２３４５６７");
@@ -211,7 +213,10 @@ module.exports = [
       await session.go("/orders", 500);
       const code = await paste(page, "#lookup-code", "pv-000123<\"'>");
       expect(code === "PV-000123", `Mã đơn còn "${code}"`);
-      return `số lượng ${seen.join(", ")}; SĐT, mã giảm giá, mã đơn đã lọc`;
+      await session.go("/quote?source=contact", 600);
+      const contact = await paste(page, "#quote-full_name", "Trần-Lê @Ánh* 2 🔧");
+      expect(contact.trim() === "Trần Lê Ánh 2", `Họ tên tư vấn còn "${contact}"`);
+      return `họ tên "${name.trim()}"; số lượng ${seen.join(", ")}; SĐT, mã giảm giá, mã đơn đã lọc`;
     },
   },
   {

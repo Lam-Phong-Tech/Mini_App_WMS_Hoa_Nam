@@ -46,9 +46,11 @@ export const cleanParagraph = (value: string | null | undefined): string => (val
   .normalize("NFC").replace(/\r\n?/g, "\n").replace(HIDDEN_CHARACTERS, "").replace(STACKED_MARKS, "$1")
   .replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
-/** Tên người hoặc công ty: chữ mọi ngôn ngữ, số, dấu câu thường gặp; bắt đầu bằng chữ hoặc số. */
-const NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&()/+-]*$/u;
-const NAME_FORBIDDEN = /[^\p{L}\p{M}\p{N} .,'’&()/+-]/gu;
+/** Họ tên: chỉ chữ (mọi ngôn ngữ), số và dấu cách; không nhận ký tự đặc biệt nào. */
+const NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ]*$/u;
+const NAME_SYMBOLS = /[^\p{L}\p{M}\p{N}\s]+/gu;
+/** Ký hiệu nằm giữa hai chữ ("Trần-Lê") đổi thành dấu cách để không dính chữ. */
+const NAME_JOINERS = /([\p{L}\p{M}\p{N}])[^\p{L}\p{M}\p{N}\s'’]+(?=[\p{L}\p{N}])/gu;
 const ADDRESS = /^[\p{L}\p{N}(][\p{L}\p{M}\p{N} .,'’"&()/+:;#–_-]*$/u;
 const TWO_LETTERS = /\p{L}[^\p{L}]*\p{L}/u;
 const MARKUP = /[<>]/;
@@ -57,7 +59,7 @@ export const getNameError = (value: string): string | null => {
   const name = cleanLine(value);
   if (!name) return "Vui lòng nhập họ và tên.";
   if (name.length > INPUT_LIMITS.fullName) return `Họ và tên tối đa ${INPUT_LIMITS.fullName} ký tự.`;
-  if (!NAME.test(name)) return "Họ và tên chỉ gồm chữ, số và các dấu . , ' - & ( ) /";
+  if (!NAME.test(name)) return "Họ và tên chỉ gồm chữ và số.";
   return TWO_LETTERS.test(name) ? null : "Họ và tên cần ít nhất 2 chữ cái.";
 };
 
@@ -74,10 +76,13 @@ export const getNoteError = (value: string, max: number = INPUT_LIMITS.note): st
   return MARKUP.test(note) ? "Ghi chú không dùng ký tự < và >." : null;
 };
 
+/** Ô họ tên: bỏ ký tự đặc biệt và emoji ngay khi gõ hoặc dán. */
+export const typeName = (value: string): string => limitTyping(
+  limitTyping(value, Number.MAX_SAFE_INTEGER).replace(NAME_JOINERS, "$1 ").replace(NAME_SYMBOLS, "").replace(/^\s+/, ""), INPUT_LIMITS.fullName);
+
 /** Tên lấy từ Zalo hay có emoji: bỏ phần không hợp lệ để khách không phải sửa tay. */
 export const toAllowedName = (value: string | null | undefined): string | null => {
-  const name = cleanLine(cleanLine(value).replace(NAME_FORBIDDEN, " ")).replace(/^[^\p{L}\p{N}]+/u, "")
-    .slice(0, INPUT_LIMITS.fullName).trim();
+  const name = cleanLine(typeName(cleanLine(value))).replace(/^\p{M}+/u, "").trim();
   return name && getNameError(name) === null ? name : null;
 };
 

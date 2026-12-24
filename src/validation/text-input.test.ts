@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, limitTyping, toAllowedName, toSearchTerm, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
+import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, limitTyping, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
 
 describe("làm sạch", () => {
   it("bỏ ký tự ẩn, ký tự đảo chiều và gộp khoảng trắng", () => {
@@ -19,8 +19,18 @@ describe("làm sạch", () => {
 });
 
 describe("họ tên", () => {
-  it.each(["Nguyễn Thị Ánh Tuyết", "O'Brien-Lê", "Cty TNHH XD & TM Số 1 (CN 2)", "Y Lan", "李小龙"])("nhận %s", (name) => expect(getNameError(name)).toBeNull());
-  it.each(["", "A", "1234", "<script>alert(1)</script>", "An<img src=x>", "=HYPERLINK(1)", "@cmd", "An 🔧", "'; DROP TABLE x;--", "a".repeat(INPUT_LIMITS.fullName + 1)])("chặn %s", (name) => expect(getNameError(name)).not.toBeNull());
+  it.each(["Nguyễn Thị Ánh Tuyết", "Cửa hàng Số 1", "Y Lan", "李小龙"])("nhận %s", (name) => expect(getNameError(name)).toBeNull());
+  it.each(["", "A", "1234", "O'Brien", "Trần-Lê", "An.", "An & Bình", "An_1", "<script>alert(1)</script>", "An<img src=x>", "=HYPERLINK(1)", "@cmd", "An 🔧", "'; DROP TABLE x;--", "a".repeat(INPUT_LIMITS.fullName + 1)])("chặn %s", (name) => expect(getNameError(name)).not.toBeNull());
+  it("bỏ ký tự đặc biệt ngay khi gõ, không dính chữ và không nuốt dấu cách đang gõ", () => {
+    expect(typeName("Lê Văn ")).toBe("Lê Văn ");
+    expect(typeName("Nguyễn Văn An 2")).toBe("Nguyễn Văn An 2");
+    expect(typeName("Nguyễn Văn An".normalize("NFD"))).toBe("Nguyễn Văn An".normalize("NFD"));
+    expect(typeName("An@#$%")).toBe("An");
+    expect(typeName("Trần-Lê O'Brien")).toBe("Trần Lê OBrien");
+    expect(typeName("  <b>An</b>")).toBe("b An b");
+    expect(typeName("-".repeat(5000))).toBe("");
+    expect(getNameError(typeName("An <img src=x onerror=1>"))).toBeNull();
+  });
   it("tên Zalo có emoji thì bỏ emoji, toàn emoji thì để trống", () => {
     expect(toAllowedName("🌸 An Shop 🌸")).toBe("An Shop");
     expect(toAllowedName("🌸🌸")).toBeNull();

@@ -149,12 +149,12 @@ module.exports = [
     },
   },
   {
-    id: "TC_BL_008", layer: L, kind: "Edge", env: "mock", name: "Họ tên 60 ký tự có dấu; ghi chú 500 ký tự có emoji",
-    pre: "Tên dài đúng 60 ký tự gồm dấu tiếng Việt, dấu nháy, gạch nối; ghi chú 500 ký tự.", steps: "1. Điền form<br>2. Đặt hàng<br>3. So dữ liệu máy chủ nhận",
+    id: "TC_BL_008", layer: L, kind: "Edge", env: "mock", name: "Họ tên 60 ký tự có dấu và số; ghi chú 500 ký tự có emoji",
+    pre: "Tên dài đúng 60 ký tự gồm chữ có dấu tiếng Việt và số; ghi chú 500 ký tự.", steps: "1. Điền form<br>2. Đặt hàng<br>3. So dữ liệu máy chủ nhận",
     expected: "Đơn tạo được; tên và ghi chú lưu nguyên vẹn, không cắt, không lỗi mã hóa.",
     run: async (t) => {
       const session = await t.open();
-      const name = `Nguyễn Thị Ánh Tuyết O'Brien-Lê ${"ơ".repeat(100)}`.slice(0, 60);
+      const name = `Nguyễn Thị Ánh Tuyết Trần Lê 2 ${"ơ".repeat(100)}`.slice(0, 60);
       const note = `Giao giờ hành chính 😀 "gọi trước" & để ở bảo vệ. ${"ghi chú ".repeat(200)}`.slice(0, 500);
       await flows.addFirstInStock(session);
       await flows.openCheckout(session);

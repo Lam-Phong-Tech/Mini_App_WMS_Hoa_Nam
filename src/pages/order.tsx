@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, Ref, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { INPUT_LIMITS, limitTyping, typePhone } from "@/validation/text-input";
+import { INPUT_LIMITS, limitTyping, typeName, typePhone } from "@/validation/text-input";
 import { FieldCount } from "@/components/field-count";
 import { useBack, useNavigate } from "@/motion/nav";
 import { useSheetDrag } from "@/motion/sheet-drag";
@@ -527,7 +527,7 @@ export const OrderCartPage = () => {
               }} />}
             {recipientReady ? null : <>
               <div className="st-field"><label htmlFor="order-full_name">Họ và tên <span aria-hidden="true">*</span></label>
-                <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Tên người nhận" maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("full_name", limitTyping(event.target.value, INPUT_LIMITS.fullName))} /><FieldCount value={draft.full_name} max={INPUT_LIMITS.fullName} /></div>
+                <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Tên người nhận" maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("full_name", typeName(event.target.value))} /><FieldCount value={draft.full_name} max={INPUT_LIMITS.fullName} /></div>
               <FieldError id="full_name" errors={errors} />
               <div className="st-field"><label htmlFor="order-phone">Số điện thoại <span aria-hidden="true">*</span></label>
                 <input id="order-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="Ví dụ 0912345678" maxLength={INPUT_LIMITS.phone} value={draft.phone} required aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("phone", typePhone(event.target.value))} /></div>

@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
-import { INPUT_LIMITS, limitTyping, typePhone } from "@/validation/text-input";
+import { INPUT_LIMITS, limitTyping, typeName, typePhone } from "@/validation/text-input";
 import { FieldCount } from "@/components/field-count";
 import { useNavigate } from "@/motion/nav";
 
@@ -278,7 +278,7 @@ const QuoteRequestPage = () => {
         setFieldErrors((current) => ({ ...current, ...(values.full_name ? { full_name: [] } : {}), ...(values.phone ? { phone: [] } : {}) }));
         retryAttempt.current = null;
       }} />
-      <div className="st-field"><label htmlFor="quote-full_name">Họ và tên <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-full_name" value={form.full_name} onChange={(event) => update("full_name", limitTyping(event.target.value, INPUT_LIMITS.fullName))} maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Tên người liên hệ" /></div>
+      <div className="st-field"><label htmlFor="quote-full_name">Họ và tên <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-full_name" value={form.full_name} onChange={(event) => update("full_name", typeName(event.target.value))} maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Tên người liên hệ" /></div>
       {quoteFieldError(fieldErrors, "full_name") ? <span className="field-error" role="alert">{quoteFieldError(fieldErrors, "full_name")}</span> : null}
       <div className="st-field"><label htmlFor="quote-phone">Số điện thoại <span className="required-mark" aria-hidden="true">*</span></label><input id="quote-phone" type="tel" value={form.phone} onChange={(event) => update("phone", typePhone(event.target.value))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={INPUT_LIMITS.phone} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder="Ví dụ 0912345678" /></div>
       {quoteFieldError(fieldErrors, "phone") ? <span className="field-error" role="alert">{quoteFieldError(fieldErrors, "phone", form.phone)}</span> : null}
