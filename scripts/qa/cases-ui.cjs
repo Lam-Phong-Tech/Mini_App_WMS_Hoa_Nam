@@ -774,7 +774,7 @@ module.exports = [
       const detail = await narrow.page.evaluate(() => {
         const tabs = [...document.querySelectorAll(".detail-tabs > button")].map((tab) => Math.round(tab.getBoundingClientRect().right));
         // Nút thanh mua có hai dòng (chữ và tiền): mỗi dòng không được gãy.
-        const add = [...document.querySelectorAll(".order-sticky-buy__add > span, .order-sticky-buy__add > small, .order-detail-purchase__now")].map((part) => { const range = document.createRange(); range.selectNodeContents(part); return new Set([...range.getClientRects()].filter((box) => box.width > 1).map((box) => Math.round(box.bottom / 6))).size; });
+        const add = [...document.querySelectorAll(".order-sticky-buy__label > b:first-child, .order-sticky-buy__add > small, .order-detail-purchase__now")].map((part) => { const range = document.createRange(); range.selectNodeContents(part); return new Set([...range.getClientRects()].filter((box) => box.width > 1).map((box) => Math.round(box.bottom / 6))).size; });
         return { tabs, add, width: innerWidth };
       });
       expect(detail.tabs.length === 4 && Math.max(...detail.tabs) <= detail.width, `360px: hàng tab chi tiết tràn (${detail.tabs.join(", ")} / ${detail.width}px)`);
@@ -978,25 +978,17 @@ module.exports = [
   },
   {
     id: "TC_UI_033", layer: L, kind: "Edge", env: "mock", name: "Cỡ chữ của máy từ rất nhỏ tới rất lớn không làm vỡ trang chủ, danh sách, chi tiết",
-    pre: "Nhân cỡ chữ 0,8 · 1 · 1,15 · 1,3 · 1,5 như Android WebView. Khung 320, 390, 800px.", steps: "1. Mở từng màn<br>2. Đổi cỡ chữ<br>3. Đo tràn ngang, chữ tràn nút, giá đè nút \"+\"",
+    pre: "Cỡ chữ hệ thống 0,8 · 1 · 1,15 · 1,3 · 1,5 phóng đúng như Android WebView (chữ to lên, khung px và em giữ nguyên). Khung 320, 384, 800px.", steps: "1. Đặt cỡ chữ<br>2. Mở từng màn<br>3. Đo tràn ngang, chữ tràn nút, giá đè nút \"+\"",
     expected: "Không tràn ngang, chữ nằm trọn trong nút, giá không đè nút.",
     run: async (t) => {
       let checks = 0;
-      await Promise.all([[320, 568], [390, 760], [800, 1180]].map(async ([width, height]) => {
-        const session = await t.open({ width, height, reducedMotion: "reduce" });
-        for (const route of ["/home", "/products", DETAIL, "/products/dev-preview-dcmy125"]) {
-          await session.go(route, 700);
-          await session.page.waitForSelector(".product-card", { timeout: 12_000 });
-          await session.page.evaluate(() => {
-            const base = [...document.querySelectorAll("#app *")].map((node) => { const style = getComputedStyle(node); return [node, parseFloat(style.fontSize), style.lineHeight]; });
-            window.__zoom = (scale) => base.forEach(([node, size, line]) => {
-              if (size) node.style.setProperty("font-size", `${size * scale}px`, "important");
-              if (line.endsWith("px")) node.style.setProperty("line-height", `${parseFloat(line) * scale}px`, "important");
-            });
-          });
-          for (const scale of [0.8, 1, 1.15, 1.3, 1.5]) {
-            const bad = await session.page.evaluate((value) => {
-              window.__zoom(value);
+      await Promise.all([[320, 568], [384, 785], [800, 1180]].map(async ([width, height]) => {
+        for (const scale of [0.8, 1, 1.15, 1.3, 1.5]) {
+          const session = await t.open({ width, height, reducedMotion: "reduce", ...(scale === 1 ? {} : { initScript: `(${textZoom})(${scale})` }) });
+          for (const route of ["/home", "/products", DETAIL, "/products/dev-preview-dcmy125"]) {
+            await session.go(route, 700);
+            await session.page.waitForSelector(".product-card", { timeout: 12_000 });
+            const bad = await session.page.evaluate(() => {
               const problems = [], page = document.querySelector(".hn-page");
               if (page.scrollWidth > page.clientWidth + 1) problems.push(`tràn ngang ${page.scrollWidth - page.clientWidth}px`);
               const text = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
@@ -1012,12 +1004,12 @@ module.exports = [
                 }
               }
               return [...new Set(problems)];
-            }, scale);
+            });
             checks += 1;
             expect(!bad.length, `${width}px ${route} cỡ chữ ×${scale}: ${bad.join(", ")}`);
           }
+          await session.close();
         }
-        await session.close();
       }));
       return `${checks} lượt đo không vỡ`;
     },
@@ -1579,6 +1571,106 @@ module.exports = [
       }));
       expect(!jumps.length, `Trang tự nhảy: ${jumps.slice(0, 5).join("; ")}${jumps.length > 5 ? ` và ${jumps.length - 5} chỗ khác` : ""}`);
       return `${steps} nấc cuộn trên 6 màn × 2 cỡ máy: không nấc nào bị trôi`;
+    },
+  },
+  {
+    id: "TC_UI_057", layer: L, kind: "Negative", env: "http", name: "Màn báo lỗi và tấm lọc khi máy chủ hỏng: nút cao bình thường, không khối nào đè nhau",
+    pre: "Máy chủ trả lỗi cho sản phẩm và danh mục. Điện thoại 384 × 785.", steps: "1. Mở danh sách khi /products lỗi 500<br>2. Mở app khi máy chủ báo bảo trì<br>3. Mở tấm lọc khi /categories lỗi<br>4. Máy chủ chạy lại, bấm Thử lại",
+    expected: "Nút Thử lại, Gọi hotline cao 44 đến 64px, nằm trọn trong màn; bảo trì báo ở cả giỏ hàng; các nhóm trong tấm lọc xếp nối nhau, không đè; bấm Thử lại thì danh sách hiện ra.",
+    run: async (t) => {
+      const session = await t.open({ fakeApi: true, width: 384, height: 785 });
+      const { page, api } = session;
+      const buttons = (where) => page.evaluate(() => [...document.querySelectorAll(".system-state__actions > *")].map((node) => { const box = node.getBoundingClientRect(); return { text: node.textContent.trim(), height: Math.round(box.height), left: box.left, right: box.right }; }))
+        .then((list) => { expect(list.length && list.every((item) => item.height >= 44 && item.height <= 64 && item.left >= 0 && item.right <= 384), `${where}: ${JSON.stringify(list)}`); return list.length; });
+      let down = true;
+      api.on((call) => down && call.route === "/products", () => ({ status: 500, json: api.failure("INTERNAL_ERROR") }));
+      await session.go("/products", 400);
+      await page.waitForSelector(".system-state__actions", { timeout: 15_000 });
+      await buttons("Danh sách lỗi 500");
+      expect(!(await page.locator(".catalogue-count:visible").count()), "Danh sách lỗi mà vẫn hiện số đếm sản phẩm");
+      down = false;
+      await page.locator(".system-state__actions button", { hasText: "Thử lại" }).click();
+      await page.waitForSelector(".product-card", { timeout: 12_000 });
+      let categoriesDown = true;
+      api.on((call) => categoriesDown && call.route === "/categories", () => ({ status: 500, json: api.failure("INTERNAL_ERROR") }));
+      await session.go("/products", 800);
+      await page.locator(".filter-button, .catalogue-tools button[aria-haspopup='dialog']").last().click();
+      await page.waitForSelector(".chip-choice--failed", { timeout: 12_000 });
+      await page.waitForTimeout(400);
+      const groups = await page.evaluate(() => [...document.querySelectorAll(".hn-sheet .chip-choice")].map((node) => { const box = node.getBoundingClientRect(); return { name: (node.querySelector("legend, b")?.textContent ?? "").trim(), top: box.top, bottom: box.bottom }; }));
+      groups.slice(1).forEach((group, index) => expect(group.top >= groups[index].bottom - 1, `Tấm lọc: "${group.name}" đè lên "${groups[index].name}"`));
+      categoriesDown = false;
+      await page.locator(".chip-choice--failed button").click();
+      await page.waitForFunction(() => !document.querySelector(".chip-choice--failed") && document.querySelectorAll('.hn-sheet input[name="filter-category"]').length > 1, null, { timeout: 12_000 });
+      const maintenance = await t.open({ fakeApi: true, width: 384, height: 785 });
+      maintenance.api.on((call) => call.route === "/config", (call, defaults) => { const { json } = defaults(call); return { json: { ...json, data: { ...json.data, maintenance: { enabled: true, message: "Hệ thống bảo trì đến 14:00." } } } }; });
+      for (const route of ["/home", "/cart"]) {
+        await maintenance.go(route, 600);
+        await maintenance.page.waitForSelector(".system-state__actions", { timeout: 15_000 });
+        expect(/bảo trì/i.test(await maintenance.text(".system-state")), `${route} không báo bảo trì`);
+      }
+      return `${groups.length} nhóm lọc không đè nhau; nút lỗi cao 44–64px; bảo trì báo ở trang chủ và giỏ`;
+    },
+  },
+  {
+    id: "TC_UI_058", layer: L, kind: "Edge", env: "http", name: "Mở app khi mạng chậm: khung chờ đứng đúng chỗ nội dung, không xô màn, thanh menu đủ mục từ đầu",
+    pre: "Khách từng mở app (đặt hàng đang bật). Mỗi lần gọi máy chủ trễ 700 ms trở lên.", steps: "1. Mở \"/\" và /home<br>2. Ghi mọi lần bố cục bị xô từ lúc trống tới lúc đủ dữ liệu<br>3. Đếm mục của thanh menu ở khung đầu tiên",
+    expected: "Tổng độ xô bố cục dưới 0,02; thanh menu có 4 mục ngay từ đầu, không đổi từ 3 sang 4.",
+    run: async (t) => {
+      const session = await t.open({
+        fakeApi: true, width: 384, height: 785,
+        initScript: `window.__shift = 0; window.__tabs = []; new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__shift += entry.value; }).observe({ type: "layout-shift", buffered: true });
+          new MutationObserver(() => { for (const bar of document.querySelectorAll(".tab-bar__items")) if (window.__tabs.at(-1) !== bar.children.length) window.__tabs.push(bar.children.length); }).observe(document, { childList: true, subtree: true });`,
+      });
+      const { page, api } = session;
+      await session.go("/home", 1200); // lần mở đầu tiên: máy nhớ cửa hàng đang bật đặt hàng
+      let order = 0;
+      api.on(() => true, async (call, defaults) => { order += 1; await new Promise((done) => { setTimeout(done, 700 + (order % 4) * 150); }); return defaults(call); });
+      const seen = [];
+      for (const route of ["/", "/home"]) {
+        await session.go(route, 0);
+        await page.waitForSelector(".hero-slide, .home-hero img", { timeout: 15_000 });
+        await page.waitForTimeout(2500);
+        const result = await page.evaluate(() => ({ shift: Number(window.__shift.toFixed(3)), tabs: window.__tabs }));
+        expect(result.shift < 0.02, `${route}: bố cục bị xô ${result.shift}`);
+        expect(result.tabs.join() === "4", `${route}: thanh menu đổi số mục ${result.tabs.join(" → ")}`);
+        seen.push(`${route} ${result.shift}`);
+      }
+      return `độ xô bố cục: ${seen.join(", ")}; thanh menu 4 mục từ khung đầu`;
+    },
+  },
+  {
+    id: "TC_UI_059", layer: L, kind: "Edge", env: "mock", name: "Cỡ chữ Android 100% đến 150%: khung nở theo chữ, giá thẳng hàng, bộ − số + trong giỏ đứng yên",
+    pre: "WebView Android phóng chữ nhưng giữ nguyên khung px và đơn vị em (đo trên máy thật).", steps: "1. Đặt cỡ chữ 100%, 115%, 130%, 150%<br>2. Trang chủ: so khối tên với hai dòng chữ, so hàng giá các thẻ<br>3. Giỏ: đổi số lượng 1, 2, 10, 99 và đo vị trí bộ − số +",
+    expected: "App đo đúng hệ số phóng chữ; khối tên đủ chỗ cho hai dòng nên giá các thẻ thẳng hàng; ô số lượng không nhảy dòng khi tiền dài ra; không có gì tràn ngang.",
+    run: async (t) => {
+      const seen = [];
+      for (const factor of [1, 1.15, 1.3, 1.5]) {
+        const session = await t.open({ width: 384, height: 785, reducedMotion: "reduce", ...(factor === 1 ? {} : { initScript: `(${textZoom})(${factor})` }) });
+        const { page } = session;
+        await flows.addBySlug(session, "dev-preview-d020501");
+        await session.go("/home", 900);
+        const home = await page.evaluate(() => {
+          const root = document.documentElement, rail = [...document.querySelectorAll(".product-rail .product-card")].slice(0, 4);
+          const tops = rail.map((card) => Math.round(card.querySelector(".order-preview-price").getBoundingClientRect().top));
+          return { em: Number(getComputedStyle(root).getPropertyValue("--em-fit")), text: Number(getComputedStyle(root).getPropertyValue("--text-fit")), spread: Math.max(...tops) - Math.min(...tops), over: document.querySelector(".hn-page").scrollWidth - innerWidth };
+        });
+        expect(Math.abs(home.em - factor) < .02 && Math.abs(home.text - factor) < .02, `Cỡ chữ ${factor}: app đo được em ${home.em}, chữ ${home.text}`);
+        expect(home.spread <= 1 && home.over <= 0, `Cỡ chữ ${factor}: giá các thẻ lệch ${home.spread}px, tràn ngang ${home.over}px`);
+        await session.go("/cart", 700);
+        const tops = [];
+        for (const quantity of ["1", "2", "10", "99"]) {
+          const input = page.locator(".cart-line .order-quantity input").first();
+          await input.fill(quantity);
+          await input.press("Enter");
+          await page.waitForTimeout(150);
+          tops.push(await page.evaluate(() => { const line = document.querySelector(".cart-line"); return Math.round(line.querySelector(".order-quantity").getBoundingClientRect().top - line.getBoundingClientRect().top); }));
+        }
+        expect(new Set(tops).size === 1, `Cỡ chữ ${factor}: bộ − số + nhảy chỗ ${tops.join(" → ")}`);
+        seen.push(`${Math.round(factor * 100)}%`);
+        await session.close();
+      }
+      return `${seen.join(", ")}: giá thẳng hàng, bộ − số + đứng yên từ 1 tới 99 chiếc`;
     },
   },
 ];

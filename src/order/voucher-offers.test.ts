@@ -17,6 +17,14 @@ describe("voucher offers", () => {
     expect(usable.map((offer) => [offer.code, offer.badge])).toEqual([["NAM", "−5%"], ["SHIP", "Miễn phí ship"]]);
     expect(blocked).toMatchObject([{ code: "LON", reason: "Áp dụng cho đơn từ 5.000.000 ₫ (tạm tính)." }]);
   });
+  it("chưa hỏi được máy chủ thì không ghi là mã không dùng được", () => {
+    const { usable, blocked, failed } = buildVoucherOffers([promotion("NAM", "-5%"), promotion("LON", "-300K")], new Map<string, VoucherCheck>([
+      ["NAM", { reason: "Chưa kiểm tra được mã.", failed: true }],
+      ["LON", { reason: "Áp dụng cho đơn từ 5.000.000 ₫." }],
+    ]));
+    expect([usable.length, blocked.map((offer) => offer.code), failed]).toEqual([0, ["LON"], true]);
+    expect(buildVoucherOffers([], new Map()).failed).toBe(false);
+  });
   it("counts waived shipping and still lists a typed code that is not a public promotion", () => {
     expect(getVoucherSaving(quote("A", 10_000, 30_000))).toBe(40_000);
     expect(buildVoucherOffers([], new Map([["RIENG", { quote: quote("RIENG", 5_000) }]])).usable[0]).toMatchObject({ code: "RIENG", badge: "Mã" });

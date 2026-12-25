@@ -1,6 +1,7 @@
 import type { PromotionDto, VoucherQuoteDto } from "@/types/public-api";
 
-export type VoucherCheck = { quote: VoucherQuoteDto } | { reason: string };
+/** `failed`: chưa hỏi được máy chủ (mất mạng, lỗi 5xx), khác với mã bị từ chối có lý do. */
+export type VoucherCheck = { quote: VoucherQuoteDto } | { reason: string; failed?: boolean };
 
 export interface VoucherOffer {
   code: string;
@@ -23,13 +24,15 @@ export const getOfferBadge = (badge: string | null | undefined, fallback: string
 /** Nhãn ngắn ("−5%") in cỡ lớn trên cuống vé; nhãn chữ ("Miễn phí ship") in cỡ thường cho vừa cuống. */
 export const isShortBadge = (badge: string): boolean => badge.length <= 4;
 
-/** Mã dùng được lên trước, giảm nhiều nhất đứng đầu; mã chưa dùng được xếp sau kèm lý do. */
+/** Mã dùng được lên trước, giảm nhiều nhất đứng đầu; mã chưa dùng được xếp sau kèm lý do. Mã chưa hỏi được thì không xếp vào đâu cả, chỉ báo `failed`. */
 export const buildVoucherOffers = (
   promotions: PromotionDto[],
   checks: ReadonlyMap<string, VoucherCheck>,
-): { usable: VoucherOffer[]; blocked: VoucherOffer[] } => {
+): { usable: VoucherOffer[]; blocked: VoucherOffer[]; failed: boolean } => {
   const offers: VoucherOffer[] = [];
+  let failed = false;
   checks.forEach((check, code) => {
+    if ("failed" in check && check.failed) { failed = true; return; }
     const promotion = promotions.find((item) => item.voucher_code === code);
     const quote = "quote" in check ? check.quote : null;
     offers.push({
@@ -44,5 +47,6 @@ export const buildVoucherOffers = (
   return {
     usable: offers.filter((offer) => offer.quote).sort((a, b) => getVoucherSaving(b.quote!) - getVoucherSaving(a.quote!)),
     blocked: offers.filter((offer) => !offer.quote),
+    failed,
   };
 };

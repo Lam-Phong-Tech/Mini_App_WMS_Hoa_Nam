@@ -16,7 +16,7 @@ export type VoucherState =
   | { phase: "idle" }
   | { phase: "checking"; code: string }
   | { phase: "applied"; quote: VoucherQuoteDto }
-  | { phase: "error"; code: string; message: string };
+  | { phase: "error"; code: string; message: string; failed?: boolean };
 
 const VOUCHER_MESSAGES: Record<string, string> = {
   VOUCHER_INVALID: "Mã giảm giá không đúng hoặc đã hết hạn.",
@@ -31,9 +31,10 @@ const useVoucherCheck = () => {
   return useCallback(async (code: string, items: VoucherItems, method: FulfillmentMethodCode): Promise<VoucherCheck> => {
     try {
       const response = await api.quoteVoucher({ code, items, fulfillment_method: method });
-      return isApiSuccess(response) ? { quote: response.data }
-        : { reason: response.errors?.code?.[0] ?? VOUCHER_MESSAGES[response.error_code ?? ""] ?? CHECK_FAILED };
-    } catch { return { reason: CHECK_FAILED }; }
+      if (isApiSuccess(response)) return { quote: response.data };
+      const reason = response.errors?.code?.[0] ?? VOUCHER_MESSAGES[response.error_code ?? ""];
+      return reason ? { reason } : { reason: CHECK_FAILED, failed: true };
+    } catch { return { reason: CHECK_FAILED, failed: true }; }
   }, [api]);
 };
 
@@ -49,7 +50,7 @@ export const useVoucher = (code: string, items: VoucherItems, method: Fulfillmen
     // Đổi số lượng: giữ số cũ tới khi có kết quả mới, tránh tổng tiền nhảy lên rồi nhảy xuống.
     setState((current) => current.phase === "applied" && current.quote.code === code ? current : { phase: "checking", code });
     void check(code, JSON.parse(itemsKey) as VoucherItems, method).then((result) => {
-      if (active) setState("quote" in result ? { phase: "applied", quote: result.quote } : { phase: "error", code, message: result.reason });
+      if (active) setState("quote" in result ? { phase: "applied", quote: result.quote } : { phase: "error", code, message: result.reason, failed: result.failed });
     });
     return () => { active = false; };
   }, [check, code, itemsKey, method, nonce]);
@@ -77,27 +78,32 @@ const VoucherSheet = ({ code, items, method, closing, onClose, onApply }: {
 }) => {
   const { api } = useAppContext();
   const check = useVoucherCheck();
-  const [promotions, setPromotions] = useState<PromotionDto[]>([]);
-  const [checks, setChecks] = useState<Map<string, VoucherCheck> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [waiting, setWaiting] = useState(2);
+  const [board, setBoard] = useState<{ promotions: PromotionDto[]; checks: Map<string, VoucherCheck>; loaded: boolean } | null>(null);
   const [selected, setSelected] = useState(code);
   const [text, setText] = useState("");
   const [typed, setTyped] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   useEffect(() => {
     let active = true;
+    setBoard(null);
     void (async () => {
       const response = await api.getPromotions().catch(() => null);
-      const running = response && isApiSuccess(response) ? response.data.filter((item) => item.voucher_code) : [];
+      const loaded = response !== null && isApiSuccess(response);
+      const running = loaded ? response.data.filter((item) => item.voucher_code) : [];
       const codes = Array.from(new Set([...running.map((item) => item.voucher_code as string), ...(code ? [code] : [])]));
+      if (!active) return;
+      setWaiting(codes.length);
       const results = await Promise.all(codes.map(async (item) => [item, await check(item, items, method)] as const));
       if (!active) return;
-      setPromotions(running);
-      setChecks(new Map(results));
+      setBoard({ promotions: running, checks: new Map(results), loaded });
       setSelected((current) => results.some(([item, result]) => item === current && "quote" in result) ? current : "");
     })();
     return () => { active = false; };
     // Tấm mở đè lên màn hình: giỏ và mã không đổi trong lúc đang mở.
-  }, [api, check]);
-  const { usable, blocked } = buildVoucherOffers(promotions, checks ?? new Map());
+  }, [api, attempt, check]);
+  const { usable, blocked, failed } = buildVoucherOffers(board?.promotions ?? [], board?.checks ?? new Map());
+  const unknown = board !== null && (failed || !board.loaded);
   const chosen = usable.find((offer) => offer.code === selected)?.quote ?? null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -121,22 +127,23 @@ const VoucherSheet = ({ code, items, method, closing, onClose, onApply }: {
       {typed.error ? <p id="voucher-sheet-error" className="order-field-error" role="alert">{typed.error}</p> : null}
     </>}
     foot={<button type="button" className="order-button voucher-sheet__apply" disabled={!chosen && !code} onClick={() => { onApply(chosen?.code ?? ""); onClose(); }}>
-      {chosen ? `Dùng mã, giảm ${formatOrderMoney(getVoucherSaving(chosen))}` : code && checks ? "Không dùng mã" : "Chọn mã để dùng"}
+      {chosen ? `Dùng mã, giảm ${formatOrderMoney(getVoucherSaving(chosen))}` : code && board ? "Không dùng mã" : "Chọn mã để dùng"}
     </button>}>
-    <div className="voucher-sheet__list" aria-busy={!checks}>
-      {!checks ? <p className="order-muted-note" role="status"><span className="hn-spinner" aria-hidden="true" />Đang xem mã nào dùng được…</p> : null}
-      {checks && !usable.length && !blocked.length ? <p className="order-muted-note">Hiện chưa có mã giảm giá nào. Có mã riêng thì nhập ở ô trên.</p> : null}
+    <div className="voucher-sheet__list" aria-busy={!board}>
+      {!board ? <div className="wait wait--tickets" role="status" aria-label="Đang xem mã nào dùng được"><i />{Array.from({ length: waiting }, (_, index) => <b key={index} />)}</div> : null}
+      {board && !unknown && !usable.length && !blocked.length ? <p className="order-muted-note">Hiện chưa có mã giảm giá nào. Có mã riêng thì nhập ở ô trên.</p> : null}
       {usable.length ? <><h3 id="voucher-usable">Dùng được cho đơn này</h3>
         <ul role="radiogroup" aria-labelledby="voucher-usable">{usable.map((offer, index) => <Ticket key={offer.code} offer={offer} best={index === 0 && usable.length > 1} selected={selected === offer.code} onToggle={() => setSelected(selected === offer.code ? "" : offer.code)} />)}</ul></> : null}
       {blocked.length ? <><h3>Chưa dùng được</h3>
         <ul>{blocked.map((offer) => <Ticket key={offer.code} offer={offer} best={false} selected={false} />)}</ul></> : null}
+      {unknown ? <div className="voucher-sheet__retry" role="alert"><p className="order-muted-note">{usable.length || blocked.length ? "Còn mã chưa kiểm tra được." : "Chưa kiểm tra được mã giảm giá."}</p><button type="button" className="stage-link" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button></div> : null}
     </div>
   </BottomSheet>;
 };
 
 /** Dòng "Mã giảm giá" ở giỏ và màn kiểm tra đơn; bấm mở tấm chọn mã. */
-export const VoucherRow = ({ state, items, method, code, disabled, onChange }: {
-  state: VoucherState; items: VoucherItems; method: FulfillmentMethodCode; code: string; disabled?: boolean; onChange: (code: string) => void;
+export const VoucherRow = ({ state, items, method, code, disabled, onChange, onRetry }: {
+  state: VoucherState; items: VoucherItems; method: FulfillmentMethodCode; code: string; disabled?: boolean; onChange: (code: string) => void; onRetry: () => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [shown, closing] = useLingering(open || null);
@@ -149,7 +156,9 @@ export const VoucherRow = ({ state, items, method, code, disabled, onChange }: {
         : <b>Mã giảm giá</b>}</span>
       <span className="voucher-row__action">{applied ? "Đổi" : state.phase === "checking" ? "Đang kiểm tra…" : "Chọn"}</span>
     </button>
-    {state.phase === "error" ? <p className="order-field-error" role="alert">Chưa dùng được mã {state.code}. {state.message} <button type="button" className="stage-link" onClick={() => onChange("")}>Bỏ mã</button></p> : null}
+    {state.phase === "error" ? <p className="order-field-error" role="alert">{state.failed
+      ? <>Chưa kiểm tra được mã {state.code}. <button type="button" className="stage-link" onClick={onRetry}>Thử lại</button> hoặc </>
+      : <>Chưa dùng được mã {state.code}. {state.message} </>}<button type="button" className="stage-link" onClick={() => onChange("")}>{state.failed ? "bỏ mã" : "Bỏ mã"}</button></p> : null}
     {shown ? <VoucherSheet code={code} items={items} method={method} closing={closing} onClose={() => setOpen(false)} onApply={onChange} /> : null}
   </div>;
 };

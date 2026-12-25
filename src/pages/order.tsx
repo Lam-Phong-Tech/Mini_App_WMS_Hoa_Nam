@@ -560,7 +560,7 @@ export const OrderCartPage = () => {
                 title={draft.requested_date ? `${formatReceiveDate(draft.requested_date)}${slotLabel ? `, ${slotLabel}` : ""}` : "Chọn ngày nhận"}
                 detail={!delivery ? "Nhận tại cửa hàng" : quoteOnly ? "Giao tận nơi" : `Giao tận nơi, ${estimate.shippingFee ? `phí ${formatOrderMoney(estimate.shippingFee)}` : "miễn phí"}`}
                 extra={draft.note.trim() ? `Ghi chú: ${draft.note.trim()}` : undefined} />
-              <VoucherRow state={voucher.state} code={draft.voucher_code ?? ""} items={voucherItems} method={draft.fulfillment_method} disabled={pending} onChange={(code) => { cart.setDraft((current) => ({ ...current, voucher_code: code })); setFailure(null); }} />
+              <VoucherRow state={voucher.state} code={draft.voucher_code ?? ""} items={voucherItems} method={draft.fulfillment_method} disabled={pending} onRetry={voucher.recheck} onChange={(code) => { cart.setDraft((current) => ({ ...current, voucher_code: code })); setFailure(null); }} />
               <div className="order-row order-row--payment"><UiIcon name="banknote" size={22} />
                 <span className="order-row__copy"><b>{delivery ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</b><small>Chưa cần trả trước</small></span></div>
             </section>}

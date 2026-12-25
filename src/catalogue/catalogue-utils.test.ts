@@ -17,6 +17,7 @@ import {
   isPreorderAvailability,
   isPublicMediaUrl,
   isVirtualProductGridEligible,
+  keepUnits,
   mergeUniqueProducts,
   normalizeSearchText,
   productQueryCacheKey,
@@ -200,6 +201,7 @@ describe("catalogue contract presentation", () => {
   it("keeps a number and its unit on the same line", () => {
     const named = (name: string) => getProductDisplayName(product("title", { name, primary_code: null, model: null }));
     expect(named("Bộ cờ lê kết hợp 8 chi tiết")).toBe("Bộ cờ lê kết hợp 8\u00a0chi\u00a0tiết");
+    expect(keepUnits("Lấy từ 1 thùng giảm thêm 3%, đơn từ 1 triệu")).toBe("Lấy từ 1\u00a0thùng giảm thêm 3%, đơn từ 1\u00a0triệu");
     expect(named("Mũi khoan thép 13 mm")).toBe("Mũi khoan thép 13\u00a0mm");
     expect(named("Bộ combo 2 máy")).toBe("Bộ combo 2 máy");
   });

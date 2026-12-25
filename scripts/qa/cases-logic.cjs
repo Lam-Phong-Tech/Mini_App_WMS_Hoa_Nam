@@ -451,4 +451,83 @@ module.exports = [
     pre: "Mini App là cửa hàng công khai, không có đăng nhập hay vai trò.", steps: "—", expected: "—",
     na: "Không áp dụng cho Mini App (khách vãng lai, không vai trò). Phân quyền/duyệt đơn nằm ở WMS phía máy chủ: xem nhóm INFRA/HA và danh sách bàn giao DEV.",
   },
+  {
+    id: "TC_BL_026", layer: L, kind: "Edge", env: "mock", name: "Đơn chỉ có hàng chờ báo giá: không hiện 0 ₫, đặt được, mọi màn ghi \"Chờ báo giá\"",
+    pre: "Giỏ chỉ có Bàn cắt gạch D211508 (chưa có giá).", steps: "1. Mở giỏ<br>2. Điền người nhận, đặt hàng<br>3. Xem màn thành công và chi tiết đơn",
+    expected: "Tổng tiền ghi \"Chờ báo giá\" ở giỏ, màn thành công và chi tiết đơn; không đâu có \"0 ₫\"; không hiện dòng còn thiếu bao nhiêu để miễn phí giao hàng.",
+    run: async (t) => {
+      const session = await t.open({ width: 384, height: 785 });
+      const zero = async (where) => { const text = (await session.text(".hn-content")).replace(/\u00a0/g, " "); expect(!/(^|[^\d.])0 ₫/.test(text), `${where} hiện 0 ₫: ${text.match(/.{0,40}[^\d.]0 ₫/)?.[0]}`); expect(/Chờ báo giá/.test(text), `${where} không ghi Chờ báo giá`); return text; };
+      await flows.addBySlug(session, "dev-preview-d211508");
+      await session.go("/cart", 900);
+      const cart = await zero("Giỏ hàng");
+      expect(!/Mua thêm/.test(cart), "Giỏ chờ báo giá vẫn mời mua thêm để miễn phí giao hàng");
+      await flows.openCheckout(session);
+      await flows.fillRecipient(session);
+      await flows.saveSheet(session.page);
+      const code = await flows.placeOrder(session);
+      await zero("Màn thành công");
+      await flows.openOrder(session, code);
+      await zero("Chi tiết đơn");
+      return `đơn ${code}: Chờ báo giá ở giỏ, màn thành công và chi tiết đơn`;
+    },
+  },
+  {
+    id: "TC_BL_027", layer: L, kind: "Negative", env: "http", name: "Máy chủ từ chối một dòng hàng lúc đặt: app đưa khách tới đúng dòng đó",
+    pre: "Giỏ có 1 sản phẩm; máy chủ trả lỗi cho items.0.product_id khi đặt.", steps: "1. Điền đủ, bấm Đặt hàng<br>2. Máy chủ báo sản phẩm vừa hết hàng",
+    expected: "Dòng hàng được đánh dấu kèm lời của máy chủ và nằm trong màn; thanh đặt hàng ghi lý do chung; giỏ không mất, không tạo đơn.",
+    run: async (t) => {
+      const session = await t.open({ fakeApi: true, width: 384, height: 785 });
+      const { page, api } = session;
+      await flows.addFirstInStock(session);
+      api.on((call) => call.method === "POST" && call.route === "/orders", () => ({ status: 422, json: api.failure("PRODUCT_NOT_AVAILABLE", "Sản phẩm không còn hàng", { "items.0.product_id": ["Sản phẩm vừa hết hàng."] }) }));
+      await flows.openCheckout(session);
+      await flows.fillRecipient(session);
+      await flows.saveSheet(page);
+      await flows.placeOrder(session, { expectSuccess: false });
+      const reason = await flows.failure(page);
+      await page.waitForSelector(".cart-line.has-error .cart-line__stop", { timeout: 8000 });
+      await page.waitForTimeout(900);
+      const line = await page.evaluate(() => { const node = document.querySelector(".cart-line.has-error .cart-line__stop"), box = node.getBoundingClientRect(), bar = document.querySelector(".order-sticky-bar").getBoundingClientRect(); return { text: node.textContent.trim(), shown: box.top >= 50 && box.bottom <= bar.top }; });
+      expect(line.text === "Sản phẩm vừa hết hàng." && line.shown, `Dòng lỗi: ${JSON.stringify(line)}`);
+      expect(/hết hàng hoặc ngừng bán/.test(reason), `Lý do ở thanh đặt hàng: ${reason}`);
+      expect(await page.locator(".cart-line").count() === 1, "Giỏ bị mất hàng sau khi đơn hỏng");
+      return `"${line.text}" hiện tại đúng dòng, trong màn; giỏ còn nguyên`;
+    },
+  },
+  {
+    id: "TC_BL_028", layer: L, kind: "Negative", env: "http", name: "Máy chủ lỗi lúc kiểm tra mã giảm giá: có nút Thử lại, không báo nhầm là mã không dùng được",
+    pre: "Giỏ có 1 sản phẩm; đang chạy mã HOANAM5; máy chủ trả 500 khi hỏi giá mã.", steps: "1. Mở tấm Mã giảm giá<br>2. Máy chủ chạy lại, bấm Thử lại<br>3. Chọn mã, dùng mã<br>4. Máy chủ lại hỏng, mở lại giỏ",
+    expected: "Tấm ghi \"Chưa kiểm tra được mã giảm giá\" kèm nút Thử lại, không xếp mã vào nhóm \"Chưa dùng được\"; thử lại thì mã hiện ra và dùng được; ở giỏ mã đang dùng mà hỏi không được cũng có nút Thử lại.",
+    run: async (t) => {
+      const session = await t.open({ fakeApi: true, width: 384, height: 785 });
+      const { page, api } = session;
+      let down = true;
+      api.on((call) => call.route === "/promotions", () => ({ json: api.envelope([{ id: 1, title: "Giảm 5% cho đơn từ 1 triệu", badge: "-5%", voucher_code: "HOANAM5", tone: "primary" }]) }));
+      api.on((call) => call.route === "/vouchers/quote", () => down ? { status: 500, json: api.failure("INTERNAL_ERROR") }
+        : { json: api.envelope({ code: "HOANAM5", title: "Giảm 5%", discount: 64_500, shipping_discount: 0, min_subtotal: 1_000_000, ends_at: null }) });
+      await flows.addFirstInStock(session);
+      await session.go("/cart", 900);
+      await page.locator(".voucher-row").first().click();
+      await page.waitForSelector(".voucher-sheet__retry", { timeout: 10_000 });
+      const failed = await session.text(".voucher-sheet__list");
+      expect(/Chưa kiểm tra được mã giảm giá/.test(failed) && !/Chưa dùng được/.test(failed), `Tấm mã lúc máy chủ lỗi: ${failed}`);
+      down = false;
+      await page.locator(".voucher-sheet__retry button").click();
+      await page.waitForSelector('.voucher-sheet__list [role="radio"]', { timeout: 10_000 });
+      await page.locator('.voucher-sheet__list [role="radio"]').first().click();
+      await page.locator(".voucher-sheet__apply").click();
+      await page.waitForSelector(".voucher-row.is-applied", { timeout: 8000 });
+      await page.waitForSelector(".voucher-sheet", { state: "detached", timeout: 5000 });
+      down = true;
+      await session.go("/cart", 900);
+      const row = page.locator(".voucher-row-wrap .order-field-error");
+      await row.waitFor({ timeout: 10_000 });
+      expect(/Chưa kiểm tra được mã HOANAM5/.test(await row.innerText()), `Dòng mã ở giỏ: ${await row.innerText()}`);
+      down = false;
+      await row.locator("button", { hasText: "Thử lại" }).click();
+      await page.waitForSelector(".voucher-row.is-applied", { timeout: 8000 });
+      return "tấm mã và dòng mã ở giỏ đều thử lại được, mã HOANAM5 dùng lại sau khi máy chủ chạy";
+    },
+  },
 ];

@@ -583,10 +583,13 @@ const getDevSearchRank = (product: ProductCardDto, normalizedQuery: string): num
     const words = text.split(/[^a-z0-9.]+/);
     return terms.every((term) => words.some((word) => matches(word, term)));
   };
-  // Gõ "khoan" thì máy khoan đứng trước máy đo "khoảng cách".
-  if (covers(name, (word, term) => word === term)) return 2;
-  if (covers(name) || (code.length > 1 && codes.some((value) => value.includes(code)))) return 3;
-  return covers(`${name} ${normalizeSearchText(product.category.display_name)}`) ? 4 : null;
+  // Gõ "khoan" thì máy khoan rồi máy cùng nhóm khoan đứng trước máy đo "khoảng cách".
+  const nameAndGroup = `${name} ${normalizeSearchText(product.category.display_name)}`;
+  const sameWord = (word: string, term: string) => word === term;
+  if (covers(name, sameWord)) return 2;
+  if (covers(nameAndGroup, sameWord)) return 3;
+  if (covers(name) || (code.length > 1 && codes.some((value) => value.includes(code)))) return 4;
+  return covers(nameAndGroup) ? 5 : null;
 };
 
 const filterDevProducts = (query: ProductQuery = {}): ProductCardDto[] => {

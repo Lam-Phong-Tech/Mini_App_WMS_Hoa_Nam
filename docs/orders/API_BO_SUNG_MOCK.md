@@ -306,7 +306,7 @@ Quy tắc với `price_tiers` (app tự lọc nếu sai):
 
 Hiển thị:
 - Trên thẻ: "Giá sỉ từ 1 thùng (20 chiếc) −3%".
-- Trên chi tiết: bảng các bậc, tô bậc đang áp dụng, cùng gợi ý "Mua thêm 19 chiếc để được giá …" có nút "Lấy 20 chiếc".
+- Trên chi tiết: bảng các bậc, tô bậc đang áp dụng, cùng gợi ý "Thêm 19 chiếc để được 184.300 ₫/chiếc" có nút "Lấy 20 chiếc".
 - Trong giỏ: "Đã áp dụng giá sỉ, tiết kiệm …" và "Thêm 80 chiếc để được …".
 
 Không bịa khuyến mãi: app không hiển thị đồng hồ đếm ngược, "chỉ còn X sản phẩm" hay đánh giá giả. Ngày kết thúc chỉ lấy từ `ends_at` thật.
@@ -411,7 +411,7 @@ App gọi mỗi khi khách nhập mã, đổi số lượng hoặc đổi cách 
 |---|---|---|---|
 | 422 | `VALIDATION_FAILED` | Mã sai định dạng, giỏ trống | "Nhập mã giảm giá gồm 3–20 chữ hoặc số." |
 | 422 | `VOUCHER_INVALID` | Không có mã, mã hết hạn hoặc hết lượt | "Mã giảm giá đã hết hạn." |
-| 422 | `VOUCHER_NOT_APPLICABLE` | Chưa đủ điều kiện | "Áp dụng cho đơn từ 1.000.000 ₫ (tạm tính)." / "Mã này chỉ áp dụng khi giao hàng tận nơi." |
+| 422 | `VOUCHER_NOT_APPLICABLE` | Chưa đủ điều kiện | "Mua thêm 45.000 ₫ để dùng mã này." / "Mã này chỉ áp dụng khi giao hàng tận nơi." (app hiện nguyên câu máy chủ trả ở `errors.code[0]`, nên viết câu nói rõ khách cần làm gì) |
 | 429 | `RATE_LIMITED` | Thử mã quá nhiều | Chống dò mã: đề xuất 10 lần/phút/thiết bị |
 
 App hiển thị nguyên văn `errors.code[0]`, nên câu này phải ngắn và dễ hiểu với khách.

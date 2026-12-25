@@ -119,7 +119,7 @@ export const OrderPrice = ({ product, variant }: { product: ProductCardDto; vari
   return <span className="order-preview-price">
     <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)}<span className="order-preview-price__unit"><i> / </i>{sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
     {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
-    {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{tierPercent}% {sellable.packSize && firstTier.min_quantity % sellable.packSize === 0 ? `từ ${firstTier.min_quantity / sellable.packSize} thùng` : `từ ${firstTier.min_quantity} ${sellable.unit.toLocaleLowerCase("vi")}`}</small> : null}
+    {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{tierPercent}% {sellable.packSize && firstTier.min_quantity % sellable.packSize === 0 ? `từ\u00a0${firstTier.min_quantity / sellable.packSize}\u00a0thùng` : `từ\u00a0${firstTier.min_quantity}\u00a0${sellable.unit.toLocaleLowerCase("vi")}`}</small> : null}
     {sellable.unitPrice === null ? <small>Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn</small> : null}
   </span>;
 };
@@ -394,7 +394,8 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
 
 /**
  * Thanh đáy trang chi tiết: số lượng và một nút chính "Thêm vào giỏ". Thêm xong thì chính nút đổi thành
- * "Đã thêm vào giỏ" và ảnh máy bay xuống tab Giỏ hàng; không bật thêm thông báo che mất giá.
+ * "Đã thêm" và ảnh máy bay xuống tab Giỏ hàng; không bật thêm thông báo che mất giá. Hai câu chồng lên nhau
+ * trong cùng một khung nên thanh mua không cao lên thấp xuống khi đổi chữ.
  */
 export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }: {
   product: ProductCardDto;
@@ -422,7 +423,7 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
       setAdded(Date.now());
       flyToCart(document.querySelector(".pd-stage .public-image__source"));
     }}>
-      <span>{added ? <><UiIcon name="check" size={18} />Đã thêm vào giỏ</> : "Thêm vào giỏ"}</span>
+      <span className="order-sticky-buy__label"><b>Thêm vào giỏ</b><b><UiIcon name="check" size={18} />Đã thêm</b></span>
       {unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}{sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? ", giá\u00a0sỉ" : ""}</small> : null}
     </button>
     <span className="order-visually-hidden" role="status">{added ? `Đã thêm ${formatQuantity(quantity)} ${sellable.unit.toLocaleLowerCase("vi")} vào giỏ` : ""}</span>

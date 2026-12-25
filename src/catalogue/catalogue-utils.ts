@@ -71,17 +71,17 @@ export const getAvailabilityLabel = (availability: PublicAvailability): "Sẵn h
   AVAILABILITY_PRESENTATION[availability].label;
 
 
+/** "8 chi tiết", "13 mm", "1 thùng", "1 triệu": số không đứng cuối dòng một mình, tách khỏi đơn vị của nó. */
+export const keepUnits = (text: string): string => text
+  .replace(/(\d) (?=(?:mm|cm|m|kg|g|V|W|Ah|inch|chi tiết|pin|món|thùng|chiếc|cái|bộ|sản phẩm|triệu|₫|năm|tháng|ngày|giờ)(?![\p{L}\d]))/gu, "$1\u00a0")
+  .replace(/chi tiết/gu, "chi\u00a0tiết");
+
 /** The public API may append the model and variant group to a marketing name
  * (for example, `Tên sản phẩm - DCZC02-26 (EM/FK/H2K/Z)`).  The model is
  * rendered in its own UI field, so repeating that suffix turns a two-line
  * title into three lines and diverges from the approved product cards.
  * Dữ liệu thật dùng cả gạch nối "-" lẫn gạch ngang dài "–" / "—" trước mã
  * (khoảng một phần ba số sản phẩm), nên nhận mọi loại gạch. */
-/** "8 chi tiết", "13 mm", "2 pin": số không đứng cuối dòng một mình, tách khỏi đơn vị của nó. */
-const keepUnits = (name: string): string => name
-  .replace(/(\d) (?=(?:mm|cm|m|kg|g|V|W|Ah|inch|chi tiết|pin|món)(?![\p{L}\d]))/gu, "$1\u00a0")
-  .replace(/chi tiết/gu, "chi\u00a0tiết");
-
 export const getProductDisplayName = (
   product: Pick<ProductCardDto, "name" | "model" | "primary_code">,
 ): string | null => {

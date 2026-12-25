@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@/motion/nav";
 
+import { keepUnits } from "@/catalogue/catalogue-utils";
 import { AutoCarousel } from "@/components/auto-carousel";
 import { useCartActions } from "@/components/order-controls";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
@@ -59,8 +60,8 @@ export const PromotionStrip = () => {
         {/* Cuống vé rộng theo chữ dài nhất trong nhãn, nên nhãn nào cũng nằm gọn bên trong. */}
         <div className="offer-ticket__stub" aria-hidden="true"><UiIcon name={OFFER_ICONS[promotion.tone]} size={20} /><strong className={isShortBadge(badge) ? "is-short" : undefined}>{badge}</strong></div>
         <div className="offer-ticket__body">
-          <h3>{promotion.title}</h3>
-          {promotion.subtitle ? <p>{promotion.subtitle}</p> : null}
+          <h3>{keepUnits(promotion.title)}</h3>
+          {promotion.subtitle ? <p>{keepUnits(promotion.subtitle)}</p> : null}
           <div className="offer-ticket__foot">
             <small>{promotion.ends_at ? `Đến\u00a0${formatEnd(promotion.ends_at)}` : "Thường xuyên"}</small>
             {code
