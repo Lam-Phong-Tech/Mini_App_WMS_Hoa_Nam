@@ -1,0 +1,48 @@
+# Bàn giao để làm tiếp ở phiên khác
+
+Cập nhật 2026-12-25. Đọc `CLAUDE.md` trước, rồi tới tệp này. Trả lời chủ dự án bằng tiếng Việt.
+
+## Đang ở đâu
+- **Chưa phải bản cuối.** Bản thử Zalo **83** đang được 2 người test trên điện thoại; chủ dự án đã xem và báo ổn. Chờ báo cáo của họ.
+- Mã nguồn trên nhánh `mini_product` chính là mã của bản 83 (sau đó chỉ thêm tài liệu và công cụ).
+- Bản 83 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
+- Kiểm thử gần nhất: 583 ca đơn vị đạt; toàn hệ thống 164 ca: 152 đạt, 1 trượt (`TC_SEC_011`, máy chủ DEV để lộ phiên bản nginx), 8 bị chặn, 3 không áp dụng. Chi tiết: `docs/qa/BAO_CAO_KIEM_THU.md`.
+- Chưa thử trên iPhone thật.
+
+## Việc kế tiếp: khi có báo cáo của tester
+1. Gom mọi lỗi thành một danh sách, bỏ trùng, tái hiện từng lỗi bằng `scripts/audit` ở đúng cỡ máy và cỡ chữ của tester.
+2. Không phải lỗi app: nút bánh răng xám (Zalo chèn vào bản thử), viên nút "⋯ ✕", giá và địa chỉ mẫu.
+3. Sửa một lượt, thêm ca kiểm thử cho từng lỗi. Mã ca trống tiếp theo: `TC_UI_065`, `TC_BL_033`, `TC_SEC_020`.
+4. Chạy lại toàn bộ: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run qa:system` (khoảng 10 phút, không sửa `src` trong lúc chạy).
+5. Đưa bản mới lên Zalo, gửi QR mới.
+
+## Đưa bản mới lên Zalo
+Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến bản 83 đã dùng 14. Chỉ tài khoản Admin hoặc Developer mở được bản thử.
+
+1. Cài một lần: `python3 -m pip install qrcode opencv-python-headless pillow`.
+2. **Đăng nhập** (phiên mới chưa có; mã đăng nhập hết hạn sau khoảng hai ngày, khi đó báo "Permission denied"). Mã QR chỉ sống khoảng 60 giây, nên hỏi chủ dự án sẵn sàng rồi mới chạy: chạy nền `python3 scripts/zalo/dang-nhap.py`, chờ có `.tmp/zalo/qr.png` thì gửi ngay, theo dõi `.tmp/zalo/state` tới khi là `success`.
+3. `bash scripts/zalo/dua-len.sh "mô tả ngắn"`: dựng, đưa lên, kiểm gói không chứa mã đăng nhập, mở thử 6 màn của đúng bản trên Zalo, tạo QR ở `.tmp/zalo`.
+4. Sửa số bản trong `CLAUDE.md` và tệp này, commit, push.
+
+`.env` giữ mã đăng nhập, không bao giờ commit hay in ra. Không hỏi mật khẩu hay mã trong chat.
+
+## Còn thiếu trước khi gửi Zalo duyệt
+**Chủ dự án:** địa chỉ cửa hàng thật kèm link Google Maps (đang tạm giữ địa chỉ mẫu theo yêu cầu); nhờ người thử trên iPhone; cấu hình Zalo OA.
+
+**DEV:**
+- 7 API đặt hàng còn thiếu: `docs/orders/API_BO_SUNG_MOCK.md`, hợp đồng ở `docs/orders/API_CONTRACT_PV_ORDERS.md`. Máy chủ phải kiểm tra lại dữ liệu nhập theo `docs/orders/LUAT_NHAP_LIEU.md`.
+- Giá cho 933 sản phẩm thật (hiện chưa có giá).
+- Tên và logo trong hồ sơ Mini App trên trang quản lý của Zalo (`docs/brand/hoanam-icon-512.png`).
+- `server_tokens off;` cho nginx.
+- Dữ liệu sai: "Tiết kiệm nhiên liệu" ở máy dùng pin; ảnh quá nhỏ ở DCPB298S, DCPL16-162S, DCPB356.
+
+Khi DEV xong API: chuyển sang `VITE_USE_DEV_MOCK=false`, `VITE_ENABLE_ORDERS=true`, kiểm lại luồng đặt hàng rồi mới làm bản gửi duyệt.
+
+## Giới hạn phải giữ
+- Không tạo đơn hay yêu cầu báo giá trên máy chủ DEV thật, không thử tải, nếu chủ dự án chưa đồng ý. Chỉ đọc.
+- Không bịa đánh giá, số đã bán, xếp hạng, bảo hành, địa chỉ hay thông số.
+- Không hiện chữ "DEV" trong giao diện. Không tạo Pull Request nếu chưa được yêu cầu.
+
+## Nơi khác
+- Bản xem thử trên trình duyệt (Bản 44, chỉ chủ dự án mở được): https://claude.ai/artifact/MhheupPLL6r3oagtG5oHCy. Dựng lại bằng `npm run build:web-preview`.
+- Lịch sử các vòng làm giao diện: `docs/LICH_SU_GIAO_DIEN.md`. Bộ rà giao diện: `scripts/audit/README.md`.

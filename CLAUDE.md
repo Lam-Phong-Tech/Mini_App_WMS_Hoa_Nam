@@ -1,5 +1,7 @@
 # Hoa Nam Tools — Zalo Mini App (nhánh `mini_product`)
 
+**Tiếp nhận từ phiên khác? Đọc `docs/BAN_GIAO.md`: đang chờ gì, việc kế tiếp, cách đưa bản lên Zalo.**
+
 Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. Trả lời người dùng bằng **tiếng Việt**. Tệp này ghi **hiện trạng**; lịch sử từng đợt (đợt 1 đến vòng 38, nhiều chi tiết đã bị thay) ở `docs/LICH_SU_GIAO_DIEN.md`, chỉ mở khi cần biết vì sao một quyết định cũ ra đời.
 
 ## Dự án
