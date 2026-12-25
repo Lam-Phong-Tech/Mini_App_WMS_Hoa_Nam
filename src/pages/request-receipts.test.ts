@@ -20,7 +20,7 @@ describe("sent request states", () => {
   it("renders the zero-request state with the reference copy, paper plane and one selection action", () => {
     const html = renderToStaticMarkup(createElement(RequestReceiptsPage));
     expect(html).toContain('<h1 id="requests-screen-title">Yêu cầu đã gửi</h1>');
-    expect(html).toContain("Chưa có yêu cầu để xem lại");
+    expect(html).toContain("Chưa có yêu\u00a0cầu để xem\u00a0lại");
     expect(html).toContain("lucide-send");
     expect(html).toContain('href="tel:0901234567"');
     expect(html.match(/Chọn sản phẩm/g)).toHaveLength(1);
@@ -44,7 +44,7 @@ describe("sent request states", () => {
     expect(html).toContain("<b>Máy khoan búa</b>");
     expect(html).toContain("Xóa khỏi danh sách");
     expect(html).toContain("Sao chép");
-    expect(html).not.toContain("Chưa có yêu cầu để xem lại");
+    expect(html).not.toContain("Chưa có yêu\u00a0cầu để xem\u00a0lại");
     expect(html.match(/Gửi yêu cầu khác/g)).toHaveLength(1);
   });
 });

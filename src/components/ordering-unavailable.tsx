@@ -20,7 +20,7 @@ export const OrderingUnavailable = ({ route, title, icon }: { route: FoundationR
       : systemState || !config ? <SystemStatePanel state={systemState ?? createConfigMissingState()} onRetry={refresh} />
         : <section className="hn-empty" aria-labelledby="ordering-unavailable-title">
           <span className="hn-empty__icon"><UiIcon name={icon} size={34} /></span>
-          <h2 id="ordering-unavailable-title">Đặt hàng trực tuyến chưa mở</h2>
+          <h2 id="ordering-unavailable-title">Đặt&nbsp;hàng trực&nbsp;tuyến chưa&nbsp;mở</h2>
           <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa&nbsp;Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
           <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn</button>
           <button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>

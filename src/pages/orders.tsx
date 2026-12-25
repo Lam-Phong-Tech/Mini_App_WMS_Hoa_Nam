@@ -407,7 +407,7 @@ export const OrderDetailPage = () => {
     {state.phase === "need-phone" ? <LookupForm knownCode={code} initialPhone={savedPhone ?? ""} onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
     {state.phase === "error" ? <section className="hn-empty" role="alert">
       <span className="hn-empty__icon"><UiIcon name={state.failure.offline ? "wifiOff" : "packageOpen"} size={30} /></span>
-      <h2>Chưa xem được đơn hàng</h2><p>{state.failure.message}</p>
+      <h2>Chưa xem được đơn&nbsp;hàng</h2><p>{state.failure.message}</p>
       {state.failure.retry && phone ? <button type="button" className="order-button" onClick={() => void load(phone)}>Thử lại</button>
         : isOrderCode(code) ? <button type="button" className="order-button" onClick={() => setState({ phase: "need-phone" })}>Nhập lại số điện thoại</button>
           : <button type="button" className="order-button" onClick={() => navigate("/orders", { animate: false, replace: true })}>Về danh sách đơn</button>}

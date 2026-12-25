@@ -35,7 +35,7 @@ describe("order screens", () => {
   it("shows a consultation fallback when ordering is off", () => {
     cart.mockReturnValue(null);
     const html = renderToStaticMarkup(createElement(OrderCartPage));
-    expect(html).toContain("Đặt hàng trực tuyến chưa mở");
+    expect(html).toContain("Đặt\u00a0hàng trực\u00a0tuyến chưa\u00a0mở");
     expect(html).toContain("Gửi yêu cầu tư vấn");
     expect(html).not.toContain('name="phone"');
   });

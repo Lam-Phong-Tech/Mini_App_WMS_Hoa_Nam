@@ -50,7 +50,7 @@ const RequestReceiptsPage = () => {
   return <AppShell route={route} title="Yêu cầu đã gửi" titleId="requests-screen-title" onBack={goBack} worksOffline>
     {!receipts.length ? <section className="hn-empty" aria-labelledby="requests-empty-title">
       <span className="hn-empty__icon"><UiIcon name="send" size={28} /></span>
-      <h2 id="requests-empty-title">Chưa có yêu cầu để xem lại</h2>
+      <h2 id="requests-empty-title">Chưa có yêu&nbsp;cầu để xem&nbsp;lại</h2>
       <p>Yêu cầu bạn gửi sẽ nằm ở&nbsp;đây cho tới khi bạn đóng app.</p>
       <button type="button" className="order-button" onClick={selectProducts}>Chọn sản phẩm</button>
       <a className="hn-empty__link" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={20} strokeWidth={2} />Gọi hotline {hotline.display}</a>

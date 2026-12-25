@@ -150,7 +150,7 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
           <button type="button" className="order-button" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp</button>
           <button type="button" className="hn-empty__link" onClick={clearAppliedFilters}>Xem tất cả sản phẩm</button>
         </> : unfiltered ? <>
-          <h2>Chưa có sản phẩm trên app</h2>
+          <h2>Chưa có sản&nbsp;phẩm trên app</h2>
           <p>Dữ liệu sản phẩm đang được cập nhật. Bạn cần máy gì, Hoa&nbsp;Nam tìm giúp.</p>
           <button type="button" className="order-button" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp</button>
           <button type="button" className="hn-empty__link" onClick={() => void results.reload()}>Thử lại</button>
