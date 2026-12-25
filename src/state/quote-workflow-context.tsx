@@ -15,7 +15,7 @@ export interface QuoteReceipt {
   request_id: string;
   status: "RECEIVED";
   items: QuoteRequestItemInput[];
-  products: Array<{ product_id: string; name: string; model: string | null }>;
+  products: Array<{ product_id: string; name: string; model: string | null; variant_name?: string }>;
   /** Giờ gửi (ISO) và loại yêu cầu, để khách nhận ra yêu cầu nào là yêu cầu nào. */
   sent_at?: string;
   preorder?: boolean;
@@ -30,6 +30,10 @@ export interface QuoteProductSnapshot {
   model: string | null;
   /** Chosen through "Đặt trước": the request is tagged so staff can tell. */
   preorder?: boolean;
+  /** Phiên bản khách đã chọn (máy có nhiều phiên bản) cùng giá và đơn vị của chính phiên bản đó. */
+  variant_name?: string;
+  price?: number | null;
+  unit?: string;
 }
 
 interface QuoteWorkflowContextValue {
@@ -72,7 +76,11 @@ const normalizeSnapshot = (snapshot: QuoteProductSnapshot): QuoteProductSnapshot
   const name = snapshot.name.trim();
   if (!productId || !name) return null;
   const model = snapshot.model?.trim() || null;
-  return { product_id: productId, name, model, ...(snapshot.preorder ? { preorder: true } : {}) };
+  const variantName = snapshot.variant_name?.trim();
+  return {
+    product_id: productId, name, model, ...(snapshot.preorder ? { preorder: true } : {}),
+    ...(variantName ? { variant_name: variantName, price: snapshot.price ?? null, unit: snapshot.unit } : {}),
+  };
 };
 
 const QuoteWorkflowContext = createContext<QuoteWorkflowContextValue | null>(null);

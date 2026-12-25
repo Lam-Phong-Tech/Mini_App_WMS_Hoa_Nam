@@ -14,7 +14,12 @@ interface PublicImageProps {
   /** Opt-in only: verified versioned image margins; all other images contain. */
   trimWhitespace?: boolean;
   onClick?: () => void;
+  /** Ảnh không tải được: nơi gọi có thể tự hiện lời báo và nút thử lại. */
+  onFail?: () => void;
 }
+
+/** Ảnh gốc hẹp hơn mức này mà kéo đầy khung thì nhòe: để nguyên cỡ, chừa lề (xem `.pd-photo`). */
+const SMALL_IMAGE_PX = 600;
 
 /** Ảnh đã tải trong lần mở app này: gặp lại thì hiện ngay, không mờ dần thêm lần nữa. */
 const seenUrls = new Set<string>();
@@ -26,6 +31,7 @@ export const PublicImage = ({
   eager = false,
   trimWhitespace = false,
   onClick,
+  onFail,
 }: PublicImageProps) => {
   const url = media?.type === "IMAGE" && isPublicMediaUrl(media.url) ? media.url : null;
   const [failed, setFailed] = useState(!url);
@@ -33,6 +39,7 @@ export const PublicImage = ({
   const [loadRevision, setLoadRevision] = useState(0);
   const seen = url !== null && seenUrls.has(url);
   const [loaded, setLoaded] = useState(seen);
+  const [small, setSmall] = useState(false);
   const [measuredFit, setMeasuredFit] = useState<{ url: string; fit: ImageContentFit } | null>(null);
 
   useEffect(() => {
@@ -112,17 +119,18 @@ export const PublicImage = ({
       aria-hidden="true"
       loading={eager ? "eager" : "lazy"}
       decoding={seen ? "sync" : "async"}
-      onLoad={() => {
+      onLoad={(event) => {
         seenUrls.add(url);
+        setSmall(event.currentTarget.naturalWidth < SMALL_IMAGE_PX);
         setLoaded(true);
         if (trimWhitespace) setLoadRevision((value) => value + 1);
       }}
-      onError={() => setFailed(true)}
+      onError={() => { setFailed(true); onFail?.(); }}
     />
   );
   const loadState = loaded ? "is-loaded" : "is-loading";
   const cutout = isCutoutImage(url) ? " public-image--cutout" : "";
-  const imageProps = { className: `public-image ${loadState}${cutout} ${className}` };
+  const imageProps = { className: `public-image ${loadState}${cutout} ${className}`, "data-small": small || undefined };
 
   if (!onClick) {
     return <div {...imageProps} role="img" aria-label={visibleText(media?.alt) ?? visibleText(alt) ?? "Hình ảnh sản phẩm"}>{source}</div>;

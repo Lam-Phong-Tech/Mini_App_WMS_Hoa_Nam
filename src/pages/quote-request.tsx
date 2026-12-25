@@ -155,7 +155,8 @@ const QuoteRequestPage = () => {
     const snapshot = selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id);
     const preorder = snapshot?.preorder === true || (product ? isPreorderAvailability(product.availability) : false);
     const label = product ? getProductModelLabel(product) : snapshot ? getProductModelLabel(snapshot) : null;
-    return preorder && label ? [label] : [];
+    // Nhân viên đọc ghi chú phải biết khách đặt phiên bản nào.
+    return preorder && label ? [item.variant_id && snapshot?.variant_name ? `${label} - ${snapshot.variant_name}` : label] : [];
   });
   // Mọi sản phẩm đều là đặt trước (vào từ nút "Đặt trước"): đổi lời cho đúng việc khách đang làm.
   const preorderFlow = quoteItems.length > 0 && preorderLabels.length === quoteItems.length;
@@ -183,11 +184,18 @@ const QuoteRequestPage = () => {
   // Tên trước, mã sau, cùng thứ tự với thẻ sản phẩm và giỏ hàng.
   const quoteRows = quoteItems.map((item) => {
     const product = selectedProducts.products.find((candidate) => candidate.product_id === item.product_id);
-    const known = product ?? selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id);
+    const snapshot = selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id);
+    const known = product ?? snapshot;
+    const variant = item.variant_id && snapshot?.variant_name ? snapshot : null;
     const code = known ? getProductModelLabel(known) : null;
     const name = (product ? getProductDisplayName(product) : visibleText(known?.name)) ?? code
       ?? (selectedProducts.phase === "loading" ? "Đang kiểm tra sản phẩm…" : "Sản phẩm này đã ngừng bán");
-    return { id: item.product_id, product, name, code: code === name ? null : code, quantity: item.quantity ?? 1 };
+    return {
+      id: item.product_id, product, name, quantity: item.quantity ?? 1,
+      detail: [code === name ? null : code, variant?.variant_name].filter(Boolean).join(", "),
+      title: variant ? `${name}, ${variant.variant_name}` : name,
+      price: variant ? variant.price : product?.price, unit: (variant ? variant.unit : product?.unit) ?? "chiếc",
+    };
   });
 
   const submitAttempt = async (
@@ -211,14 +219,15 @@ const QuoteRequestPage = () => {
         products: attempt.payload.items.map((item) => {
           const product = selectedProducts.products.find((candidate) => candidate.product_id === item.product_id)
             ?? selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id);
+          const variantName = item.variant_id ? selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id)?.variant_name : undefined;
           return product
-            ? createProductSelectionSnapshot(product)
+            ? { ...createProductSelectionSnapshot(product), ...(variantName ? { variant_name: variantName } : {}) }
             : { product_id: item.product_id, name: "Sản phẩm đã chọn", model: null };
         }),
       });
       lastAccepted = {
         visit: location.key, requestId: response.data.request_id, preorder: preorderFlow, phone: attempt.payload.phone,
-        goods: quoteRows.map((row) => ({ name: row.name, quantity: counted ? row.quantity : null })),
+        goods: quoteRows.map((row) => ({ name: row.title, quantity: counted ? row.quantity : null })),
       };
       setAccepted(lastAccepted);
       // Yêu cầu này đã xong: lần sau mở form chỉ còn tên và số điện thoại, không gửi trùng món cũ.
@@ -300,8 +309,8 @@ const QuoteRequestPage = () => {
       {preorderFlow && quoteItems.length ? <ul className="quote-goods" aria-label="Sản phẩm đặt trước">
         {quoteRows.map((row) => <li key={row.id}>
           {row.product ? <PublicImage media={row.product.cover_media} alt="" className="pick-row__image" /> : null}
-          <span className="pick-row__copy"><strong>{row.name}</strong>{row.code ? <small>{row.code}</small> : null}
-            {ordering && row.product?.price ? <small>Giá dự kiến {formatUnitPrice(row.product.price, row.product.unit ?? "chiếc")}</small> : null}
+          <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}
+            {ordering && row.price ? <small>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</small> : null}
             {counted ? quantityOf(row) : null}</span>
           {quoteItems.length > 1 ? <button type="button" disabled={submitting} onClick={() => removeSelectedItem(row.id)} aria-label={`Bỏ ${row.name}`}><UiIcon name="x" size={18} /></button> : null}
         </li>)}
@@ -330,7 +339,7 @@ const QuoteRequestPage = () => {
         {quoteItems.length ? <ul className="quote-goods" aria-label="Sản phẩm quan tâm đã chọn">
           {quoteRows.map((row) => <li key={row.id}>
             {row.product ? <PublicImage media={row.product.cover_media} alt="" className="pick-row__image" /> : null}
-            <span className="pick-row__copy"><strong>{row.name}</strong>{row.code ? <small>{row.code}</small> : null}{counted ? quantityOf(row) : null}</span>
+            <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}{counted ? quantityOf(row) : null}</span>
           </li>)}
         </ul> : <p className="versus__note">Chọn sản phẩm để gửi cùng yêu cầu của bạn.</p>}
         <button type="button" className="order-button order-button--secondary" disabled={submitting} aria-label={quoteItems.length ? "Chỉnh sửa danh sách sản phẩm" : undefined} onClick={() => navigate("/selection", { animate: false, state: { toForm: true } })}>{quoteItems.length ? "Sửa danh sách" : "Chọn sản phẩm"}</button>

@@ -2,6 +2,7 @@ import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { useBack, useNavigate } from "@/motion/nav";
 
 import { getProductDisplayName, getVisibleCategories, visibleText } from "@/catalogue/catalogue-utils";
+import { getProductTraits, splitHighlights } from "@/catalogue/product-highlights";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
@@ -29,8 +30,9 @@ const route = getFoundationRoute("compare");
 type CompareUsage = {
   productId: string;
   modelLabel: string;
+  /** Mô tả một câu; mô tả nhiều ý thì nằm trong `points`. */
   usage: string | null;
-  features: string[];
+  points: string[];
 };
 
 type CompareSpecRow = {
@@ -47,17 +49,16 @@ type CompareSpecGroup = {
 
 const getComparisonUsages = (products: ProductDetailDto[]): CompareUsage[] =>
   products.map((product) => {
-    const featureLabels = (product.features ?? [])
-      .map((feature) => visibleText(feature.label))
-      .filter((label): label is string => Boolean(label));
+    // `usage` is dedicated public catalogue copy. The public description is
+    // a safe fallback for catalogues which have not populated it yet.
+    const text = visibleText(product.usage) ?? visibleText(product.description);
+    const highlights = splitHighlights(text);
 
     return {
       productId: product.product_id,
       modelLabel: getProductModelLabel(product),
-      // `usage` is dedicated public catalogue copy. The public description is
-      // a safe fallback for catalogues which have not populated it yet.
-      usage: visibleText(product.usage) ?? visibleText(product.description),
-      features: Array.from(new Set(featureLabels)),
+      usage: highlights.length > 1 ? null : text,
+      points: highlights.length > 1 ? highlights : getProductTraits(product),
     };
   });
 
@@ -186,7 +187,7 @@ const ComparePage = () => {
   );
   const comparisonUsages = useMemo(() => getComparisonUsages(products), [products]);
   const comparisonSpecGroups = useMemo(() => getComparisonSpecGroups(products), [products]);
-  const hasComparisonUsage = comparisonUsages.some((item) => item.usage || item.features.length);
+  const hasComparisonUsage = comparisonUsages.some((item) => item.usage || item.points.length);
   const bulkOrder = useBulkOrder(products);
   const requestConsultation = (chosenProducts: ProductDetailDto[]) => {
     setSelectedItems(chosenProducts.map((product) => ({ product_id: product.product_id, variant_id: null, quantity: null })));
@@ -262,7 +263,7 @@ const ComparePage = () => {
             <section aria-labelledby="compare-spec-heading">
               <h2 id="compare-spec-heading">Thông số kỹ thuật</h2>
               {/* Dính dưới đầu trang: cuộn xa vẫn biết cột nào là máy nào. */}
-              <div className="versus__names" aria-hidden="true">{products.map((product) => <b key={product.product_id}>{getProductModelLabel(product)}</b>)}</div>
+              {comparisonSpecGroups.length ? <div className="versus__names" aria-hidden="true">{products.map((product) => <b key={product.product_id}>{getProductModelLabel(product)}</b>)}</div> : null}
               {comparisonSpecGroups.length ? comparisonSpecGroups.map((group) => <div className="versus__group" key={group.key} role="group" aria-label={group.label}>
                 {comparisonSpecGroups.length > 1 ? <h3>{group.label}</h3> : null}
                 {group.rows.map((row) => <dl className="versus__row" key={row.key}>
@@ -276,10 +277,10 @@ const ComparePage = () => {
             </section>
             {hasComparisonUsage ? <section aria-labelledby="compare-use-heading">
               <h2 id="compare-use-heading">Công dụng và đặc điểm</h2>
-              {comparisonUsages.filter((item) => item.usage || item.features.length).map((item) => <article className="versus__usage" key={item.productId}>
+              {comparisonUsages.filter((item) => item.usage || item.points.length).map((item) => <article className="versus__usage" key={item.productId}>
                 <h3>{item.modelLabel}</h3>
                 {item.usage ? <p>{item.usage}</p> : null}
-                {item.features.length ? <ul>{item.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
+                {item.points.length ? <ul>{item.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
               </article>)}
             </section> : null}
           </div>

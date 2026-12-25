@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
-import { useBack, useNavigate } from "@/motion/nav";
+import { useBack, useNavigate, useReplaceSearch } from "@/motion/nav";
 
 import {
   createProductReturnPath,
@@ -18,6 +18,7 @@ import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { useProductDetail, useRelatedProducts } from "@/hooks/use-product-detail";
+import { getSellable } from "@/order/cart-model";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useProductLibrary } from "@/state/product-library-context";
@@ -39,6 +40,9 @@ const ProductDetailPage = () => {
   const detail = useProductDetail(api, slug);
   const related = useRelatedProducts(api, detail.product?.slug);
   const [galleryVariantId, setGalleryVariantId] = useState<string | null>(null);
+  const [photo, setPhoto] = useState(0);
+  const replaceSearch = useReplaceSearch();
+  const variantId = new URLSearchParams(location.search).get("variant_id");
   const { openSnackbar } = useAppSnackbar();
   // Quay lại từ sản phẩm liên quan, giỏ hay form thì về đúng chỗ đang xem; mở lần mới thì ở đầu trang.
 
@@ -84,10 +88,24 @@ const ProductDetailPage = () => {
   }
 
   const product = detail.product;
+  const variants = getVisibleVariants(product.variants);
+  const selectVariant = (id: string) => {
+    const search = new URLSearchParams(location.search);
+    search.set("variant_id", id);
+    setPhoto(0);
+    replaceSearch(`${location.pathname}?${search.toString()}`);
+  };
+  /** Tên, giá, đơn vị của đúng phiên bản khách đang chọn, để form và màn xong ghi lại y như trên trang này. */
+  const describeVariant = (id?: string) => {
+    const variant = variants.length > 1 ? variants.find((item) => item.variant_id === id) : undefined;
+    if (!variant) return {};
+    const { unitPrice, unit } = getSellable(product, variant);
+    return { variant_name: variant.variant_name, price: unitPrice, unit };
+  };
   const productReturnPath = createProductReturnPath(location.pathname, location.search);
   const requestConsultation = (variantId?: string, preorder = false) => {
     setSelectedItems([{ product_id: product.product_id, variant_id: variantId ?? null, quantity: null }]);
-    rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), preorder }]);
+    rememberSelectedProducts([{ ...createProductSelectionSnapshot(product), ...describeVariant(variantId), preorder }]);
     // Đặt trước: sản phẩm đã chọn sẵn, vào thẳng form đăng ký.
     if (preorder) { navigate("/quote", { animate: false }); return; }
     navigate("/selection", { animate: false });
@@ -112,6 +130,10 @@ const ProductDetailPage = () => {
         product={product}
         config={config}
         relatedProducts={related.products}
+        variantId={variantId}
+        onSelectVariant={selectVariant}
+        photo={photo}
+        onPhoto={setPhoto}
         onOpenGallery={(variantId) => setGalleryVariantId(variantId ?? "")}
         onOpenProduct={(relatedSlug) => navigate(`/products/${relatedSlug}?from=${encodeURIComponent(productReturnPath)}`, { animate: false })}
         onRequestConsultation={requestConsultation}
@@ -123,7 +145,9 @@ const ProductDetailPage = () => {
       />
       {galleryVariantId !== null ? <ProductGallery
         product={product}
-        variant={getVisibleVariants(product.variants).find((variant) => variant.variant_id === galleryVariantId) ?? null}
+        variant={variants.find((variant) => variant.variant_id === galleryVariantId) ?? null}
+        index={photo}
+        onIndexChange={setPhoto}
         galleryMode
         asLayer
         onClose={() => setGalleryVariantId(null)}

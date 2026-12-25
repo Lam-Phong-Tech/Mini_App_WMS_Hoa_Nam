@@ -467,7 +467,9 @@ export const OrderCartPage = () => {
 
   const switchToQuote = () => {
     setSelectedItems(cart.lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.variantId, quantity: line.quantity })));
-    rememberSelectedProducts(cart.lines.map((line) => createProductSelectionSnapshot(line.product)));
+    rememberSelectedProducts(cart.lines.map((line) => ({
+      ...createProductSelectionSnapshot(line.product), ...(line.variantName ? { variant_name: line.variantName, price: line.unitPrice, unit: line.unit } : {}),
+    })));
     navigate("/quote", { animate: false });
   };
 
@@ -482,7 +484,8 @@ export const OrderCartPage = () => {
   const hotline = getPublicHotline(config);
   const { hotlineHref } = getContactTargets(config);
   const policyUrl = config?.privacy_policy_url;
-  const openProduct = (line: CartLine) => navigate(`/products/${encodeURIComponent(line.product.slug)}`, { animate: false });
+  // Mở đúng phiên bản của dòng này: giá và dải "Đang có … trong giỏ" khớp với giỏ.
+  const openProduct = (line: CartLine) => navigate(`/products/${encodeURIComponent(line.product.slug)}${line.variantId ? `?variant_id=${encodeURIComponent(line.variantId)}` : ""}`, { animate: false });
   const sellableLines = cart.lines.filter((line) => !line.unavailable);
   const blocked = sellableLines.length < cart.lines.length;
   const appliedQuote = voucher.state.phase === "applied" ? voucher.state.quote : null;

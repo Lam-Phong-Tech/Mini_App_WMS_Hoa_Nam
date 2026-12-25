@@ -257,6 +257,8 @@ const mapFeatures = (value: unknown): FeatureDto[] => {
       return label ? { code: `feature-${index + 1}`, label } : null;
     }
     const feature = toRecord(candidate);
+    // Nhãn phân loại ("Dụng cụ cầm tay") và nhãn tiếp thị ("Khuyến mãi") không phải đặc điểm của máy.
+    if (feature.type === "CATEGORY" || feature.type === "MARKETING") return null;
     const code = toText(feature.code) ?? `feature-${index + 1}`;
     const label = sanitizePublicText(feature.name) ?? sanitizePublicText(feature.label) ?? sanitizePublicText(feature.value);
     return label ? { code, label } : null;
@@ -288,6 +290,17 @@ const mapSpecItems = (value: unknown): SpecItemDto[] => {
   return Object.entries(toRecord(value))
     .map(([code, specValue]) => mapSpecItem(code, specValue))
     .filter((item): item is SpecItemDto => item !== null);
+};
+
+/**
+ * Sản phẩm chỉ có một phiên bản mặc định mà máy chủ không ghi tình trạng riêng: phiên bản đó chính là sản phẩm, nên theo
+ * tình trạng của sản phẩm. Nhiều phiên bản thì vẫn phải chờ máy chủ nói rõ từng cái.
+ */
+const inheritAvailability = (variants: VariantDto[], card: ProductCardDto): VariantDto[] => {
+  if (variants.length !== 1 || variants[0].availability_confirmed !== false || card.availability_confirmed === false) return variants;
+  const only = { ...variants[0], availability: card.availability };
+  delete only.availability_confirmed;
+  return [only];
 };
 
 const mapVariants = (value: unknown): VariantDto[] =>
@@ -380,7 +393,7 @@ export const mapBackendProductDetail = (value: unknown): ProductDetailDto | null
     package_contents: sanitizePackageContents(product.package_contents ?? product.package ?? product.accessories),
     features: mapFeatures(product.features),
     spec_groups: specItems.length ? [{ code: "specifications", label: "Thông số kỹ thuật", items: specItems }] : [],
-    variants: mapVariants(product.variants),
+    variants: inheritAvailability(mapVariants(product.variants), card),
     bundle_items: [],
     compatibility: [],
     media,

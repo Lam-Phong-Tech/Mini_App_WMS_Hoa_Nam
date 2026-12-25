@@ -6,13 +6,13 @@ import { smoothScrollTo } from "@/motion/smooth-scroll";
 interface DetailTab { key: string; label: string; selector: string }
 
 const OVERVIEW: DetailTab = { key: "overview", label: "Tổng quan", selector: ".detail-template__layout" };
-const INFO: DetailTab = { key: "info", label: "Thông tin", selector: ".detail-template__information-grid" };
+const INFO: DetailTab = { key: "info", label: "Thông tin", selector: ".detail-template__information-grid > .pd-section" };
 const SPECS: DetailTab = { key: "specs", label: "Thông số", selector: ".pd-section--specs" };
 /** Máy tính bảng: hai thẻ nằm cạnh nhau, tới một thẻ là tới cả hai. */
 const INFO_AND_SPECS: DetailTab = { ...INFO, label: "Thông tin và thông số" };
 const RELATED: DetailTab = { key: "related", label: "Liên quan", selector: ".pd-section--related" };
 
-/** Khoảng trừ cho đầu trang + thanh tab khi cuộn tới một mục. */
+/** Một mục coi là đang xem khi mép trên của nó lên tới chừng này dưới đầu trang. */
 const OFFSET_PX = 112;
 /** Trang còn cách đáy chừng này thì coi như đã xem tới mục cuối. */
 const PAGE_END_PX = 4;
@@ -90,7 +90,9 @@ export const DetailTabs = ({ hostRef, resetKey }: { hostRef: RefObject<HTMLEleme
     if (!page || !node) return;
     chosen.current = tab.key;
     setActive(tab.key);
-    smoothScrollTo(Math.max(0, node.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - OFFSET_PX), page);
+    // Dừng đúng mép dưới của hàng tab đo được: không hở một vệt của mục phía trên.
+    const cover = top + (navRef.current?.offsetHeight ?? 0);
+    smoothScrollTo(Math.max(0, node.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - cover), page);
   };
 
   if (tabs.length < 2) return null;

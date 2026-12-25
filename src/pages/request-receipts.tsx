@@ -18,7 +18,7 @@ const route = getFoundationRoute("requests");
 
 const describeProducts = ({ products, items }: QuoteReceipt): string => {
   if (!products.length) return items.length ? `${items.length} sản phẩm` : "Tư vấn chung";
-  const names = products.slice(0, 2).map((product) => product.name).join(", ");
+  const names = products.slice(0, 2).map((product) => product.variant_name ? `${product.name}, ${product.variant_name}` : product.name).join(", ");
   return products.length > 2 ? `${names} và ${products.length - 2} sản phẩm khác` : names;
 };
 

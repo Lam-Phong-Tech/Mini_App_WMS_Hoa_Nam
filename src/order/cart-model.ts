@@ -57,7 +57,8 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   listPrice: variant.price !== undefined ? variant.list_price ?? null : product.list_price ?? null,
   priceTiers: variant.price !== undefined ? variant.price_tiers ?? [] : product.price_tiers ?? [],
   packSize: variant.pack_size !== undefined ? variant.pack_size : product.pack_size ?? null,
-  availability: variant.availability,
+  // Sản phẩm đang là hàng đặt trước thì mọi phiên bản cũng vậy: nhãn, giá, nút mua và thẻ cùng nói một điều.
+  availability: product.availability === "PREORDER" ? "PREORDER" : variant.availability,
   confirmed: variant.availability_confirmed !== false && product.availability_confirmed !== false,
 } : {
   skuId: product.product_id,

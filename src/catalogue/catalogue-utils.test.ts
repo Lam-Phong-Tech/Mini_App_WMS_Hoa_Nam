@@ -184,14 +184,14 @@ describe("catalogue contract presentation", () => {
       name: "Khoan búa dùng pin không chổi than - DCZC02-26 (EM/FK/H2K/Z)",
       model: "DongCheng sê-ri DCZC",
       primary_code: "DCZC02-26",
-    }))).toBe("Khoan búa dùng pin không chổi than");
+    }))).toBe("Khoan búa dùng pin không chổi\u00a0than");
   });
 
   it("removes the repeated code after an en dash or em dash as well (a third of the real catalogue)", () => {
     const named = (name: string, primary_code: string) => getProductDisplayName(product("title", { name, primary_code, model: "DongCheng sê-ri" }));
-    expect(named("Máy mài góc dùng pin không chổi than – DCSM03-100 (EM/FK/Z)", "DCSM03-100")).toBe("Máy mài góc dùng pin không chổi than");
+    expect(named("Máy mài góc dùng pin không chổi than – DCSM03-100 (EM/FK/Z)", "DCSM03-100")).toBe("Máy mài góc dùng pin không chổi\u00a0than");
     expect(named("Máy bơm nước chạy xăng –DQGZ50", "DQGZ50")).toBe("Máy bơm nước chạy xăng");
-    expect(named("Máy bơm không dây — DCQE120 (DK/Z)", "DCQE120")).toBe("Máy bơm không dây");
+    expect(named("Máy bơm không dây — DCQE120 (DK/Z)", "DCQE120")).toBe("Máy bơm không\u00a0dây");
     // Mã trong tên dài hơn mã chính: phần thừa là thông tin, không được cắt.
     expect(named("Máy phun áp lực cao – DQW5.5/7 PLUS", "DQW5.5")).toBe("Máy phun áp lực cao – DQW5.5/7 PLUS");
     // Gạch nối bên trong tên (không phải đuôi mã) giữ nguyên.
@@ -204,6 +204,9 @@ describe("catalogue contract presentation", () => {
     expect(keepUnits("Lấy từ 1 thùng giảm thêm 3%, đơn từ 1 triệu")).toBe("Lấy từ 1\u00a0thùng giảm thêm 3%, đơn từ 1\u00a0triệu");
     expect(named("Mũi khoan thép 13 mm")).toBe("Mũi khoan thép 13\u00a0mm");
     expect(named("Bộ combo 2 máy")).toBe("Bộ combo 2 máy");
+    // "Bộ combo không / dây không chổi than" đọc sai nghĩa.
+    expect(named("Bộ combo không dây không chổi than")).toBe("Bộ combo không\u00a0dây không chổi\u00a0than");
+    expect(named("Máy siết bu lông")).toBe("Máy siết bu\u00a0lông");
   });
 
   it("maps a stale deep link to the safe Product Unavailable state", () => {

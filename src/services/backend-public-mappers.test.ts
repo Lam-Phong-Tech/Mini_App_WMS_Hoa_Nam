@@ -216,5 +216,21 @@ describe("public storefront backend mappers", () => {
     expect(stated.availability_confirmed).toBeUndefined();
     expect(mapBackendProductDetail(backendProduct)?.variants?.[0].availability_confirmed).toBe(false);
   });
+
+  it("một phiên bản mặc định không ghi tình trạng thì theo sản phẩm, nhiều phiên bản thì vẫn chờ xác nhận", () => {
+    const base = { id: "v-1", variant_label: "Bản tiêu chuẩn" };
+    const one = mapBackendProductDetail({ ...backendProduct, availability: "PREORDER", variants: [base] })?.variants ?? [];
+    expect(one[0]).toMatchObject({ availability: "PREORDER" });
+    expect(one[0].availability_confirmed).toBeUndefined();
+    const two = mapBackendProductDetail({ ...backendProduct, availability: "IN_STOCK", variants: [base, { ...base, id: "v-2" }] })?.variants ?? [];
+    expect(two.map((variant) => variant.availability_confirmed)).toEqual([false, false]);
+  });
+
+  it("nhãn phân loại và nhãn tiếp thị của máy chủ không thành đặc điểm của máy", () => {
+    const detail = mapBackendProductDetail({ ...backendProduct, features: [
+      { code: "A", name: "Dụng cụ cầm tay", type: "CATEGORY" }, { code: "B", name: "Khuyến mãi", type: "MARKETING" }, { code: "C", name: "Không chổi than", type: "SPEC" },
+    ] });
+    expect(detail?.features).toEqual([{ code: "C", label: "Không chổi than" }]);
+  });
 });
 

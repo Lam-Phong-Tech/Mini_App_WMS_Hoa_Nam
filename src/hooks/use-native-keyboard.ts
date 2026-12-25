@@ -141,6 +141,8 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
     viewport?.addEventListener("scroll", schedule);
     document.addEventListener("focusin", schedule);
     document.addEventListener("focusout", schedule);
+    // Ô ghi chú tự cao lên trong lúc gõ: dòng đang gõ không được chui xuống sau thanh nút.
+    document.addEventListener("input", schedule);
     return () => {
       window.cancelAnimationFrame(updateFrame);
       window.cancelAnimationFrame(revealFrame);
@@ -150,6 +152,7 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
       viewport?.removeEventListener("scroll", schedule);
       document.removeEventListener("focusin", schedule);
       document.removeEventListener("focusout", schedule);
+      document.removeEventListener("input", schedule);
     };
   }, [shellRef]);
 

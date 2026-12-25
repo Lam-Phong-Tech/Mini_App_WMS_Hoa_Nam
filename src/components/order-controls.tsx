@@ -14,7 +14,7 @@ import { useOptionalQuoteWorkflow } from "@/state/quote-workflow-context";
 import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { PREORDER_PROMISE } from "@/catalogue/preorder-promise";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
-import { isApiSuccess, PriceTierDto, ProductCardDto, VariantDto } from "@/types/public-api";
+import { isApiSuccess, PriceTierDto, ProductCardDto, ProductDetailDto, VariantDto } from "@/types/public-api";
 
 /** Dòng "Tối đa 9.999 mỗi sản phẩm" tự ẩn sau khoảng này. */
 const OVER_MAX_MS = 4000;
@@ -361,7 +361,7 @@ export const FreeShippingBar = ({ subtotal, freeShippingFrom, compact = false }:
  * Số lượng và nút chính ("Thêm vào giỏ" / "Đăng ký đặt trước") nằm ở thanh đáy.
  */
 export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChange }: {
-  product: ProductCardDto;
+  product: ProductDetailDto;
   variant?: VariantDto | null;
   quantity: number;
   onQuantityChange: (quantity: number) => void;
@@ -373,7 +373,7 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
   const sellable = getSellable(product, variant);
   if (!sellable.confirmed && sellable.availability === "IN_STOCK") {
     return <section className="order-detail-purchase" aria-label="Yêu cầu đặt hàng">
-      <p>Hoa&nbsp;Nam chưa cập nhật tình trạng hàng của {variant ? `quy cách “${variant.variant_name}”` : "sản phẩm này"} trên app. Gửi yêu cầu để được kiểm tra hàng và báo giá.</p>
+      <p>Hoa&nbsp;Nam chưa cập nhật tình trạng hàng của {variant && (product.variants?.length ?? 0) > 1 ? `phiên bản “${variant.variant_name}”` : "sản phẩm này"} trên app. Gửi yêu cầu để được kiểm tra hàng và báo giá.</p>
     </section>;
   }
   if (!canOrderSellable(sellable)) {
@@ -392,13 +392,13 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
   return <section className="order-detail-purchase" aria-label="Đặt hàng">
     <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} tiers={sellable.priceTiers} basePrice={sellable.unitPrice} onChange={onQuantityChange} />
     <OrderPriceTiers basePrice={sellable.unitPrice} tiers={sellable.priceTiers} unit={sellable.unit} packSize={sellable.packSize} quantity={quantity} onChange={onQuantityChange} />
-    {/* Lối vào giỏ (trang chi tiết không có thanh tab). */}
+    {full ? <p>Giỏ tối đa {MAX_CART_LINES} dòng sản phẩm. Hãy bớt một sản phẩm trước khi thêm.</p> : null}
+    <button type="button" className="order-button order-button--secondary order-detail-purchase__now" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
+    {/* Nằm dưới "Mua ngay": vừa thêm vào giỏ xong thì nút này vẫn đứng yên dưới ngón tay. */}
     <p className="order-detail-purchase__in-cart" role="status" hidden={!inCart}>
       {inCart ? <><UiIcon name="checkCircle" size={18} /><span>Đang có <b>{formatQuantity(inCart)} {unit}</b> trong giỏ</span>
         <button type="button" className="stage-link" onClick={() => navigate("/cart", { animate: false })}>Xem giỏ<UiIcon name="chevronRight" size={16} /></button></> : null}
     </p>
-    {full ? <p>Giỏ tối đa {MAX_CART_LINES} dòng sản phẩm. Hãy bớt một sản phẩm trước khi thêm.</p> : null}
-    <button type="button" className="order-button order-button--secondary order-detail-purchase__now" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
   </section>;
 };
 
@@ -434,7 +434,7 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
       flyToCart(document.querySelector(".pd-stage .public-image__source"));
     }}>
       <span className="order-sticky-buy__label"><b>Thêm vào giỏ</b><b><UiIcon name="check" size={18} />Đã thêm</b></span>
-      {unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}{sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? ", giá\u00a0sỉ" : ""}</small> : null}
+      {unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}</small> : null}
     </button>
     <span className="order-visually-hidden" role="status">{added ? `Đã thêm ${formatQuantity(quantity)} ${sellable.unit.toLocaleLowerCase("vi")} vào giỏ` : ""}</span>
   </div>;

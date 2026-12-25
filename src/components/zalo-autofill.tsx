@@ -30,7 +30,8 @@ export const ZaloAutofill = ({ onFill, needsFill, current }: {
   const [state, setState] = useState<"idle" | "pending" | "done" | "partial" | "failed">("idle");
   const [filled, setFilled] = useState<Contact | null>(null);
   const available = Boolean(cart && (cart.mockMode || canUseZaloFeatures()));
-  const fill = async (onlyEmpty: boolean) => {
+  /** `quiet`: app tự thử lúc mở form. Không lấy được thì để nguyên nút, khách chưa bấm gì thì không có gì để báo. */
+  const fill = async (onlyEmpty: boolean, quiet = false) => {
     if (!cart) return;
     setState("pending");
     const name = cart.mockMode ? DEV_ZALO_PROFILE.name : await getZaloDisplayName();
@@ -41,7 +42,7 @@ export const ZaloAutofill = ({ onFill, needsFill, current }: {
     const contact = name && phone ? { full_name: name, phone } : null;
     if (contact) lastContact = contact;
     setFilled(contact);
-    setState(contact ? "done" : name || phone ? "partial" : "failed");
+    setState(contact ? "done" : quiet ? "idle" : name || phone ? "partial" : "failed");
   };
   // Mặc định tự điền ngay khi mở form (Zalo tự hỏi quyền), khách không phải bấm.
   useEffect(() => {
@@ -49,7 +50,7 @@ export const ZaloAutofill = ({ onFill, needsFill, current }: {
     if (lastContact) { onFill(lastContact, true); setFilled(lastContact); setState("done"); return; }
     if (zaloAutoTried) return;
     zaloAutoTried = true;
-    void fill(true);
+    void fill(true, true);
   }, [available]);
   if (!available) return null;
   if (state === "pending") return <div className="order-zalo-fill is-pending" role="status" aria-live="polite">
