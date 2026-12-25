@@ -41,7 +41,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Lỗi đặt hàng: `getLineErrors` đưa lỗi máy chủ về đúng dòng hàng, `classifyOrderFailure` chọn câu và nút. `formatRetryWait` cho lỗi 429.
 - Thông báo ngắn: `useAppSnackbar` (tự đứng trên thanh đáy đang hiện), `type: "default", icon: false`.
 
-## Vòng 39: những thứ mới, đọc trước khi sửa (mã đã xong, chưa lên Zalo: phiên đăng nhập zmp-cli hết hạn 2026-12-25, cần quét QR lại; bản trên Zalo vẫn là 82)
+## Vòng 39: những thứ mới, đọc trước khi sửa (bản thử Zalo 83, 2026-12-25)
 Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được rà lại bằng ảnh chụp, bộ dò và chạy thử từng luồng trên năm cỡ máy, sửa tận gốc. Danh sách lỗi: `docs/qa/BAO_CAO_KIEM_THU.md` mục 4 (từ lỗi 32); ca hồi quy: `scripts/qa/cases-flow.cjs`.
 - **Chừa đáy trang** chỉ bằng `--content-end` trên `.hn-content`, không đặt `padding-bottom`.
 - **Không trắng màn**: màn và khối tải sau đi qua `lazyPart` / `PartBoundary` (`components/lazy-part.tsx`), tải hỏng thì có nút Thử lại. `/home` hỏng chỉ trang chủ báo lỗi; `/config` hỏng thì dùng bản đã lưu (`state/stored-config.ts`, `getShownBootstrap`). Màn chạy được khi mất mạng đặt `worksOffline` cho `AppShell`. Giỏ và đơn khi chưa có đặt hàng: `OrderingUnavailable`.
@@ -74,7 +74,7 @@ Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được r�
 - Xem trên trình duyệt: `npm run start:order-preview` (cổng 3153).
 - Kiểm thử hệ thống: `npm run qa:system` (Playwright + axe-core qua `NODE_PATH`; `--only=UI,BL`, `--id=TC_…`, `--pool=2`, `QA_PORT_BASE=4200` để chạy hai lượt cùng lúc). Bốn môi trường `mock`, `http`, `dist`, `catalogue`. Chỉ lần chạy đầy đủ mới ghi lại bảng trong `docs/qa/BAO_CAO_KIEM_THU.md`; mục 1 và 4 của báo cáo sửa tay. Sửa vùng nào thì chạy lại ca hồi quy ghi ở mục 4. Máy chủ DEV thật chỉ được đọc và ghi cố ý sai, không tạo đơn, không thử tải.
 - Bản xem thử một trang: `npm run build:web-preview` → `web-preview/frame/index.html` + `app.html` (không commit).
-- **Đưa bản thử lên Zalo** (App ID `1760850009175431684`): `.env` cục bộ giữ `APP_ID`, `ZMP_TOKEN`, không commit; `npx zmp-cli deploy --testing --passive --mode order-preview --desc "…"`. Hạn mức 60 bản Testing / 30 ngày. Chỉ Admin/Developer của Mini App mở được.
+- **Đưa bản thử lên Zalo** (App ID `1760850009175431684`): `.env` cục bộ giữ `APP_ID`, `ZMP_TOKEN` (hết hạn sau khoảng hai ngày, báo "Permission denied" thì chạy `npx zmp-cli login`, người dùng quét QR trong 60 giây), không commit; `npx zmp-cli deploy --testing --passive --mode order-preview --desc "…"`. Hạn mức 60 bản Testing / 30 ngày. Chỉ Admin/Developer của Mini App mở được.
 
 ## Việc còn mở
 - Người dùng: địa chỉ cửa hàng thật, xác nhận trên máy thật (nhất là iPhone). DEV: tên và logo hồ sơ Mini App (ticket Zalo), 7 API còn thiếu, `server_tokens off`, kiểm tra nhập liệu phía máy chủ, proxy AddressKit (`VITE_ADDRESS_KIT_URL`), cấu hình Zalo OA. Sau đó chuyển `VITE_USE_DEV_MOCK=false`, `VITE_ENABLE_ORDERS=true` và chạy lại `npm run qa:system`, `scripts/qa/load/k6-catalogue.js` trên staging.
