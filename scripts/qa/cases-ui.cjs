@@ -1258,8 +1258,8 @@ module.exports = [
       const { page } = session;
       await session.go("/categories?domain=POWER_TOOLS", 600);
       await page.waitForSelector(".category-stage .swiper-initialized", { timeout: 8000 });
-      const name = () => page.evaluate(() => document.querySelector(".category-thumbs [aria-pressed=true]")?.textContent.trim() ?? "");
-      const settled = async () => { const label = await name(); await page.waitForFunction((target) => { const picks = document.querySelector(".category-picks"); return picks?.getAttribute("aria-label") === `Sản phẩm: ${target}` && picks.getAttribute("aria-busy") === "false"; }, label, { timeout: 6000 }); return label; };
+      const name = () => page.evaluate(() => document.querySelector(".category-thumbs [aria-pressed=true]")?.textContent.replace(/\s+/g, " ").trim() ?? "");
+      const settled = async () => { const label = await name(); await page.waitForFunction((target) => { const picks = document.querySelector(".category-picks"); return picks?.getAttribute("aria-label")?.replace(/\s+/g, " ") === `Sản phẩm: ${target}` && picks.getAttribute("aria-busy") === "false"; }, label, { timeout: 6000 }); return label; };
       const first = await settled();
       const box = await page.locator(".category-stage .swiper").boundingBox();
       await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
@@ -1528,7 +1528,7 @@ module.exports = [
       await page.locator(".action-bar .order-button").click();
       await page.waitForFunction(() => location.pathname === "/quote" && new URLSearchParams(location.search).get("topic") === "bulk", null, { timeout: 8000 });
       await page.waitForSelector(".quote-goods .order-quantity input", { timeout: 8000 });
-      const form = await page.evaluate(() => ({ title: document.querySelector("#quote-screen-title")?.textContent.trim(), name: document.querySelector("#quote-full_name")?.value, phone: document.querySelector("#quote-phone")?.value, goods: document.querySelectorAll(".quote-goods .order-quantity input").length }));
+      const form = await page.evaluate(() => ({ title: document.querySelector("#quote-screen-title")?.textContent.replace(/\s+/g, " ").trim(), name: document.querySelector("#quote-full_name")?.value, phone: document.querySelector("#quote-phone")?.value, goods: document.querySelectorAll(".quote-goods .order-quantity input").length }));
       expect(form.title === "Nhận báo giá" && form.name === "Nguyễn Văn An" && form.phone.replace(/\D/g, "") === "0901234567" && form.goods === 2, `Quay lại form: ${JSON.stringify(form)}`);
       for (const [index, quantity] of [[0, "25"], [1, "40"]]) {
         const input = page.locator(".quote-goods .order-quantity input").nth(index);

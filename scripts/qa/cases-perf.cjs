@@ -92,7 +92,7 @@ module.exports = [
   {
     id: "TC_PERF_004", layer: L, kind: "Positive", env: "mock", name: "Ảnh ngoài màn hình tải lười, giải mã không chặn",
     pre: "Danh sách 12 sản phẩm trên điện thoại.", steps: "1. Mở danh sách<br>2. Đọc thuộc tính loading/decoding của ảnh dưới màn hình đầu",
-    expected: "Mọi ảnh sản phẩm dưới màn hình đầu có loading=lazy; ảnh có decoding=async; ô ảnh giữ chỗ sẵn (cao > 0) trước khi ảnh về.",
+    expected: "Mọi ảnh sản phẩm dưới màn hình đầu có loading=lazy; ảnh chưa tải xong có decoding=async (ảnh đã có sẵn thì vẽ ngay, khỏi chớp trắng); ô ảnh giữ chỗ sẵn (cao > 0) trước khi ảnh về.",
     run: async (t) => {
       const session = await t.open();
       await session.go("/products");
@@ -100,7 +100,7 @@ module.exports = [
       const info = await session.page.evaluate(() => {
         const images = [...document.querySelectorAll(".product-card img")];
         const below = images.filter((image) => image.getBoundingClientRect().top > window.innerHeight);
-        return { total: images.length, below: below.length, eager: below.filter((image) => image.loading !== "lazy").length, sync: images.filter((image) => image.decoding !== "async").length,
+        return { total: images.length, below: below.length, eager: below.filter((image) => image.loading !== "lazy").length, sync: images.filter((image) => image.decoding !== "async" && !image.complete).length,
           collapsed: [...document.querySelectorAll(".product-card .public-image")].filter((box) => box.getBoundingClientRect().height < 40).length };
       });
       expect(info.below > 0 && info.eager === 0, `${info.eager}/${info.below} ảnh dưới màn hình không tải lười`);

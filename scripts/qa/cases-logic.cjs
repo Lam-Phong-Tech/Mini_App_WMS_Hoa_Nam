@@ -407,7 +407,7 @@ module.exports = [
       const buy = await session.page.locator(".order-add-button").count();
       expect(buy === 0, `Vẫn có ${buy} nút mua khi cờ tắt`);
       await session.go("/cart", 500);
-      const text = await session.text(".hn-content");
+      const text = (await session.text(".hn-content")).replace(/\u00a0/g, " ");
       expect(/chưa mở/i.test(text) && /yêu cầu/i.test(text), `Màn /cart khi cờ tắt: ${text.slice(0, 100)}`);
       return "cờ orders tắt: 0 nút mua, /cart dẫn sang gửi yêu cầu tư vấn";
     },
