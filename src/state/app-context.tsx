@@ -9,6 +9,8 @@ import { HomeDto, PublicConfigDto, isApiSuccess } from "@/types/public-api";
 
 interface AppContextValue extends BootstrapState {
   api: PublicApiAdapter;
+  /** Mất mạng khi app đã có nội dung: giữ màn khách đang xem, thanh menu báo một dòng "Đang mất mạng". */
+  offline: boolean;
   catalogueGeneration: number;
   refresh: () => Promise<void>;
 }
@@ -148,9 +150,11 @@ export const AppProvider = ({ children, adapter }: AppProviderProps) => {
     };
   }, [refresh]);
 
+  // Giỏ hàng, form đang điền, danh sách đã tải không cần mạng để xem tiếp. Chỉ khi chưa có gì để hiện mới dùng tấm báo lỗi cả màn.
+  const offline = state.systemState?.kind === "no-network" && state.home !== null;
   const value = useMemo<AppContextValue>(
-    () => ({ ...state, api, catalogueGeneration, refresh }),
-    [api, catalogueGeneration, refresh, state],
+    () => ({ ...state, systemState: offline ? null : state.systemState, offline, api, catalogueGeneration, refresh }),
+    [api, catalogueGeneration, offline, refresh, state],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

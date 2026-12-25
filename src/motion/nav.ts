@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate as useZmpNavigate } from "zmp-ui";
 
+import { runNavigation } from "./back-guard";
 import { prefersReducedMotion } from "./gsap";
 
 export type NavDirection = "forward" | "back" | "fade";
@@ -69,21 +70,33 @@ export const runNavTransition = (direction: NavDirection, update: () => void, so
   } catch { done(); update(); }
 };
 
+/** Trình duyệt tự chạy chuyển cảnh (hoặc máy bật giảm chuyển động) thì khung trang của zmp-ui không trượt thêm lần nữa. */
+const zmpSlides = (): boolean =>
+  typeof document !== "undefined" && !(document as TransitionDocument).startViewTransition && !prefersReducedMotion();
+
 type ZmpNavigate = ReturnType<typeof useZmpNavigate>;
 export interface AppNavigate extends ZmpNavigate {
   /** Mở trang chi tiết với ảnh thẻ "bay" thành ảnh lớn. */
   hero: (to: string, source: Element | null, preview: HeroPreview) => void;
 }
 
-/** `useNavigate` của zmp-ui kèm chuyển cảnh trượt theo hướng đi (View Transitions; máy cũ lùi về mờ dần). */
+/**
+ * `useNavigate` của zmp-ui kèm chuyển cảnh trượt theo hướng đi (View Transitions; máy cũ lùi về mờ dần).
+ * Đi qua `runNavigation` để bước lịch sử thừa của tấm đang mở không nằm kẹt giữa hai trang.
+ */
 export const useNavigate = (): AppNavigate => {
   const navigate = useZmpNavigate();
   return useCallback(Object.assign(
-    ((to: never, options?: never) => runNavTransition(
-      (options as { replace?: boolean } | undefined)?.replace ? "fade" : navDirection(currentPath, to),
-      () => (navigate as (to: never, options?: never) => void)(to, options),
+    ((to: never, options?: { replace?: boolean }) => runNavigation(
+      typeof to === "number" ? "back" : options?.replace ? "replace" : "push",
+      (overGuard) => runNavTransition(
+        options?.replace ? "fade" : navDirection(currentPath, to),
+        () => (navigate as (to: never, options?: object) => void)(to, overGuard ? { ...options, replace: true }
+          : typeof to === "number" ? { animate: zmpSlides(), ...options } : options),
+      ),
     )) as ZmpNavigate,
-    { hero: (to: string, source: Element | null, preview: HeroPreview) => runNavTransition("forward", () => navigate(to, { animate: false }), source, preview) },
+    { hero: (to: string, source: Element | null, preview: HeroPreview) => runNavigation("push", (overGuard) =>
+      runNavTransition("forward", () => navigate(to, { animate: false, replace: overGuard }), source, preview)) },
   ), [navigate]) as AppNavigate;
 };
 
@@ -95,4 +108,26 @@ export const useBack = (fallback: string): (() => void) => {
     if (index > 0) navigate(-1);
     else navigate(fallback, { animate: false });
   }, [fallback, navigate]);
+};
+
+/**
+ * Đổi phần `?…` của trang đang mở (bộ lọc, từ khóa đang gõ). Không chạy chuyển cảnh, không thêm bước lịch sử:
+ * nút Back của máy rời trang ngay, còn quay lại từ trang sản phẩm thì bộ lọc và từ khóa vẫn còn.
+ */
+export const useReplaceSearch = (): ((path: string) => void) => {
+  const navigate = useZmpNavigate();
+  return useCallback((path) => runNavigation("replace", () => {
+    searchReplaced = true;
+    navigate(path, { replace: true, animate: false });
+  }), [navigate]);
+};
+
+let searchReplaced = false;
+/** Đường dẫn vừa đổi do chính màn đang mở (lọc, gõ từ khóa): trang giữ nguyên chỗ khách đang xem. */
+export const takeSearchReplaced = (): boolean => { const value = searchReplaced; searchReplaced = false; return value; };
+
+/** Mở màn Tìm kiếm với con trỏ đặt sẵn trong ô: khách vừa chạm vào ô tìm hoặc kính lúp là để gõ. */
+export const useOpenSearch = (): (() => void) => {
+  const navigate = useNavigate();
+  return useCallback(() => navigate("/search", { animate: false, state: { focus: true } }), [navigate]);
 };

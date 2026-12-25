@@ -1,11 +1,10 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import { INPUT_LIMITS, typeVoucher } from "@/validation/text-input";
-import { SheetPortal } from "@/components/sheet-portal";
+import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { UiIcon } from "@/components/ui-icon";
-import { useSheetDrag } from "@/motion/sheet-drag";
 import { formatOrderMoney } from "@/order/cart-model";
-import { buildVoucherOffers, getVoucherSaving, VoucherCheck, VoucherOffer } from "@/order/voucher-offers";
+import { buildVoucherOffers, getVoucherSaving, isShortBadge, VoucherCheck, VoucherOffer } from "@/order/voucher-offers";
 import { useAppContext } from "@/state/app-context";
 import { FulfillmentMethodCode, isApiSuccess, PromotionDto, VoucherQuoteDto } from "@/types/public-api";
 
@@ -25,6 +24,7 @@ const VOUCHER_MESSAGES: Record<string, string> = {
   VALIDATION_FAILED: "Mã giảm giá không hợp lệ.",
 };
 const CHECK_FAILED = "Chưa kiểm tra được mã. Vui lòng thử lại.";
+const MIN_CODE_LENGTH = 3;
 
 const useVoucherCheck = () => {
   const { api } = useAppContext();
@@ -61,12 +61,10 @@ const formatDay = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { d
 
 const Ticket = ({ offer, best, selected, onToggle }: { offer: VoucherOffer; best: boolean; selected: boolean; onToggle?: () => void }) => {
   const saving = offer.quote ? getVoucherSaving(offer.quote) : 0;
-  const note = offer.quote
-    ? [best ? "Lợi nhất" : null, offer.code, offer.ends_at ? `hết ${formatDay(offer.ends_at)}` : null].filter(Boolean).join(", ")
-    : offer.reason;
+  const note = offer.quote ? `${offer.code}${offer.ends_at ? `, đến\u00a0${formatDay(offer.ends_at)}` : ""}` : offer.reason;
   const body = <>
-    <span className="voucher-ticket__value" aria-hidden="true">{offer.badge}</span>
-    <span className="voucher-ticket__copy"><b>{offer.quote ? offer.quote.discount ? `Giảm ${formatOrderMoney(saving)}` : `Miễn ${formatOrderMoney(saving)} phí giao` : offer.title}</b><small>{note}</small></span>
+    <span className={`voucher-ticket__value${isShortBadge(offer.badge) ? " is-short" : ""}`} aria-hidden="true">{offer.badge}</span>
+    <span className="voucher-ticket__copy"><b>{offer.quote ? offer.quote.discount ? `Giảm ${formatOrderMoney(saving)}` : `Miễn ${formatOrderMoney(saving)} phí giao` : offer.title}</b>{best ? <em>Lợi nhất</em> : null}<small>{note}</small></span>
   </>;
   return <li>{onToggle
     ? <button type="button" role="radio" aria-checked={selected} className={`voucher-ticket${selected ? " is-selected" : ""}`} onClick={onToggle}>{body}<span className="voucher-ticket__radio" aria-hidden="true">{selected ? <UiIcon name="check" size={16} strokeWidth={3} /> : null}</span></button>
@@ -74,8 +72,8 @@ const Ticket = ({ offer, best, selected, onToggle }: { offer: VoucherOffer; best
 };
 
 /** Tấm "Mã giảm giá": mỗi mã được hỏi giá thật (P11) với đúng giỏ hàng, nên biết mã nào lợi nhất và vì sao mã kia chưa dùng được. */
-const VoucherSheet = ({ code, items, method, onClose, onApply }: {
-  code: string; items: VoucherItems; method: FulfillmentMethodCode; onClose: () => void; onApply: (code: string) => void;
+const VoucherSheet = ({ code, items, method, closing, onClose, onApply }: {
+  code: string; items: VoucherItems; method: FulfillmentMethodCode; closing: boolean; onClose: () => void; onApply: (code: string) => void;
 }) => {
   const { api } = useAppContext();
   const check = useVoucherCheck();
@@ -84,8 +82,6 @@ const VoucherSheet = ({ code, items, method, onClose, onApply }: {
   const [selected, setSelected] = useState(code);
   const [text, setText] = useState("");
   const [typed, setTyped] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
-  const panelRef = useRef<HTMLDivElement>(null);
-  const drag = useSheetDrag(onClose);
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -101,54 +97,41 @@ const VoucherSheet = ({ code, items, method, onClose, onApply }: {
     return () => { active = false; };
     // Tấm mở đè lên màn hình: giỏ và mã không đổi trong lúc đang mở.
   }, [api, check]);
-  useEffect(() => {
-    panelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const { usable, blocked } = buildVoucherOffers(promotions, checks ?? new Map());
   const chosen = usable.find((offer) => offer.code === selected)?.quote ?? null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const value = text.trim().toUpperCase();
     if (!value || typed.pending) return;
+    if (value.length < MIN_CODE_LENGTH) { setTyped({ pending: false, error: `Mã có từ ${MIN_CODE_LENGTH} đến ${INPUT_LIMITS.voucher} chữ hoặc số.` }); return; }
     setTyped({ pending: true, error: null });
     const result = await check(value, items, method);
-    if ("quote" in result) {
-      setChecks((current) => new Map([...(current ?? []), [value, result]]));
-      setSelected(value);
-      setText("");
-      setTyped({ pending: false, error: null });
-    } else setTyped({ pending: false, error: `${value}: ${result.reason}` });
+    // Bấm "Áp dụng" là dùng luôn mã vừa gõ, không bắt bấm thêm một nút nữa.
+    if ("quote" in result) { onApply(value); onClose(); return; }
+    setTyped({ pending: false, error: result.reason });
   };
-  return <SheetPortal><div className="order-sheet voucher-sheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="order-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="voucher-sheet-title" tabIndex={-1} ref={panelRef}>
-      <header className="stage-sheet-head order-sheet__grab" {...drag}>
-        <h2 id="voucher-sheet-title">Mã giảm giá</h2>
-        <button type="button" aria-label="Đóng" onClick={onClose}><UiIcon name="x" size={22} /></button>
-      </header>
+  return <BottomSheet className="voucher-sheet" title="Mã giảm giá" closing={closing} onClose={onClose}
+    head={<>
       <form className="voucher-sheet__form" onSubmit={(event) => void submit(event)}>
-        <input aria-label="Nhập mã giảm giá" placeholder="Nhập mã khác" maxLength={INPUT_LIMITS.voucher} autoCorrect="off" spellCheck={false} autoCapitalize="characters" autoComplete="off" value={text}
+        <input aria-label="Nhập mã giảm giá" placeholder="Nhập mã" maxLength={INPUT_LIMITS.voucher} autoCorrect="off" spellCheck={false} autoCapitalize="characters" autoComplete="off" enterKeyHint="done" value={text}
           aria-invalid={Boolean(typed.error)} aria-describedby={typed.error ? "voucher-sheet-error" : undefined}
           onChange={(event) => { setText(typeVoucher(event.target.value)); setTyped({ pending: false, error: null }); }} />
         <button type="submit" disabled={!text.trim() || typed.pending}>{typed.pending ? "Đang kiểm tra…" : "Áp dụng"}</button>
       </form>
       {typed.error ? <p id="voucher-sheet-error" className="order-field-error" role="alert">{typed.error}</p> : null}
-      <div className="voucher-sheet__list" aria-busy={!checks}>
-        {!checks ? <p className="order-muted-note" role="status"><span className="hn-spinner" aria-hidden="true" /> Đang xem mã nào dùng được…</p> : null}
-        {checks && !usable.length && !blocked.length ? <p className="order-muted-note">Hiện chưa có mã giảm giá nào. Có mã riêng thì nhập ở ô trên.</p> : null}
-        {usable.length ? <><h3 id="voucher-usable">Dùng được cho đơn này</h3>
-          <ul role="radiogroup" aria-labelledby="voucher-usable">{usable.map((offer, index) => <Ticket key={offer.code} offer={offer} best={index === 0 && usable.length > 1} selected={selected === offer.code} onToggle={() => setSelected(selected === offer.code ? "" : offer.code)} />)}</ul></> : null}
-        {blocked.length ? <><h3>Chưa dùng được</h3>
-          <ul>{blocked.map((offer) => <Ticket key={offer.code} offer={offer} best={false} selected={false} />)}</ul></> : null}
-      </div>
-      <button type="button" className="order-button voucher-sheet__apply" disabled={!checks} onClick={() => { onApply(chosen?.code ?? ""); onClose(); }}>
-        {chosen ? `Dùng mã, giảm ${formatOrderMoney(getVoucherSaving(chosen))}` : code ? "Không dùng mã" : "Đóng"}
-      </button>
+    </>}
+    foot={<button type="button" className="order-button voucher-sheet__apply" disabled={!chosen && !code} onClick={() => { onApply(chosen?.code ?? ""); onClose(); }}>
+      {chosen ? `Dùng mã, giảm ${formatOrderMoney(getVoucherSaving(chosen))}` : code && checks ? "Không dùng mã" : "Chọn mã để dùng"}
+    </button>}>
+    <div className="voucher-sheet__list" aria-busy={!checks}>
+      {!checks ? <p className="order-muted-note" role="status"><span className="hn-spinner" aria-hidden="true" />Đang xem mã nào dùng được…</p> : null}
+      {checks && !usable.length && !blocked.length ? <p className="order-muted-note">Hiện chưa có mã giảm giá nào. Có mã riêng thì nhập ở ô trên.</p> : null}
+      {usable.length ? <><h3 id="voucher-usable">Dùng được cho đơn này</h3>
+        <ul role="radiogroup" aria-labelledby="voucher-usable">{usable.map((offer, index) => <Ticket key={offer.code} offer={offer} best={index === 0 && usable.length > 1} selected={selected === offer.code} onToggle={() => setSelected(selected === offer.code ? "" : offer.code)} />)}</ul></> : null}
+      {blocked.length ? <><h3>Chưa dùng được</h3>
+        <ul>{blocked.map((offer) => <Ticket key={offer.code} offer={offer} best={false} selected={false} />)}</ul></> : null}
     </div>
-  </div></SheetPortal>;
+  </BottomSheet>;
 };
 
 /** Dòng "Mã giảm giá" ở giỏ và màn kiểm tra đơn; bấm mở tấm chọn mã. */
@@ -156,6 +139,7 @@ export const VoucherRow = ({ state, items, method, code, disabled, onChange }: {
   state: VoucherState; items: VoucherItems; method: FulfillmentMethodCode; code: string; disabled?: boolean; onChange: (code: string) => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const [shown, closing] = useLingering(open || null);
   const applied = state.phase === "applied" ? state.quote : null;
   return <div className="voucher-row-wrap">
     <button type="button" className={`voucher-row${applied ? " is-applied" : ""}`} aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
@@ -163,9 +147,9 @@ export const VoucherRow = ({ state, items, method, code, disabled, onChange }: {
       <span className="voucher-row__copy">{applied
         ? <><b>{applied.code}</b><small>Giảm {formatOrderMoney(getVoucherSaving(applied))}</small></>
         : <b>Mã giảm giá</b>}</span>
-      <span className="voucher-row__action">{applied ? "Đổi mã" : state.phase === "checking" ? "Đang kiểm tra…" : "Chọn mã"}</span>
+      <span className="voucher-row__action">{applied ? "Đổi" : state.phase === "checking" ? "Đang kiểm tra…" : "Chọn"}</span>
     </button>
-    {state.phase === "error" ? <p className="order-field-error" role="alert">{state.code}: {state.message} <button type="button" className="order-text-button" onClick={() => onChange("")}>Bỏ mã</button></p> : null}
-    {open ? <VoucherSheet code={code} items={items} method={method} onClose={() => setOpen(false)} onApply={onChange} /> : null}
+    {state.phase === "error" ? <p className="order-field-error" role="alert">Chưa dùng được mã {state.code}. {state.message} <button type="button" className="stage-link" onClick={() => onChange("")}>Bỏ mã</button></p> : null}
+    {shown ? <VoucherSheet code={code} items={items} method={method} closing={closing} onClose={() => setOpen(false)} onApply={onChange} /> : null}
   </div>;
 };

@@ -33,3 +33,23 @@ describe("AddressKit", () => {
     expect(filterLocations([{ code: "1", name: "Phường Bến Thành" }, { code: "2", name: "Phường Đa Kao" }], "da kao").map((item) => item.code)).toEqual(["2"]);
   });
 });
+
+describe("tìm tỉnh, phường không dấu", () => {
+  const places = ["Thành phố Hồ Chí Minh", "Thành phố Hà Nội", "Tỉnh Hà Tĩnh", "Tỉnh Khánh Hòa", "Thành phố Hải Phòng"].map((name, index) => ({ code: String(index), name }));
+  const names = (query: string) => filterLocations(places, query).map((item) => item.name);
+
+  it("tên riêng bắt đầu bằng chữ đang gõ đứng trước, chữ Thành phố không làm nhiễu", () => {
+    // "Khánh Hòa" cũng có chữ "ha" ở giữa nhưng đứng cuối.
+    expect(names("ha")).toEqual(["Thành phố Hà Nội", "Tỉnh Hà Tĩnh", "Thành phố Hải Phòng", "Tỉnh Khánh Hòa"]);
+    expect(names("hoa")).toEqual(["Tỉnh Khánh Hòa"]);
+    expect(names("chi minh")).toEqual(["Thành phố Hồ Chí Minh"]);
+  });
+
+  it("gõ loại đơn vị hoặc viết tắt vẫn ra", () => {
+    expect(names("tỉnh")).toEqual(["Tỉnh Hà Tĩnh", "Tỉnh Khánh Hòa"]);
+    expect(names("tp ha")).toEqual(names("ha"));
+    expect(names("TP. Hồ Chí Minh")).toEqual(["Thành phố Hồ Chí Minh"]);
+    expect(names("")).toHaveLength(places.length);
+    expect(names("xyz")).toEqual([]);
+  });
+});

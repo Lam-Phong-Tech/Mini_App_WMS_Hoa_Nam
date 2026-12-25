@@ -17,12 +17,11 @@ describe("UAT_Dev_v8 TC_UI_15 multi-product request", () => {
   });
 
   it("keeps the quote form contract while rendering the reference privacy disclosure", () => {
-    expect(quote).toContain("quote-privacy-notice");
+    expect(quote).toContain('className="quote-privacy"');
     expect(quote).toContain("Xem cách sử dụng thông tin");
     expect(quote).not.toContain("Phiên bản chính sách");
     expect(quote).toContain("Chỉnh sửa danh sách sản phẩm");
-    expect(quote).toContain("quote-form__selected-summary");
-    expect(quote).toContain('UiIcon name="send"');
+    expect(quote).toContain('aria-label="Sản phẩm quan tâm đã chọn"');
     expect(quote).toContain("<FieldCount value={form.note} max={INPUT_LIMITS.note} />");
     expect(quote).toContain("Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn");
   });

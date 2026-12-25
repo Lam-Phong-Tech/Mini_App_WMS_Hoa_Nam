@@ -30,7 +30,7 @@ const auditLayout = () => {
   const page = document.querySelector(".hn-page");
   const width = window.innerWidth;
   // Khối ngoài màn hình đang tạm không vẽ (content-visibility: auto) giữ chiều cao cũ, đo sẽ sai: buộc vẽ hết rồi mới đo.
-  for (const section of page.querySelectorAll("section, .home-product-section")) section.style.contentVisibility = "visible";
+  for (const section of page.querySelectorAll("section, .home-catalogue-section")) section.style.contentVisibility = "visible";
   if (page.scrollWidth > page.clientWidth + 1) found.push(`trang tràn ngang ${page.scrollWidth - page.clientWidth}px`);
   const label = (element) => `${element.className?.baseVal ?? element.className ?? element.tagName} "${element.textContent.trim().slice(0, 22)}"`;
   const inScroller = (element) => {
@@ -40,11 +40,13 @@ const auditLayout = () => {
     }
     return false;
   };
-  const sheet = document.querySelector(".order-sheet");
+  const sheet = document.querySelector(".hn-sheet");
   const texts = [];
   for (const element of (sheet ?? page).querySelectorAll("*")) {
     const style = getComputedStyle(element);
     if (style.visibility === "hidden" || Number(style.opacity) === 0 || element.closest(".sr-only, [aria-hidden=true], .count-badge")) continue;
+    // Câu trả lời đang gập: chữ còn trong trang nhưng khung cao 0.
+    if (element.closest("details:not([open])") && !element.closest("summary")) continue;
     const own = [...element.childNodes].filter((node) => node.nodeType === 3 && node.textContent.trim());
     if (!own.length) continue;
     const range = document.createRange();
@@ -59,7 +61,7 @@ const auditLayout = () => {
       if (text.right > box.right + 1 || text.left < box.left - 1 || text.bottom > box.bottom + 6 || text.top < box.top - 6) found.push(`tràn nút: ${label(element)}`);
     }
     if (clips && style.textOverflow !== "ellipsis" && style.webkitLineClamp === "none" && element.scrollWidth > element.clientWidth + 1) found.push(`bị cắt cụt: ${label(element)}`);
-    if (!sheet && !clips && style.position === "static" && !element.closest(".hn-topbar, .hn-bottom-navigation, .order-sticky-bar, .detail-template__conversion, .mini-cart, .detail-tabs, .quote-bar")) texts.push([element, text]);
+    if (!sheet && !clips && style.position === "static" && !element.closest(".app-bar, .tab-bar, .order-sticky-bar, .detail-template__conversion, .mini-cart, .detail-tabs, .action-bar")) texts.push([element, text]);
   }
   texts.forEach(([first, a], index) => texts.slice(index + 1, index + 12).forEach(([second, b]) => {
     if (first.contains(second) || second.contains(first) || inScroller(first)) return;
@@ -112,7 +114,8 @@ const runLongData = async (t, { width, height, factor = 1, font }) => {
   await paste(page, "#order-note", LONG_NOTE);
   await look("tấm thời gian");
   const gap = await page.evaluate(() => { const note = document.querySelector("#order-note"); return note.getBoundingClientRect().top - note.parentElement.querySelector("label").getBoundingClientRect().bottom; });
-  if (gap < 4) problems.push(`tấm thời gian: chữ ghi chú chạm nhãn (cách ${gap.toFixed(1)}px)`);
+  // Nhãn nằm trong khung ô nhập, ngay trên chữ khách gõ.
+  if (gap < 0) problems.push(`tấm thời gian: chữ ghi chú đè nhãn ${(-gap).toFixed(1)}px`);
   await flows.saveSheet(page);
   expect(await page.locator(".order-form-sheet").count() === 0, "Dữ liệu dài đúng giới hạn mà không lưu được");
   await look("giỏ đã đủ thông tin");
@@ -125,6 +128,18 @@ const runLongData = async (t, { width, height, factor = 1, font }) => {
   await paste(page, "#quote-full_name", `Nguyễn ${HUGE}`);
   await paste(page, "#quote-note", LONG_NOTE);
   await look("yêu cầu tư vấn");
+  // Chữ lớn dễ vỡ nhất ở bảng giá sỉ, vé giảm giá, bảng so sánh và tấm lọc.
+  await session.go("/products/dev-preview-d020501", 600); await look("chi tiết, giá sỉ");
+  await page.locator(".pd-tool", { hasText: "So sánh" }).click();
+  await session.go("/compare", 700); await look("so sánh");
+  await session.go("/contact", 700); await look("hỗ trợ");
+  await session.go("/products", 500);
+  await page.locator(".filter-button").first().click();
+  await page.waitForTimeout(500); await look("tấm lọc");
+  await flows.addFirstInStock(session);
+  await session.go("/cart", 500);
+  await page.locator(".voucher-row").first().click();
+  await page.waitForSelector('.voucher-sheet__list[aria-busy="false"]', { timeout: 10_000 }); await look("tấm mã giảm giá");
   return problems;
 };
 
@@ -152,7 +167,7 @@ module.exports = [
       await check("số nhà", "#order-address", 200);
       await page.click("button#order-province_code");
       await page.waitForTimeout(400);
-      await check("tìm tỉnh", ".order-location-sheet__search input", 80);
+      await check("tìm tỉnh", ".location-sheet .sheet-search input", 80);
       await page.keyboard.press("Escape");
       await session.go("/cart", 500);
       await flows.openTime(page);
@@ -167,7 +182,7 @@ module.exports = [
       await session.go("/search", 500);
       await check("tìm kiếm", 'input[aria-label="Tìm sản phẩm"]', 80);
       await session.go("/selection", 700);
-      await check("chọn sản phẩm", ".selection-search input", 80);
+      await check("chọn sản phẩm", ".stage-search--input input", 80);
       await session.go("/quote?source=contact", 700);
       await check("tên tư vấn", "#quote-full_name", 60);
       await check("SĐT tư vấn", "#quote-phone", 20, "9".repeat(5000));
@@ -186,7 +201,7 @@ module.exports = [
       const { page } = session;
       await flows.addFirstInStock(session);
       await session.go("/cart", 500);
-      const quantity = page.locator(".order-lines--cart .order-quantity input").first();
+      const quantity = page.locator(".cart-lines .order-quantity input").first();
       const seen = [];
       for (const [typed, want] of [["-5", 5], ["1e3", 13], ["0", 13], ["99999", 9999], ["", 9999]]) {
         await quantity.click();
@@ -310,7 +325,7 @@ module.exports = [
           await setQuantities(session, quantity);
           await session.go("/home", 400);
           const now = await session.page.evaluate(() => {
-            const badge = document.querySelector(".hn-bottom-navigation .hn-nav-badge"); const item = badge.closest(".hn-bottom-navigation__item");
+            const badge = document.querySelector(".tab-bar .tab-bar__badge"); const item = badge.closest(".tab-bar__item");
             const box = (element) => { const rect = element.getBoundingClientRect(); return { x: Math.round(rect.x), y: Math.round(rect.y), r: rect.right, b: rect.bottom }; };
             const label = [...item.querySelectorAll("span")].find((span) => span.textContent.trim() === "Giỏ hàng") ?? item.querySelector("span");
             return { text: badge.textContent, aria: badge.getAttribute("aria-label"), clip: badge.scrollWidth > badge.clientWidth + 1 || badge.scrollHeight > badge.clientHeight + 1, badge: box(badge), icon: box(item.querySelector("svg")), label: box(label), next: box(item.nextElementSibling.querySelector("svg")) };
@@ -334,12 +349,12 @@ module.exports = [
     ["TC_UI_044", "phông chữ máy rộng hơn bình thường (DejaVu Sans, 384 × 785, 115%)", { width: 384, height: 785, factor: 1.15, font: "DejaVu Sans" }],
   ].map(([id, where, options]) => ({
     id, layer: "UI", kind: "Edge", env: "mock", timeoutMs: 150_000, name: `Dữ liệu dài hết mức không vỡ giao diện: ${where}`,
-    pre: "Họ tên 60, số nhà 200, ghi chú 500 ký tự liền không dấu cách; 4 dòng hàng × 9.999 chiếc (tổng hàng chục tỷ).", steps: "1. Trang chủ, giỏ<br>2. Hai tấm nhập liệu<br>3. Đặt hàng, màn thành công, chi tiết đơn, danh sách đơn<br>4. Yêu cầu tư vấn<br>5. Dò lỗi bố cục từng màn",
+    pre: "Họ tên 60, số nhà 200, ghi chú 500 ký tự liền không dấu cách; 4 dòng hàng × 9.999 chiếc (tổng hàng chục tỷ).", steps: "1. Trang chủ, giỏ<br>2. Hai tấm nhập liệu<br>3. Đặt hàng, màn thành công, chi tiết đơn, danh sách đơn<br>4. Yêu cầu tư vấn, chi tiết có giá sỉ, so sánh, hỗ trợ, tấm lọc, tấm mã giảm giá<br>5. Dò lỗi bố cục từng màn",
     expected: "Không trang nào tràn ngang; không chữ nào ra khỏi màn, tràn nút, bị cắt cụt hay đè nhau.",
     run: async (t) => {
       const problems = await runLongData(t, options);
       expect(!problems.length, `${problems.length} lỗi: ${problems.slice(0, 4).join(" · ")}`);
-      return "9 màn: 0 lỗi bố cục";
+      return "14 màn: 0 lỗi bố cục";
     },
   })),
   {
@@ -372,16 +387,16 @@ module.exports = [
         expect(cls < 0.1, `${label}: bố cục nhảy ${cls.toFixed(3)}`);
         got.push(`${label} ${longest || "<50"}ms`);
       };
-      const tab = (index) => page.locator(".hn-bottom-navigation__item").nth(index).click();
+      const tab = (index) => page.locator(".tab-bar__item").nth(index).click();
       await step("thêm giỏ", () => page.locator(".order-add-button:not(.order-add-button--preorder)").first().click());
       await step("mở chi tiết", () => page.locator(".product-card__name").first().click());
-      await step("quay lại", () => page.locator(".hn-topbar button").first().click());
+      await step("quay lại", () => page.locator(".app-bar button").first().click());
       await step("tab Trang chủ", () => tab(0));
       await step("tab Hỗ trợ", () => tab(3));
       await step("tab Danh mục", () => tab(1));
       await step("mở giỏ", () => tab(2));
       await step("mở tấm", () => page.locator(".order-row--recipient").click());
-      await step("đóng tấm", () => page.locator('.order-sheet [aria-label="Đóng"]').last().click());
+      await step("đóng tấm", () => page.locator('.hn-sheet [aria-label="Đóng"]').last().click());
       await client.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       return `tác vụ dài nhất từng thao tác (CPU chậm 4×): ${got.join(", ")}`;
     },

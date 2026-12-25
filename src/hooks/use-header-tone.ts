@@ -2,9 +2,14 @@ import { RefObject, useEffect, useState } from "react";
 
 import { HeaderTone, setNativeHeaderTone } from "@/services/zalo-runtime";
 
-/** Khu ảnh nền tối: banner trang chủ, ảnh trang chi tiết (máy bảng: cả hàng ảnh + thông tin). */
-const PHONE_STAGE = ".home-stage, .detail-template__gallery, .detail-skeleton__media";
-const TABLET_STAGE = ".home-stage, .detail-template__layout, .detail-skeleton";
+/** Khu ảnh nền tối nằm sát dưới đầu trang. Máy bảng: ảnh trang chi tiết là một khung bo góc trên nền trắng nên đầu trang sáng. */
+const PHONE_STAGE = ".home-stage, .pd-stage, .wait__stage";
+const TABLET_STAGE = ".home-stage";
+/** Màn mở ra với khu ảnh tối ngay dưới đầu trang: đầu trang tối từ khung hình đầu tiên, không chớp trắng. */
+export const startsOnStage = (routeKey: string): boolean =>
+  routeKey === "home" || (routeKey === "product-detail" && typeof window !== "undefined" && window.innerWidth <= 700);
+/** Tấm trắng của trang trùm lên đáy khu ảnh chừng này: nền tối thật sự hết sớm hơn mép dưới của khu ảnh. */
+const SHEET_OVERLAP = 28;
 
 /**
  * Đầu trang tối khi đang nằm trên khu ảnh máy, sáng ở mọi chỗ khác. Thanh trạng thái của Zalo
@@ -18,8 +23,11 @@ export const useHeaderTone = (shellRef: RefObject<HTMLElement>, startsDark: bool
     if (!shell || !page) return undefined;
     const read = () => {
       const stage = shell.querySelector<HTMLElement>(window.innerWidth > 700 ? TABLET_STAGE : PHONE_STAGE);
-      const edge = shell.querySelector<HTMLElement>(".hn-topbar")?.getBoundingClientRect().bottom ?? 0;
-      setTone(stage && stage.getBoundingClientRect().bottom > edge + 8 ? "dark" : "light");
+      const bar = shell.querySelector<HTMLElement>(".app-bar");
+      const edge = bar?.getBoundingClientRect().bottom ?? 0;
+      // Đã cuộn khỏi đỉnh thì đầu trang có một đường kẻ mảnh.
+      bar?.classList.toggle("is-scrolled", page.scrollTop > 6);
+      setTone(stage && stage.getBoundingClientRect().bottom - SHEET_OVERLAP > edge ? "dark" : "light");
     };
     read();
     page.addEventListener("scroll", read, { passive: true });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVoucherOffers, getVoucherSaving, type VoucherCheck } from "@/order/voucher-offers";
+import { buildVoucherOffers, getOfferBadge, getVoucherSaving, isShortBadge, type VoucherCheck } from "@/order/voucher-offers";
 import type { PromotionDto, VoucherQuoteDto } from "@/types/public-api";
 
 const promotion = (code: string, badge: string): PromotionDto => ({ id: code, title: `Mã ${code}`, subtitle: null, badge, starts_at: null, ends_at: null, voucher_code: code, link: null, tone: "primary" });
@@ -14,11 +14,24 @@ describe("voucher offers", () => {
       ["NAM", { quote: quote("NAM", 64_000) }],
     ]);
     const { usable, blocked } = buildVoucherOffers([promotion("NAM", "-5%"), promotion("SHIP", "Freeship"), promotion("LON", "-300K")], checks);
-    expect(usable.map((offer) => [offer.code, offer.badge])).toEqual([["NAM", "-5%"], ["SHIP", "Ship"]]);
+    expect(usable.map((offer) => [offer.code, offer.badge])).toEqual([["NAM", "−5%"], ["SHIP", "Miễn phí ship"]]);
     expect(blocked).toMatchObject([{ code: "LON", reason: "Áp dụng cho đơn từ 5.000.000 ₫ (tạm tính)." }]);
   });
   it("counts waived shipping and still lists a typed code that is not a public promotion", () => {
     expect(getVoucherSaving(quote("A", 10_000, 30_000))).toBe(40_000);
     expect(buildVoucherOffers([], new Map([["RIENG", { quote: quote("RIENG", 5_000) }]])).usable[0]).toMatchObject({ code: "RIENG", badge: "Mã" });
+  });
+});
+
+describe("chữ trên cuống vé", () => {
+  it("viết một kiểu bằng tiếng Việt, thiếu nhãn thì dùng chữ thay thế", () => {
+    expect(["-5%", " Freeship ", "FREE SHIPPING", "Quà tặng"].map((badge) => getOfferBadge(badge, "Mã"))).toEqual(["−5%", "Miễn phí ship", "Miễn phí ship", "Quà tặng"]);
+    expect(getOfferBadge(null, "Mã")).toBe("Mã");
+    expect(getOfferBadge("  ", "Mã")).toBe("Mã");
+  });
+
+  it("chỉ nhãn ngắn mới in cỡ lớn, nhãn chữ in cỡ thường cho vừa cuống", () => {
+    expect(["−5%", "−10%", "Mã"].every(isShortBadge)).toBe(true);
+    expect(["−300K", "Miễn phí ship"].some(isShortBadge)).toBe(false);
   });
 });

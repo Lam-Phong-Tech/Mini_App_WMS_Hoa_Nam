@@ -1,11 +1,14 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "@/motion/nav";
+import { useEffect, useRef, useState } from "react";
+import { useBack, useNavigate } from "@/motion/nav";
 
 import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ProductGrid } from "@/components/catalogue/product-grid";
 import { AppShell } from "@/components/app-shell";
+import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
+import { useAppSnackbar } from "@/hooks/use-app-snackbar";
+import { useBulkOrder } from "@/hooks/use-bulk-order";
 import { useLibraryProducts } from "@/hooks/use-library-products";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
@@ -13,97 +16,78 @@ import { useProductLibrary } from "@/state/product-library-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { getSystemStateForFailure } from "@/state/system-state";
-import { useOrderCart } from "@/state/order-context";
 
 export type ProductLibraryPageKind = "recent" | "saved";
 
-const copy: Record<ProductLibraryPageKind, { title: string; description: string; emptyTitle: string; emptyMessage: string }> = {
-  recent: {
-    title: "Sản phẩm đã xem",
-    description: "Tiếp tục tìm hiểu những sản phẩm bạn vừa quan tâm.",
-    emptyTitle: "Chưa có sản phẩm đã xem",
-    emptyMessage: "Sản phẩm bạn mở sẽ xuất hiện tại đây trên thiết bị này.",
-  },
-  saved: {
-    title: "Sản phẩm đã lưu",
-    description: "Giữ lại sản phẩm quan tâm để xem và gửi yêu cầu khi bạn cần.",
-    emptyTitle: "Chưa có sản phẩm đã lưu",
-    emptyMessage: "Nhấn biểu tượng lưu tại sản phẩm để xem lại sau.",
-  },
+const copy: Record<ProductLibraryPageKind, { title: string; path: string }> = {
+  recent: { title: "Sản phẩm đã xem", path: "/recent" },
+  saved: { title: "Sản phẩm đã lưu", path: "/saved" },
 };
 
 const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
   const navigate = useNavigate();
-  const orderCart = useOrderCart();
+  const goBack = useBack("/home");
   const { api, catalogueGeneration } = useAppContext();
-  const { recentIds, savedIds, storageAvailable, clearRecent, reconcileMissing } = useProductLibrary();
+  const { recentIds, savedIds, storageAvailable, clearRecent, reconcileMissing, toggleSaved } = useProductLibrary();
+  const { openSnackbar } = useAppSnackbar();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const ids = kind === "recent" ? recentIds : savedIds;
   const library = useLibraryProducts(api, ids, reconcileMissing, catalogueGeneration);
   const route = getFoundationRoute(kind === "recent" ? "recent" : "saved");
   const pageCopy = copy[kind];
-  const returnPath = useMemo(() => kind === "recent" ? "/recent" : "/saved", [kind]);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [confirmShown, confirmClosing] = useLingering(clearConfirmOpen || null);
+  const bulkOrder = useBulkOrder(library.products);
+  // Bỏ tim ở chính trang này là thẻ biến mất ngay: cho lấy lại như khi bỏ hàng khỏi giỏ.
+  const lastSaved = useRef(savedIds);
+  const shownIds = useRef<string[]>([]);
+  useEffect(() => {
+    const removed = lastSaved.current.filter((id) => !savedIds.includes(id));
+    lastSaved.current = savedIds;
+    if (kind !== "saved" || removed.length !== 1 || !shownIds.current.includes(removed[0])) return;
+    openSnackbar({ text: "Đã bỏ khỏi danh sách đã lưu", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => toggleSaved(removed[0]) } });
+  }, [kind, openSnackbar, savedIds, toggleSaved]);
+  useEffect(() => { shownIds.current = library.products.map((product) => product.product_id.toLowerCase()); }, [library.products]);
   const isReadyEmpty = !library.failure && library.phase === "ready" && !library.products.length;
 
-  const confirmClearRecent = () => setClearConfirmOpen(true);
   const clearRecentHistory = () => {
     clearRecent();
     setClearConfirmOpen(false);
   };
   const requestSavedProducts = () => {
-    if (orderCart) { library.products.forEach((product) => orderCart.add(product)); navigate("/cart", { animate: false }); return; }
     setSelectedItems(library.products.map((product) => ({ product_id: product.product_id, variant_id: null, quantity: null })));
     rememberSelectedProducts(library.products.map(createProductSelectionSnapshot));
     navigate("/selection", { animate: false });
   };
 
   return (
-    <AppShell route={route} title={pageCopy.title} subtitle={pageCopy.description} onBack={() => navigate("/home", { animate: false })}>
-      {kind === "recent" && library.products.length ? <p className="library-storage-note library-storage-note--recent">Danh sách chỉ lưu trên máy này, không đồng bộ sang máy khác.</p> : null}
-      {kind === "recent" ? <div className="library-heading__actions library-heading__actions--recent">
+    <AppShell route={route} title={pageCopy.title} onBack={goBack}>
+      {library.products.length ? <div className="library-head">
         <output>{library.products.length} sản phẩm</output>
-        {ids.length ? <button type="button" className="library-clear" onClick={confirmClearRecent}><UiIcon name="trash" size={20} />Xóa lịch sử xem</button> : null}
+        {kind === "recent"
+          ? <button type="button" className="stage-link" onClick={() => setClearConfirmOpen(true)}>Xóa lịch sử xem</button>
+          : <button type="button" className="stage-link" onClick={bulkOrder?.run ?? requestSavedProducts}>{bulkOrder?.label ?? "Gửi yêu cầu cho danh sách"}</button>}
       </div> : null}
-      {kind === "saved" && library.products.length ? <p className="library-storage-note library-storage-note--saved">Danh sách chỉ lưu trên máy này, không đồng bộ sang máy khác.</p> : null}
-      {kind === "saved" && !storageAvailable ? <p className="library-storage-note"><UiIcon name="info" size={16} />Thiết bị đang giới hạn lưu trữ; danh sách chỉ giữ trong phiên mở app này.</p> : null}
-      {kind === "saved" && library.products.length ? <section className="library-saved-request" aria-label="Gửi yêu cầu cho danh sách đã lưu">
-        <output>{library.products.length} sản phẩm</output>
-        <button type="button" onClick={requestSavedProducts}>{orderCart ? "Thêm danh sách vào giỏ" : "Gửi yêu cầu cho danh sách"} <UiIcon name="arrowRight" size={20} /></button>
-      </section> : null}
-      {library.phase === "loading" ? <CatalogueSkeleton cards={2} /> : null}
+      {library.phase === "loading" && !library.products.length ? <CatalogueSkeleton cards={4} /> : null}
       {library.failure ? <SystemStatePanel state={getSystemStateForFailure(library.failure)} onRetry={library.reload} /> : null}
-      {kind === "recent" && isReadyEmpty ? <section className="library-empty hn-empty" aria-label="Chưa có sản phẩm đã xem">
-        <span className="hn-empty__icon"><UiIcon name="clock" size={32} /></span>
-        <h2>Bạn chưa xem sản phẩm nào</h2>
-        <p>Mở một sản phẩm trong danh mục để bắt đầu.</p>
-        <button type="button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
+      {isReadyEmpty ? <section className="hn-empty" aria-labelledby="library-empty-title">
+        <span className="hn-empty__icon"><UiIcon name={kind === "recent" ? "clock" : "heart"} size={32} /></span>
+        <h2 id="library-empty-title">{kind === "recent" ? "Bạn chưa xem sản phẩm nào" : "Bạn chưa lưu sản phẩm nào"}</h2>
+        <p>{kind === "recent" ? "Mở một sản phẩm trong danh mục để bắt đầu." : "Chạm hình trái tim trên sản phẩm để lưu lại."}</p>
+        <button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button>
       </section> : null}
-      {kind === "saved" && isReadyEmpty ? <>
-        <p className="library-empty-count" role="status">0 sản phẩm</p>
-        <section className="library-empty library-empty--saved hn-empty" aria-label="Chưa có sản phẩm đã lưu">
-          <span className="hn-empty__icon"><UiIcon name="heart" size={22} /></span>
-          <h2>Bạn chưa lưu sản phẩm nào</h2>
-          <p>Chạm “Lưu” trên sản phẩm để tìm lại tại đây.</p>
-          <button type="button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm <UiIcon name="arrowRight" size={20} /></button>
-        </section>
-      </> : null}
       {library.products.length ? <>
-        <ProductGrid products={library.products} returnPath={returnPath} label={pageCopy.title} loadedCount={library.products.length} />
-        <p className="library-progress">Đã hiển thị {library.products.length} / {library.products.length} sản phẩm</p>
+        <ProductGrid products={library.products} returnPath={pageCopy.path} label={pageCopy.title} loadedCount={library.products.length} />
+        <footer className="library-foot">
+          <p>Đã hiển thị {library.products.length} / {library.products.length} sản phẩm</p>
+          <p>{storageAvailable ? "Danh sách chỉ lưu trên máy này, đổi điện thoại sẽ không thấy lại." : "Điện thoại đang chặn lưu trữ, danh sách chỉ giữ tới khi bạn đóng app."}</p>
+        </footer>
       </> : null}
-      {kind === "recent" && clearConfirmOpen ? <div className="library-clear-dialog" role="presentation">
-        <button className="library-clear-dialog__backdrop" type="button" aria-label="Giữ lịch sử xem" onClick={() => setClearConfirmOpen(false)} />
-        <section className="library-clear-dialog__card" role="dialog" aria-modal="true" aria-labelledby="clear-recent-title">
-          <button type="button" aria-label="Đóng xác nhận xóa lịch sử xem" onClick={() => setClearConfirmOpen(false)}><UiIcon name="x" size={24} /></button>
-          <h2 id="clear-recent-title">Xóa lịch sử xem?</h2>
-          <p>Danh sách đã lưu vẫn được giữ nguyên.</p>
-          <div>
-            <button type="button" onClick={() => setClearConfirmOpen(false)}>Giữ lại</button>
-            <button type="button" onClick={clearRecentHistory}>Xóa lịch sử xem</button>
-          </div>
-        </section>
-      </div> : null}
+      {confirmShown ? <BottomSheet title="Xóa lịch sử xem?" hint="Danh sách đã lưu vẫn được giữ nguyên." closing={confirmClosing} onClose={() => setClearConfirmOpen(false)}
+        foot={<>
+          <button type="button" className="order-button order-button--secondary" onClick={() => setClearConfirmOpen(false)}>Giữ lại</button>
+          <button type="button" className="order-button order-button--danger" onClick={clearRecentHistory}>Xóa lịch sử xem</button>
+        </>} /> : null}
     </AppShell>
   );
 };

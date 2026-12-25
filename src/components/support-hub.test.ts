@@ -1,12 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SupportBody, SupportHead } from "@/components/support-hub";
 import { mapBackendConfig } from "@/services/backend-public-mappers";
 
+const { cart } = vi.hoisted(() => ({ cart: vi.fn() }));
 vi.mock("@/motion/nav", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@/state/order-context", () => ({ useOrderCart: cart }));
+vi.mock("@/hooks/use-fresh-orders", () => ({ useFreshOrders: vi.fn() }));
 vi.mock("@/services/phone-dialer", () => ({ openDeviceDialer: vi.fn() }));
 
 const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
@@ -22,13 +25,17 @@ describe("support entry after the floating button was removed", () => {
     expect(orderCss).not.toMatch(/\.floating-support/);
   });
 
-  it("keeps the centred-brand header rules from the removed stylesheet ahead of every other order-preview rule", () => {
-    const header = orderCss.indexOf(".hn-theme .hn-header.hn-header--centered-brand {");
-    expect(header).toBeGreaterThan(-1);
-    expect(header).toBeLessThan(orderCss.indexOf(".order-preview-banner {"));
-    expect(orderCss).toContain("grid-template-columns: 48px minmax(0, 1fr) 48px;");
-    expect(orderCss).toContain('[data-host="zalo"] .hn-theme .hn-header.hn-header--centered-brand {');
+  it("draws the header once: one row, logo in the middle, level with the Zalo menu button", () => {
+    const rows = [...orderCss.matchAll(/\.app-bar__row \{[^}]*\}/g)].map((match) => match[0]).filter((rule) => rule.includes("display:"));
+    expect(rows).toHaveLength(1);
+    // Hai ô hai bên rộng bằng nhau thì logo mới đúng giữa màn; hàng cao 40px đặt tâm ngang viên nút Zalo.
+    expect(rows[0]).toMatch(/grid-template-columns: (\d+)px minmax\(0, 1fr\) \1px;/);
+    expect(rows[0]).toContain("grid-template-rows: 40px;");
+    // Khung trang đứng trước mọi thành phần: luật chung không bao giờ đè luật riêng.
+    expect(orderCss.indexOf(".app-bar__row {")).toBeLessThan(orderCss.indexOf(".carousel {"));
   });
+
+  beforeEach(() => { cart.mockReturnValue({ history: [], receipts: [], rememberLookup: vi.fn() }); });
 
   const render = (config: Parameters<typeof SupportHead>[0]["config"], now?: Date) =>
     renderToStaticMarkup(createElement("div", null, createElement(SupportHead, { config, now }), createElement(SupportBody, { config, now })));
@@ -54,7 +61,7 @@ describe("support entry after the floating button was removed", () => {
     expect(working).not.toContain("098 636 6675");
     expect(working).toContain("Giờ hỗ trợ");
     expect(working).toContain("Thứ Tư, hôm nay");
-    expect(working).toContain("08:00 – 17:30");
+    expect(working).toContain("08:00–17:30");
     expect(working).toContain("Đang làm việc, còn hơn 7 giờ");
     expect(working).toContain("Đang làm việc, đến 17:30");
     expect(working).toContain("support-head__main--zalo");
@@ -67,10 +74,24 @@ describe("support entry after the floating button was removed", () => {
     expect(working).toContain("Chủ Nhật 27/12: nghỉ");
   });
 
-  it("keeps the same channels on the contact page of the catalogue-only app", () => {
-    expect(contact).toContain("getSupportHotline(config)");
-    expect(contact).toContain('find((action) => action.id === "zalo")');
-    expect(contact).toContain("<h2>Chat Zalo</h2>");
-    expect(contact).toContain('navigate("/quote?source=contact", { animate: false })');
+  it("on a day off, names the next working day instead of leaving the customer to work it out", () => {
+    const config = { ...mapBackendConfig({}), support_hours: { intervals: [{ days: ["MON", "TUE", "WED", "THU", "FRI"], opens_at: "08:00", closes_at: "17:30" }] } } as ReturnType<typeof mapBackendConfig>;
+    // Chủ Nhật 27/12/2026, 10 giờ sáng ở Việt Nam.
+    const sunday = render(config, new Date("2026-12-27T03:00:00Z"));
+    expect(sunday).toContain("Nghỉ");
+    expect(sunday).toContain("Mở lại 08:00 Thứ Hai");
+  });
+
+  it("keeps the same channels on the contact page of the catalogue-only app, without order wording", () => {
+    cart.mockReturnValue(null);
+    const html = render(null);
+    for (const title of ["Chat Zalo<", "Gọi hotline<", "Gửi yêu cầu<"]) expect(html).toContain(title);
+    expect(html).toContain('<h1 id="support-hub-title">Liên hệ</h1>');
+    expect(html).toContain("098 636 6675");
+    expect(html).toContain("Yêu cầu đã gửi");
+    expect(html).not.toContain("Đơn hàng của tôi");
+    expect(html).not.toContain("Hướng dẫn đặt hàng");
+    // Một trang cho cả hai chế độ, không có bản Liên hệ riêng.
+    expect(contact.match(/<SupportHead /g)).toHaveLength(1);
   });
 });

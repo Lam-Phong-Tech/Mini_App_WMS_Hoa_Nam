@@ -17,6 +17,7 @@ import {
 import { createSafeFailure } from "@/services/api-client";
 import { DevMockPublicApiAdapter, devFulfillmentOptions, PublicApiAdapter } from "@/services/public-api";
 import { ApiEnvelope, PublicOrderAcceptedDto } from "@/types/public-api";
+import { PHONE_ERROR } from "@/validation/text-input";
 
 const options = devFulfillmentOptions("2026-12-17");
 const pickup = options.pickup_points[0];
@@ -122,7 +123,7 @@ describe("order draft validation", () => {
     const errors = validateOrderDraft(draft({ full_name: "", phone: "", address: "" }), options).errors;
     expect(errors.full_name).toEqual(["Vui lòng nhập họ và tên."]);
     expect(errors.phone).toEqual(["Vui lòng nhập số điện thoại."]);
-    expect(validateOrderDraft(draft({ phone: "0901" }), options).errors.phone).toEqual(["Số điện thoại gồm 10 chữ số, ví dụ 0901\u00a0234\u00a0567."]);
+    expect(validateOrderDraft(draft({ phone: "0901" }), options).errors.phone).toEqual([PHONE_ERROR]);
   });
 
   it("uses the privacy version from P1, not from the app config", () => {

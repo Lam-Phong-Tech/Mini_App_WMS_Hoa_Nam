@@ -35,15 +35,25 @@ export const getZaloPhoneToken = async (): Promise<string | null> => {
   }
 };
 
-/** Opens Zalo's camera scanner. Null when the customer closes it or outside Zalo. */
-export const scanZaloCode = async (): Promise<string | null> => {
+export type ScanResult = { kind: "code"; content: string } | { kind: "closed" } | { kind: "failed" };
+
+/** Khách đã từ chối quyền camera, hoặc bản Zalo quá cũ: bấm lần nào cũng không mở được. */
+const SCAN_BLOCKED_CODES = new Set([-201, -202, -1401, -1403, -1404, -2002]);
+/** Zalo không có mã lỗi riêng cho việc khách tự đóng khung quét; không mở được thì lỗi về gần như ngay. */
+const SCAN_FAILS_WITHIN_MS = 800;
+
+/** Opens Zalo's camera scanner; tells a closed scanner (nothing to say) apart from one that never opened. */
+export const scanZaloCode = async (): Promise<ScanResult> => {
+  const startedAt = Date.now();
   try {
     const sdk = await loadNativeZaloSdk();
-    if (!sdk) return null;
+    if (!sdk) return { kind: "failed" };
     const { content } = await sdk.scanQRCode({});
-    return content?.trim() || null;
-  } catch {
-    return null;
+    const code = content?.trim();
+    return code ? { kind: "code", content: code } : { kind: "closed" };
+  } catch (error) {
+    const code = Number((error as { code?: unknown } | null)?.code);
+    return { kind: SCAN_BLOCKED_CODES.has(code) || Date.now() - startedAt < SCAN_FAILS_WITHIN_MS ? "failed" : "closed" };
   }
 };
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { UiIcon } from "@/components/ui-icon";
 import { getStoreMap, openInMapsApp } from "@/services/store-map";
+import { keepNames } from "@/validation/text-input";
 
 /** Nền bản đồ vẽ sẵn: hiện ngay lúc chờ, và ở lại khi máy không tải được bản đồ thật. */
 const MapSketch = () => <svg className="store-map__sketch" viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -37,10 +38,10 @@ export const StoreMapCard = ({ name, address, mapsUrl }: { name: string; address
     <div className="store-map__view" aria-hidden="true">
       <MapSketch />
       {reachable ? <iframe className={loaded ? "is-loaded" : undefined} src={map.embedUrl} title="" tabIndex={-1} referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} /> : null}
-      {loaded ? null : <span className="store-map__pin"><UiIcon name="mapPin" size={24} /></span>}
+      {loaded ? null : <span className="store-map__pin" />}
     </div>
     <span className="store-map__foot" aria-hidden="true"><span><b>Chỉ đường tới cửa hàng</b><small>Mở bằng Google Maps</small></span><UiIcon name="arrowUpRight" size={20} /></span>
     <button type="button" className="store-map__open" aria-label={`Chỉ đường tới ${name} bằng Google Maps`} onClick={() => { setFailed(false); openInMapsApp(map.openUrl).catch(() => setFailed(true)); }} />
-    {failed ? <p className="order-field-error" role="alert">Không mở được bản đồ. Bạn có thể tìm địa chỉ: {address}</p> : null}
+    {failed ? <p className="order-field-error" role="alert">Không mở được bản đồ. Bạn có thể tìm địa chỉ: {keepNames(address)}</p> : null}
   </div>;
 };

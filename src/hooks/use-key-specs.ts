@@ -11,13 +11,19 @@ const PREFETCH_DELAY_MS = 2000;
 
 /** Banner và các carousel thường hiện cùng một máy: đọc một lần, dùng chung cho cả lần mở app. */
 const shared = new WeakMap<object, Map<string, Promise<KeySpecs>>>();
+/** Thông số đã đọc xong: mở lại màn thì có ngay từ lượt vẽ đầu, banner không nở thêm sau đó. */
+const settled = new WeakMap<object, Map<string, KeySpecs>>();
 const readKeySpecs = (api: ReturnType<typeof useAppContext>["api"], slug: string): Promise<KeySpecs> => {
   const known = shared.get(api) ?? new Map<string, Promise<KeySpecs>>();
   shared.set(api, known);
   const found = known.get(slug);
   if (found) return found;
   const reading = api.getProduct(slug).then((response) => {
-    if (isApiSuccess(response)) return getKeySpecs(response.data.spec_groups);
+    if (isApiSuccess(response)) {
+      const specs = getKeySpecs(response.data.spec_groups);
+      settled.set(api, (settled.get(api) ?? new Map<string, KeySpecs>()).set(slug, specs));
+      return specs;
+    }
     known.delete(slug);
     return [];
   });
@@ -32,7 +38,7 @@ const readKeySpecs = (api: ReturnType<typeof useAppContext>["api"], slug: string
  */
 export const useKeySpecs = (slug: string | undefined, eager: boolean): KeySpecs => {
   const { api } = useAppContext();
-  const [specs, setSpecs] = useState<KeySpecs>([]);
+  const [specs, setSpecs] = useState<KeySpecs>(() => (slug && settled.get(api)?.get(slug)) || []);
   useEffect(() => {
     if (!slug) return undefined;
     let mounted = true;

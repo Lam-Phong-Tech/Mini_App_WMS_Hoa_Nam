@@ -5,7 +5,7 @@ export type VoucherCheck = { quote: VoucherQuoteDto } | { reason: string };
 export interface VoucherOffer {
   code: string;
   title: string;
-  /** Chữ lớn bên trái vé: "-5%", "Ship"… */
+  /** Chữ lớn bên trái vé: "−5%", "Miễn phí ship"… */
   badge: string;
   ends_at: string | null;
   quote: VoucherQuoteDto | null;
@@ -15,6 +15,13 @@ export interface VoucherOffer {
 
 /** Số tiền khách bớt được, gồm cả phí giao được miễn. */
 export const getVoucherSaving = (quote: Pick<VoucherQuoteDto, "discount" | "shipping_discount">): number => quote.discount + quote.shipping_discount;
+
+/** Chữ trên cuống vé: dấu trừ viết cùng kiểu với nhãn giảm giá trên thẻ sản phẩm, "Freeship" viết bằng tiếng Việt như mọi nơi khác. */
+export const getOfferBadge = (badge: string | null | undefined, fallback: string): string =>
+  badge?.trim().replace(/^-(?=\d)/, "−").replace(/^free\s*ship(ping)?$/i, "Miễn phí ship") || fallback;
+
+/** Nhãn ngắn ("−5%") in cỡ lớn trên cuống vé; nhãn chữ ("Miễn phí ship") in cỡ thường cho vừa cuống. */
+export const isShortBadge = (badge: string): boolean => badge.length <= 4;
 
 /** Mã dùng được lên trước, giảm nhiều nhất đứng đầu; mã chưa dùng được xếp sau kèm lý do. */
 export const buildVoucherOffers = (
@@ -28,7 +35,7 @@ export const buildVoucherOffers = (
     offers.push({
       code,
       title: promotion?.title ?? quote?.title ?? code,
-      badge: promotion?.badge?.replace(/^freeship$/i, "Ship") ?? "Mã",
+      badge: getOfferBadge(promotion?.badge, "Mã"),
       ends_at: quote?.ends_at ?? promotion?.ends_at ?? null,
       quote,
       reason: "reason" in check ? check.reason : null,

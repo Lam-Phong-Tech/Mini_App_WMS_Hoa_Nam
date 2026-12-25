@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { AutoCarousel, isNearSlide } from "@/components/auto-carousel";
+import { AutoCarousel, getLoopCopies, isNearSlide } from "@/components/auto-carousel";
 
 const slides = (count: number) => Array.from({ length: count }, (_, index) => ({
   key: `s${index}`,
@@ -42,5 +42,15 @@ describe("auto carousel", () => {
   it("lays product rails out from the left edge", () => {
     expect(render({ align: "start" })).toContain("carousel carousel--rail");
     expect(render()).not.toContain("carousel--rail");
+  });
+});
+
+describe("chạy vòng liền mạch", () => {
+  it("đủ trang thì vẽ một lượt, thiếu trang thì vẽ thêm lượt nữa", () => {
+    expect(getLoopCopies(6, 1.2, true)).toBe(1);
+    expect(getLoopCopies(3, 1.2, true)).toBe(2);
+    expect(getLoopCopies(8, 2.3, false)).toBe(1);
+    expect(getLoopCopies(4, 2.3, false)).toBe(2);
+    expect(getLoopCopies(3, 4.4, false)).toBe(4);
   });
 });

@@ -1,26 +1,21 @@
 import { RefObject, useEffect } from "react";
 
-import { loadGsap, prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/gsap";
 import { isReturningFromBack, markNavBack } from "@/motion/nav";
 
 /** Khối nội dung được làm hiện dần (trượt lên nhẹ) khi lướt tới. */
 export const REVEAL_SELECTOR = [
   ".product-card",
-  ".home-category-item",
-  ".domain-card",
-  ".content-section > .section-heading",
+  ".home-jobs",
+  ".home-resume > *",
   ".order-card",
-  ".order-lines > li",
-  ".order-session-orders > li",
-  ".detail-template__panel",
-  ".detail-template__information",
-  ".catalogue-skeleton__card",
-  ".help-steps > li",
-  ".faq-list > *",
+  ".order-peek",
+  ".pd-section",
+  ".step-list > li",
+  ".qa-list > *",
   ".carousel",
   ".category-thumbs",
   ".support-channels",
-  ".support-order",
   ".support-hub > *",
 ].join(", ");
 
@@ -30,25 +25,16 @@ export const FAST_SCROLL_PX_PER_MS = 1.6;
 export const REVEAL_MOTION = { duration: 0.42, offset: 14, staggerEach: 0.045, staggerMax: 0.18 } as const;
 
 /**
- * Hiệu ứng "hiện khi lướt" cho toàn app.
- * - IntersectionObserver phát hiện khối đi vào màn hình (chính xác cả trong
- *   vùng cuộn lồng nhau và hàng ảo của TanStack Virtual).
- * - GSAP chạy chuyển động: các khối vào cùng lúc được gom thành một nhóm và
- *   hiện so le (stagger), chỉ dùng opacity/transform nên không đổi bố cục.
- * Nội dung chỉ bị ẩn khi khung đã gắn lớp `hn-reveal-ready`; thiếu
- * IntersectionObserver hoặc người dùng bật giảm chuyển động thì không ẩn gì.
- * - Hai trường hợp hiện ngay, không chạy hiệu ứng: đang lướt nhanh (vuốt mạnh) và
- *   vừa quay lại trang trước. Chạy hiệu ứng lúc đó chỉ làm màn hình trống rồi chớp.
+ * Hiệu ứng "hiện khi lướt" cho toàn app: khối nằm dưới màn hình được giấu sẵn, lướt tới thì trượt nhẹ lên và rõ dần.
+ * - Khối khách đang nhìn thấy (vừa mở màn, vừa thay khung chờ) KHÔNG bao giờ bị giấu: giấu rồi hiện lại là chớp trắng.
+ * - Chạy bằng Web Animations của trình duyệt, không chờ tải thư viện nào: mạng yếu thì nội dung vẫn hiện ngay.
+ * - Hiện ngay, không chạy hiệu ứng: đang vuốt mạnh, vừa quay lại trang trước, máy bật giảm chuyển động.
  */
 export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || typeof IntersectionObserver === "undefined" || typeof MutationObserver === "undefined") return undefined;
+    if (!root || typeof IntersectionObserver === "undefined" || typeof MutationObserver === "undefined" || typeof root.animate !== "function") return undefined;
     if (prefersReducedMotion()) return undefined;
-
-    let disposed = false;
-    let batchFrame = 0;
-    const pending: HTMLElement[] = [];
 
     // Tốc độ lướt gần nhất của vùng cuộn (sự kiện scroll không nổi bọt nên nghe ở pha capture).
     let lastScrollTop = 0;
@@ -67,70 +53,51 @@ export const useScrollReveal = (rootRef: RefObject<HTMLElement>): void => {
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("popstate", onPopState);
 
-    const flush = () => {
-      batchFrame = 0;
-      const batch = pending.splice(0).filter((element) => element.isConnected);
-      if (!batch.length) return;
-      const show = () => batch.forEach((element) => element.removeAttribute("data-reveal"));
-      if (performance.now() < fastUntil || isReturningFromBack()) return show();
-      void loadGsap().then(({ gsap }) => {
-        if (disposed) return show();
-        gsap.set(batch, { autoAlpha: 0, y: REVEAL_MOTION.offset, transition: "none" });
-        show();
-        gsap.to(batch, {
-          autoAlpha: 1,
-          y: 0,
-          duration: REVEAL_MOTION.duration,
-          ease: "power2.out",
-          stagger: { amount: Math.min(REVEAL_MOTION.staggerMax, REVEAL_MOTION.staggerEach * (batch.length - 1)), from: "start" },
-          clearProps: "opacity,visibility,transform,transition",
-        });
-      }).catch(show);
-    };
-
+    const measured = new WeakSet<Element>();
     const observer = new IntersectionObserver((entries) => {
+      const entering: HTMLElement[] = [];
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        observer.unobserve(entry.target);
-        pending.push(entry.target as HTMLElement);
+        const element = entry.target as HTMLElement;
+        if (entry.isIntersecting) {
+          observer.unobserve(element);
+          if (element.hasAttribute("data-reveal")) entering.push(element);
+        } else if (!measured.has(element) && !isReturningFromBack()) element.setAttribute("data-reveal", "");
+        measured.add(element);
       }
-      if (pending.length && !batchFrame) batchFrame = window.requestAnimationFrame(flush);
+      const still = performance.now() < fastUntil || isReturningFromBack();
+      const { duration, offset, staggerEach, staggerMax } = REVEAL_MOTION;
+      entering.forEach((element, index) => {
+        element.removeAttribute("data-reveal");
+        if (still) return;
+        element.animate([{ opacity: 0, transform: `translateY(${offset}px)` }, { opacity: 1, transform: "none" }], {
+          duration: duration * 1000, delay: Math.min(staggerMax, staggerEach * index) * 1000, easing: "cubic-bezier(.22, .8, .24, 1)", fill: "backwards",
+        });
+      });
       // Bắt đầu sớm một chút (trước khi khối chạm mép dưới) để lúc khối vào màn hình đã rõ gần hết.
     }, { rootMargin: "0px 0px 8% 0px", threshold: 0 });
 
     const seen = new WeakSet<Element>();
-    const scan = () => {
-      root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((element) => {
-        if (seen.has(element)) return;
-        seen.add(element);
-        // Trong carousel, Swiper lo chuyển động của từng trang; cả khung carousel hiện một lần.
-        if (element.closest(".swiper")) return;
-        element.setAttribute("data-reveal", "");
-        observer.observe(element);
-      });
-    };
+    const scan = () => root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((element) => {
+      if (seen.has(element)) return;
+      seen.add(element);
+      // Trong carousel, Swiper lo chuyển động của từng trang; cả khung carousel hiện một lần.
+      if (!element.closest(".swiper")) observer.observe(element);
+    });
 
     let scanFrame = 0;
     const mutations = new MutationObserver(() => {
-      if (scanFrame) return;
-      scanFrame = window.requestAnimationFrame(() => {
-        scanFrame = 0;
-        scan();
-      });
+      if (!scanFrame) scanFrame = window.requestAnimationFrame(() => { scanFrame = 0; scan(); });
     });
-
     root.classList.add("hn-reveal-ready");
     scan();
     mutations.observe(root, { childList: true, subtree: true });
 
     return () => {
-      disposed = true;
       mutations.disconnect();
       observer.disconnect();
       document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("popstate", onPopState);
       if (scanFrame) window.cancelAnimationFrame(scanFrame);
-      if (batchFrame) window.cancelAnimationFrame(batchFrame);
       root.classList.remove("hn-reveal-ready");
       root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((element) => element.removeAttribute("data-reveal"));
     };

@@ -29,3 +29,10 @@ describe("approved Home category collections", () => {
     expect(getHomeCategoryTitle({ category: "PT_CONCRETE" })).toBeNull();
   });
 });
+
+describe("bộ máy bê tông khi danh mục không có mã đã duyệt", () => {
+  it("hiện cả danh mục, khách không gặp màn trống", () => {
+    const source = [product("DCZC02-26"), product("DZC05-26B")];
+    expect(getHomeCategoryCollection(source, { home_category: "CONCRETE" })).toBe(source);
+  });
+});

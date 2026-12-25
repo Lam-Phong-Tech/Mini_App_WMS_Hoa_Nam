@@ -60,7 +60,7 @@ export const getSystemStateForFailure = (
     case "RATE_LIMIT_EXCEEDED":
       return {
         kind: "rate-limited",
-        title: "Thao tác đang được giới hạn",
+        title: "Bạn thao tác hơi nhanh",
         message: "Vui lòng chờ một chút rồi thử lại.",
         retryAfterSeconds,
       };
@@ -69,40 +69,40 @@ export const getSystemStateForFailure = (
       return {
         kind: "maintenance",
         title: "Hệ thống đang bảo trì",
-        message: "Thông tin sản phẩm sẽ sớm hoạt động trở lại.",
+        message: "App sẽ mở lại sớm. Cần gấp, bạn gọi hotline để được phục vụ ngay.",
       };
     case "PRODUCT_NOT_FOUND":
     case "PRODUCT_NOT_AVAILABLE":
       return {
         kind: "unavailable",
-        title: "Sản phẩm hiện không khả dụng",
-        message: "Sản phẩm có thể đã ngừng bán hoặc tạm ẩn. Bạn có thể xem sản phẩm khác hoặc liên hệ Hoa Nam để được tư vấn.",
+        title: "Sản phẩm này đã ngừng bán",
+        message: "Bạn có thể xem sản phẩm khác hoặc gọi Hoa\u00a0Nam để được tư vấn.",
       };
     case "UPSTREAM_UNAVAILABLE":
       // A server response is not proof that the device has lost connectivity.
       // Older adapters without this client marker keep the existing fallback.
       return failure.meta.transport_error === false ? {
         kind: "api-error",
-        title: "Không thể tải dữ liệu",
-        message: "Vui lòng thử lại sau ít phút.",
+        title: "Chưa tải được nội dung",
+        message: "Máy chủ đang bận. Vui lòng thử lại sau ít phút.",
       } : createNoNetworkState();
     case "IDEMPOTENCY_CONFLICT":
       return {
         kind: "api-error",
         title: "Yêu cầu đã thay đổi",
-        message: "Thông tin gửi lại không khớp yêu cầu trước đó. Vui lòng tải lại biểu mẫu rồi thử lại.",
+        message: "Nội dung gửi lại không khớp lần trước. Vui lòng kiểm tra rồi gửi lại.",
       };
     case "VALIDATION_ERROR":
     case "VALIDATION_FAILED":
       return {
         kind: "api-error",
         title: "Thông tin chưa hợp lệ",
-        message: "Vui lòng kiểm tra các trường được đánh dấu và thử lại.",
+        message: "Vui lòng xem lại các trường báo đỏ rồi thử lại.",
       };
     default:
       return {
         kind: "api-error",
-        title: "Không thể tải dữ liệu",
+        title: "Chưa tải được nội dung",
         message: "Vui lòng thử lại sau ít phút.",
       };
   }
@@ -117,7 +117,7 @@ export const getBootstrapSystemState = (
     return {
       kind: "maintenance",
       title: "Hệ thống đang bảo trì",
-      message: config.maintenance.message || "Thông tin sản phẩm sẽ sớm hoạt động trở lại.",
+      message: config.maintenance.message || "App sẽ mở lại sớm. Cần gấp, bạn gọi hotline để được phục vụ ngay.",
     };
   }
 

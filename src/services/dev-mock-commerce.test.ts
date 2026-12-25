@@ -155,7 +155,8 @@ describe("DEV commerce mock", () => {
       expect(shipping.success && shipping.data).toMatchObject({ shipping_fee: 0, total: 1_290_000 });
       const refused = server.createOrder(order({ items: [{ product_id: SCREWDRIVER_SET, quantity: 1 }], voucher_code: "HOANAM5" }), "key-vou-ccccccccccccc");
       expect(refused).toMatchObject({ success: false, error_code: "VOUCHER_NOT_APPLICABLE" });
-      expect(refused.errors?.voucher_code?.[0]).toContain("1.000.000");
+      // Nói số tiền còn thiếu thay vì mức tối thiểu: khách khỏi phải tự trừ.
+      expect(refused.errors?.voucher_code?.[0]).toBe("Mua thêm 810.000 ₫ để dùng mã này.");
     });
 
     it("lists only running promotions, with their real end date", () => {

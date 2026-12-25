@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { getFocusedFieldScrollDelta, isNativeKeyboardVisible } from "@/hooks/use-native-keyboard";
+import { getClearBottom, getFocusedFieldScrollDelta, isNativeKeyboardVisible } from "@/hooks/use-native-keyboard";
 
 describe("native keyboard visibility and focused field clearance", () => {
   const viewport = { native: true, editableFocused: true, baselineHeight: 889, viewportHeight: 584 };
@@ -45,5 +45,17 @@ describe("native keyboard visibility and focused field clearance", () => {
     expect(css).toContain('[data-host="zalo"] .hn-page.hn-page--keyboard-open');
     expect(shell).toContain("showNavigation && !keyboardOpen");
     expect(shell).not.toContain("keyboardOpen ? null : children");
+  });
+});
+
+describe("ô đang gõ nằm phía trên thanh nút bám đáy", () => {
+  it("trừ thanh nút đang nằm ở nửa dưới vùng còn nhìn thấy", () => {
+    expect(getClearBottom(50, 480, [410])).toBe(410);
+    expect(getClearBottom(50, 480, [440, 410])).toBe(410);
+    expect(getClearBottom(50, 480, [])).toBe(480);
+  });
+
+  it("thanh nằm sát trên cùng (trang vừa cuộn) thì không tính, tránh kéo trang lên quá đà", () => {
+    expect(getClearBottom(50, 480, [90])).toBe(480);
   });
 });

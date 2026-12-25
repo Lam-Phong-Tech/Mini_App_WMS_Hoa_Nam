@@ -19,6 +19,7 @@ interface AutoCarouselProps {
   className?: string;
   /** Mili giây mỗi trang; 0 là không tự chạy. */
   interval?: number;
+  /** Khoảng giữa hai trang (px). Không đặt thì hàng thẻ cách 12px, còn trang rộng cả khung thì cách đúng bằng lề nội dung: trang bên cạnh nằm trọn ngoài màn, không ló một vệt ở mép. */
   gap?: number;
   onActiveChange?: (index: number) => void;
   /** Nơi khác trong trang (hàng ảnh nhỏ) điều khiển được carousel. */
@@ -34,6 +35,16 @@ const RESUME_AFTER_TOUCH_MS = 4000;
 /** Chỉ đặt tay để cuộn trang thì gần như chạy tiếp ngay. */
 const RESUME_AFTER_TAP_MS = 500;
 const SLIDE_SPEED_MS = 620;
+const RAIL_GAP_PX = 12;
+
+const readGutter = (element: Element): number => parseFloat(getComputedStyle(element).getPropertyValue("--hn-gutter")) || 16;
+
+/**
+ * Cần lặp danh sách trang mấy lần để chạy vòng liền mạch. Chạy tới cuối rồi giật cả dãy về đầu trông như lỗi, nên
+ * thiếu trang thì vẽ thêm một lượt nữa. `shown`: số trang vừa một khung hình.
+ */
+export const getLoopCopies = (count: number, shown: number, centered: boolean): number =>
+  Math.max(1, Math.ceil((centered ? Math.ceil(shown) + 2 : 2 * Math.ceil(shown)) / count));
 
 /* Khách bấm "Tạm dừng" ở một carousel thì mọi carousel trong app cùng dừng. */
 let userPaused = false;
@@ -57,7 +68,7 @@ export const isNearSlide = (index: number, active: number, count: number): boole
  *   lúc nhấc tay. Vì vậy mỗi lần chạm chỉ giữ yên có hạn, hết hạn thì tự đưa trang về đúng chỗ và chạy tiếp.
  * - Mỗi trang nhận biến `--p` (−1…1, vị trí so với giữa khung) để ảnh máy lệch lớp theo tay vuốt.
  */
-export const AutoCarousel = ({ label, slides, className = "", interval = 5200, gap = 12, onActiveChange, controller, initialIndex = 0, showControls = true, align = "center" }: AutoCarouselProps) => {
+export const AutoCarousel = ({ label, slides, className = "", interval = 5200, gap: fixedGap, onActiveChange, controller, initialIndex = 0, showControls = true, align = "center" }: AutoCarouselProps) => {
   const count = slides.length;
   const [active, setActive] = useState(() => Math.min(initialIndex, Math.max(0, count - 1)));
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
@@ -75,7 +86,9 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
   const draggedAt = useRef(0);
   const onActiveRef = useRef(onActiveChange);
   onActiveRef.current = onActiveChange;
-  const signature = slides.map((slide) => slide.key).join("|");
+  const [copies, setCopies] = useState(1);
+  const signature = `${copies}|${slides.map((slide) => slide.key).join("|")}`;
+  const total = count * copies;
   const autoplays = interval > 0 && count > 1 && !reduced && !locked;
   const playing = autoplays && onScreen && !held && !paused;
 
@@ -101,6 +114,17 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     const root = rootRef.current;
     setActive(Math.min(initialIndex, Math.max(0, count - 1)));
     if (!view || !root || count < 2) return undefined;
+    const centered = align === "center";
+    const gutter = centered ? 0 : readGutter(view);
+    const gap = fixedGap ?? (centered ? readGutter(view) : RAIL_GAP_PX);
+    /** Số lượt lặp cần cho bề rộng hiện tại; mọi thẻ đã vừa khung thì không cần chạy. */
+    const measureCopies = () => {
+      const step = (view.querySelector<HTMLElement>(".swiper-slide")?.offsetWidth ?? view.clientWidth) + gap;
+      if (!centered && count * step - gap + 2 * gutter <= view.clientWidth + 1) return 1;
+      return getLoopCopies(count, view.clientWidth / step, centered);
+    };
+    const wanted = measureCopies();
+    if (wanted !== copies) { setCopies(wanted); return undefined; }
     let disposed = false;
     let resumeTimer = 0;
     let touching = false;
@@ -131,11 +155,8 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
           slide.style.setProperty("--q", String(Math.abs(Number(value))));
         }
       };
-      const shown = view.clientWidth / ((view.querySelector<HTMLElement>(".swiper-slide")?.offsetWidth ?? view.clientWidth) + gap);
-      const centered = align === "center";
-      // Hàng nhiều thẻ cần đủ thẻ cho hai khung hình thì chạy vòng mới không hở chỗ trống.
-      const loop = count >= (centered ? Math.ceil(shown) + 1 : 2 * Math.ceil(shown));
-      const gutter = centered ? 0 : parseFloat(getComputedStyle(view).getPropertyValue("--hn-gutter")) || 16;
+      const step = (view.querySelector<HTMLElement>(".swiper-slide")?.offsetWidth ?? view.clientWidth) + gap;
+      const loop = centered || count * step - gap + 2 * gutter > view.clientWidth + 1;
       swiperRef.current = new Swiper(view, {
         slidesPerView: "auto",
         centeredSlides: centered,
@@ -144,7 +165,6 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
         spaceBetween: gap,
         speed: reduced ? 0 : SLIDE_SPEED_MS,
         loop,
-        rewind: !loop,
         initialSlide: Math.min(initialIndex, count - 1),
         watchSlidesProgress: true,
         threshold: 6,
@@ -154,7 +174,9 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
         on: {
           setTranslate: paint,
           setTransition: (_swiper, duration) => root.style.setProperty("--slide-ms", `${duration}ms`),
-          realIndexChange: (swiper) => { setActive(swiper.realIndex); onActiveRef.current?.(swiper.realIndex); },
+          realIndexChange: (swiper) => { const index = swiper.realIndex % count; setActive(index); onActiveRef.current?.(index); },
+          // Xoay máy bảng: khung rộng hơn có thể cần thêm một lượt trang.
+          resize: () => { const next = measureCopies(); if (next > copies) setCopies(next); },
           sliderMove: () => { draggedAt.current = Date.now(); hold(RESUME_AFTER_TOUCH_MS); },
           lock: () => setLocked(true),
           unlock: () => setLocked(false),
@@ -188,12 +210,17 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     if (!swiper) {
       const view = viewRef.current;
       const slide = view?.querySelectorAll<HTMLElement>(".swiper-slide")[index];
-      if (view && slide) view.scrollTo({ left: align === "start" ? slide.offsetLeft - 16 : slide.offsetLeft - (view.clientWidth - slide.offsetWidth) / 2, behavior: "smooth" });
+      if (view && slide) view.scrollTo({ left: align === "start" ? slide.offsetLeft - readGutter(view) : slide.offsetLeft - (view.clientWidth - slide.offsetWidth) / 2, behavior: "smooth" });
       setActive(index);
       onActiveRef.current?.(index);
-    } else if (swiper.params.loop) swiper.slideToLoop(index);
-    else swiper.slideTo(index);
-  }, [align]);
+    } else if (swiper.params.loop) {
+      // Có nhiều lượt trang thì tới lượt gần nhất, không chạy ngược qua cả dãy.
+      const from = swiper.realIndex;
+      const candidates = Array.from({ length: total / count }, (_, copy) => index + copy * count);
+      const distance = (target: number) => { const gapTo = Math.abs(target - from); return Math.min(gapTo, total - gapTo); };
+      swiper.slideToLoop(candidates.reduce((best, target) => (distance(target) < distance(best) ? target : best)));
+    } else swiper.slideTo(index);
+  }, [align, count, total]);
   useEffect(() => {
     if (!controller) return undefined;
     controller.current = goTo;
@@ -202,14 +229,14 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
 
   if (!count) return null;
   return <div ref={rootRef} className={`carousel ${align === "start" ? "carousel--rail " : ""}${className}`.trim()} role="group" aria-roledescription="carousel" aria-label={label}
-    data-playing={playing || undefined} style={{ "--gap": `${gap}px`, "--interval": `${interval}ms` } as CSSProperties}>
+    data-playing={playing || undefined} style={{ "--gap": fixedGap !== undefined ? `${fixedGap}px` : align === "start" ? `${RAIL_GAP_PX}px` : "var(--hn-gutter)", "--interval": `${interval}ms` } as CSSProperties}>
     {/* Nhả tay sau khi vuốt không phải là bấm. Swiper tự chặn nhưng đôi khi chậm hơn sự kiện click một nhịp. */}
     <div key={signature} ref={viewRef} className={`swiper carousel__view${count === 1 ? " is-single" : ""}`}
       onClickCapture={(event) => { if (Date.now() - draggedAt.current < 300) { event.preventDefault(); event.stopPropagation(); } }}>
       <ul className="swiper-wrapper">
-        {slides.map((slide, index) => <li key={slide.key} className={`swiper-slide ${slide.className ?? ""}`.trim()} aria-label={`${index + 1} / ${count}${slide.label ? `: ${slide.label}` : ""}`}>
+        {Array.from({ length: copies }, (_, copy) => slides.map((slide, index) => <li key={`${slide.key}~${copy}`} className={`swiper-slide ${slide.className ?? ""}`.trim()} aria-label={`${index + 1} / ${count}${slide.label ? `: ${slide.label}` : ""}`}>
           {slide.render({ active: index === active, near: (seen || count === 1) && isNearSlide(index, active, count) })}
-        </li>)}
+        </li>))}
       </ul>
     </div>
     {showControls && count > 1 && !locked ? <div className="carousel__bar">

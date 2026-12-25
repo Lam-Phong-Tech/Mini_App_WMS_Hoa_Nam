@@ -141,7 +141,7 @@ module.exports = [
       for (const code of ["PV-900001", "PV-900002", "PV-000001", "..%2Fadmin"]) {
         await session.go(`/orders/${code}`, 900);
         const text = await session.text(".hn-content");
-        expect(!/090\d{7}|Thành tiền|Tổng cộng|Giao đến|Lê Lợi|chiếc ×/.test(text), `${code}: lộ dữ liệu đơn "${text.slice(0, 160)}"`);
+        expect(!/090\d{1}\s?\d{3}\s?\d{3}|Tiền hàng|Tổng tiền|Giao tận nơi|Lê Lợi|chiếc ×/.test(text), `${code}: lộ dữ liệu đơn "${text.slice(0, 160)}"`);
         expect(await session.page.locator("#lookup-phone").count() === 1 || /không tìm thấy|không tồn tại|không hợp lệ/i.test(text), `${code}: không yêu cầu SĐT`);
       }
       return "4 mã đơn đoán mò: chỉ hiện form tra cứu, không lộ dữ liệu";

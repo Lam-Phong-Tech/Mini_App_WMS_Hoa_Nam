@@ -9,7 +9,7 @@ const openUrl = (url: string) => window.open(url, "_blank", "noopener,noreferrer
 /** Temporary pre-permission behavior: open the configured link in Zalo's
  * browser sheet. Once openOutApp is approved, this function can be switched
  * back to the native external-app path. */
-const openExternal = async (url: string) => {
+export const openExternal = async (url: string) => {
   if (!hasNativeBridge()) { openUrl(url); return; }
   const sdk = await loadNativeZaloSdk();
   if (sdk) await sdk.openWebview({ url });

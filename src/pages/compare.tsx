@@ -1,19 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@/motion/nav";
+import { CSSProperties, useEffect, useMemo, useState } from "react";
+import { useBack, useNavigate } from "@/motion/nav";
 
-import { getAvailabilityLabel, getProductDisplayName, getPublicProducts, getVisibleCategories, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
+import { getProductDisplayName, getPublicProducts, getVisibleCategories, visibleText } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
-import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { BottomSheet, useLingering } from "@/components/bottom-sheet";
+import { CatalogueSkeleton, ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { ProductPick } from "@/components/catalogue/product-pick";
 import { PublicImage } from "@/components/catalogue/public-image";
+import { formatSpecText } from "@/components/catalogue/spec-value";
+import { ChipChoice } from "@/components/chip-choice";
+import { OrderAddButton, OrderPrice } from "@/components/order-controls";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
+import { useAppSnackbar } from "@/hooks/use-app-snackbar";
+import { useBulkOrder } from "@/hooks/use-bulk-order";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useCompare } from "@/state/compare-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { useOrderCart } from "@/state/order-context";
-import { OrderPrice } from "@/components/order-controls";
 import { getSystemStateForFailure } from "@/state/system-state";
 import { ApiFailure, CategoryDto, ProductCardDto, ProductDetailDto, isApiSuccess } from "@/types/public-api";
 
@@ -79,7 +84,7 @@ const getComparisonSpecGroups = (products: ProductDetailDto[]): CompareSpecGroup
           row = { key: rowKey, label, values: new Map<string, string>() };
           comparedGroup.rows.push(row);
         }
-        row.values.set(product.product_id, unit ? `${value} ${unit}` : value);
+        row.values.set(product.product_id, formatSpecText(unit ? `${value} ${unit}` : value));
       });
     });
   });
@@ -89,9 +94,10 @@ const getComparisonSpecGroups = (products: ProductDetailDto[]): CompareSpecGroup
 
 const ComparePage = () => {
   const navigate = useNavigate();
-  const orderCart = useOrderCart();
+  const goBack = useBack("/home");
   const { api } = useAppContext();
-  const { items, clear, toggle } = useCompare();
+  const { items, clear, restore, toggle } = useCompare();
+  const { openSnackbar } = useAppSnackbar();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const [phase, setPhase] = useState<"loading" | "ready">("ready");
   const [loadedProducts, setProducts] = useState<ProductDetailDto[]>([]);
@@ -107,6 +113,7 @@ const ComparePage = () => {
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerFailure, setPickerFailure] = useState<ApiFailure | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addShown, addClosing] = useLingering(addModalOpen || null);
   const [addCandidates, setAddCandidates] = useState<ProductCardDto[]>([]);
   const [addLoading, setAddLoading] = useState(false);
   const [addFailure, setAddFailure] = useState<ApiFailure | null>(null);
@@ -153,7 +160,8 @@ const ComparePage = () => {
         setPickerLoading(false);
         return;
       }
-      const categories = getVisibleCategories(response.data);
+      // Danh mục chỉ có một máy thì không có gì để so sánh.
+      const categories = getVisibleCategories(response.data).filter((category) => (category.product_count ?? 2) > 1);
       setPickerCategories(categories);
       setPickerCategoryCode((current) => categories.some((category) => category.code === current) ? current : (categories[0]?.code ?? ""));
       setPickerLoading(false);
@@ -191,10 +199,11 @@ const ComparePage = () => {
 
   // The approved second/third-model flow stays on Compare: keep the customer
   // in context and surface only models from the selected product's category.
+  // Đọc sẵn danh sách này: danh mục đã hết máy khác thì không mời "Thêm model" nữa.
   useEffect(() => {
     let active = true;
-    if (!addModalOpen || !selectedDomain || !selectedCategoryCode) {
-      if (!addModalOpen) setAddCandidates([]);
+    if (!selectedDomain || !selectedCategoryCode || items.length > 2) {
+      setAddCandidates([]);
       return () => { active = false; };
     }
 
@@ -213,7 +222,7 @@ const ComparePage = () => {
       setAddLoading(false);
     });
     return () => { active = false; };
-  }, [addModalOpen, api, items, selectedCategoryCode, selectedDomain]);
+  }, [api, items, reloadToken, selectedCategoryCode, selectedDomain]);
 
   const categoryName = useMemo(
     () => visibleText(products[0]?.category.display_name) ?? "Danh mục sản phẩm",
@@ -222,8 +231,8 @@ const ComparePage = () => {
   const comparisonUsages = useMemo(() => getComparisonUsages(products), [products]);
   const comparisonSpecGroups = useMemo(() => getComparisonSpecGroups(products), [products]);
   const hasComparisonUsage = comparisonUsages.some((item) => item.usage || item.features.length);
+  const bulkOrder = useBulkOrder(products);
   const requestConsultation = (chosenProducts: ProductDetailDto[]) => {
-    if (orderCart) { chosenProducts.forEach((product) => orderCart.add(product)); navigate("/cart", { animate: false }); return; }
     setSelectedItems(chosenProducts.map((product) => ({ product_id: product.product_id, variant_id: null, quantity: null })));
     rememberSelectedProducts(chosenProducts.map(createProductSelectionSnapshot));
     // Comparison is a recommendation step. Let the customer review and
@@ -232,195 +241,95 @@ const ComparePage = () => {
     navigate("/selection", { animate: false });
   };
 
+  const removeAll = () => {
+    const previous = items;
+    clear();
+    openSnackbar({ text: "Đã xóa danh sách so sánh", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => restore(previous) } });
+  };
+  const waiting = phase === "loading" ? items.length - products.length : 0;
+  const canAddMore = !waiting && items.length < 3 && (addLoading || addFailure !== null || addCandidates.length > 0);
+  const addLabel = items.length === 1 ? "Thêm model thứ\u00a0hai" : "Thêm model thứ\u00a0ba";
+
   return (
-    <AppShell route={route} title="So sánh sản phẩm" titleId="compare-heading" subtitle="Chọn 2–3 model cùng danh mục." onBack={() => navigate("/home", { animate: false })}>
-      <section className="compare-screen" aria-labelledby="compare-heading">
-        <div className="compare-toolbar">
-          <output aria-live="polite">{items.length}/3 sản phẩm đã chọn</output>
-          {items.length ? (
-            <button type="button" onClick={clear}>
-              <UiIcon name="trash" size={20} /> Xóa lựa chọn
-            </button>
-          ) : null}
+    <AppShell route={route} title="So sánh sản phẩm" titleId="compare-heading" subtitle={items.length ? undefined : "Chọn 2–3 model cùng danh mục."} onBack={goBack}>
+      {failure ? <SystemStatePanel state={getSystemStateForFailure(failure)} onRetry={() => setReloadToken((current) => current + 1)} /> : null}
+
+      {!items.length ? <section className="versus-start" aria-labelledby="compare-picker-heading">
+        {pickerCategories.length ? <ChipChoice name="compare-category" legend="Danh mục so sánh" value={pickerCategoryCode} onChange={setPickerCategoryCode}
+          options={pickerCategories.map((category) => ({ value: category.code, label: visibleText(category.display_name) ?? category.code }))} /> : null}
+        <h2 id="compare-picker-heading">Chọn model đầu tiên</h2>
+        {pickerLoading ? <ResultSkeleton rows={4} />
+          : pickerFailure ? <SystemStatePanel state={getSystemStateForFailure(pickerFailure)} onRetry={() => setReloadToken((current) => current + 1)} />
+            : pickerCandidates.length ? <div className="pick-list" role="group" aria-label="Danh sách model có thể so sánh">
+              {pickerCandidates.map((product) => <ProductPick key={product.product_id} product={product} label={`Thêm ${getProductModelLabel(product)} vào so sánh`} onClick={() => toggle(product)} />)}
+            </div> : <p className="versus__note">Chưa có model để so sánh trong danh mục này.</p>}
+      </section> : null}
+
+      {items.length ? <section className="versus" aria-labelledby="compare-heading" style={{ "--cols": Math.max(2, items.length) } as CSSProperties}>
+        <div className="library-head">
+          <output aria-live="polite">Đã chọn {items.length}/3 model</output>
+          <button type="button" className="stage-link" onClick={removeAll}>Xóa lựa chọn</button>
         </div>
-
-        {phase === "loading" && !products.length ? <CatalogueSkeleton cards={2} /> : null}
-        {failure ? <SystemStatePanel state={getSystemStateForFailure(failure)} onRetry={() => setReloadToken((current) => current + 1)} /> : null}
-
-        {!items.length ? (
-          <section className="compare-picker" aria-labelledby="compare-picker-heading">
-            <label htmlFor="compare-picker-category">Danh mục so sánh</label>
-            <select
-              id="compare-picker-category"
-              value={pickerCategoryCode}
-              disabled={pickerLoading || !pickerCategories.length}
-              onChange={(event) => setPickerCategoryCode(event.target.value)}
-            >
-              {pickerCategories.map((category) => <option key={category.code} value={category.code}>{category.display_name}</option>)}
-            </select>
-            <h2 id="compare-picker-heading">Chọn model đầu tiên</h2>
-            {pickerLoading ? <CatalogueSkeleton cards={2} /> : null}
-            {pickerFailure ? <SystemStatePanel state={getSystemStateForFailure(pickerFailure)} onRetry={() => setReloadToken((current) => current + 1)} /> : null}
-            {!pickerLoading && !pickerFailure && !pickerCandidates.length ? <p className="compare-picker__empty">Chưa có model để so sánh trong danh mục này.</p> : null}
-            {!pickerLoading && !pickerFailure ? (
-              <div className="compare-picker__list" aria-label="Danh sách model có thể so sánh">
-                {pickerCandidates.map((product) => (
-                  <button key={product.product_id} type="button" onClick={() => toggle(product)} aria-label={`Thêm ${getProductModelLabel(product)} vào so sánh`}>
-                    <PublicImage media={product.cover_media} alt={product.name} />
-                    <span>
-                      <strong>{getProductModelLabel(product)}</strong>
-                      <small>{getProductDisplayName(product) ?? product.name}</small>
-                    </span>
-                    <UiIcon name="listPlus" size={22} />
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-
-        {products.length ? (
-          <>
-            <p className="compare-category-name">{categoryName}</p>
-            <div className="compare-roster" aria-label="Sản phẩm đang so sánh">
-              {products.map((product) => {
-                const preorder = isPreorderAvailability(product.availability);
-                const modelLabel = getProductModelLabel(product);
-                return (
-                  <article className="compare-card" key={product.product_id}>
-                    <button
-                      className="compare-open"
-                      type="button"
-                      onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })}
-                      aria-label={`Xem chi tiết ${modelLabel}`}
-                    >
-                      <PublicImage media={product.cover_media} alt={product.name} />
-                      <span className="compare-card-copy">
-                        <strong>{modelLabel}</strong>
-                        <span>{getProductDisplayName(product) ?? product.name}</span>
-                        <OrderPrice product={product} />
-                        <span className={`compare-stock${preorder ? " is-preorder" : ""}`}>
-                          <UiIcon name={preorder ? "clock" : "checkCircle"} size={14} />
-                          {getAvailabilityLabel(product.availability)}
-                        </span>
-                      </span>
-                    </button>
-                    <button className="compare-remove" type="button" onClick={() => toggle(product)} aria-label={`Bỏ ${modelLabel} khỏi so sánh`}>
-                      <UiIcon name="x" size={22} />
-                    </button>
-                    <button className="compare-one-request" type="button" onClick={() => requestConsultation([product])}>
-                      {orderCart ? "Đặt model này" : "Tư vấn model này"} <UiIcon name="arrowRight" size={18} />
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-
-            {items.length < 3 ? (
-              <button className="compare-add" type="button" onClick={() => setAddModalOpen(true)}>
-                <UiIcon name="listPlus" size={20} /> {items.length === 1 ? "Thêm model thứ hai" : "Thêm model thứ ba"}
+        <div className="versus__cards" role="group" aria-label="Sản phẩm đang so sánh">
+          {products.map((product) => {
+            const modelLabel = getProductModelLabel(product);
+            return <article className="product-card" key={product.product_id}>
+              <button type="button" className="product-card__link" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })} aria-label={`Xem chi tiết ${modelLabel}`}>
+                <div className="product-card__media"><PublicImage media={product.cover_media} alt={product.name} className="product-card__image" /></div>
+                <strong className="product-card__name">{getProductDisplayName(product) ?? product.name}</strong>
+                <span className="product-card__identity">{modelLabel}</span>
+                <OrderPrice product={product} />
               </button>
-            ) : null}
+              <footer className="product-card__actions">
+                <button type="button" className="product-card__save" aria-label={`Bỏ ${modelLabel} khỏi so sánh`} onClick={() => toggle(product)}><UiIcon name="x" size={18} strokeWidth={2.2} /></button>
+              </footer>
+              <div className="product-card__corner"><OrderAddButton product={product} /></div>
+            </article>;
+          })}
+          {waiting ? <CatalogueSkeleton cards={waiting} /> : null}
+          {canAddMore ? <button className={`versus__add${items.length === 1 ? " versus__add--tile" : ""}`} type="button" onClick={() => setAddModalOpen(true)}><UiIcon name="listPlus" size={22} />{addLabel}</button> : null}
+        </div>
+        {items.length === 1 && phase === "ready" ? <p className="versus__note">{canAddMore ? "Chọn thêm một model cùng danh mục để đối chiếu." : `Danh mục ${categoryName} chưa có model khác để so sánh.`}</p> : null}
 
-            {items.length === 1 && phase === "ready" ? (
-              <p className="compare-selection-note">Chọn thêm một model cùng danh mục để đối chiếu.</p>
-            ) : null}
-
-            {products.length >= 2 ? (
-              <div className="compare-features">
-                <section className="compare-feature" aria-labelledby="compare-use-heading">
-                  <h2 id="compare-use-heading">Công dụng &amp; đặc điểm</h2>
-                  {hasComparisonUsage ? (
-                    <div className="compare-model-facts" aria-label="Công dụng và đặc điểm theo từng model">
-                      {comparisonUsages.map((item) => (
-                        <article className="compare-model-fact" key={item.productId}>
-                          <h3>{item.modelLabel}</h3>
-                          {item.usage ? <p>{item.usage}</p> : <p className="compare-empty-value">—</p>}
-                          {item.features.length ? (
-                            <ul className="compare-feature-list">
-                              {item.features.map((feature) => <li key={feature}>{feature}</li>)}
-                            </ul>
-                          ) : null}
-                        </article>
-                      ))}
-                    </div>
-                  ) : <p>Chưa có thông tin công dụng để đối chiếu. Hoa Nam sẽ tư vấn theo nhu cầu của bạn.</p>}
-                </section>
-                <section className="compare-feature" aria-labelledby="compare-spec-heading">
-                  <h2 id="compare-spec-heading">Thông số kỹ thuật</h2>
-                  {comparisonSpecGroups.length ? (
-                    <div className="compare-spec-groups" aria-label="Thông số kỹ thuật theo từng model">
-                      {comparisonSpecGroups.map((group) => (
-                        <section className="compare-spec-group" key={group.key} aria-label={group.label}>
-                          {comparisonSpecGroups.length > 1 ? <h3>{group.label}</h3> : null}
-                          {group.rows.map((row) => (
-                            <div className="compare-spec-row" key={row.key}>
-                              <strong>{row.label}</strong>
-                              <div className="compare-spec-values">
-                                {products.map((product) => (
-                                  <div key={product.product_id}>
-                                    <span>{getProductModelLabel(product)}</span>
-                                    <b>{row.values.get(product.product_id) ?? "—"}</b>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                        </section>
-                      ))}
-                    </div>
-                  ) : <p>Chưa có thông số để đối chiếu giữa các model. Gửi yêu cầu để được tư vấn chi tiết.</p>}
-                </section>
-              </div>
-            ) : null}
-
-            {products.length >= 1 ? (
-              <div className="compare-actions">
-                <button type="button" onClick={() => requestConsultation(products)}>
-                  {orderCart ? <>Thêm vào giỏ {products.length} sản phẩm</> : <>Tư vấn {products.length} sản phẩm</>} <UiIcon name="arrowRight" size={20} />
-                </button>
-              </div>
-            ) : null}
-          </>
-        ) : null}
-
-        {addModalOpen ? (
-          <div className="compare-add-modal" role="presentation">
-            <button className="compare-add-modal__backdrop" type="button" aria-label="Đóng chọn model" onClick={() => setAddModalOpen(false)} />
-            <section className="compare-add-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="compare-add-modal-title">
-              <header>
-                <h2 id="compare-add-modal-title">Thêm sản phẩm so sánh</h2>
-                <button type="button" aria-label="Đóng chọn model" onClick={() => setAddModalOpen(false)}>
-                  <UiIcon name="x" size={22} />
-                </button>
-              </header>
-              <p>Các model thuộc {categoryName.toLocaleLowerCase()}.</p>
-              {addLoading ? <CatalogueSkeleton cards={2} /> : null}
-              {addFailure ? <SystemStatePanel state={getSystemStateForFailure(addFailure)} onRetry={() => setAddModalOpen(false)} /> : null}
-              {!addLoading && !addFailure && !addCandidates.length ? <p className="compare-add-modal__empty">Không còn model phù hợp trong danh mục này.</p> : null}
-              {!addLoading && !addFailure && addCandidates.length ? (
-                <div className="compare-add-modal__list" aria-label="Model có thể thêm vào so sánh">
-                  {addCandidates.map((product) => (
-                    <button
-                      key={product.product_id}
-                      type="button"
-                      aria-label={`Thêm ${getProductModelLabel(product)} vào so sánh`}
-                      onClick={() => { toggle(product); setAddModalOpen(false); }}
-                    >
-                      <PublicImage media={product.cover_media} alt={product.name} />
-                      <span>
-                        <strong>{getProductModelLabel(product)}</strong>
-                        <small>{getProductDisplayName(product) ?? product.name}</small>
-                      </span>
-                      <UiIcon name="listPlus" size={22} />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+        {products.length >= 2 ? (
+          <div className="versus__facts">
+            <section aria-labelledby="compare-spec-heading">
+              <h2 id="compare-spec-heading">Thông số kỹ thuật</h2>
+              {/* Dính dưới đầu trang: cuộn xa vẫn biết cột nào là máy nào. */}
+              <div className="versus__names" aria-hidden="true">{products.map((product) => <b key={product.product_id}>{getProductModelLabel(product)}</b>)}</div>
+              {comparisonSpecGroups.length ? comparisonSpecGroups.map((group) => <div className="versus__group" key={group.key} role="group" aria-label={group.label}>
+                {comparisonSpecGroups.length > 1 ? <h3>{group.label}</h3> : null}
+                {group.rows.map((row) => <dl className="versus__row" key={row.key}>
+                  <dt>{row.label}</dt>
+                  {products.map((product) => <dd key={product.product_id}><span className="sr-only">{getProductModelLabel(product)}: </span>{row.values.get(product.product_id) ?? "Chưa có"}</dd>)}
+                </dl>)}
+              </div>) : <p className="versus__note">Chưa có thông số để đối chiếu giữa các model. Gửi yêu cầu để được tư vấn chi tiết.</p>}
             </section>
+            {hasComparisonUsage ? <section aria-labelledby="compare-use-heading">
+              <h2 id="compare-use-heading">Công dụng và đặc điểm</h2>
+              {comparisonUsages.filter((item) => item.usage || item.features.length).map((item) => <article className="versus__usage" key={item.productId}>
+                <h3>{item.modelLabel}</h3>
+                {item.usage ? <p>{item.usage}</p> : null}
+                {item.features.length ? <ul>{item.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
+              </article>)}
+            </section> : null}
           </div>
         ) : null}
-      </section>
+
+        {products.length >= 2 ? (
+          <div className="action-bar">
+            <button type="button" className="order-button" onClick={bulkOrder?.run ?? (() => requestConsultation(products))}>{bulkOrder?.label ?? <>Tư vấn {products.length} sản phẩm</>}</button>
+          </div>
+        ) : null}
+      </section> : null}
+
+      {addShown ? <BottomSheet title="Thêm sản phẩm so sánh" hint={`Cùng danh mục: ${categoryName}`} closing={addClosing} onClose={() => setAddModalOpen(false)}>
+        {addLoading ? <ResultSkeleton rows={3} />
+          : addFailure ? <SystemStatePanel state={getSystemStateForFailure(addFailure)} onRetry={() => setReloadToken((current) => current + 1)} />
+            : addCandidates.length ? <div className="pick-list" role="group" aria-label="Model có thể thêm vào so sánh">
+              {addCandidates.map((product) => <ProductPick key={product.product_id} product={product} label={`Thêm ${getProductModelLabel(product)} vào so sánh`} onClick={() => { toggle(product); setAddModalOpen(false); }} />)}
+            </div> : <p className="versus__note">Không còn model phù hợp trong danh mục này.</p>}
+      </BottomSheet> : null}
     </AppShell>
   );
 };

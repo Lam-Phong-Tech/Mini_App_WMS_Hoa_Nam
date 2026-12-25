@@ -62,8 +62,10 @@ export const ZaloAutofill = ({ onFill, needsFill, current }: {
     const untouched = filled !== null && current.full_name === filled.full_name && current.phone === filled.phone;
     return untouched
       ? <p className="order-zalo-fill__done" role="status"><UiIcon name="check" size={18} /><span>Đã điền sẵn từ Zalo</span></p>
-      : <p className="order-zalo-fill__done order-zalo-fill__done--again"><button type="button" className="order-text-button" onClick={() => void fill(false)}>Điền lại từ Zalo</button></p>;
+      : <p className="order-zalo-fill__done order-zalo-fill__done--again"><button type="button" className="stage-link" onClick={() => void fill(false)}>Điền lại từ Zalo</button></p>;
   }
+  // Khách đã có đủ tên và số (tự gõ hoặc còn nhớ từ trước) thì không mời điền nữa.
+  if (state === "idle" && !needsFill) return null;
   return <div className="order-zalo-fill">
     <button type="button" onClick={() => void fill(false)}>
       <span className="order-zalo-fill__logo" aria-hidden="true">Zalo</span>

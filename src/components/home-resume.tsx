@@ -35,14 +35,14 @@ export const HomeResume = () => {
         <strong>Mua lại đơn gần nhất</strong>
         <small>{lastOrder.first_item}{lastOrder.item_count > 1 ? ` và ${lastOrder.item_count - 1} sản phẩm khác` : ""}</small>
       </span>
-      <button type="button" className="home-resume__go" disabled={pending === lastOrder.code} aria-busy={pending === lastOrder.code}
+      <button type="button" className="stage-link" disabled={pending === lastOrder.code} aria-busy={pending === lastOrder.code}
         onClick={() => void reorder(lastOrder.code, lastOrder.lines ?? [])}>Mua lại</button>
     </div> : null}
 
     {recent.products.length ? <div className="home-resume__recent">
-      <div className="home-resume__head">
+      <div className="order-section-heading">
         <h2>Xem tiếp</h2>
-        <button type="button" onClick={() => navigate("/recent", { animate: false })}>Tất cả <UiIcon name="chevronRight" size={18} /></button>
+        <button type="button" className="stage-link" aria-label="Tất cả sản phẩm đã xem" onClick={() => navigate("/recent", { animate: false })}>Tất cả<UiIcon name="chevronRight" size={18} /></button>
       </div>
       <ul>{recent.products.map((product) => <li key={product.product_id}>
         <button type="button" onClick={(event) => {

@@ -12,7 +12,7 @@ const groups = (...items: Array<[string, string, string?]>) =>
 
 describe("Sân khấu tối", () => {
   it("chỉ hiện việc có danh mục thật", () => {
-    expect(getVisibleHomeJobs([category("PT_SAW"), category("PT_IMPACT"), category("KHAC")]).map((job) => job.label)).toEqual(["Siết bu lông", "Cưa, cắt"]);
+    expect(getVisibleHomeJobs([category("PT_SAW"), category("PT_IMPACT"), category("KHAC")]).map((job) => job.label)).toEqual(["Siết bu\u00a0lông", "Cưa, cắt"]);
     expect(getVisibleHomeJobs([])).toEqual([]);
   });
 

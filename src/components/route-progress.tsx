@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "zmp-ui";
 
-const BUSY_SELECTOR = '[aria-busy="true"], .route-loading';
+// Nút đang xử lý (thêm vào giỏ, Mua lại) đã có vòng xoay riêng, không phải là đang tải trang.
+const BUSY_SELECTOR = '[aria-busy="true"]:not(button)';
 
 /**
  * Thanh tiến trình mảnh ở đầu màn hình:

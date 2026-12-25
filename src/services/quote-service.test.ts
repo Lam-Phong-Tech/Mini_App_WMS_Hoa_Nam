@@ -8,6 +8,7 @@ import {
   createQuoteSubmissionGuard,
   getQuoteFingerprint,
   getPreorderTag,
+  getShortRequestId,
   getVietnamesePhoneValidationError,
   normalizeVietnamesePhone,
   retryQuoteSubmission,
@@ -220,5 +221,22 @@ describe("preorder requests (P3 has no preorder field)", () => {
     const result = validateQuoteDraft({ ...validDraft(), note: "a".repeat(500), preorder_labels: ["X".repeat(600)] });
     expect(result.valid).toBe(false);
     expect(result.errors.note?.[0]).toBe("Ghi chú tối đa 386 ký tự.");
+  });
+});
+
+describe("mã yêu cầu và khóa chống gửi trùng", () => {
+  it("màn hình ghi 8 ký tự cuối của mã dài, mã ngắn giữ nguyên", () => {
+    expect(getShortRequestId("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed")).toBe("FBBD4BED");
+    expect(getShortRequestId("YC-000123")).toBe("YC-000123");
+  });
+
+  it("máy chủ báo khóa đã dùng cho nội dung khác thì lần sau phải có khóa mới", () => {
+    let next = 0;
+    const tracker = createQuoteIdempotencyKeyTracker(() => `khoa-chong-trung-${next += 1}`);
+    const payload = { ...validDraft(), source: "PRODUCT_LIST" } as never;
+    const first = tracker.getKey(payload);
+    expect(tracker.getKey(payload)).toBe(first);
+    tracker.forget(payload);
+    expect(tracker.getKey(payload)).not.toBe(first);
   });
 });

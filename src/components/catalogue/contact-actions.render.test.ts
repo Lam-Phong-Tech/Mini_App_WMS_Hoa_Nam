@@ -40,15 +40,18 @@ describe("catalogue-only build (ordering off)", () => {
   it("gives the closed order pages the same exits as the closed cart", () => {
     const orders = read("../../pages/orders.tsx");
     const closed = orders.slice(orders.indexOf("const Unavailable"), orders.indexOf("/* Failures"));
-    expect(closed).toContain('onBack={() => navigate("/home"');
+    expect(closed).toContain('useBack("/home")');
     expect(closed).toContain("Gửi yêu cầu tư vấn</button>");
     expect(closed).toContain("Xem sản phẩm");
   });
 
   it("lets the comparison notice close by itself", () => {
-    const compare = read("../../state/compare-context.tsx");
-    expect(compare).toMatch(/window\.setTimeout\(\(\) => setNotice\(null\), COMPARE_NOTICE_MS\)/);
-    expect(compare).toContain("window.clearTimeout(timer)");
+    const shell = read("../app-shell.tsx");
+    // Nay là thông báo ngắn chung của app: tự đóng theo thời lượng, đứng trên thanh đáy đang hiện.
+    const notice = shell.slice(shell.indexOf("if (!compareNotice) return;"), shell.indexOf("[announcesCompare, compareNotice"));
+    expect(notice).toContain("dismissNotice();");
+    expect(notice).toContain("openSnackbar({");
+    expect(notice).toMatch(/duration: long \? 6000 : 3500/);
   });
 
   it("does not talk about shopping or show internal wording when ordering is off", () => {

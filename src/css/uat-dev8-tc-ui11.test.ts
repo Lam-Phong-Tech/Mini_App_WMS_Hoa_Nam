@@ -7,7 +7,7 @@ const style = readFileSync(new URL("./uat-dev8-tc-ui11.scss", import.meta.url), 
 
 describe("UAT_Dev_v8 TC_UI_11 Help and FAQ", () => {
   it("uses the approved Home return, help steps, FAQ accordion, and support card", () => {
-    expect(page).toContain('navigate("/home", { animate: false })');
+    expect(page).toContain('useBack(ordering ? "/contact" : "/home")');
     expect(page).toContain('Ba bước gửi yêu cầu tư vấn');
     expect(page).toContain('<FaqList');
     expect(faq).toContain('details key={title}');

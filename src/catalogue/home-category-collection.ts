@@ -30,8 +30,10 @@ export const getHomeCategoryCollection = (
   const productsByCode = new Map(
     products.map((product) => [product.primary_code?.trim().toUpperCase(), product]),
   );
-  return HOME_CONCRETE_MODEL_CODES.flatMap((code) => {
+  const collection = HOME_CONCRETE_MODEL_CODES.flatMap((code) => {
     const product = productsByCode.get(code);
     return product ? [product] : [];
   });
+  // Danh mục không có mã nào trong bộ đã duyệt: hiện cả danh mục, khách không gặp màn "0 sản phẩm".
+  return collection.length ? collection : products;
 };

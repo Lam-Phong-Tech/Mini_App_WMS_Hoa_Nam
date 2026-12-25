@@ -1,9 +1,10 @@
 import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { isOrderingLive } from "@/config/ordering";
-import { addCartLine, CART_STORAGE_KEY, CartLine, getCartCount, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
+import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getSellable, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, PublicOrderInput, VariantDto } from "@/types/public-api";
+import { CART_CHOICES_STORAGE_KEY, CartChoices, parseCartChoices, serializeCartChoices } from "@/order/cart-choices";
 import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, serializeSavedRecipient } from "@/order/saved-recipient";
 import { useAppContext } from "@/state/app-context";
 import { createOrderIdempotencyKeyTracker, createOrderSubmission } from "@/services/order-service";
@@ -86,15 +87,16 @@ interface OrderCartContextValue {
   forgetOrder: (code: string) => void;
   /**
    * "Mua lại": re-reads each product (price, stock, SKU) and adds what can
-   * still be ordered. Returns how many lines were added and skipped.
+   * still be ordered. A product already in the cart keeps the larger quantity
+   * (`kept`): tapping twice never doubles an order.
    */
-  reorder: (lines: OrderHistoryLine[]) => Promise<{ added: number; skipped: number }>;
+  reorder: (lines: OrderHistoryLine[]) => Promise<{ added: number; kept: number; skipped: number }>;
   /** Opt-in recipient kept on this device, used to pre-fill checkout. */
   savedRecipient: SavedRecipient | null;
   rememberRecipient: boolean;
   setRememberRecipient: (remember: boolean) => void;
-  /** Deletes the stored recipient and clears what it pre-filled. */
-  forgetRecipient: () => void;
+  /** Deletes the stored recipient and clears what it pre-filled; the returned function puts everything back. */
+  forgetRecipient: () => () => void;
 }
 
 const OrderCartContext = createContext<OrderCartContextValue | null>(null);
@@ -136,6 +138,18 @@ const writeSavedRecipient = (value: SavedRecipient | null) => {
 };
 const draftFrom = (saved: SavedRecipient | null): CheckoutDraft => saved ? { ...EMPTY_CHECKOUT_DRAFT, ...saved } : EMPTY_CHECKOUT_DRAFT;
 
+const readCartChoices = (): Partial<CartChoices> => {
+  try { return typeof window === "undefined" ? {} : parseCartChoices(window.localStorage.getItem(CART_CHOICES_STORAGE_KEY)); }
+  catch { return {}; }
+};
+const writeCartChoices = (choices: CartChoices | null) => {
+  try {
+    if (typeof window === "undefined") return;
+    if (choices) window.localStorage.setItem(CART_CHOICES_STORAGE_KEY, serializeCartChoices(choices));
+    else window.localStorage.removeItem(CART_CHOICES_STORAGE_KEY);
+  } catch { /* mất lựa chọn thì khách chọn lại, giỏ vẫn dùng được */ }
+};
+
 export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const { api, config, usingDevMock } = useAppContext();
   const live = isOrderingLive(config);
@@ -144,7 +158,9 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const [rememberRecipient, setRememberRecipient] = useState(() => savedRecipient !== null);
   const rememberRef = useRef(rememberRecipient);
   rememberRef.current = rememberRecipient;
-  const [draft, setDraft] = useState<CheckoutDraft>(() => draftFrom(savedRecipient));
+  const savedRef = useRef(savedRecipient);
+  savedRef.current = savedRecipient;
+  const [draft, setDraft] = useState<CheckoutDraft>(() => ({ ...draftFrom(savedRecipient), ...readCartChoices() }));
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const [receipts, setReceipts] = useState<OrderReceipt[]>([]);
@@ -155,6 +171,9 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   linesRef.current = lines;
 
   useEffect(() => { writeStoredCart(lines); }, [lines]);
+  const { voucher_code = "", fulfillment_method, pickup_point_id } = draft;
+  const hasChoices = lines.length > 0 || voucher_code !== "";
+  useEffect(() => { writeCartChoices(hasChoices ? { voucher_code, fulfillment_method, pickup_point_id } : null); }, [hasChoices, voucher_code, fulfillment_method, pickup_point_id]);
 
   // Hai tab/cửa sổ cùng mở: giỏ và lịch sử đơn theo bản mới nhất thay vì tab cũ
   // ghi đè lên (đặt xong ở tab này thì tab kia không còn giữ giỏ cũ để đặt lần nữa).
@@ -224,11 +243,28 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     setSavedRecipient(saved);
     setDraft(saved ? draftFrom(saved) : { ...EMPTY_CHECKOUT_DRAFT, fulfillment_method: current.fulfillment_method });
   }, []);
+  // Bỏ tích "Lưu thông tin nhận hàng" là bản đã lưu được xóa ngay, không đợi tới lần đặt sau; tích lại thì trả bản vừa xóa.
+  const erasedRecipient = useRef<SavedRecipient | null>(null);
+  const changeRemember = useCallback((remember: boolean) => {
+    setRememberRecipient(remember);
+    if (!remember && savedRef.current) erasedRecipient.current = savedRef.current;
+    const saved = remember ? savedRef.current ?? erasedRecipient.current : null;
+    writeSavedRecipient(saved);
+    setSavedRecipient(saved);
+  }, []);
   const forgetRecipient = useCallback(() => {
+    const before = { saved: savedRef.current, remember: rememberRef.current, draft: draftRef.current };
     writeSavedRecipient(null);
+    erasedRecipient.current = null;
     setSavedRecipient(null);
     setRememberRecipient(false);
     setDraft((current) => ({ ...EMPTY_CHECKOUT_DRAFT, fulfillment_method: current.fulfillment_method, requested_date: current.requested_date, time_slot: current.time_slot, note: current.note }));
+    return () => {
+      writeSavedRecipient(before.saved);
+      setSavedRecipient(before.saved);
+      setRememberRecipient(before.remember);
+      setDraft(before.draft);
+    };
   }, []);
 
   const phoneFor = useCallback((code: string) => phones.current.get(code) ?? null, []);
@@ -258,25 +294,30 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null));
     let next = linesRef.current;
     let added = 0;
+    let kept = 0;
     orderLines.forEach((line) => {
       const product = details.get(line.slug);
       const variant = line.variant_id ? product?.variants?.find((item) => item.variant_id === line.variant_id) ?? null : null;
       // A variant that disappeared must not silently become the parent product.
       if (!product || (line.variant_id && !variant)) return;
-      const updated = addCartLine(next, product, line.quantity, variant);
+      const sellable = getSellable(product, variant);
+      if (!canOrderSellable(sellable)) return;
+      const inCart = next.find((item) => item.key === cartLineKey(sellable.skuId));
+      if (inCart && inCart.quantity >= line.quantity) { kept += 1; return; }
+      const updated = addCartLine(next, product, line.quantity - (inCart?.quantity ?? 0), variant);
       if (updated !== next) { next = updated; added += 1; }
     });
     linesRef.current = next;
     setLines(next);
-    return { added, skipped: orderLines.length - added };
+    return { added, kept, skipped: orderLines.length - added - kept };
   }, [api]);
 
   const value = useMemo<OrderCartContextValue>(() => ({
     lines, count: getCartCount(lines), mockMode: usingDevMock,
     add, updateQuantity, remove, restore, refresh, draft, setDraft, getCheckoutSession, receipts, complete,
     history, phoneFor, rememberLookup, forgetOrder, reorder,
-    savedRecipient, rememberRecipient, setRememberRecipient, forgetRecipient,
-  }), [lines, usingDevMock, add, updateQuantity, remove, restore, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, forgetRecipient]);
+    savedRecipient, rememberRecipient, setRememberRecipient: changeRemember, forgetRecipient,
+  }), [lines, usingDevMock, add, updateQuantity, remove, restore, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, changeRemember, forgetRecipient]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };

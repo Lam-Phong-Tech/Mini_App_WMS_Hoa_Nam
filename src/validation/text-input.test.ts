@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, limitTyping, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
+import { cleanLine, cleanParagraph, formatLocalPhone, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
 
 describe("làm sạch", () => {
   it("bỏ ký tự ẩn, ký tự đảo chiều và gộp khoảng trắng", () => {
@@ -66,5 +66,19 @@ describe("số điện thoại, mã, từ khóa", () => {
     const start = performance.now();
     getNameError(evil); getAddressError(evil, 5, 200); getNoteError(evil); toAllowedName(evil); toSearchTerm(evil);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("chữ hiện cho khách", () => {
+  it("số di động viết theo cách người Việt đọc và không gãy giữa hai dòng", () => {
+    expect(formatLocalPhone("+84901234567")).toBe("0901\u00a0234\u00a0567");
+    expect(formatLocalPhone("0901234567")).toBe("0901\u00a0234\u00a0567");
+    expect(formatLocalPhone("1900 1234")).toBe("1900 1234");
+    expect(formatLocalPhone("0901***567")).toBe("0901***567");
+  });
+
+  it("tên cửa hàng và địa chỉ trong dữ liệu không bị bẻ đôi giữa hai dòng", () => {
+    expect(keepNames("Cửa hàng Hoa Nam Quận 1")).toBe("Cửa hàng Hoa\u00a0Nam Quận 1");
+    expect(keepNames("12 Lê Lợi, Phường Tân Định, Thành phố Hồ Chí Minh")).toBe("12 Lê Lợi, Phường Tân Định, Thành\u00a0phố Hồ\u00a0Chí\u00a0Minh");
   });
 });

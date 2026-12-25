@@ -49,22 +49,11 @@ export const ContactActions = ({
       .catch(() => openSnackbar({ text: ZALO_FAILED_MESSAGE, type: "default", icon: false, duration: 3500 }));
   };
 
-  return (
-    <div className={`contact-actions ${compact ? "contact-actions--compact" : ""} ${className}`.trim()}>
-      {hotlineHref ? (
-        <a
-          className="contact-link contact-link--hotline"
-          href={hotlineHref}
-          aria-label={`Gọi ${hotline.display}`}
-          onClick={openDialer}
-        >
-          <span className="contact-link__button">
-            <UiIcon name="phone" size={17} />
-            {!compact && hotline.display}
-          </span>
-        </a>
-      ) : null}
-      {oaUrl ? <a className="contact-link contact-link--oa" href={oaUrl} aria-label="Mở Chat Zalo OA"><span className="contact-link__button"><UiIcon name="message" size={17} />{!compact && "Chat Zalo OA"}</span></a> : zaloTarget ? <button className="contact-action-placeholder contact-action-placeholder--oa" type="button" aria-label="Chat Zalo với Hoa Nam" onClick={openZalo}><UiIcon name="message" size={17} />{!compact && "Chat Zalo"}</button> : null}
-    </div>
-  );
+  const button = "order-button order-button--secondary";
+  const zaloIcon = <UiIcon name="message" size={18} />;
+  return <div className={`contact-pair ${compact ? "contact-pair--compact" : ""} ${className}`.trim()}>
+    {hotlineHref ? <a className={button} href={hotlineHref} aria-label={`Gọi ${hotline.display}`} onClick={openDialer}><UiIcon name="phone" size={18} />{compact ? null : hotline.display}</a> : null}
+    {oaUrl ? <a className={button} href={oaUrl} aria-label="Mở Chat Zalo OA">{zaloIcon}{compact ? null : "Chat Zalo OA"}</a>
+      : zaloTarget ? <button type="button" className={button} aria-label="Chat Zalo với Hoa Nam" onClick={openZalo}>{zaloIcon}{compact ? null : "Chat Zalo"}</button> : null}
+  </div>;
 };

@@ -55,8 +55,8 @@ export const useLibraryProducts = (
       if (!responses) return;
       const failure = responses.find((response): response is ApiFailure => !isApiSuccess(response));
       if (failure) {
-        // Network/validation failures never modify saved/recent IDs.
-        setState({ phase: "ready", products: [], failure });
+        // Network/validation failures never modify saved/recent IDs, and keep what is already on screen.
+        setState((shown) => shown.products.length ? { ...shown, phase: "ready", failure: null } : { phase: "ready", products: [], failure });
         return;
       }
 

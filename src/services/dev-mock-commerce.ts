@@ -42,7 +42,7 @@ export const DEV_SERVER_STORAGE_KEY = "hn-dev-mock-commerce-v1";
 
 /** Accelerated business clock: minutes after creation for each step. */
 export const DEV_STATUS_SCHEDULE: { status: PublicOrderStatus; afterMinutes: number; note: string }[] = [
-  { status: "CONFIRMED", afterMinutes: 2, note: "Hoa Nam đã gọi xác nhận đơn." },
+  { status: "CONFIRMED", afterMinutes: 2, note: "Hoa\u00a0Nam đã gọi xác nhận đơn." },
   { status: "PREPARING", afterMinutes: 5, note: "Kho đang soạn hàng." },
   { status: "SHIPPING", afterMinutes: 10, note: "Đơn đã giao cho đơn vị vận chuyển." },
   { status: "DONE", afterMinutes: 20, note: "Đơn hàng đã hoàn tất." },
@@ -252,9 +252,9 @@ export class DevCommerceServer {
       const at = created + step.afterMinutes * 60_000;
       if (at > now || at > cancelledAt) break;
       const status = order.accepted.fulfillment_method === "PICKUP" ? PICKUP_SCHEDULE_STATUS[step.status] ?? step.status : step.status;
-      events.push({ status, at: new Date(at).toISOString(), note: PICKUP_NOTES[status] ?? (status === "DONE" && order.accepted.fulfillment_method === "PICKUP" ? "Khách đã nhận hàng." : step.note) });
+      events.push({ status, at: new Date(at).toISOString(), note: PICKUP_NOTES[status] ?? (status === "DONE" && order.accepted.fulfillment_method === "PICKUP" ? "Bạn đã nhận hàng." : step.note) });
     }
-    if (order.cancelled) events.push({ status: "CANCELLED", at: order.cancelled.at, note: `Khách hủy đơn: ${order.cancelled.reason}` });
+    if (order.cancelled) events.push({ status: "CANCELLED", at: order.cancelled.at, note: "Bạn đã hủy đơn." });
     return events;
   }
 
@@ -479,7 +479,7 @@ export class DevCommerceServer {
     const endsAt = devVoucherEnd(voucher, now);
     if (endsAt.getTime() <= now.getTime()) return { error: "VOUCHER_INVALID", message: "Mã giảm giá đã hết hạn." };
     if (voucher.min_subtotal && subtotal < voucher.min_subtotal) {
-      return { error: "VOUCHER_NOT_APPLICABLE", message: `Áp dụng cho đơn từ ${voucher.min_subtotal.toLocaleString("vi-VN")} ₫ (tạm tính).` };
+      return { error: "VOUCHER_NOT_APPLICABLE", message: `Mua thêm ${(voucher.min_subtotal - subtotal).toLocaleString("vi-VN")} ₫ để dùng mã này.` };
     }
     if (voucher.kind === "FREESHIP") {
       if (method !== "DELIVERY") return { error: "VOUCHER_NOT_APPLICABLE", message: "Mã này chỉ áp dụng khi giao hàng tận nơi." };
@@ -504,7 +504,7 @@ export class DevCommerceServer {
   /** P11: price a voucher against the cart, using the same rules as P2. */
   quoteVoucher(input: VoucherQuoteInput): ApiEnvelope<VoucherQuoteDto> {
     const code = normalizeCode(input.code ?? "");
-    if (!/^[A-Z0-9-]{3,20}$/.test(code)) return fail("VALIDATION_FAILED", { code: ["Nhập mã giảm giá gồm 3–20 chữ hoặc số."] });
+    if (!/^[A-Z0-9-]{3,20}$/.test(code)) return fail("VALIDATION_FAILED", { code: ["Mã có từ 3 đến 20 chữ hoặc số."] });
     if (!input.items.length) return fail("VALIDATION_FAILED", { items: ["Giỏ hàng đang trống."] });
     let subtotal = 0;
     for (const item of input.items) {
@@ -615,7 +615,7 @@ const devPromotions = (now: Date): PromotionDto[] => [
     id: "dev-promo-freeship",
     title: "Miễn phí giao hàng",
     subtitle: "Mã FREESHIP cho đơn giao tận nơi từ 500.000 ₫.",
-    badge: "Freeship",
+    badge: "Miễn phí ship",
     starts_at: null,
     ends_at: endOfDayVn(now, 30).toISOString(),
     voucher_code: "FREESHIP",

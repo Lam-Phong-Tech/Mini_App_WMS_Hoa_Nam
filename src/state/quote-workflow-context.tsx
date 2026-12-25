@@ -16,6 +16,9 @@ export interface QuoteReceipt {
   status: "RECEIVED";
   items: QuoteRequestItemInput[];
   products: Array<{ product_id: string; name: string; model: string | null }>;
+  /** Giờ gửi (ISO) và loại yêu cầu, để khách nhận ra yêu cầu nào là yêu cầu nào. */
+  sent_at?: string;
+  preorder?: boolean;
 }
 
 /** Public product display data retained only while the Mini App remains open.

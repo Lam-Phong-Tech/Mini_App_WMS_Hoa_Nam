@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useLocation } from "zmp-ui";
-import { useNavigate } from "@/motion/nav";
+import { useNavigate, useOpenSearch } from "@/motion/nav";
 
 import {
   getCanonicalDomains,
@@ -17,12 +17,14 @@ import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { createLoadingState } from "@/state/system-state";
+import { SEARCH_PLACEHOLDER } from "@/validation/text-input";
 
 const categoryRoute = getFoundationRoute("categories");
 
 const CategoryPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const openSearch = useOpenSearch();
   const { api, home, phase, systemState, refresh } = useAppContext();
   const requestedDomain = useMemo(() => parseProductQuery(location.search).domain, [location.search]);
   const canonicalDomains = useMemo(() => getCanonicalDomains(home?.domains), [home?.domains]);
@@ -35,8 +37,8 @@ const CategoryPage = () => {
     route: categoryRoute,
     title: "Danh mục",
     titleId: "category-browser-title",
-    headExtra: <button className="stage-search" type="button" onClick={() => navigate("/search", { animate: false })}>
-      <UiIcon name="search" size={20} /><span>Tìm tên máy hoặc model</span>
+    headExtra: <button className="stage-search" type="button" onClick={openSearch}>
+      <UiIcon name="search" size={20} /><span>{SEARCH_PLACEHOLDER}</span>
     </button>,
   };
   if (phase === "loading") {
@@ -57,8 +59,8 @@ const CategoryPage = () => {
       {categoryState.failure ? <CatalogueFailure failure={categoryState.failure} onRetry={categoryState.reload} /> : null}
       {categoryState.kind === "success-data" && selectedDomain ? <CategoryBrowser key={selectedDomain} domain={selectedDomain} categories={categoryState.categories} /> : null}
       {categoryState.kind === "success-empty" ? <section className="hn-empty" aria-live="polite">
-        <span className="hn-empty__icon"><UiIcon name="packageOpen" size={26} /></span>
-        <h3>Chưa có danh mục để hiển thị</h3>
+        <span className="hn-empty__icon"><UiIcon name="packageOpen" size={28} /></span>
+        <h2>Chưa có danh mục để hiển thị</h2>
         <p>Liên hệ để được tư vấn {advice} của bạn.</p>
         <button type="button" className="order-button" onClick={() => navigate("/contact", { animate: false })}>Liên hệ tư vấn</button>
       </section> : null}

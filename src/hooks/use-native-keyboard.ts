@@ -39,6 +39,13 @@ export const getFocusedFieldScrollDelta = (
   return 0;
 };
 
+/** Các thanh nút bám đáy vẫn đứng ngay trên bàn phím: ô đang gõ phải nằm phía trên chúng. */
+const KEYBOARD_BARS = ".order-sticky-bar, .action-bar, .detail-template__conversion";
+
+/** Mép dưới của vùng còn nhìn thấy, đã trừ thanh nút (nếu có) đang nằm ở nửa dưới. */
+export const getClearBottom = (viewportTop: number, viewportBottom: number, barTops: readonly number[]): number =>
+  Math.min(viewportBottom, ...barTops.filter((top) => top > viewportTop + (viewportBottom - viewportTop) * 0.4));
+
 const isEditable = (element: Element | null): element is HTMLElement => {
   if (!(element instanceof HTMLElement)) return false;
   if (element.isContentEditable) return true;
@@ -75,15 +82,17 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
       if (!isEditable(focused) || !shell.contains(focused)) return;
       const viewportTop = viewport?.offsetTop ?? 0;
       const viewportBottom = Math.min(window.innerHeight, viewportTop + (viewport?.height ?? window.innerHeight));
-      const topbar = shell.querySelector<HTMLElement>(".hn-topbar");
+      const topbar = shell.querySelector<HTMLElement>(".app-bar");
       // The search field lives in the sticky topbar itself; only its header
       // row can obscure it. Form fields must clear the entire sticky topbar.
       const obstruction = topbar?.contains(focused)
-        ? shell.querySelector<HTMLElement>(".hn-header")
+        ? shell.querySelector<HTMLElement>(".app-bar__row")
         : topbar;
       const usableTop = Math.max(viewportTop, obstruction?.getBoundingClientRect().bottom ?? viewportTop);
       const field = focused.getBoundingClientRect();
-      const delta = getFocusedFieldScrollDelta(field.top, field.bottom, usableTop, viewportBottom);
+      const bars = Array.from(shell.querySelectorAll<HTMLElement>(KEYBOARD_BARS)).filter((bar) => !bar.contains(focused) && bar.offsetHeight > 0);
+      const usableBottom = getClearBottom(usableTop, viewportBottom, bars.map((bar) => bar.getBoundingClientRect().top));
+      const delta = getFocusedFieldScrollDelta(field.top, field.bottom, usableTop, usableBottom);
       if (Math.abs(delta) >= 1) page.scrollTop += delta;
     };
 

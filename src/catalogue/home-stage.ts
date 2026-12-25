@@ -15,14 +15,14 @@ export interface HomeJob {
  * Mỗi việc gắn với một danh mục thật; danh mục không có trong API thì thẻ không hiện.
  */
 export const HOME_JOBS: readonly HomeJob[] = [
-  { label: "Khoan bê tông", categoryCodes: ["PT_CONCRETE", "DEV_CONCRETE"], image: "DCZC02-26", homeCategory: "CONCRETE", headline: ["Khoan bê tông,", "không cần dây."] },
-  { label: "Siết bu lông", categoryCodes: ["PT_IMPACT"], image: "DCPB968", headline: ["Siết chặt", "mọi bu lông."] },
-  { label: "Khoan, bắt vít", categoryCodes: ["PT_DRILL_DRIVER", "DEV_DRILL_FASTEN"], image: "DCPL2045", headline: ["Bắt vít gọn", "trong một tay."] },
+  { label: "Khoan bê\u00a0tông", categoryCodes: ["PT_CONCRETE", "DEV_CONCRETE"], image: "DCZC02-26", homeCategory: "CONCRETE", headline: ["Khoan bê tông,", "không cần dây."] },
+  { label: "Siết bu\u00a0lông", categoryCodes: ["PT_IMPACT"], image: "DCPB968", headline: ["Siết chặt", "mọi bu lông."] },
+  { label: "Khoan, bắt\u00a0vít", categoryCodes: ["PT_DRILL_DRIVER", "DEV_DRILL_FASTEN"], image: "DCPL2045", headline: ["Bắt vít gọn", "trong một tay."] },
   { label: "Cưa, cắt", categoryCodes: ["PT_SAW", "DEV_CUTTING"], image: "DCMY125", headline: ["Đường cắt thẳng,", "việc xong nhanh."] },
-  { label: "Mài, đánh bóng", categoryCodes: ["PT_GRINDING", "DEV_GRINDING"], image: "DCSM03-100", headline: ["Mài phẳng", "mọi mối hàn."] },
+  { label: "Mài, đánh\u00a0bóng", categoryCodes: ["PT_GRINDING", "DEV_GRINDING"], image: "DCSM03-100", headline: ["Mài phẳng", "mọi mối hàn."] },
   { label: "Đo đạc", categoryCodes: ["PT_MEASURE_LIGHT", "DEV_MEASURING"], image: "DDF07-100", headline: ["Đo chuẩn", "trong một chạm."] },
   { label: "Làm vườn", categoryCodes: ["PT_GARDEN", "DEV_GARDEN"], image: "DCPR16351", headline: ["Tỉa cành", "nhẹ tay hơn."] },
-  { label: "Vặn cờ lê", categoryCodes: ["WRENCHES", "DEV_WRENCH"], image: "D053808", headline: ["Đủ cỡ cờ lê", "trong một bộ."] },
+  { label: "Vặn cờ\u00a0lê", categoryCodes: ["WRENCHES", "DEV_WRENCH"], image: "D053808", headline: ["Đủ cỡ cờ lê", "trong một bộ."] },
 ];
 
 const DEFAULT_HEADLINE: readonly [string, string] = ["Đúng dụng cụ,", "tốt công việc."];

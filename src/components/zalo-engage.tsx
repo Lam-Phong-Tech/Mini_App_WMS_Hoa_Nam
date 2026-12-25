@@ -29,13 +29,13 @@ export const FollowOaCard = () => {
     const ok = native && oaId ? await followZaloOa(oaId) : usingDevMock;
     setPending(false);
     if (ok) { writeFollowed(); setFollowed(true); }
-    openSnackbar({ text: ok ? `Đã quan tâm Hoa Nam. Bạn sẽ nhận cập nhật đơn qua Zalo.` : "Chưa quan tâm được. Vui lòng thử lại.", type: "default", icon: false, duration: 3500 });
+    openSnackbar({ text: ok ? `Đã quan tâm Hoa\u00a0Nam. Bạn sẽ nhận cập nhật đơn qua Zalo.` : "Chưa quan tâm được. Vui lòng thử lại.", type: "default", icon: false, duration: 3500 });
   };
   return <section className="order-card zalo-engage" aria-labelledby="zalo-engage-title">
     <span className="zalo-engage__logo" aria-hidden="true">Zalo</span>
     <div>
       <h2 id="zalo-engage-title">Nhận cập nhật đơn hàng qua Zalo</h2>
-      <p>Quan tâm Zalo OA Hoa Nam để được báo khi đơn được xác nhận, giao hàng và nhận ưu đãi dành cho khách quen.</p>
+      <p>Quan tâm Zalo OA Hoa&nbsp;Nam để được báo khi đơn được xác nhận, giao hàng và nhận ưu đãi dành cho khách quen.</p>
     </div>
     <button type="button" className="order-button" disabled={pending} aria-busy={pending} onClick={() => void follow()}>{pending ? "Đang xử lý…" : "Quan tâm trên Zalo"}</button>
   </section>;
@@ -56,8 +56,6 @@ export const ShortcutMenuButton = ({ onDone }: { onDone: () => void }) => {
     });
   };
   return <button type="button" onClick={() => void add()}>
-    <span className="hn-menu-icon"><UiIcon name="plus" size={24} /></span>
-    <span>Thêm ra màn hình chính</span>
-    <UiIcon className="hn-menu-arrow" name="chevronRight" size={20} />
+    <UiIcon name="plus" size={22} /><span>Thêm ra màn hình chính</span><UiIcon name="chevronRight" size={20} />
   </button>;
 };

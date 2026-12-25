@@ -18,7 +18,7 @@ module.exports = [
   {
     id: "TC_DB_001", layer: D, kind: "Edge", env: "mock", name: "Tiền là số nguyên đồng, công thức tổng khớp từng dòng",
     pre: "2 dòng: DCPL2045 × 1 (1.290.000) + DJZ03-6 × 2 (590.000); mã HOANAM5.", steps: "1. Đặt đơn nhận tại cửa hàng có mã giảm giá<br>2. Đọc bản ghi đơn phía máy chủ mẫu",
-    expected: "Tạm tính 2.470.000 = tổng thành tiền các dòng; giảm 123.000 (5% = 123.500 làm tròn xuống nghìn); tổng 2.347.000; mọi số là số nguyên.",
+    expected: "Tiền hàng 2.470.000 = tổng thành tiền các dòng; giảm 123.000 (5% = 123.500 làm tròn xuống nghìn); tổng 2.347.000; mọi số là số nguyên.",
     run: async (t) => {
       const session = await t.open();
       await flows.addBySlug(session, "dev-preview-dcpl2045", 1);
@@ -30,10 +30,10 @@ module.exports = [
       const lineSum = order.items.reduce((sum, item) => sum + item.line_total, 0);
       const { subtotal, discount, shipping_fee: fee, total } = order.accepted;
       expect([subtotal, discount, fee, total, ...order.items.flatMap((item) => [item.unit_price, item.line_total])].every(Number.isInteger), "Có số tiền không phải số nguyên");
-      expect(subtotal === 2_470_000 && lineSum === subtotal, `Tạm tính ${subtotal}, tổng dòng ${lineSum}`);
+      expect(subtotal === 2_470_000 && lineSum === subtotal, `Tiền hàng ${subtotal}, tổng dòng ${lineSum}`);
       expect(discount === 123_000 && total === subtotal - discount + fee && total === 2_347_000, `Giảm ${discount}, tổng ${total}`);
       expect(order.items.every((item) => item.line_total === item.unit_price * item.quantity), "Thành tiền dòng ≠ đơn giá × số lượng");
-      return `tạm tính ${subtotal} = Σ dòng; giảm ${discount}; phí ${fee}; tổng ${total}`;
+      return `tiền hàng ${subtotal} = Σ dòng; giảm ${discount}; phí ${fee}; tổng ${total}`;
     },
   },
   {
@@ -47,10 +47,10 @@ module.exports = [
       const before = (await session.cartLines()).map((line) => `${line.product.slug}×${line.quantity}`).join(",");
       await session.page.reload();
       await session.go("/cart", 400);
-      const shown = await session.page.locator(".order-lines > li, .order-lines__item").count();
+      const shown = await session.page.locator(".cart-lines > li, .cart-line").count();
       const page2 = await session.context.newPage();
       await page2.goto(session.url("/cart"));
-      await page2.waitForSelector(".order-lines", { timeout: 12_000 });
+      await page2.waitForSelector(".cart-lines", { timeout: 12_000 });
       const after = (await session.cartLines()).map((line) => `${line.product.slug}×${line.quantity}`).join(",");
       expect(shown >= 2 && before === after && /djz03-6×3/.test(after), `Trước: ${before} | sau: ${after} | số dòng hiện ${shown}`);
       return after;
@@ -67,7 +67,7 @@ module.exports = [
         const session = await t.open({ initScript: `(() => { try { if (!sessionStorage.getItem("qa-seeded")) { ${JSON.stringify(KEYS)}.forEach((key) => localStorage.setItem(key, ${JSON.stringify(payload)})); sessionStorage.setItem("qa-seeded", "1"); } } catch {} })()` });
         for (const route of ["/home", "/cart", "/orders", "/checkout"]) {
           await session.go(route, 300);
-          expect(await session.page.locator(".hn-shell").count() === 1, `Kiểu ${index + 1}: ${route} không dựng được`);
+          expect(await session.page.locator(".hn-shell:not(.hn-sheet-root)").count() === 1, `Kiểu ${index + 1}: ${route} không dựng được`);
         }
         expect(!session.pageErrors.length, `Kiểu ${index + 1}: lỗi JavaScript ${session.pageErrors[0]}`);
         expect((await session.cartLines()).every((line) => Number.isInteger(line.quantity) && line.quantity >= 1), `Kiểu ${index + 1}: giỏ giữ dòng không hợp lệ`);
@@ -84,7 +84,7 @@ module.exports = [
       const session = await t.open({ initScript: () => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; } });
       await flows.addFirstInStock(session);
       await session.page.locator("[data-cart-target]").first().click();
-      await session.page.waitForSelector(".order-lines", { timeout: 10_000 });
+      await session.page.waitForSelector(".cart-lines", { timeout: 10_000 });
       expect(await session.storage("hn-order-cart-v1") === null, "Phép thử không hiệu lực: vẫn ghi được");
       expect(!session.pageErrors.length, `Lỗi JavaScript: ${session.pageErrors[0]}`);
       return "không ghi được bộ nhớ nhưng giỏ vẫn có 1 dòng trong phiên, không lỗi";
@@ -120,9 +120,9 @@ module.exports = [
       await pageB.waitForSelector(".hn-empty", { timeout: 12_000 });
       await session.page.locator(".order-add-button:not(.order-add-button--preorder)").first().click();
       await session.page.waitForSelector(".order-card-stepper", { timeout: 8000 });
-      const synced = await pageB.waitForSelector(".order-lines", { timeout: 4000 }).then(() => true, () => false);
+      const synced = await pageB.waitForSelector(".cart-lines", { timeout: 4000 }).then(() => true, () => false);
       expect(synced, "Tab B không thấy sản phẩm vừa thêm ở tab A");
-      await pageB.locator(".order-lines__remove").first().click();
+      await pageB.locator(".cart-line__remove").first().click();
       const cleared = await session.page.waitForFunction(() => !document.querySelector(".order-card-stepper"), null, { timeout: 4000 }).then(() => true, () => false);
       expect(cleared, "Tab A vẫn giữ sản phẩm đã bị xóa ở tab B");
       await session.page.waitForTimeout(400);
@@ -141,12 +141,11 @@ module.exports = [
       await flows.addFirstInStock(session);
       await toConfirm(session);
       await flows.placeOrder(session, { expectSuccess: false });
-      await session.page.waitForSelector(".order-failure", { timeout: 25_000 });
-      const message = await session.text(".order-failure");
+      const message = await flows.failure(session.page);
       expect(!/OrderService|java|stack|INTERNAL_ERROR/i.test(message), `Lộ chi tiết máy chủ: ${message}`);
       expect((await session.cartLines()).length === 1 && (await session.history()).length === 0, "Giỏ bị dọn hoặc lịch sử đã ghi dù đơn lỗi");
       broken = false;
-      await session.page.locator(".order-failure button", { hasText: "Thử lại" }).click();
+      await flows.retryOrder(session.page);
       await flows.orderCode(session.page, 25_000);
       const posts = session.api.calls.filter((call) => call.method === "POST" && call.route === "/orders");
       expect(posts.length === 2 && posts[0].headers["idempotency-key"] === posts[1].headers["idempotency-key"], `${posts.length} lần gửi, khóa ${posts.map((call) => call.headers["idempotency-key"]).join(" / ")}`);
@@ -157,7 +156,7 @@ module.exports = [
   {
     id: "TC_DB_008", layer: D, kind: "Edge", env: "mock", name: "Múi giờ: ngày nhận hàng và giờ đặt tính theo giờ Việt Nam",
     pre: "Đồng hồ 22/12/2026 18:30 UTC = 01:30 ngày 23/12 giờ VN; máy khách đặt múi giờ Los Angeles.", steps: "1. Mở bước Nhận hàng<br>2. Đọc ngày nhận sớm nhất<br>3. Đặt đơn, đọc giờ đặt trong chi tiết đơn",
-    expected: "Ngày sớm nhất là 24/12 (ngày mai theo giờ VN), không phải 23/12; giờ đặt hiển thị 01:30 23/12/2026 dù máy ở múi giờ khác.",
+    expected: "Ngày sớm nhất là 24/12 (ngày mai theo giờ VN), không phải 23/12; giờ đặt hiển thị 23/12/2026, 01:30 dù máy ở múi giờ khác.",
     run: async (t) => {
       // Dời đồng hồ của trang (không đóng băng): Date trả 22/12/2026 18:30 UTC và vẫn chạy tiếp.
       const session = await t.open({
@@ -178,8 +177,8 @@ module.exports = [
       const code = (await session.history())[0].code;
       await flows.openOrder(session, code);
       const text = await session.text(".hn-content");
-      expect(/01:3\d/.test(text) && /23\/12\/2026/.test(text), `Chi tiết đơn không hiện 01:30 23/12/2026: ${text.match(/\d{2}:\d{2}[^\n]{0,20}/)?.[0]}`);
-      return `ngày sớm nhất ${firstDate}; giờ đặt hiện 01:30 23/12/2026 trên máy múi giờ Los Angeles`;
+      expect(/01:3\d/.test(text) && /23\/12\/2026/.test(text), `Chi tiết đơn không hiện 23/12/2026, 01:30: ${text.match(/\d{2}:\d{2}[^\n]{0,20}/)?.[0]}`);
+      return `ngày sớm nhất ${firstDate}; giờ đặt hiện 23/12/2026, 01:30 trên máy múi giờ Los Angeles`;
     },
   },
   {
@@ -246,7 +245,7 @@ module.exports = [
         await flows.openCheckout(session);
         await flows.pick(session.page, 'input[name="fulfillment_method"][value="DELIVERY"]');
         await session.page.locator("button#order-province_code").click();
-        await session.page.waitForSelector(".order-location-sheet__list button", { timeout: 10_000 });
+        await session.page.waitForSelector(".location-sheet__list button", { timeout: 10_000 });
       };
       await flows.addFirstInStock(session);
       await openPicker();
@@ -262,7 +261,7 @@ module.exports = [
   },
   {
     id: "TC_CS_003", layer: C, kind: "Positive", env: "mock", name: "Thông tin người nhận chỉ lưu khi khách đồng ý",
-    pre: "Ô \"Lưu thông tin nhận hàng\" mặc định không tích.", steps: "1. Đặt đơn không tích ô lưu, mở lại thanh toán<br>2. Đặt đơn có tích ô lưu, tải lại, mở lại thanh toán",
+    pre: "Ô \"Lưu thông tin cho lần đặt sau\" mặc định không tích.", steps: "1. Đặt đơn không tích ô lưu, mở lại thanh toán<br>2. Đặt đơn có tích ô lưu, tải lại, mở lại thanh toán",
     expected: "Không tích: bộ nhớ máy không có họ tên/SĐT, lần sau không tự điền lại số đã nhập. Có tích: form điền sẵn đúng thông tin đã lưu.",
     run: async (t) => {
       const session = await t.open();
@@ -301,7 +300,8 @@ module.exports = [
       for (const term of terms) {
         await input.fill(term);
         await session.page.waitForFunction((value) => new RegExp(`Đã hiển thị \\d+ / [1-9]`).test(document.body.innerText) && document.body.innerText.toUpperCase().includes(value.toUpperCase()), term, { timeout: 8000 });
-        await session.page.waitForTimeout(500);
+        // Khách dừng ở một từ khóa thì mới ghi (REMEMBER_AFTER_MS trong search.tsx): gõ dở "kho" không lọt vào danh sách.
+        await session.page.waitForFunction((value) => (JSON.parse(localStorage.getItem("hn-search-recent-v1") ?? "[]")[0] ?? "").toLowerCase() === value.toLowerCase(), term, { timeout: 5000 });
       }
       const stored = await session.json("hn-search-recent-v1");
       const list = Array.isArray(stored) ? stored : stored?.terms ?? stored?.items ?? [];

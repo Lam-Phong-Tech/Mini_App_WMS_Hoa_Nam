@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { AVAILABILITY_PRESENTATION, AvailabilityFilterValue } from "@/catalogue/availability-presentation";
 
@@ -20,10 +21,19 @@ const OPTIONS: Array<{ value: AvailabilityFilterValue; label: string; icon: UiIc
  * this state outside ProductQuery avoids sending unsupported filters upstream.
  */
 export const AvailabilityFilter = ({ value, onChange }: AvailabilityFilterProps) => {
+  const railRef = useRef<HTMLDivElement | null>(null);
+  // Chữ hệ thống to thì ba ô không vừa một hàng: luôn đưa ô đang chọn vào chỗ nhìn thấy.
+  useEffect(() => {
+    const rail = railRef.current;
+    const active = rail?.querySelector<HTMLElement>("[aria-pressed='true']");
+    if (!rail || !active || rail.scrollWidth <= rail.clientWidth) return;
+    const left = active.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft;
+    rail.scrollTo({ left: left - (rail.clientWidth - active.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
   return (
   <section className="availability-filter" aria-label="Trạng thái hàng">
     <span className="availability-filter__label">Trạng thái hàng</span>
-    <div className="availability-filter__options">
+    <div className="availability-filter__options" ref={railRef}>
       {OPTIONS.map((option) => {
         const active = option.value === value;
         return (

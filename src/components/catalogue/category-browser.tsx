@@ -14,8 +14,8 @@ import { useNavigate } from "@/motion/nav";
 import { useAppContext } from "@/state/app-context";
 import { CategoryDto, DomainCode, MediaDto } from "@/types/public-api";
 
-/** Hai hàng thẻ: 2 cột trên điện thoại, 3 cột trên máy bảng. */
-const PICKS = typeof window !== "undefined" && window.innerWidth >= 700 ? 6 : 4;
+/** Hai hàng thẻ đầy: 2 cột trên điện thoại, 3 cột trên máy bảng dọc, 4 cột khi nằm ngang (cùng mốc với lưới sản phẩm). */
+const getPicks = () => (typeof window === "undefined" || window.innerWidth < 600 ? 4 : window.innerWidth < 1000 ? 6 : 8);
 /** Vuốt lướt qua nhiều danh mục thì chỉ tải sản phẩm của danh mục dừng lại. */
 const SETTLE_MS = 240;
 /** Danh mục đang xem của từng nhóm, để quay lại từ trang sản phẩm thì vẫn ở đúng chỗ. */
@@ -27,21 +27,27 @@ const listPath = (category: CategoryDto) => `/products${serializeProductQuery({ 
 const CategoryPicks = ({ category, onCover }: { category: CategoryDto; onCover: (code: string, media: MediaDto) => void }) => {
   const navigate = useNavigate();
   const { api, phase, catalogueGeneration } = useAppContext();
-  const results = useProductResults(api, { domain: category.domain, category: category.code, limit: PICKS }, phase === "ready", PICKS, PICKS, "category-picks", catalogueGeneration);
-  const products = getPublicProducts(results.loadedProducts).slice(0, PICKS);
-  const name = visibleText(category.display_name) ?? "danh mục này";
+  const [limit] = useState(getPicks);
+  // Danh mục biết chắc chưa có hàng thì không cần hỏi máy chủ.
+  const vacant = category.product_count === 0;
+  const results = useProductResults(api, { domain: category.domain, category: category.code, limit }, phase === "ready" && !vacant, limit, limit, "category-picks", catalogueGeneration);
+  const products = getPublicProducts(results.loadedProducts).slice(0, limit);
+  const name = visibleText(category.display_name) ?? "Danh mục này";
   const cover = products.find((product) => product.cover_media?.type === "IMAGE")?.cover_media;
   useEffect(() => { if (cover) onCover(category.code, cover); }, [category.code, cover, onCover]);
-  const loading = !results.failure && (results.kind === "idle" || results.kind === "loading");
+  const loading = !vacant && !results.failure && (results.kind === "idle" || results.kind === "loading");
+  // Đã hiện hết thì không mời "Xem cả 3 sản phẩm" để rồi mở ra đúng 3 sản phẩm đó.
+  const more = results.failure || !category.product_count || category.product_count > products.length;
   return <section className="category-picks" aria-label={`Sản phẩm: ${name}`} aria-busy={loading}>
-    {loading && !products.length ? <CatalogueSkeleton cards={2} /> : null}
+    {loading && !products.length ? <CatalogueSkeleton cards={limit / 2} /> : null}
     {products.length ? <ProductGrid products={products} returnPath={`/categories?domain=${category.domain}`} label={`Sản phẩm: ${name}`} loadedCount={products.length} /> : null}
     {!loading && !products.length ? <div className="category-picks__empty">
-      <p>{results.failure ? "Chưa tải được sản phẩm của danh mục này." : `Chưa có ${name.toLocaleLowerCase("vi")} trên app.`}</p>
-      {results.failure ? null : <button type="button" className="category-picks__all" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp <UiIcon name="arrowRight" size={18} /></button>}
+      <p>{results.failure ? "Chưa tải được sản phẩm của danh mục này." : "Danh mục này chưa có hàng trên app. Cho Hoa\u00a0Nam biết bạn cần gì, nhân viên sẽ tìm giúp."}</p>
+      {results.failure ? <button type="button" className="order-button order-button--secondary" onClick={() => void results.reload()}>Thử lại</button>
+        : <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp</button>}
     </div> : null}
-    {products.length || results.failure ? <button type="button" className="category-picks__all" onClick={() => navigate(listPath(category), { animate: false })}>
-      Xem tất cả {name.toLocaleLowerCase("vi")} <UiIcon name="arrowRight" size={18} />
+    {products.length && more ? <button type="button" className="order-button order-button--secondary category-picks__all" aria-label={`Xem tất cả ${name}`} onClick={() => navigate(listPath(category), { animate: false })}>
+      {category.product_count ? `Xem cả ${category.product_count.toLocaleString("vi-VN")} sản phẩm` : "Xem tất cả sản phẩm"}
     </button> : null}
   </section>;
 };
@@ -74,19 +80,20 @@ export const CategoryBrowser = ({ domain, categories: source }: { domain: Domain
   }, [active]);
 
   return <>
-    <AutoCarousel className="category-stage" label="Danh mục" interval={0} gap={10} showControls={false} initialIndex={initial} controller={goTo} onActiveChange={onActiveChange}
+    <AutoCarousel className="category-stage" label="Danh mục" interval={0} showControls={false} initialIndex={initial} controller={goTo} onActiveChange={onActiveChange}
       slides={categories.map((category) => {
         const image = getCategoryImage(category.code);
         const name = visibleText(category.display_name) ?? category.code;
-        return { key: category.code, label: name, render: ({ active: shown }) => <button type="button" className="category-slide" aria-label={`Xem tất cả ${name}`} tabIndex={shown ? undefined : -1} onClick={() => navigate(listPath(category), { animate: false })}>
+        const vacant = category.product_count === 0;
+        return { key: category.code, label: name, render: ({ active: shown }) => <button type="button" className="category-slide" aria-label={vacant ? `${name}: chưa có hàng, nhờ Hoa Nam tìm giúp` : `Xem tất cả ${name}`} tabIndex={shown ? undefined : -1} onClick={() => navigate(vacant ? "/contact" : listPath(category), { animate: false })}>
           <span className="category-slide__copy">
             <strong>{name}</strong>
-            {category.product_count ? <small>{category.product_count.toLocaleString("vi-VN")} sản phẩm</small> : null}
+            {vacant ? <small>Chưa có hàng</small> : category.product_count ? <small>{category.product_count.toLocaleString("vi-VN")} sản phẩm</small> : null}
           </span>
           {image ? <img className="category-slide__machine" src={image} alt="" decoding="async" draggable={false} />
             : covers[category.code] ? <span className="category-slide__machine"><PublicImage media={covers[category.code]} alt="" eager /></span>
             : <UiIcon className="category-slide__icon" name={getCategoryIcon(category.code)} size={168} strokeWidth={0.9} />}
-          <span className="category-slide__go"><UiIcon name="arrowRight" size={22} /></span>
+          {vacant ? null : <span className="category-slide__go"><UiIcon name="arrowRight" size={22} /></span>}
         </button> };
       })} />
     {categories.length > 1 ? <div ref={railRef} className="category-thumbs" role="group" aria-label="Chọn nhanh danh mục">

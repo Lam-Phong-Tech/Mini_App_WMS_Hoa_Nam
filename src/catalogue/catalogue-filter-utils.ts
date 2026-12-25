@@ -1,6 +1,21 @@
-import { countActiveFilters, normalizeProductQuery, visibleText } from "@/catalogue/catalogue-utils";
+import { countActiveFilters, normalizeProductQuery, serializeProductQuery, visibleText } from "@/catalogue/catalogue-utils";
 import type { AvailabilityFilterValue } from "@/catalogue/availability-presentation";
 import { CategoryDto, ProductCardDto, ProductQuery } from "@/types/public-api";
+
+/**
+ * Tình trạng hàng chỉ lọc trong app (API không có tham số này) nhưng vẫn ghi trên đường dẫn bằng tên riêng,
+ * để khách xem một sản phẩm rồi quay lại thì danh sách còn nguyên bộ lọc. `serializeProductQuery` không biết
+ * tên này nên nó không bao giờ được gửi lên máy chủ.
+ */
+export const parseAvailability = (search: string): AvailabilityFilterValue => {
+  const value = new URLSearchParams(search).get("stock");
+  return value === "IN_STOCK" || value === "PREORDER" ? value : "ALL";
+};
+
+export const serializeCatalogueState = (query: ProductQuery, availability: AvailabilityFilterValue): string => {
+  const search = serializeProductQuery(query);
+  return availability === "ALL" ? search : `${search ? `${search}&` : "?"}stock=${availability}`;
+};
 
 /** Catalogue category totals cannot answer a search, feature or availability
  * filter. Those counts stay unknown until the endpoint provides an exact total

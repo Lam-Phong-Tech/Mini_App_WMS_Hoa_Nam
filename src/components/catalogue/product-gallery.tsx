@@ -1,9 +1,12 @@
-import { CSSProperties, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getProductDisplayName, getProductMedia, isPublicMediaUrl, visibleText } from "@/catalogue/catalogue-utils";
-import { MediaDto, ProductDetailDto, VariantDto } from "@/types/public-api";
+import { SheetPortal } from "@/components/sheet-portal";
 import { UiIcon } from "@/components/ui-icon";
-import { loadNativeZaloSdk } from "@/services/zalo-runtime";
+import { useImageZoom } from "@/hooks/use-image-zoom";
+import { useBackLayer } from "@/motion/back-guard";
+import { loadNativeZaloSdk, setNativeHeaderTone } from "@/services/zalo-runtime";
+import { MediaDto, ProductDetailDto, VariantDto } from "@/types/public-api";
 
 import { PublicImage } from "./public-image";
 
@@ -11,8 +14,14 @@ interface ProductGalleryProps {
   product: ProductDetailDto;
   galleryMode?: boolean;
   variant?: VariantDto | null;
+  /** Khung ảnh mở đè lên trang đang xem (không phải một trang riêng). */
+  asLayer?: boolean;
   onClose?: () => void;
+  /** Chạm vào ảnh trên trang chi tiết: mở ảnh lớn. */
+  onOpen?: () => void;
 }
+
+const ZOOM_STEP = 0.5;
 
 const openMedia = (media: MediaDto): void => {
   if (!isPublicMediaUrl(media.url)) return;
@@ -21,98 +30,102 @@ const openMedia = (media: MediaDto): void => {
   });
 };
 
-export const ProductGallery = ({ product, galleryMode = false, variant = null, onClose }: ProductGalleryProps) => {
+const MediaDocument = ({ media }: { media: MediaDto | null }) => <button type="button" className="media-document" onClick={() => media && openMedia(media)}>
+  <UiIcon name={media?.type === "VIDEO" ? "play" : "fileText"} size={34} />
+  <strong>{media?.type === "VIDEO" ? "Mở video" : "Mở tài liệu"}</strong>
+  <span>{visibleText(media?.alt) ?? "Nội dung công khai"}</span>
+</button>;
+
+/**
+ * Ảnh lớn: phủ kín màn hình trên nền sáng (máy màu đen vẫn rõ, ảnh nền trắng liền một mảng), chỉ còn nút
+ * đóng, tên máy và hàng nút phóng to.
+ */
+const ImageViewer = ({ product, media, asLayer, onClose }: { product: ProductDetailDto; media: MediaDto[]; asLayer: boolean; onClose?: () => void }) => {
+  const [index, setIndex] = useState(0);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const active = media[Math.min(index, media.length - 1)] ?? null;
+  const step = useCallback((by: 1 | -1) => setIndex((current) => (current + by + media.length) % media.length), [media.length]);
+  const { percent, atMax, reset, zoomBy, handlers } = useImageZoom(frameRef, `${product.product_id}:${index}`, { onSwipe: media.length > 1 ? step : () => undefined, onClose });
+
+  // Nút Back của máy và phím Esc đóng khung ảnh lớn, không rời trang sản phẩm.
+  useBackLayer(asLayer && Boolean(onClose), () => onClose?.());
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    // Trang chi tiết đang để thanh trạng thái chữ trắng trên nền navy; khung ảnh nền sáng thì chữ phải đen.
+    setNativeHeaderTone("light");
+    return () => {
+      setNativeHeaderTone(document.querySelector('.hn-shell[data-tone="dark"]') ? "dark" : "light");
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const name = getProductDisplayName(product) ?? product.name;
+  const code = visibleText(product.primary_code) ?? visibleText(product.model);
+  return <SheetPortal>
+    <div className="product-gallery-modal" role="dialog" aria-modal="true" aria-label="Ảnh sản phẩm">
+      <section className="viewer">
+        <header className="viewer__head">
+          <button type="button" ref={closeRef} aria-label="Đóng ảnh sản phẩm" onClick={onClose}><UiIcon name="x" size={24} /></button>
+          <p><b>{name}</b>{code && code !== name ? <small>{code}</small> : null}</p>
+        </header>
+        <div className="viewer__frame" ref={frameRef} {...(active?.type === "IMAGE" ? handlers : {})}>
+          {active?.type === "IMAGE" ? <PublicImage media={active} alt={product.name} eager /> : <MediaDocument media={active} />}
+        </div>
+        <footer className="viewer__foot">
+          {media.length > 1 ? <div className="viewer__thumbs" role="group" aria-label="Chọn ảnh">
+            {media.map((item, position) => <button key={item.media_id} type="button" aria-pressed={position === index} aria-label={`Ảnh ${position + 1} trên ${media.length}`} onClick={() => setIndex(position)}>
+              {item.type === "IMAGE" ? <PublicImage media={item} alt="" /> : <UiIcon name={item.type === "VIDEO" ? "play" : "fileText"} size={22} />}
+            </button>)}
+          </div> : null}
+          {active?.type === "IMAGE" ? <div className="viewer__zoom" role="group" aria-label="Thu phóng ảnh">
+            <button type="button" aria-label="Thu nhỏ" onClick={() => zoomBy(-ZOOM_STEP)} disabled={percent <= 100}><UiIcon name="zoomOut" size={22} /></button>
+            <output aria-live="polite">{percent}%</output>
+            <button type="button" aria-label="Phóng to" onClick={() => zoomBy(ZOOM_STEP)} disabled={atMax}><UiIcon name="zoomIn" size={22} /></button>
+            <button type="button" className="viewer__fit" onClick={reset} disabled={percent <= 100}>Vừa màn hình</button>
+          </div> : null}
+        </footer>
+      </section>
+    </div>
+  </SheetPortal>;
+};
+
+export const ProductGallery = ({ product, galleryMode = false, variant = null, asLayer = false, onClose, onOpen }: ProductGalleryProps) => {
   const media = useMemo(() => getProductMedia(product, variant), [product, variant]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
-  const [zoom, setZoom] = useState(100);
+  const swipeStart = useRef<number | null>(null);
   const activeMedia = media[Math.min(activeIndex, Math.max(media.length - 1, 0))] ?? null;
-  const gallerySubtitle = [visibleText(product.primary_code) ?? visibleText(product.model), getProductDisplayName(product) ?? product.name]
-    .filter((value): value is string => Boolean(value))
-    .join(" · ");
 
-  useEffect(() => {
-    setActiveIndex(0);
-    setZoom(100);
-  }, [variant?.variant_id, product.product_id]);
-
-  useEffect(() => {
-    if (!galleryMode || !onClose) return undefined;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [galleryMode, onClose]);
+  useEffect(() => setActiveIndex(0), [variant?.variant_id, product.product_id]);
 
   if (!media.length) return null;
+  if (galleryMode) return <ImageViewer product={product} media={media} asLayer={asLayer} onClose={onClose} />;
 
-  const previous = () => setActiveIndex((current) => (current - 1 + media.length) % media.length);
-  const next = () => setActiveIndex((current) => (current + 1) % media.length);
+  const step = (by: 1 | -1) => setActiveIndex((current) => (current + by + media.length) % media.length);
+  const isImage = activeMedia?.type === "IMAGE";
 
-  const gallery = (
-    <section className={`product-gallery ${galleryMode ? "product-gallery--full" : ""}`} aria-label="Media sản phẩm">
-      {galleryMode ? <header className="product-gallery__full-heading">
-        <div>
-          <h1>Ảnh sản phẩm</h1>
-          <p>{gallerySubtitle}</p>
-        </div>
-        {onClose ? <button type="button" aria-label="Đóng ảnh sản phẩm" onClick={onClose}><UiIcon name="x" size={24} /></button> : null}
-      </header> : null}
-      <div
-        className="product-gallery__main"
-        style={galleryMode ? ({ "--product-gallery-zoom": zoom / 100 } as CSSProperties) : undefined}
-        onTouchStart={(event) => setSwipeStartX(event.touches[0]?.clientX ?? null)}
-        onTouchEnd={(event) => {
-          const endX = event.changedTouches[0]?.clientX;
-          if (swipeStartX !== null && endX !== undefined && Math.abs(endX - swipeStartX) >= 40 && media.length >= 2) {
-            if (endX < swipeStartX) next();
-            else previous();
-          }
-          setSwipeStartX(null);
-        }}
-      >
-        {activeMedia?.type === "IMAGE" ? (
-          <PublicImage media={activeMedia} alt={product.name} eager trimWhitespace={!galleryMode} />
-        ) : (
-          <button type="button" className="media-document" onClick={() => activeMedia && openMedia(activeMedia)}>
-            <UiIcon name={activeMedia?.type === "VIDEO" ? "play" : "fileText"} size={34} />
-            <strong>{activeMedia?.type === "VIDEO" ? "Mở video" : "Mở tài liệu"}</strong>
-            <span>{visibleText(activeMedia?.alt) ?? "Nội dung công khai"}</span>
-          </button>
-        )}
-      </div>
-      {media.length > 1 ? (
-        <div className="product-gallery__controls">
-          <button type="button" onClick={previous} aria-label="Media trước"><UiIcon name="chevronLeft" size={22} /></button>
-          <span>{activeIndex + 1} / {media.length}</span>
-          <button type="button" onClick={next} aria-label="Media tiếp theo"><UiIcon name="chevronRight" size={22} /></button>
-        </div>
-      ) : null}
-      {galleryMode ? (
-        <div className="product-gallery__full-controls">
-          <div className="product-gallery__zoom-controls" aria-label="Thu phóng ảnh">
-            <button type="button" aria-label="Thu nhỏ" onClick={() => setZoom((current) => Math.max(100, current - 25))} disabled={zoom <= 100}><UiIcon name="zoomOut" size={22} /></button>
-            <output aria-live="polite">{zoom}%</output>
-            <button type="button" aria-label="Phóng to" onClick={() => setZoom((current) => Math.min(300, current + 25))} disabled={zoom >= 300}><UiIcon name="zoomIn" size={22} /></button>
-            <button type="button" className="product-gallery__fit" onClick={() => setZoom(100)}>Vừa màn hình</button>
-          </div>
-          <div className="product-gallery__thumbs">
-            {media.map((item, index) => (
-              <button key={item.media_id} type="button" onClick={() => setActiveIndex(index)} className={index === activeIndex ? "is-active" : ""}>
-                {item.type === "IMAGE" ? <PublicImage media={item} alt={product.name} /> : <UiIcon name={item.type === "VIDEO" ? "play" : "fileText"} size={22} />}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </section>
-  );
-
-  return galleryMode ? (
-    <div className="product-gallery-modal" role="dialog" aria-modal="true" aria-label="Ảnh sản phẩm">
-      <div className="product-gallery-modal__backdrop" aria-hidden="true" />
-      {gallery}
+  return <>
+    <div
+      className="pd-photo"
+      // Khách hay chạm thẳng vào ảnh; bàn phím và trình đọc màn hình dùng nút "Xem ảnh lớn" bên cạnh.
+      onClick={isImage ? onOpen : undefined}
+      onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(event) => {
+        const from = swipeStart.current;
+        const to = event.changedTouches[0]?.clientX;
+        swipeStart.current = null;
+        if (from !== null && to !== undefined && Math.abs(to - from) >= 40 && media.length >= 2) step(to < from ? 1 : -1);
+      }}
+    >
+      {isImage ? <PublicImage media={activeMedia} alt={product.name} eager trimWhitespace /> : <MediaDocument media={activeMedia} />}
     </div>
-  ) : gallery;
+    {media.length > 1 ? (
+      <div className="pd-photo-nav" role="group" aria-label="Chuyển ảnh">
+        <button type="button" onClick={() => step(-1)} aria-label="Ảnh trước"><UiIcon name="chevronLeft" size={22} /></button>
+        <span aria-live="polite">{activeIndex + 1}/{media.length}</span>
+        <button type="button" onClick={() => step(1)} aria-label="Ảnh tiếp theo"><UiIcon name="chevronRight" size={22} /></button>
+      </div>
+    ) : null}
+  </>;
 };

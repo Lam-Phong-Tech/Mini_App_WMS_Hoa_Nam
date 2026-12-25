@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { formatTimeRange } from "@/order/order-history";
 import { getSupportDays, getSupportStatus, type SupportDayPlan } from "@/services/contact-config";
 import { SupportHoursDto } from "@/types/public-api";
 
@@ -33,13 +34,18 @@ export const SupportHours = ({ intervals, now }: { intervals: Intervals; now: Da
   const day: SupportDayPlan = days.find((item) => item.date === picked) ?? days[0];
   const local = new Date(now.getTime() + 7 * 3_600_000);
   const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const today = day.today ? describeToday(intervals, now, minutes) : null;
+  const index = days.indexOf(day);
+  // Lịch lặp lại theo tuần: ngày nghỉ thì tìm ngày làm việc kế tiếp, hết tuần thì vòng lại đầu tuần.
+  const reopens = day.shifts.length ? null : [...days.slice(index + 1), ...days.slice(0, index)].find((item) => item.shifts.length) ?? null;
+  const state = reopens ? { open: false, text: `Mở lại ${reopens.shifts[0].opens_at} ${reopens.label}` } : day.today ? describeToday(intervals, now, minutes) : null;
   // Thang giờ chung cho cả tuần, để đổi ngày thì thanh dài ngắn so sánh được với nhau.
   const from = Math.min(...intervals.map((item) => minutesOf(item.opens_at))) - 60;
   const to = Math.max(...intervals.map((item) => minutesOf(item.closes_at))) + 60;
   const place = (value: number) => `${(Math.max(0, Math.min(1, (value - from) / (to - from))) * 100).toFixed(2)}%`;
-  const ticks = Array.from({ length: 5 }, (_, index) => Math.ceil(from / 60) + index * 3).filter((hour) => hour * 60 <= to - 30);
-  const hours = day.shifts.map((shift) => `${shift.opens_at} – ${shift.closes_at}`).join(", ");
+  // Mốc trên thang là đúng giờ mở và giờ đóng của ngày đang xem; hai mốc quá sát thì bỏ mốc sau.
+  const ticks = day.shifts.flatMap((shift) => [minutesOf(shift.opens_at), minutesOf(shift.closes_at)])
+    .filter((mark, index, marks) => !index || mark - marks[index - 1] >= (to - from) / 6);
+  const hours = day.shifts.map((shift) => formatTimeRange(`${shift.opens_at}-${shift.closes_at}`)).join(", ");
   return <section className="support-hours" aria-labelledby="support-hours-title">
     <h2 id="support-hours-title">Giờ hỗ trợ</h2>
     <div className="support-hours__day" aria-live="polite">
@@ -47,7 +53,7 @@ export const SupportHours = ({ intervals, now }: { intervals: Intervals; now: Da
       <div>
         <p className="support-hours__name">{day.label}{day.today ? ", hôm nay" : ""}<span className="sr-only">, ngày {day.dayOfMonth} tháng {day.month}</span></p>
         <p className="support-hours__time">{hours || "Nghỉ"}</p>
-        {today ? <p className={`support-hours__state${today.open ? " is-open" : ""}`}><i aria-hidden="true" />{today.text}</p> : null}
+        {state ? <p className={`support-hours__state${state.open ? " is-open" : ""}`}><i aria-hidden="true" />{state.text}</p> : null}
       </div>
     </div>
     <div className={`support-hours__bar${day.shifts.length ? "" : " is-off"}`} aria-hidden="true">
@@ -55,7 +61,7 @@ export const SupportHours = ({ intervals, now }: { intervals: Intervals; now: Da
         {day.shifts.map((shift) => <span key={shift.opens_at} style={{ left: place(minutesOf(shift.opens_at)), right: `calc(100% - ${place(minutesOf(shift.closes_at))})` }} />)}
         {day.today && minutes >= from && minutes <= to ? <i style={{ left: place(minutes) }} /> : null}
       </div>
-      <p>{ticks.map((hour) => <small key={hour} style={{ left: place(hour * 60) }}>{hour}h</small>)}</p>
+      <p>{ticks.map((mark) => <small key={mark} style={{ left: place(mark) }}>{pad(Math.floor(mark / 60))}:{pad(mark % 60)}</small>)}</p>
     </div>
     <ol className="support-hours__week">{days.map((item) => <li key={item.date}>
       <button type="button" className={item.shifts.length ? undefined : "is-off"} aria-pressed={item.date === day.date} onClick={() => setPicked(item.date)}

@@ -60,7 +60,7 @@ const OrderDetailPage = lazy(() => routeLoaders.OrderDetailPage().then((module) 
 const preloadRoutes = () => { Object.values(routeLoaders).forEach((load) => { void load().catch(() => undefined); }); };
 
 /** Màn chờ khi một trang chưa tải xong: logo với dấu chấm cam nhấp nháy, hiện mờ dần sau 120ms để không chớp. */
-const RouteLoading = () => <div className="route-loading" role="status" aria-live="polite">
+const RouteLoading = () => <div className="route-loading" role="status" aria-live="polite" aria-busy="true">
   <BrandLogo className="route-loading__logo" decorative />
   <span className="route-loading__text">Đang mở…</span>
 </div>;

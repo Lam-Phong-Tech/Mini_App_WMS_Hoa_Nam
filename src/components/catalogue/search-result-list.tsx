@@ -23,9 +23,8 @@ interface SearchResultListProps {
 }
 
 const SEARCH_ROW_ESTIMATE = 112;
-const SEARCH_ROW_GAP = 0;
 
-/** Một dòng kết quả: ảnh, tên, mã và trạng thái hàng. */
+/** Một dòng kết quả: tên chiếm trọn hàng, giá bên trái và nút mua bên phải cùng nằm dưới đáy dòng. */
 const SearchResultRow = ({ product, returnPath, style, measureRef, index }: {
   product: ProductCardDto;
   returnPath: string;
@@ -44,15 +43,15 @@ const SearchResultRow = ({ product, returnPath, style, measureRef, index }: {
   const ordering = useOrderCart() !== null;
 
   return (
-    <div className="search-row" ref={measureRef} data-index={index} style={style}>
+    <div className="result-row" ref={measureRef} data-index={index} style={style}>
     <button
-      className="search-row__open"
+      className="result-row__open"
       type="button"
       onClick={() => navigate(createProductDetailPath(product.slug, returnPath), { animate: false })}
       aria-label={`Xem ${product.name}`}
     >
-      <PublicImage media={product.cover_media} alt={product.name} className="search-suggestion-results__image" />
-      <span className="search-suggestion-results__copy">
+      <PublicImage media={product.cover_media} alt={product.name} className="result-row__image" />
+      <span className="result-row__copy">
         <strong>{displayName}</strong>
         {model ? <small>{model}</small> : null}
         <OrderPrice product={product} />
@@ -91,7 +90,6 @@ const VirtualSearchResults = ({ products, returnPath }: SearchResultListProps) =
     count: products.length,
     getScrollElement: () => scroller,
     estimateSize: () => SEARCH_ROW_ESTIMATE,
-    gap: SEARCH_ROW_GAP,
     overscan: 6,
     scrollMargin,
     getItemKey: (index) => products[index]?.product_id ?? index,
@@ -100,7 +98,7 @@ const VirtualSearchResults = ({ products, returnPath }: SearchResultListProps) =
   return (
     <div
       ref={listRef}
-      className="search-suggestion-results__list search-suggestion-results__list--virtual"
+      className="result-list result-list--virtual"
       style={{ height: virtualizer.getTotalSize() }}
     >
       {virtualizer.getVirtualItems().map((item) => (
@@ -121,11 +119,11 @@ const VirtualSearchResults = ({ products, returnPath }: SearchResultListProps) =
  * Catalogue results remain cards; search results use one readable row per
  * product so names, codes and availability never compete for card height. */
 export const SearchResultList = ({ products, returnPath }: SearchResultListProps) => (
-  <section className="search-suggestion-results" aria-label="Kết quả tìm kiếm">
+  <section aria-label="Kết quả tìm kiếm">
     {products.length >= VIRTUAL_PRODUCT_THRESHOLD
       ? <VirtualSearchResults products={products} returnPath={returnPath} />
       : (
-        <div className="search-suggestion-results__list">
+        <div className="result-list">
           {products.map((product) => <SearchResultRow key={product.product_id} product={product} returnPath={returnPath} />)}
         </div>
       )}

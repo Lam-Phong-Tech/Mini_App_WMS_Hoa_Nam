@@ -29,13 +29,13 @@ module.exports = [
       expect((await session.cartLines()).length === 0, "Giỏ chưa được dọn sau khi đặt");
       await session.go("/orders");
       expect((await session.text(".hn-content")).includes(code), "Đơn không hiện trong Đơn hàng của tôi");
-      return `${code}: tạm tính ${order.accepted.subtotal}, phí giao 0, tổng ${order.accepted.total}`;
+      return `${code}: tiền hàng ${order.accepted.subtotal}, phí giao 0, tổng ${order.accepted.total}`;
     },
   },
   {
     id: "TC_BL_002", layer: L, kind: "Positive", env: "mock", name: "Đặt hàng giao tận nơi với địa chỉ tỉnh/phường",
-    pre: "Tạm tính 1.290.000 ₫ (dưới mức miễn phí giao 2.000.000 ₫).", steps: "1. Thêm vào giỏ<br>2. Chọn Giao đến địa chỉ, chọn tỉnh, phường, nhập số nhà<br>3. Đặt hàng",
-    expected: "Đơn tạo thành công; phí giao 30.000 ₫; tổng = tạm tính + phí; địa chỉ lưu đủ số nhà, phường, tỉnh.",
+    pre: "Tiền hàng 1.290.000 ₫ (dưới mức miễn phí giao 2.000.000 ₫).", steps: "1. Thêm vào giỏ<br>2. Chọn Giao tận nơi, chọn tỉnh, phường, nhập số nhà<br>3. Đặt hàng",
+    expected: "Đơn tạo thành công; phí giao 30.000 ₫; tổng = tiền hàng + phí; địa chỉ lưu đủ số nhà, phường, tỉnh.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
@@ -47,8 +47,8 @@ module.exports = [
       await flows.placeOrder(session);
       const order = (await session.mockServer()).orders.at(-1);
       expect(order.accepted.shipping_fee === 30_000, `Phí giao ${order.accepted.shipping_fee}`);
-      expect(order.accepted.total === order.accepted.subtotal + 30_000, "Tổng không bằng tạm tính + phí giao");
-      expect(money(shown["Tổng"]) === order.accepted.total, `Màn xác nhận hiện ${shown["Tổng"]}, máy chủ tính ${order.accepted.total}`);
+      expect(order.accepted.total === order.accepted.subtotal + 30_000, "Tổng không bằng tiền hàng + phí giao");
+      expect(money(shown["Tổng tiền"]) === order.accepted.total, `Giỏ hàng hiện ${shown["Tổng tiền"]}, máy chủ tính ${order.accepted.total}`);
       expect(/12 Lê Lợi/.test(order.address) && /Hà Nội/.test(order.address), `Địa chỉ lưu: ${order.address}`);
       return `tổng ${order.accepted.total} = ${order.accepted.subtotal} + 30.000; địa chỉ "${order.address}"`;
     },
@@ -63,7 +63,7 @@ module.exports = [
       const buy = await session.page.locator("button", { hasText: /^\s*(Thêm vào giỏ.*|Mua ngay)$/ }).count();
       expect(buy === 0, `Vẫn có ${buy} nút mua cho hàng đặt trước`);
       await session.page.locator("button", { hasText: /đặt trước/i }).first().click();
-      await session.page.waitForSelector(".quote-submit", { timeout: 10_000 });
+      await session.page.waitForSelector('.lead-form button[type="submit"]', { timeout: 10_000 });
       expect((await session.cartLines()).length === 0, "Hàng đặt trước lọt vào giỏ");
       return "không có nút mua; mở form Đăng ký đặt trước; giỏ trống";
     },
@@ -78,7 +78,7 @@ module.exports = [
       await session.go("/cart");
       const seen = [];
       for (const value of ["0", "-5", "1.5", "9999", "10000"]) {
-        const input = session.page.locator('.order-lines .order-quantity input').first();
+        const input = session.page.locator('.cart-lines .order-quantity input').first();
         await input.fill(value);
         await input.press("Enter");
         await session.page.waitForTimeout(450);
@@ -114,7 +114,7 @@ module.exports = [
   },
   {
     id: "TC_BL_006", layer: L, kind: "Negative", env: "mock", name: "Form nhận hàng chặn dữ liệu thiếu/sai",
-    pre: "Tấm Thông tin nhận hàng, giao tận nơi.", steps: "1. Xóa họ tên, nhập SĐT 12345, không chọn tỉnh/phường/địa chỉ<br>2. Bấm Lưu thông tin<br>3. Sửa từng lỗi: tên 1 ký tự, SĐT chữ cái",
+    pre: "Tấm Thông tin nhận hàng, giao tận nơi.", steps: "1. Xóa họ tên, nhập SĐT 12345, không chọn tỉnh/phường/địa chỉ<br>2. Bấm Xong<br>3. Sửa từng lỗi: tên 1 ký tự, SĐT chữ cái",
     expected: "Tấm không đóng, chưa đặt được hàng; mỗi ô sai có thông báo riêng, ô sai đầu tiên được focus.",
     run: async (t) => {
       const session = await t.open();
@@ -170,8 +170,8 @@ module.exports = [
   },
   {
     id: "TC_BL_009", layer: L, kind: "Positive", env: "mock", name: "Mã HOANAM5 giảm 5% (làm tròn xuống nghìn, tối đa 200.000 ₫)",
-    pre: "Tạm tính 1.290.000 ₫, mã HOANAM5 áp dụng cho đơn từ 1.000.000 ₫.", steps: "1. Tới bước Xác nhận<br>2. Nhập HOANAM5, Áp dụng<br>3. Đặt hàng",
-    expected: "Giảm 64.000 ₫ (5% = 64.500, làm tròn xuống nghìn); tổng = tạm tính − giảm; máy chủ tính đúng như màn hình.",
+    pre: "Tiền hàng 1.290.000 ₫, mã HOANAM5 áp dụng cho đơn từ 1.000.000 ₫.", steps: "1. Điền thông tin nhận hàng<br>2. Nhập HOANAM5, Áp dụng<br>3. Đặt hàng",
+    expected: "Giảm 64.000 ₫ (5% = 64.500, làm tròn xuống nghìn); tổng = tiền hàng − giảm; máy chủ tính đúng như màn hình.",
     run: async (t) => {
       const session = await t.open();
       await flows.addFirstInStock(session);
@@ -181,7 +181,7 @@ module.exports = [
       await flows.placeOrder(session);
       const { accepted } = (await session.mockServer()).orders.at(-1);
       expect(accepted.discount === 64_000, `Máy chủ giảm ${accepted.discount}`);
-      expect(money(shown["Mã giảm giá"]) === 64_000 && money(shown["Tổng"]) === 1_226_000, `Màn hình: ${JSON.stringify(shown)}`);
+      expect(money(shown["Mã giảm giá"]) === 64_000 && money(shown["Tổng tiền"]) === 1_226_000, `Màn hình: ${JSON.stringify(shown)}`);
       expect(accepted.total === 1_226_000, `Tổng máy chủ ${accepted.total}`);
       return `giảm ${accepted.discount}, tổng ${accepted.total} (màn hình khớp máy chủ)`;
     },
@@ -231,7 +231,7 @@ module.exports = [
       }
       expect(fees[0].fee === 30_000 && fees[0].subtotal < 2_000_000, `3 chiếc: ${JSON.stringify(fees[0])}`);
       expect(fees[1].fee === 0 && /Miễn phí/.test(fees[1].shown) && fees[1].subtotal >= 2_000_000, `4 chiếc: ${JSON.stringify(fees[1])}`);
-      return fees.map((item) => `${item.quantity} chiếc: tạm tính ${item.subtotal}, phí ${item.fee}`).join("; ");
+      return fees.map((item) => `${item.quantity} chiếc: tiền hàng ${item.subtotal}, phí ${item.fee}`).join("; ");
     },
   },
   {
@@ -244,11 +244,11 @@ module.exports = [
       await session.go("/cart");
       const got = [];
       for (const [quantity, unit] of [[23, 90_000], [24, 87_300], [119, 87_300], [120, 84_600]]) {
-        const input = session.page.locator('.order-lines .order-quantity input').first();
+        const input = session.page.locator('.cart-lines .order-quantity input').first();
         await input.fill(String(quantity));
         await input.press("Enter");
         const shown = await totals(session);
-        expect(money(shown["Tạm tính"]) === unit * quantity, `${quantity} chiếc: tạm tính ${shown["Tạm tính"]}, mong đợi ${unit * quantity}`);
+        expect(money(shown["Tiền hàng"]) === unit * quantity, `${quantity} chiếc: tiền hàng ${shown["Tiền hàng"]}, mong đợi ${unit * quantity}`);
         got.push(`${quantity}×${unit}=${unit * quantity}`);
       }
       return got.join("; ");
@@ -263,7 +263,7 @@ module.exports = [
       const code = await flows.orderPickup(session);
       await flows.openOrder(session, code);
       await session.page.getByRole("button", { name: "Hủy đơn" }).click();
-      await session.page.waitForSelector(".order-sheet__panel");
+      await session.page.waitForSelector(".hn-sheet__panel");
       await session.page.waitForTimeout(500);
       await flows.pick(session.page, 'input[name="cancel-reason"]');
       const hit = await measure.isTopmost(session.page, ".order-button--danger");
@@ -310,7 +310,7 @@ module.exports = [
       };
       const wrongPhone = await lookup("PV-900001", "0900000000");
       const wrongCode = await lookup("PV-123456", "0901234567");
-      expect(!/Nguyễn|12 Lê|Thành tiền|Trạng thái đơn/.test(wrongPhone.text) && /không tìm thấy|kiểm tra lại/i.test(wrongPhone.text), `SĐT sai vẫn lộ thông tin: ${wrongPhone.text.slice(0, 120)}`);
+      expect(!/Nguyễn|12 Lê|Tiền hàng|Tổng tiền/.test(wrongPhone.text) && /không tìm thấy|kiểm tra lại/i.test(wrongPhone.text), `SĐT sai vẫn lộ thông tin: ${wrongPhone.text.slice(0, 120)}`);
       const message = (text) => text.split("\n").find((line) => /không tìm thấy|kiểm tra lại/i.test(line));
       expect(message(wrongPhone.text) === message(wrongCode.text), `Hai thông báo khác nhau: "${message(wrongPhone.text)}" / "${message(wrongCode.text)}"`);
       const right = await lookup("PV-900001", "0901234567");
@@ -326,7 +326,7 @@ module.exports = [
       const session = await t.open();
       await flows.addBySlug(session, "dev-preview-djz03-6", 3);
       await session.go("/cart");
-      await session.page.locator(".order-lines__remove").first().click();
+      await session.page.locator(".cart-line__remove").first().click();
       await session.page.waitForTimeout(500);
       expect((await session.cartLines()).length === 0, "Dòng chưa bị xóa");
       await session.page.getByText("Hoàn tác").first().click();
@@ -423,14 +423,14 @@ module.exports = [
       await session.go("/cart", 1200);
       const text = await session.text(".hn-content");
       expect(/hết hàng|ngừng bán/i.test(text), `Không báo hết hàng: ${text.slice(0, 120)}`);
-      expect(await session.page.locator(".order-sticky-bar .order-button, .order-summary > .order-button").first().getAttribute("aria-disabled") === "true", "Nút Đặt hàng không bị khóa");
+      expect(await session.page.locator(".order-sticky-bar .order-place").getAttribute("aria-disabled") === "true", "Nút Đặt hàng không bị khóa");
       return "dòng báo hết hàng/ngừng bán, nút Đặt hàng khóa";
     },
   },
   {
     id: "TC_BL_022", layer: L, kind: "Edge", env: "http", name: "Giá đổi sau khi đã cho vào giỏ: cập nhật và báo cho khách",
     pre: "Sản phẩm trong giỏ 1.290.000 ₫; máy chủ đổi giá thành 1.350.000 ₫.", steps: "1. Thêm vào giỏ<br>2. Máy chủ trả giá mới<br>3. Mở lại giỏ",
-    expected: "Giỏ hiện giá mới, có dòng báo giá vừa cập nhật; tạm tính tính theo giá mới.",
+    expected: "Giỏ hiện giá mới, có dòng báo giá vừa cập nhật; tiền hàng tính theo giá mới.",
     run: async (t) => {
       const session = await t.open({ fakeApi: true });
       await flows.addFirstInStock(session);
@@ -441,9 +441,9 @@ module.exports = [
       await session.go("/cart", 1200);
       const shown = await totals(session);
       const text = await session.text(".hn-content");
-      expect(money(shown["Tạm tính"]) === 1_350_000, `Tạm tính ${shown["Tạm tính"]} (mong đợi 1.350.000)`);
+      expect(money(shown["Tiền hàng"]) === 1_350_000, `Tiền hàng ${shown["Tiền hàng"]} (mong đợi 1.350.000)`);
       expect(/vừa được cập nhật/i.test(text), "Không báo giá vừa đổi");
-      return "tạm tính 1.350.000 ₫ theo giá mới, có thông báo giá cập nhật";
+      return "tiền hàng 1.350.000 ₫ theo giá mới, có thông báo giá cập nhật";
     },
   },
   {

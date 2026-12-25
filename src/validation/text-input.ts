@@ -21,6 +21,22 @@ export const INPUT_LIMITS = {
   search: 80,
 } as const;
 
+/** Câu gợi ý trong mọi ô tìm sản phẩm. */
+export const SEARCH_PLACEHOLDER = "Tìm máy hoặc model";
+
+/** Số mẫu trong ô nhập và trong câu báo lỗi là một, khách khỏi phân vân giữa hai cách viết. */
+export const PHONE_EXAMPLE = "Ví dụ 0912\u00a0345\u00a0678";
+export const PHONE_ERROR = "Số điện thoại gồm 10 chữ số, ví\u00a0dụ 0912\u00a0345\u00a0678.";
+
+/** "+84901234567" → "0901 234 567": cách người Việt đọc số di động. Số khác giữ nguyên. */
+export const formatLocalPhone = (phone: string): string => {
+  const digits = phone.replace(/^\+?84(?=\d{9}$)/, "0");
+  return /^0\d{9}$/.test(digits) ? digits.replace(/^(\d{4})(\d{3})(\d{3})$/, "$1\u00a0$2\u00a0$3") : phone;
+};
+
+/** Tên cửa hàng và địa chỉ trong dữ liệu xuống dòng ở dấu phẩy, không bẻ đôi "Hoa Nam", "Thành phố" hay "Hồ Chí Minh". */
+export const keepNames = (text: string): string => text.replace(/Hoa Nam|Thành phố|Hồ Chí Minh/g, (name) => name.replace(/ /g, "\u00a0"));
+
 /** Ký tự điều khiển, ký tự rộng 0 và ký tự đảo chiều chữ: không nhìn thấy nhưng giả mạo hoặc phá bố cục. */
 const HIDDEN = "\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\uFEFF\\uFFF9-\\uFFFB";
 const HIDDEN_CHARACTER = new RegExp(`[${HIDDEN}]`);

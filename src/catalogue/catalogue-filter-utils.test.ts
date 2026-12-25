@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { getActiveCatalogueFilterCount, getCatalogueCountCopy, getCategoryFilterLabel, getCategoryProductTotal } from "@/catalogue/catalogue-filter-utils";
+import { getActiveCatalogueFilterCount, getCatalogueCountCopy, getCategoryFilterLabel, getCategoryProductTotal, parseAvailability, serializeCatalogueState } from "@/catalogue/catalogue-filter-utils";
+import { serializeProductQuery } from "@/catalogue/catalogue-utils";
 import { CategoryDto } from "@/types/public-api";
 
 const category = (code: string, product_count?: number, domain: CategoryDto["domain"] = "HAND_TOOLS"): CategoryDto => ({
@@ -56,5 +57,21 @@ describe("catalogue filter labels and exact public counts", () => {
     expect(getCatalogueCountCopy(20, null, true)).toEqual({ result: "20 sản phẩm đã hiển thị", progress: "Đã hiển thị 20 sản phẩm · Còn sản phẩm" });
     expect(getCatalogueCountCopy(20, 20, true).progress).not.toBe("Đã hiển thị 20/20 sản phẩm");
     expect(getCatalogueCountCopy(7, null, false).progress).toBe("Đã hiển thị 7/7 sản phẩm");
+  });
+});
+
+describe("bộ lọc tình trạng hàng ghi trên đường dẫn", () => {
+  it("quay lại từ trang chi tiết thì danh sách còn nguyên bộ lọc", () => {
+    const query = { domain: "POWER_TOOLS" as const, q: "khoan" };
+    const address = serializeCatalogueState(query, "IN_STOCK");
+    expect(parseAvailability(address)).toBe("IN_STOCK");
+    expect(address.startsWith(serializeProductQuery(query))).toBe(true);
+    expect(serializeCatalogueState({}, "PREORDER")).toBe("?stock=PREORDER");
+    expect(serializeCatalogueState(query, "ALL")).toBe(serializeProductQuery(query));
+  });
+
+  it("giá trị lạ trên đường dẫn được coi là không lọc", () => {
+    expect(parseAvailability("?stock=<script>")).toBe("ALL");
+    expect(parseAvailability("")).toBe("ALL");
   });
 });

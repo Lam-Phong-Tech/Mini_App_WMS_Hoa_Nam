@@ -31,7 +31,7 @@ module.exports = [
       let down = true;
       session.api.on(() => down, () => ({ status: 503, body: "<html><h1>503 Service Temporarily Unavailable</h1></html>", contentType: "text/html", headers: { "Retry-After": "20" } }));
       await session.go("/home", 1500);
-      expect(await session.page.locator(".hn-shell").count() === 1, "Trắng trang khi máy chủ sập");
+      expect(await session.page.locator(".hn-shell:not(.hn-sheet-root)").count() === 1, "Trắng trang khi máy chủ sập");
       const retry = session.page.getByRole("button", { name: /Thử lại/ }).first();
       await retry.waitFor({ timeout: 15_000 });
       const text = await session.text(".hn-content");
@@ -55,9 +55,8 @@ module.exports = [
       await flows.fillRecipient(session);
       await flows.review(session);
       await flows.placeOrder(session, { expectSuccess: false });
-      await session.page.waitForSelector(".order-failure", { timeout: 25_000 });
-      const text = await session.text(".order-failure");
-      expect(/tạm dừng/i.test(text) && await session.page.locator(".order-failure button", { hasText: "Gửi yêu cầu tư vấn" }).count() === 1, `Thông báo: ${text}`);
+      const text = await flows.failure(session.page);
+      expect(/tạm dừng/i.test(text) && await session.page.locator(".order-sticky-bar .order-place", { hasText: "Gửi yêu cầu tư vấn" }).count() === 1, `Thông báo: ${text}`);
       expect((await session.cartLines()).length === 1 && session.api.state.created === 0, "Giỏ bị dọn hoặc đơn vẫn được tạo");
       return `"${text.split("\n")[0]}" + nút Gửi yêu cầu tư vấn; giỏ còn nguyên`;
     },
@@ -106,8 +105,8 @@ module.exports = [
       await flows.fillRecipient(session);
       await flows.review(session);
       await flows.placeOrder(session, { expectSuccess: false });
-      await session.page.waitForSelector(".order-failure", { timeout: 25_000 });
-      await session.page.locator(".order-failure button", { hasText: "Thử lại" }).click();
+      await flows.failure(session.page);
+      await flows.retryOrder(session.page);
       const shown = await flows.orderCode(session.page, 25_000);
       expect(shown === createdCode && session.api.state.created === 1, `Hiện ${shown}, nút A tạo ${createdCode}, tổng ${session.api.state.created} đơn`);
       expect((await session.history()).length === 1, "Lịch sử ghi sai số đơn");

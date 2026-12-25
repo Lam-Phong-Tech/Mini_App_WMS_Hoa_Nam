@@ -5,14 +5,37 @@ import { useNavigate } from "@/motion/nav";
 import { UiIcon } from "@/components/ui-icon";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { flyToCart } from "@/motion/fly-to-cart";
-import { canOrderSellable, CartLine, cartLineKey, formatOrderMoney, formatPackConversion, formatUnitPrice, getFreeShippingProgress, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
+import { canOrderSellable, CartLine, cartLineKey, formatOrderMoney, formatUnitPrice, getFreeShippingProgress, getPackConversion, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
 import { OrderHistoryLine } from "@/order/order-history";
 import { useOrderCart } from "@/state/order-context";
 import { useOptionalQuoteWorkflow } from "@/state/quote-workflow-context";
+import { getProductDisplayName } from "@/catalogue/catalogue-utils";
+import { PREORDER_PROMISE } from "@/catalogue/preorder-promise";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { isApiSuccess, PriceTierDto, ProductCardDto, VariantDto } from "@/types/public-api";
+
+/** Dòng "Tối đa 9.999 mỗi sản phẩm" tự ẩn sau khoảng này. */
+const OVER_MAX_MS = 4000;
+/** Nút "Thêm vào giỏ" ghi "Đã thêm" trong khoảng này. */
+const ADDED_MS = 1800;
+/** Thời gian còn bấm được "Hoàn tác". */
+const UNDO_MS = 5000;
+/** Chạm lại trong khoảng này sau khi vừa bỏ một món (hoặc nút trừ vừa thành thùng rác) là chạm đúp, không phải muốn bỏ tiếp. */
+const REPEAT_TAP_MS = 450;
+/** Tên dài hơn mức này thì thông báo gọi sản phẩm bằng mã cho gọn. */
+const TOAST_NAME_MAX = 26;
+
+interface RemovedLine { line: CartLine; index: number }
+/** Các món vừa bỏ khi thông báo còn hiện: "Hoàn tác" trả lại tất cả. */
+let removedBatch: RemovedLine[] = [];
+let removedAt = -Infinity;
+
+const getToastName = (line: CartLine): string => {
+  const name = getProductDisplayName(line.product) ?? line.product.name;
+  return name.length <= TOAST_NAME_MAX ? name : line.product.primary_code ?? line.product.model ?? name;
+};
 
 /**
  * Adds to the cart and stays on the page, with a "Xem giỏ" shortcut, so a
@@ -33,32 +56,57 @@ export const useCartActions = () => {
   // dòng "Đang có … trong giỏ"), nên không bật thêm thông báo che mất chính các nút đó.
   const add = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null, options?: { silent?: boolean }) => {
     if (!cart) return false;
-    if (!cart.add(product, quantity, variant)) {
-      notify(isCartFull(cart.lines, getSellable(product, variant).skuId) ? `Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.` : "Không thể thêm sản phẩm này vào giỏ.", false);
+    const { skuId, unit } = getSellable(product, variant);
+    if (getCartQuantity(cart.lines, skuId) >= MAX_CART_QUANTITY) {
+      notify(`Giỏ đã đủ ${formatQuantity(MAX_CART_QUANTITY)} ${unit.toLocaleLowerCase("vi")} cho sản phẩm này.`, false);
       return false;
     }
-    if (!options?.silent) notify(`Đã thêm ${quantity} ${getSellable(product, variant).unit.toLocaleLowerCase("vi")} vào giỏ`);
+    if (!cart.add(product, quantity, variant)) {
+      notify(isCartFull(cart.lines, skuId) ? `Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.` : "Không thể thêm sản phẩm này vào giỏ.", false);
+      return false;
+    }
+    if (!options?.silent) notify(`Đã thêm ${formatQuantity(quantity)} ${unit.toLocaleLowerCase("vi")} vào giỏ`);
     return true;
   }, [cart, notify]);
   const buyNow = useCallback((product: ProductCardDto, quantity: number, variant?: VariantDto | null) => {
     if (!cart) return;
-    // Already in the cart counts as success: go on with what is there.
-    const key = cartLineKey(getSellable(product, variant).skuId);
-    if (cart.add(product, quantity, variant) || cart.lines.some((line) => line.key === key)) navigate("/cart", { animate: false });
+    // Đã có trong giỏ thì mua đúng số đang chọn (không ít hơn số trong giỏ), không cộng dồn thành gấp đôi.
+    const { skuId } = getSellable(product, variant);
+    const inCart = getCartQuantity(cart.lines, skuId);
+    if (inCart) {
+      if (quantity > inCart) cart.updateQuantity(cartLineKey(skuId), quantity);
+      navigate("/cart", { animate: false });
+    } else if (cart.add(product, quantity, variant)) navigate("/cart", { animate: false });
     else notify(`Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.`, false);
   }, [cart, navigate, notify]);
   // Bỏ khỏi giỏ xong luôn cho hoàn tác: chạm nhầm thùng rác không mất dòng hàng.
   const remove = useCallback((line: CartLine) => {
     if (!cart) return;
-    const index = cart.lines.findIndex((item) => item.key === line.key);
+    const now = Date.now();
+    if (now - removedAt < REPEAT_TAP_MS) return;
+    const batch = now - removedAt < UNDO_MS ? removedBatch.filter((item) => !cart.lines.some((current) => current.key === item.line.key)) : [];
+    batch.push({ line, index: Math.max(0, cart.lines.findIndex((item) => item.key === line.key)) });
+    removedBatch = batch;
+    removedAt = now;
     cart.remove(line.key);
     openSnackbar({
-      text: "Đã bỏ 1 sản phẩm khỏi giỏ", type: "default", icon: false, duration: 5000,
-      action: { text: "Hoàn tác", close: true, onClick: () => cart.restore(line, Math.max(0, index)) },
+      text: batch.length > 1 ? `Đã bỏ ${batch.length} sản phẩm khỏi giỏ` : `Đã bỏ ${getToastName(line)} khỏi giỏ`, type: "default", icon: false, duration: UNDO_MS,
+      action: { text: "Hoàn tác", close: true, onClick: () => {
+        // Trả lại theo thứ tự ngược để mỗi món về đúng chỗ cũ.
+        [...batch].reverse().forEach((item) => cart.restore(item.line, item.index));
+        removedBatch = [];
+        removedAt = -Infinity;
+      } },
     });
   }, [cart, openSnackbar]);
   return cart ? { add, buyNow, remove, notify } : null;
 };
+
+const formatQuantity = (quantity: number) => quantity.toLocaleString("vi-VN");
+const getCartQuantity = (lines: CartLine[], skuId: string) => lines.find((line) => line.key === cartLineKey(skuId))?.quantity ?? 0;
+
+/** Ảnh máy của thẻ hoặc dòng đang chứa nút vừa bấm. */
+const findPhoto = (button: Element | null) => button?.closest(".product-card, .result-row")?.querySelector(".public-image__source");
 
 /** App PV price with its selling unit. Shown only while ordering is live. */
 export const OrderPrice = ({ product, variant }: { product: ProductCardDto; variant?: VariantDto | null }) => {
@@ -72,7 +120,7 @@ export const OrderPrice = ({ product, variant }: { product: ProductCardDto; vari
     <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)}<span className="order-preview-price__unit"><i> / </i>{sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
     {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
     {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{tierPercent}% {sellable.packSize && firstTier.min_quantity % sellable.packSize === 0 ? `từ ${firstTier.min_quantity / sellable.packSize} thùng` : `từ ${firstTier.min_quantity} ${sellable.unit.toLocaleLowerCase("vi")}`}</small> : null}
-    {sellable.unitPrice === null ? <small>Hoa Nam sẽ báo giá khi xác nhận đơn</small> : null}
+    {sellable.unitPrice === null ? <small>Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn</small> : null}
   </span>;
 };
 
@@ -93,22 +141,24 @@ export const OrderPriceTiers = ({ basePrice, tiers, unit, packSize, quantity, on
   const current = getTierPrice(basePrice, tiers, quantity);
   const next = getNextTier(basePrice, tiers, quantity);
   const rows = [{ label: `${tiers[0].min_quantity > 2 ? `1–${tiers[0].min_quantity - 1}` : "1"} ${piece}`, price: basePrice, min: 1 },
-    ...tiers.map((tier) => ({ label: formatTierThreshold(tier, unit, packSize), price: tier.unit_price, min: tier.min_quantity }))];
+    ...tiers.map((tier) => ({ label: formatTierThreshold(tier, unit, packSize), price: tier.unit_price, min: tier.min_quantity }))]
+    // "Từ 1 thùng (20 chiếc)": phần trong ngoặc xuống dòng phụ, không gãy giữa ngoặc.
+    .map((row) => ({ ...row, label: row.label.replace(/ \(.+\)$/, ""), detail: row.label.match(/\((.+)\)$/)?.[1] }));
   return <section className="order-tiers" aria-label="Giá sỉ theo số lượng">
     <h3><UiIcon name="tag" size={16} />Giá sỉ theo số lượng</h3>
     <ul>{rows.map((row) => {
       const active = row.price === current && quantity >= row.min;
       const percent = getDiscountPercent(row.price, basePrice);
       return <li key={row.min} className={active ? "is-active" : undefined} aria-current={active ? "true" : undefined}>
-        <span>{row.label}</span>
-        <b>{formatOrderMoney(row.price)}<small>/{piece}</small></b>
-        {percent ? <em>−{percent}%</em> : <em aria-hidden="true" />}
+        <span>{row.label}{row.detail ? <small>{row.detail}</small> : null}</span>
+        <span className="order-tiers__price"><b>{formatOrderMoney(row.price)}<small>/{piece}</small></b>{percent ? <em>−{percent}%</em> : <em aria-hidden="true" />}</span>
       </li>;
     })}</ul>
-    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="order-tiers__nudge">
-      <span>Mua thêm <b>{next.missing} {piece}</b> để được giá {formatOrderMoney(next.tier.unit_price)}/{piece}</span>
-      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Lấy {next.tier.min_quantity} {piece}</button>
-    </p> : null}
+    {/* Tới bậc cao nhất vẫn giữ một dòng ở đây: mất dòng này thì nút bên dưới nhảy lên đúng chỗ ngón tay vừa chạm. */}
+    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="buy-hint">
+      <span>Thêm <b>{formatQuantity(next.missing)} {piece}</b> để được <i>{formatOrderMoney(next.tier.unit_price)}/{piece}</i></span>
+      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Lấy {formatQuantity(next.tier.min_quantity)} {piece}</button>
+    </p> : <p className="buy-hint buy-hint--done" role="status"><UiIcon name="checkCircle" size={16} /><span>Bạn đang được giá sỉ tốt nhất</span></p>}
   </section>;
 };
 
@@ -125,54 +175,60 @@ export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, on
   const piece = unit.toLocaleLowerCase("vi");
   const next = getNextTier(basePrice, tiers, quantity);
   const applied = unitPrice !== null && unitPrice < basePrice;
-  return <div className="order-tier-nudge">
-    {applied ? <span className="order-tier-nudge__applied"><UiIcon name="checkCircle" size={14} />Đã áp dụng giá sỉ, tiết kiệm {formatOrderMoney((basePrice - (unitPrice ?? basePrice)) * quantity)}</span> : null}
-    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <span>Thêm {next.missing} {piece} để được {formatOrderMoney(next.tier.unit_price)}/{piece}
-      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {next.missing}</button></span> : null}
-  </div>;
+  return <>
+    {applied ? <p className="buy-hint buy-hint--done"><UiIcon name="checkCircle" size={16} /><span>Đã áp dụng giá sỉ, tiết kiệm {formatOrderMoney((basePrice - (unitPrice ?? basePrice)) * quantity)}</span></p> : null}
+    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="buy-hint"><span>Thêm {formatQuantity(next.missing)} {piece} để được <i>{formatOrderMoney(next.tier.unit_price)}/{piece}</i></span>
+      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {formatQuantity(next.missing)}</button></p> : null}
+  </>;
 };
 
-/** `onRemove`: ở số lượng 1, nút trừ thành thùng rác để bỏ khỏi giỏ. */
-export const OrderQuantity = ({ quantity, onChange, label, onRemove }: { quantity: number; onChange: (quantity: number) => void; label: string; onRemove?: () => void }) => {
+export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number; onChange: (quantity: number) => void; label: string }) => {
   const [text, setText] = useState(String(quantity));
   const [overMax, setOverMax] = useState(false);
-  useEffect(() => setText(String(quantity)), [quantity]);
-  const commit = () => {
-    // Gõ quá mức tối đa: đưa về mức tối đa và nói rõ, thay vì lặng lẽ trả số cũ.
-    if (Number(text) > MAX_CART_QUANTITY) { setOverMax(true); onChange(MAX_CART_QUANTITY); setText(String(MAX_CART_QUANTITY)); return; }
-    setText(String(quantity));
+  useEffect(() => { setText(String(quantity)); if (quantity !== MAX_CART_QUANTITY) setOverMax(false); }, [quantity]);
+  useEffect(() => {
+    if (!overMax) return undefined;
+    const timer = window.setTimeout(() => setOverMax(false), OVER_MAX_MS);
+    return () => window.clearTimeout(timer);
+  }, [overMax]);
+  const type = (raw: string) => {
+    const value = typeQuantity(raw);
+    // Gõ quá mức tối đa: về ngay mức tối đa và nói rõ, để số trong ô luôn khớp số tiền bên cạnh.
+    if (Number(value) > MAX_CART_QUANTITY) { setOverMax(true); setText(String(MAX_CART_QUANTITY)); onChange(MAX_CART_QUANTITY); return; }
+    setText(value);
+    setOverMax(false);
+    if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value));
   };
   return <><div className="order-quantity" role="group" aria-label={`Số lượng ${label}`}>
-    {onRemove && quantity <= 1 ? <button type="button" className="order-lines__remove" aria-label={`Xóa ${label} khỏi giỏ`} onClick={onRemove}><UiIcon name="trash" size={18} /></button>
-      : <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}>−</button>}
-    <input type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={8} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => { const value = typeQuantity(event.target.value); setText(value); setOverMax(false); if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value)); }} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={commit} />
-    <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}>+</button>
+    <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}><UiIcon name="minus" size={18} /></button>
+    <input className="order-quantity__input" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={8} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => type(event.target.value)} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={() => setText(String(quantity))} />
+    <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}><UiIcon name="plus" size={18} /></button>
   </div>{overMax ? <small className="order-quantity__max" role="status">Tối đa {MAX_CART_QUANTITY.toLocaleString("vi-VN")} mỗi sản phẩm</small> : null}</>;
 };
 
 /**
- * Carton conversion under a quantity. Orders are counted in pieces; the
- * shortcut adds one full carton's worth of pieces.
+ * Quy đổi thùng dưới ô số lượng (đơn vẫn tính theo chiếc). Chưa đủ một thùng thì nút lấy đúng một thùng,
+ * đủ rồi mới cộng thêm. `tiers`: bậc giá kế tiếp trùng đúng số đó thì chỉ để một nút, ở dòng giá sỉ.
  */
-export const OrderPackHint = ({ quantity, packSize, unit, onChange }: {
+export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, onChange }: {
   quantity: number;
   packSize?: number | null;
   unit: string;
+  tiers?: PriceTierDto[];
+  basePrice?: number | null;
   onChange?: (quantity: number) => void;
 }) => {
-  const text = formatPackConversion(quantity, packSize, unit);
-  if (!text || !packSize) return null;
-  const next = Math.min(MAX_CART_QUANTITY, quantity + packSize);
-  return <p className="order-pack-hint"><span>Quy đổi: {text}</span>{onChange && next > quantity
-    ? <button type="button" onClick={() => onChange(next)}>+ 1 thùng ({packSize} {unit.toLocaleLowerCase("vi")})</button> : null}</p>;
+  const conversion = getPackConversion(quantity, packSize);
+  if (!conversion || !packSize) return null;
+  const piece = unit.toLocaleLowerCase("vi");
+  const { packs, loose } = conversion;
+  const next = packs ? quantity + packSize : packSize;
+  const sameAsTier = getNextTier(basePrice ?? null, tiers, quantity)?.tier.min_quantity === next;
+  return <p className="buy-hint"><span>{packs
+    ? `${formatQuantity(quantity)} ${piece} = ${formatQuantity(packs)} thùng${loose ? ` và ${loose} ${piece} lẻ` : ""}` : `1 thùng có ${packSize} ${piece}`}</span>
+    {onChange && !sameAsTier && next <= MAX_CART_QUANTITY ? <button type="button" onClick={() => onChange(next)}>{packs ? "Thêm 1 thùng" : "Lấy 1 thùng"}</button> : null}</p>;
 };
 
-/**
- * Card quick add. A card does not carry SKU variants, so the product is read
- * first: one sellable SKU is added straight away; several open the detail
- * screen to choose the exact SKU (chiếc/thùng…) instead of guessing an id
- * P2 might reject.
- */
 /** "Mua lại": adds what can still be ordered, then opens the cart. */
 export const useReorder = () => {
   const cart = useOrderCart();
@@ -184,13 +240,24 @@ export const useReorder = () => {
     setPending(code);
     const result = await cart.reorder(lines);
     setPending(null);
-    if (!result.added) { actions.notify("Các sản phẩm trong đơn này hiện không còn nhận đặt hàng.", false); return; }
-    if (result.skipped) actions.notify(`Đã thêm ${result.added} sản phẩm. ${result.skipped} sản phẩm hiện hết hàng hoặc ngừng bán.`, false);
+    if (!result.added && !result.kept) { actions.notify("Các sản phẩm trong đơn này hiện không còn nhận đặt hàng.", false); return; }
+    const said = [
+      result.added ? `Đã thêm ${result.added} sản phẩm vào giỏ.` : "Các sản phẩm của đơn này đã có sẵn trong giỏ.",
+      result.added && result.kept ? `${result.kept} sản phẩm đã có sẵn trong giỏ.` : null,
+      result.skipped ? `${result.skipped} sản phẩm hiện hết hàng hoặc ngừng bán.` : null,
+    ].filter(Boolean);
     navigate("/cart", { animate: false });
+    if (result.kept || result.skipped) actions.notify(said.join(" "), false);
   };
   return { reorder, pending };
 };
 
+/**
+ * Card quick add. A card does not carry SKU variants, so the product is read
+ * first: one sellable SKU is added straight away; several open the detail
+ * screen to choose the exact SKU (chiếc/thùng…) instead of guessing an id
+ * P2 might reject.
+ */
 export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const cart = useOrderCart();
   const actions = useCartActions();
@@ -199,6 +266,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const [pending, setPending] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const stepperRef = useRef<HTMLDivElement | null>(null);
+  const loweredAt = useRef(-Infinity);
   const quoteWorkflow = useOptionalQuoteWorkflow();
   if (!cart || !actions) return null;
   const cardSellable = getSellable(product);
@@ -237,7 +305,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     }
     if (detail.variants?.length === 1 && !sellable.length) { openDetail(); return; }
     actions.add(detail, 1, sellable[0] ?? null, { silent: true });
-    flyToCart(buttonRef.current?.closest(".product-card")?.querySelector(".public-image__source"));
+    flyToCart(findPhoto(buttonRef.current));
   };
   // Đã có đúng một dòng trong giỏ: thẻ thành bộ tăng/giảm "− số +" để bớt ngay tại chỗ.
   const cardLines = cart.lines.filter((line) => line.product.product_id === product.product_id);
@@ -246,12 +314,15 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     const atMax = line.quantity >= MAX_CART_QUANTITY;
     return <div ref={stepperRef} className="order-card-stepper" role="group" aria-label={`Số lượng ${product.name} trong giỏ`}>
       <button type="button" aria-label={line.quantity <= 1 ? `Bỏ ${product.name} khỏi giỏ` : `Giảm 1 ${product.name}`}
-        onClick={() => (line.quantity <= 1 ? actions.remove(line) : cart.updateQuantity(line.key, line.quantity - 1))}>
+        onClick={() => {
+          if (line.quantity > 1) { loweredAt.current = Date.now(); cart.updateQuantity(line.key, line.quantity - 1); return; }
+          if (Date.now() - loweredAt.current >= REPEAT_TAP_MS) actions.remove(line);
+        }}>
         <UiIcon name={line.quantity <= 1 ? "trash" : "minus"} size={17} />
       </button>
-      <output aria-live="polite"><b>{line.quantity}</b><small>trong giỏ</small></output>
+      <output aria-live="polite"><b>{formatQuantity(line.quantity)}</b><small>trong giỏ</small></output>
       <button type="button" aria-label={`Thêm 1 ${product.name}`} disabled={atMax}
-        onClick={() => { cart.updateQuantity(line.key, line.quantity + 1); flyToCart(stepperRef.current?.closest(".product-card")?.querySelector(".public-image__source")); }}>
+        onClick={() => { cart.updateQuantity(line.key, line.quantity + 1); flyToCart(findPhoto(stepperRef.current)); }}>
         <UiIcon name="plus" size={17} />
       </button>
     </div>;
@@ -292,7 +363,7 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
   const sellable = getSellable(product, variant);
   if (!sellable.confirmed && sellable.availability === "IN_STOCK") {
     return <section className="order-detail-purchase" aria-label="Yêu cầu đặt hàng">
-      <p>Hoa Nam chưa cập nhật tình trạng hàng của {variant ? `quy cách “${variant.variant_name}”` : "sản phẩm này"} trên app. Gửi yêu cầu để được kiểm tra hàng và báo giá.</p>
+      <p>Hoa&nbsp;Nam chưa cập nhật tình trạng hàng của {variant ? `quy cách “${variant.variant_name}”` : "sản phẩm này"} trên app. Gửi yêu cầu để được kiểm tra hàng và báo giá.</p>
     </section>;
   }
   if (!canOrderSellable(sellable)) {
@@ -300,7 +371,7 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
       <h2>Đặt trước thế nào?</h2>
       <ol>
         <li>Để lại số lượng và số điện thoại</li>
-        <li>Hoa Nam liên hệ báo giá khi có hàng</li>
+        <li>{PREORDER_PROMISE}</li>
         <li>Bạn đồng ý thì mới lên đơn</li>
       </ol>
     </section>;
@@ -309,19 +380,22 @@ export const OrderDetailPurchase = ({ product, variant, quantity, onQuantityChan
   const unit = sellable.unit.toLocaleLowerCase("vi");
   const inCart = cart.lines.find((line) => line.key === cartLineKey(sellable.skuId))?.quantity ?? 0;
   return <section className="order-detail-purchase" aria-label="Đặt hàng">
-    <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} onChange={onQuantityChange} />
+    <OrderPackHint quantity={quantity} packSize={sellable.packSize} unit={sellable.unit} tiers={sellable.priceTiers} basePrice={sellable.unitPrice} onChange={onQuantityChange} />
     <OrderPriceTiers basePrice={sellable.unitPrice} tiers={sellable.priceTiers} unit={sellable.unit} packSize={sellable.packSize} quantity={quantity} onChange={onQuantityChange} />
     {/* Lối vào giỏ (trang chi tiết không có thanh tab). */}
     <p className="order-detail-purchase__in-cart" role="status" hidden={!inCart}>
-      {inCart ? <><UiIcon name="checkCircle" size={18} /><span>Đang có <b>{inCart} {unit}</b> trong giỏ</span>
-        <button type="button" onClick={() => navigate("/cart", { animate: false })}>Xem giỏ<UiIcon name="chevronRight" size={16} /></button></> : null}
+      {inCart ? <><UiIcon name="checkCircle" size={18} /><span>Đang có <b>{formatQuantity(inCart)} {unit}</b> trong giỏ</span>
+        <button type="button" className="stage-link" onClick={() => navigate("/cart", { animate: false })}>Xem giỏ<UiIcon name="chevronRight" size={16} /></button></> : null}
     </p>
     {full ? <p>Giỏ tối đa {MAX_CART_LINES} dòng sản phẩm. Hãy bớt một sản phẩm trước khi thêm.</p> : null}
     <button type="button" className="order-button order-button--secondary order-detail-purchase__now" disabled={full} onClick={() => actions.buyNow(product, quantity, variant)}>Mua ngay</button>
   </section>;
 };
 
-/** Thanh đáy trang chi tiết: số lượng và một nút chính "Thêm vào giỏ". */
+/**
+ * Thanh đáy trang chi tiết: số lượng và một nút chính "Thêm vào giỏ". Thêm xong thì chính nút đổi thành
+ * "Đã thêm vào giỏ" và ảnh máy bay xuống tab Giỏ hàng; không bật thêm thông báo che mất giá.
+ */
 export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }: {
   product: ProductCardDto;
   variant?: VariantDto | null;
@@ -330,6 +404,12 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
 }) => {
   const cart = useOrderCart();
   const actions = useCartActions();
+  const [added, setAdded] = useState(0);
+  useEffect(() => {
+    if (!added) return undefined;
+    const timer = window.setTimeout(() => setAdded(0), ADDED_MS);
+    return () => window.clearTimeout(timer);
+  }, [added]);
   if (!cart || !actions) return null;
   const sellable = getSellable(product, variant);
   const full = isCartFull(cart.lines, sellable.skuId);
@@ -337,12 +417,14 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
   const label = variant?.primary_code ?? product.primary_code ?? product.model ?? product.name;
   return <div className="order-sticky-buy">
     <OrderQuantity quantity={quantity} onChange={onQuantityChange} label={label} />
-    <button type="button" className="order-sticky-buy__add" disabled={full} onClick={() => {
-      actions.add(product, quantity, variant);
-      flyToCart(document.querySelector(".detail-template__gallery .public-image__source"));
+    <button type="button" className={`order-sticky-buy__add${added ? " is-added" : ""}`} disabled={full} onClick={() => {
+      if (!actions.add(product, quantity, variant, { silent: true })) return;
+      setAdded(Date.now());
+      flyToCart(document.querySelector(".pd-stage .public-image__source"));
     }}>
-      <span>Thêm vào giỏ</span>
-      {unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}{sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? " · giá sỉ" : ""}</small> : null}
+      <span>{added ? <><UiIcon name="check" size={18} />Đã thêm vào giỏ</> : "Thêm vào giỏ"}</span>
+      {unitPrice !== null ? <small>{formatOrderMoney(unitPrice * quantity)}{sellable.unitPrice !== null && unitPrice < sellable.unitPrice ? ", giá\u00a0sỉ" : ""}</small> : null}
     </button>
+    <span className="order-visually-hidden" role="status">{added ? `Đã thêm ${formatQuantity(quantity)} ${sellable.unit.toLocaleLowerCase("vi")} vào giỏ` : ""}</span>
   </div>;
 };

@@ -5,11 +5,12 @@ import { ORDER_QUESTIONS, REQUEST_QUESTIONS } from "@/catalogue/help-questions";
 import { MACHINE_IMAGES, type MachineImageCode } from "@/catalogue/machine-images";
 import { AutoCarousel } from "@/components/auto-carousel";
 import { FaqList } from "@/components/faq-list";
-import { OrderThumbs } from "@/components/order-thumbs";
+import { OrderPeek } from "@/components/order-peek";
 import { SupportHours } from "@/components/support-hours";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useNavigate } from "@/motion/nav";
-import { getOrderSteps, isOrderOpen, ORDER_STATUS_META, OrderHistoryEntry } from "@/order/order-history";
+import { useFreshOrders } from "@/hooks/use-fresh-orders";
+import { isOrderOpen } from "@/order/order-history";
 import { getSupportStatus } from "@/services/contact-config";
 import { executeSupportAction } from "@/services/floating-support-actions";
 import { getFloatingSupportActions, getSupportHotline, SupportAction, SupportActionId } from "@/services/floating-support-config";
@@ -64,17 +65,15 @@ export const SupportHead = (props: SupportProps) => {
   const sides = [zalo, channel("hotline"), request].filter((action): action is SupportAction => Boolean(action) && action?.id !== main?.id);
   const labels: Record<string, string> = { zalo: "Chat Zalo", hotline: "Gọi hotline", request: "Gửi yêu cầu" };
   const situations: { key: string; title: string; text: string; cta: string; image: MachineImageCode; onClick: () => void }[] = [
-    { key: "choose", title: "Chưa biết chọn máy nào?", text: "Kể việc cần làm, nhân viên Hoa Nam chọn máy cùng bạn.", cta: "Nhờ tư vấn", image: "DCPB968", onClick: () => void open(main) },
-    { key: "bulk", title: "Cần mua số lượng lớn?", text: "Gửi danh sách máy và số lượng để nhận báo giá.", cta: "Nhận báo giá", image: "DCZC02-26", onClick: () => void open(request) },
+    { key: "choose", title: "Chưa biết chọn máy nào?", text: "Kể việc cần làm, nhân viên Hoa\u00a0Nam chọn máy cùng bạn.", cta: "Nhờ tư vấn", image: "DCPB968", onClick: () => void open(main) },
+    { key: "bulk", title: "Cần mua số lượng lớn?", text: "Gửi danh sách máy và số lượng để nhận báo giá.", cta: "Nhận báo giá", image: "DCZC02-26", onClick: () => navigate("/quote?source=contact&topic=bulk", { animate: false }) },
     ordering
       ? { key: "order", title: "Đơn của bạn tới đâu rồi?", text: "Xem từng bước, từ lúc nhận đơn tới lúc giao.", cta: "Xem đơn hàng", image: "D211508", onClick: () => navigate("/orders", { animate: false }) }
       : { key: "sent", title: "Đã gửi yêu cầu rồi?", text: "Xem lại sản phẩm và nội dung bạn đã gửi.", cta: "Xem yêu cầu", image: "D211508", onClick: () => navigate("/requests", { animate: false }) },
   ];
   return <header className="stage-head support-head">
-    <div className="support-head__title">
-      <h1 id="support-hub-title">Hỗ trợ</h1>
-      {status ? <p className={`support-head__status${status.open ? " is-open" : ""}`}><i aria-hidden="true" />{status.open ? `Đang làm việc, đến ${status.until}` : `Ngoài giờ, mở lại ${status.reopensAt}${status.day ? ` ${status.day}` : ""}`}</p> : null}
-    </div>
+    <h1 id="support-hub-title">{ordering ? "Hỗ trợ" : "Liên hệ"}</h1>
+    {status ? <p className={`support-head__status${status.open ? " is-open" : ""}`}><i aria-hidden="true" />{status.open ? `Đang làm việc, đến ${status.until}` : `Ngoài giờ, mở lại ${status.reopensAt}${status.day ? ` ${status.day}` : ""}`}</p> : null}
     <AutoCarousel className="support-stage" label="Hoa Nam giúp được gì" slides={situations.map((item) => ({ key: item.key, label: item.title, render: ({ active }) =>
       <article className="support-slide">
         <div className="support-slide__copy">
@@ -96,35 +95,20 @@ export const SupportHead = (props: SupportProps) => {
   </header>;
 };
 
-/** Đơn đang chạy gần nhất: ảnh hàng, trạng thái và thanh bước, chạm vào là tới chi tiết đơn. */
-const RunningOrder = ({ order, more, onOpen }: { order: OrderHistoryEntry; more: number; onOpen: () => void }) => {
-  const steps = getOrderSteps(order.fulfillment_method);
-  const reached = steps.indexOf(order.last_status);
-  return <button type="button" className="support-order" onClick={onOpen}>
-    <span className="support-order__head"><b>{ORDER_STATUS_META[order.last_status].label}</b><small>Đơn {order.code}</small></span>
-    <span className="support-order__row">
-      {order.lines ? <OrderThumbs lines={order.lines} total={order.lines.length} /> : null}
-      <span className="support-order__copy">{order.first_item}{order.item_count > 1 ? ` và ${order.item_count - 1} sản phẩm khác` : ""}</span>
-      <UiIcon name="chevronRight" size={20} />
-    </span>
-    <span className="support-order__steps" aria-hidden="true">{steps.map((step, index) => <i key={step} className={index <= reached ? "is-done" : undefined} />)}</span>
-    {more > 0 ? <small className="support-order__more">và {more} đơn khác đang xử lý</small> : null}
-  </button>;
-};
-
 /** Phần thân: đơn đang chạy, câu hỏi mở tại chỗ, các mục hay dùng, hotline và lịch làm việc. */
 export const SupportBody = (props: SupportProps) => {
   const { navigate, hours, open, channel, failure, clock } = useSupport(props);
   const cart = useOrderCart();
+  useFreshOrders();
   const running = cart?.history.filter((entry) => isOrderOpen(entry.last_status)) ?? [];
   const hotline = getSupportHotline(props.config);
   const rows: { id: string; icon: UiIconName; title: string; text: string; badge?: number; path: string }[] = [
-    { id: "orders", icon: "package", title: "Đơn hàng của tôi", text: "Theo dõi, mua lại, hủy đơn", badge: running.length, path: "/orders" },
-    { id: "requests", icon: "clipboard", title: "Yêu cầu đã gửi", text: "Báo giá, đặt trước, tư vấn", path: "/requests" },
-    { id: "help", icon: "bookOpen", title: "Hướng dẫn đặt hàng", text: "Ba bước, kèm mọi câu hỏi", path: "/help" },
+    ...(cart ? [{ id: "orders", icon: "package" as const, title: "Đơn hàng của tôi", text: "Theo dõi, mua lại, hủy đơn", badge: running.length, path: "/orders" }] : []),
+    { id: "requests", icon: "send", title: "Yêu cầu đã gửi", text: "Báo giá, đặt trước, tư vấn", path: "/requests" },
+    { id: "help", icon: "bookOpen", title: cart ? "Hướng dẫn đặt hàng" : "Hướng dẫn", text: "Ba bước, kèm mọi câu hỏi", path: "/help" },
   ];
   return <section className="support-hub" aria-labelledby="support-hub-title">
-    {running.length ? <RunningOrder order={running[0]} more={running.length - 1} onOpen={() => navigate(`/orders/${encodeURIComponent(running[0].code)}`, { animate: false })} /> : null}
+    {running.length ? <OrderPeek brief order={running[0]} onOpen={() => navigate(`/orders/${encodeURIComponent(running[0].code)}`, { animate: false })} /> : null}
     <ul className="support-rows">
       {rows.map((row) => <li key={row.id}>
         <button type="button" className={`support-row support-row--${row.id}`} onClick={() => navigate(row.path, { animate: false })}>
@@ -140,10 +124,10 @@ export const SupportBody = (props: SupportProps) => {
       <FaqList questions={(cart ? ORDER_QUESTIONS : REQUEST_QUESTIONS).slice(0, 4)} />
     </section>
     {failure ? <p className="order-field-error" role="alert">{failure}</p> : null}
-    <section className="support-call" aria-label="Hotline">
-      <span><small>Hotline</small><b className="support-call__number">{hotline.display}</b></span>
-      <button type="button" aria-label={`Gọi hotline ${hotline.display}`} onClick={() => void open(channel("hotline"))}><UiIcon name="phoneCall" size={22} /></button>
-    </section>
+    <button type="button" className="support-call" onClick={() => void open(channel("hotline"))}>
+      <span><small>Gọi hotline</small><b className="support-call__number">{hotline.display}</b></span>
+      <i aria-hidden="true"><UiIcon name="phoneCall" size={22} /></i>
+    </button>
     {hours.length ? <SupportHours intervals={hours} now={clock} /> : null}
   </section>;
 };

@@ -32,6 +32,27 @@ export const getProductShareContext = (
 
 export type ShareResult = "shared" | "fallback-shared" | "copied" | "unavailable";
 
+/** Chép chữ vào bộ nhớ tạm. Trả về `false` khi máy không cho chép, để nơi gọi báo đúng sự thật. */
+export const copyText = async (text: string): Promise<boolean> => {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* trình duyệt trong Zalo có thể chặn: thử cách cũ bên dưới */ }
+  if (typeof document === "undefined") return false;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
+  document.body.append(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand("copy"); } catch { copied = false; }
+  field.remove();
+  return copied;
+};
+
 const copyDeepLink = async (link: string): Promise<ShareResult> => {
   if (typeof navigator !== "undefined" && navigator.share) {
     try {
@@ -42,16 +63,7 @@ const copyDeepLink = async (link: string): Promise<ShareResult> => {
     }
   }
 
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(link);
-      return "copied";
-    } catch {
-      return "unavailable";
-    }
-  }
-
-  return "unavailable";
+  return await copyText(link) ? "copied" : "unavailable";
 };
 
 export const shareProduct = async (

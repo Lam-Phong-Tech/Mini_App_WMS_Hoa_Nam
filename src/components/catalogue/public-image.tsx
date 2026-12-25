@@ -16,6 +16,9 @@ interface PublicImageProps {
   onClick?: () => void;
 }
 
+/** Ảnh đã tải trong lần mở app này: gặp lại thì hiện ngay, không mờ dần thêm lần nữa. */
+const seenUrls = new Set<string>();
+
 export const PublicImage = ({
   media,
   alt,
@@ -28,14 +31,15 @@ export const PublicImage = ({
   const [failed, setFailed] = useState(!url);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [loadRevision, setLoadRevision] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const seen = url !== null && seenUrls.has(url);
+  const [loaded, setLoaded] = useState(seen);
   const [measuredFit, setMeasuredFit] = useState<{ url: string; fit: ImageContentFit } | null>(null);
 
   useEffect(() => {
     setFailed(!url);
     // Ảnh đã có sẵn trong bộ nhớ đệm thì hiện ngay, không chờ hiệu ứng.
     const image = imageRef.current;
-    setLoaded(Boolean(image?.complete && image.naturalWidth));
+    setLoaded(Boolean((url && seenUrls.has(url)) || (image?.complete && image.naturalWidth)));
   }, [url]);
 
   useEffect(() => {
@@ -107,8 +111,9 @@ export const PublicImage = ({
       alt=""
       aria-hidden="true"
       loading={eager ? "eager" : "lazy"}
-      decoding="async"
+      decoding={seen ? "sync" : "async"}
       onLoad={() => {
+        seenUrls.add(url);
         setLoaded(true);
         if (trimWhitespace) setLoadRevision((value) => value + 1);
       }}

@@ -10,7 +10,7 @@ describe("UAT_Dev_v8 TC_UI_06 empty comparison picker geometry", () => {
     expect(style).toMatch(/\.hn-page--compare \.compare-picker\s*\{[^}]*gap: 12px;[^}]*padding: 16px;[^}]*border-radius: 14px;/);
     expect(style).toMatch(/\.hn-page--compare \.compare-picker__list > button\s*\{[^}]*min-height: 84px;[^}]*grid-template-columns: 60px minmax\(0, 1fr\) 24px;/);
     expect(style).toMatch(/\.hn-page--compare \.compare-picker__list \.public-image\s*\{[^}]*min-height: 50px;[^}]*height: 50px;[^}]*max-height: 50px;/);
-    expect(page).toContain('<UiIcon name="listPlus" size={22} />');
-    expect(page).toContain('<UiIcon name="listPlus" size={20} /> {items.length === 1');
+    expect(page).toContain('items.length === 1 ? "Thêm model thứ\\u00a0hai" : "Thêm model thứ\\u00a0ba"');
+    expect(page).toMatch(/<UiIcon name="listPlus" size=\{\d+\} \/>\{addLabel\}/);
   });
 });

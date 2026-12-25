@@ -1,5 +1,6 @@
 import { isSafePathSegment } from "@/validation/text-input";
 import { MACHINE_IMAGES, MachineImageCode } from "@/catalogue/machine-images";
+import { normalizeSearchText } from "@/catalogue/catalogue-utils";
 import { runtimeSettings, RuntimeSettings } from "@/config/runtime";
 import {
   ApiEnvelope,
@@ -550,16 +551,6 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
   }
 }
 
-const normalizeDevSearchText = (value: string): string =>
-  value
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
-    .toLocaleLowerCase()
-    .replace(/\s+/g, " ");
-
 const getDevCursorOffset = (cursor: string | undefined): number | null => {
   if (!cursor) return 0;
   const match = /^dev-preview-offset-(\d+)$/.exec(cursor);
@@ -575,37 +566,37 @@ const getDevPageLimit = (limit: number | undefined): number => {
 const hasDevValueFilter = (query: ProductQuery): boolean =>
   Boolean(query.power_source || query.feature?.length || Object.keys(query.spec ?? {}).length);
 
-const getDevSearchRank = (product: ProductCardDto, query: string): number => {
-  const normalizedQuery = normalizeDevSearchText(query);
-  if (!normalizedQuery) return 3;
+const onlyLettersAndDigits = (value: string): string => value.replace(/[^a-z0-9]/g, "");
 
-  const name = normalizeDevSearchText(product.name);
-  const category = normalizeDevSearchText(product.category.display_name);
+/**
+ * Khớp theo từng chữ: mỗi chữ khách gõ phải mở đầu một chữ trong tên hoặc nhóm hàng, riêng mã máy khớp ở đoạn nào cũng
+ * được ("2045", "dcpl 2045"). Không dò câu giới thiệu: bỏ dấu thì "khoảng" trong câu cũng thành "khoan". `null`: không khớp.
+ */
+const getDevSearchRank = (product: ProductCardDto, normalizedQuery: string): number | null => {
+  const code = onlyLettersAndDigits(normalizedQuery);
+  const codes = [product.model, product.primary_code].map((value) => onlyLettersAndDigits(normalizeSearchText(value ?? "")));
+  if (code && codes.includes(code)) return 0;
+  const name = normalizeSearchText(product.name);
   if (name.startsWith(normalizedQuery)) return 1;
-  if (category.includes(normalizedQuery)) return 2;
-  return 3;
+  const terms = normalizedQuery.split(" ");
+  const covers = (text: string, matches: (word: string, term: string) => boolean = (word, term) => word.startsWith(term)) => {
+    const words = text.split(/[^a-z0-9.]+/);
+    return terms.every((term) => words.some((word) => matches(word, term)));
+  };
+  // Gõ "khoan" thì máy khoan đứng trước máy đo "khoảng cách".
+  if (covers(name, (word, term) => word === term)) return 2;
+  if (covers(name) || (code.length > 1 && codes.some((value) => value.includes(code)))) return 3;
+  return covers(`${name} ${normalizeSearchText(product.category.display_name)}`) ? 4 : null;
 };
 
 const filterDevProducts = (query: ProductQuery = {}): ProductCardDto[] => {
-  const normalizedQuery = normalizeDevSearchText(query.q ?? "");
+  const normalizedQuery = normalizeSearchText(query.q ?? "");
   if (hasDevValueFilter(query)) return [];
 
   const filtered = devPreviewFixture.products.filter((product) => {
     if (query.domain && product.domain !== query.domain) return false;
     if (query.category && product.category.code !== query.category) return false;
-    if (!normalizedQuery) return true;
-
-    const searchable = [
-      product.model,
-      product.primary_code,
-      product.name,
-      product.category.display_name,
-      product.summary,
-    ]
-      .filter((value): value is string => typeof value === "string")
-      .map(normalizeDevSearchText)
-      .join(" ");
-    return searchable.includes(normalizedQuery);
+    return !normalizedQuery || getDevSearchRank(product, normalizedQuery) !== null;
   });
 
   return [...filtered].sort((first, second) => {
@@ -623,7 +614,7 @@ const filterDevProducts = (query: ProductQuery = {}): ProductCardDto[] => {
       return rank(first) - rank(second);
     }
     if (normalizedQuery) {
-      return getDevSearchRank(first, normalizedQuery) - getDevSearchRank(second, normalizedQuery);
+      return (getDevSearchRank(first, normalizedQuery) ?? 9) - (getDevSearchRank(second, normalizedQuery) ?? 9);
     }
     return 0;
   });

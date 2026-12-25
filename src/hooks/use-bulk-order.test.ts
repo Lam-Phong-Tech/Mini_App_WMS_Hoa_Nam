@@ -1,0 +1,50 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { cart, navigate, setSelectedItems, rememberSelectedProducts } = vi.hoisted(() => ({ cart: vi.fn(), navigate: vi.fn(), setSelectedItems: vi.fn(), rememberSelectedProducts: vi.fn() }));
+vi.mock("@/state/order-context", () => ({ useOrderCart: cart }));
+vi.mock("@/motion/nav", () => ({ useNavigate: () => navigate }));
+vi.mock("@/state/quote-workflow-context", () => ({ useQuoteWorkflow: () => ({ setSelectedItems, rememberSelectedProducts }) }));
+
+import { useBulkOrder } from "@/hooks/use-bulk-order";
+import type { ProductCardDto } from "@/types/public-api";
+
+const product = (id: string, availability: string) => ({
+  product_id: id, slug: id.toLowerCase(), name: `Máy ${id}`, model: id, primary_code: id, availability, price: 1_000_000, unit: "chiếc",
+  category: { code: "PT_DRILL", name: "Máy khoan" }, variants: [],
+}) as unknown as ProductCardDto;
+const drill = product("A1", "IN_STOCK");
+const saw = product("B2", "IN_STOCK");
+const soldOut = product("C3", "PREORDER");
+
+describe("mua cả danh sách", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it("chưa bật đặt hàng thì không có nút mua", () => {
+    cart.mockReturnValue(null);
+    expect(useBulkOrder([drill])).toBeNull();
+  });
+
+  it("chỉ thêm máy đang bán và chưa có trong giỏ, bấm nhiều lần không cộng dồn", () => {
+    const add = vi.fn();
+    cart.mockReturnValue({ lines: [{ product: drill }], add });
+    const action = useBulkOrder([drill, saw, soldOut]);
+    expect(action?.label).toBe("Thêm 1 sản phẩm vào giỏ");
+    action?.run();
+    expect(add.mock.calls).toEqual([[saw]]);
+    expect(navigate).toHaveBeenCalledWith("/cart", { animate: false });
+  });
+
+  it("mọi máy đã có trong giỏ thì nút dẫn tới giỏ", () => {
+    cart.mockReturnValue({ lines: [{ product: drill }, { product: saw }], add: vi.fn() });
+    expect(useBulkOrder([drill, saw])?.label).toBe("Xem giỏ hàng");
+  });
+
+  it("toàn hàng chưa có sẵn thì chuyển sang đặt trước, kèm đúng các máy đó", () => {
+    cart.mockReturnValue({ lines: [], add: vi.fn() });
+    const action = useBulkOrder([soldOut]);
+    expect(action?.label).toBe("Đặt trước 1 sản phẩm");
+    action?.run();
+    expect(setSelectedItems).toHaveBeenCalledWith([{ product_id: "C3", variant_id: null, quantity: null }]);
+    expect(navigate).toHaveBeenCalledWith("/quote", { animate: false });
+  });
+});

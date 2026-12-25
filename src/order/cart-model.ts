@@ -226,8 +226,9 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
 const MONEY_FORMAT = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
 export const formatOrderMoney = (amount: number) => MONEY_FORMAT.format(amount);
 
+/** Dấu cách không ngắt quanh "/": giá và đơn vị luôn cùng một dòng, không để "/ chiếc" đứng đầu dòng dưới. */
 export const formatUnitPrice = (price: number | null, unit: string): string =>
-  price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)} / ${unit.toLocaleLowerCase("vi")}`;
+  price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)}\u00a0/\u00a0${unit.toLocaleLowerCase("vi")}`;
 
 /* Carton conversion: customers order pieces, the warehouse ships cartons. -- */
 
@@ -247,13 +248,9 @@ export const getPackConversion = (quantity: number, packSize: number | null | un
 /** "2 thùng + 4 chiếc lẻ · 24 chiếc/thùng", or null when the pack size is unknown. */
 export const formatPackConversion = (quantity: number, packSize: number | null | undefined, unit: string): string | null => {
   const conversion = getPackConversion(quantity, packSize);
-  if (!conversion) return null;
+  if (!conversion?.packs) return null;
   const piece = unit.toLocaleLowerCase("vi");
-  const parts = [
-    conversion.packs ? `${conversion.packs} ${PACK_UNIT_LABEL}` : "",
-    conversion.loose ? `${conversion.loose} ${piece} lẻ` : "",
-  ].filter(Boolean).join(" + ");
-  return `${parts} · ${conversion.packSize} ${piece}/${PACK_UNIT_LABEL}`;
+  return `${conversion.packs.toLocaleString("vi-VN")} ${PACK_UNIT_LABEL}${conversion.loose ? ` và ${conversion.loose} ${piece} lẻ` : ""}`;
 };
 
 export interface FreeShippingProgress {

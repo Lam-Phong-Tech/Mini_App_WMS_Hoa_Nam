@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 
-import postcss, { Plugin } from "postcss";
+import postcss, { Plugin, Root } from "postcss";
+import { compile } from "sass";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const load = () => {
@@ -24,6 +25,26 @@ describe("release build: unused class rules", () => {
   it("keeps classes built from a prefix, zmp-ui classes and names inside :not()", async () => {
     const source = ".support-row--orders { a: b } .zaui-snackbar { a: b } .stage-head:not(.lop-da-bo-tu-lau) { a: b }";
     expect(await run(source, "src/css/order-preview.scss")).toBe(source);
+  });
+
+  it("does not mistake an id prefix such as `order-${field}` for a class prefix", async () => {
+    expect(await run(".order-lop-da-bo-tu-lau { a: b }", "src/css/order-preview.scss")).toBe("");
+  });
+
+  it("drops :is() and :has() only when every option inside is gone", async () => {
+    expect(await run(".stage-head :is(.lop-da-bo-tu-lau, .lop-khac-cung-da-bo) { a: b }", "src/css/order-preview.scss")).toBe("");
+    expect(await run(".stage-head:has(> .lop-da-bo-tu-lau) { a: b }", "src/css/order-preview.scss")).toBe("");
+    const source = ".stage-head :is(.lop-da-bo-tu-lau, .stage-sheet) { a: b }";
+    expect(await run(source, "src/css/order-preview.scss")).toBe(source);
+  });
+
+  // Dải "Đang mất mạng" từng mất sạch kiểu dáng: thanh menu đổi tên lớp trong JSX còn luật của dải vẫn đi theo tên cũ.
+  it("finds no orphan rule in the app stylesheet: renaming a class in JSX means renaming its rules", async () => {
+    const file = "src/css/order-preview.scss";
+    const { css } = compile(`${process.cwd()}/${file}`);
+    const selectors = (root: Root) => { const all: string[] = []; root.walkRules((rule) => { all.push(...rule.selectors); }); return all; };
+    const kept = new Set(selectors(postcss.parse(await run(css, file))));
+    expect(selectors(postcss.parse(css)).filter((selector) => !kept.has(selector))).toEqual([]);
   });
 
   it("never touches stylesheets outside src/css", async () => {

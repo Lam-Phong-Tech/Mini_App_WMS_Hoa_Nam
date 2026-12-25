@@ -37,34 +37,38 @@ const ProductSlide = ({ product, ordering, first, active, near }: { product: Pro
   const name = getProductDisplayName(product) ?? product.name;
   const code = visibleText(product.primary_code) ?? visibleText(product.model) ?? name;
   const percent = getDiscountPercent(product.price, product.list_price);
-  return <article className="hero-slide">
+  // Cả trang banner là một lối vào, không chỉ nút: ảnh máy lớn là thứ khách chạm trước. Vuốt thì carousel đã chặn cú chạm.
+  return <article className="hero-slide" onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}>
     <Headline first={first} lines={getStageHeadline(product)} />
     <div className="hero-slide__media" onLoadCapture={markWide}><PublicImage media={product.cover_media} alt={product.name} eager={first} /></div>
     <div className="hero-slide__copy">
-      {/* Hai thông số quan trọng nhất; đủ bộ nằm ở trang chi tiết. */}
-      {specs.length ? <dl className="hero-slide__specs">{specs.slice(0, 2).map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}</dl> : null}
+      {/* Hai thông số quan trọng nhất; đủ bộ nằm ở trang chi tiết. Chỗ của chúng luôn chừa sẵn nên thông số về sau không đẩy banner cao lên. */}
+      <dl className="hero-slide__specs">{specs.slice(0, 2).map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}</dl>
       <p className="hero-slide__product">
         <span className="hero-slide__code">{code}</span>
         {ordering ? <span className="hero-slide__price"><strong>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</strong>
           {percent && product.list_price ? <span className="hero-slide__sale"><s aria-label={`Giá niêm yết ${formatOrderMoney(product.list_price)}`}>{formatOrderMoney(product.list_price)}</s><em>−{percent}%</em></span> : null}
         </span> : null}
       </p>
-      <button type="button" className="hero-slide__cta" tabIndex={active ? undefined : -1} aria-label={`Xem máy ${name}`} onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}>
+      <button type="button" className="hero-slide__cta" tabIndex={active ? undefined : -1} aria-label={`Xem máy ${name}`}>
         <span>Xem máy <UiIcon name="arrowRight" size={16} /></span>
       </button>
     </div>
   </article>;
 };
 
-/** Chưa có sản phẩm nào (đang tải, lỗi) thì còn một trang giới thiệu. */
+/** Khung chờ banner, cao đúng bằng banner thật: sản phẩm về thì thay tại chỗ, nội dung bên dưới không tụt. */
+export const HeroSkeleton = () => <section className="home-stage is-loading" aria-busy="true" aria-label="Đang tải banner"><div className="home-stage__skeleton" /></section>;
+
+/** Không có sản phẩm nào để giới thiệu (lỗi, hết hàng) thì còn một trang chung. */
 const BrandSlide = ({ ordering }: { ordering: boolean }) => {
   const navigate = useNavigate();
-  return <article className="hero-slide">
+  return <article className="hero-slide" onClick={() => navigate("/products", { animate: false })}>
     <Headline first lines={["Đúng dụng cụ,", "tốt công việc."]} />
     <div className="hero-slide__media" aria-hidden="true"><img src={MACHINE_IMAGES.DCPB968} alt="" draggable={false} /></div>
     <div className="hero-slide__copy">
       <p className="hero-slide__text">{ordering ? "Xem hàng sẵn có, đặt ngay trên app." : "Xem tình trạng hàng trước khi liên hệ."}</p>
-      <button type="button" className="hero-slide__cta" onClick={() => navigate("/products", { animate: false })}><span>Xem sản phẩm <UiIcon name="arrowRight" size={16} /></span></button>
+      <button type="button" className="hero-slide__cta"><span>Xem sản phẩm <UiIcon name="arrowRight" size={16} /></span></button>
     </div>
   </article>;
 };

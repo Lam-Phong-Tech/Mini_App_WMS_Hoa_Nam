@@ -21,11 +21,12 @@ export const useCatalogueCategories = (api: PublicApiAdapter, domain?: DomainCod
   useEffect(() => {
     let current = true;
     if (!enabled) return undefined;
-    setState({ ...loadingState, domain, api });
+    // Tải lại cùng một nhóm: giữ danh mục đang hiện tới khi có dữ liệu mới.
+    setState((shown) => shown.api === api && shown.domain === domain && shown.categories.length ? shown : { ...loadingState, domain, api });
     void api.getCategories(domain).then((response) => {
       if (!current) return;
       if (!isApiSuccess(response)) {
-        setState({ kind: "error", categories: [], failure: response, domain, api });
+        setState((shown) => shown.api === api && shown.domain === domain && shown.categories.length ? shown : { kind: "error", categories: [], failure: response, domain, api });
         return;
       }
       const categories = getVisibleCategories(response.data)

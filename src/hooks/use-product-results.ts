@@ -111,6 +111,17 @@ const createSuccessState = (
       };
 };
 
+/**
+ * Dữ liệu mới của trang đầu về trong lúc khách đang xem danh sách (kéo để làm mới, có mạng trở lại): thay tại chỗ,
+ * không rút ngắn phần khách đã tải thêm và không đổi số thẻ đang hiện.
+ */
+export const refreshResults = (shown: ProductResultsState, fresh: ProductCardDto[], pageInfo: ProductPageInfo): ProductResultsState =>
+  shown.loadedCount > fresh.length && fresh.length
+    ? createSuccessState(mergeUniqueProducts(fresh, shown.loadedProducts), {
+      next_cursor: shown.nextCursor, has_more: shown.hasMore, ...(typeof pageInfo.total === "number" ? { total: pageInfo.total } : {}),
+    }, shown.renderedCount)
+    : createSuccessState(fresh, pageInfo, shown.renderedCount);
+
 const toCacheEntry = (state: ProductResultsState) => ({
   products: state.loadedProducts,
   nextCursor: state.nextCursor,
@@ -151,6 +162,10 @@ export const useProductResults = (
     const requestId = requestGeneration.current + 1;
     requestGeneration.current = requestId;
     loadingMore.current = false;
+    // Cùng danh sách đang hiện thì giữ nguyên tới khi có dữ liệu mới, không xóa trắng màn khách đang xem.
+    const current = stateRef.current;
+    const shown = force && enabled && activeData.current?.key === cacheKey && current.loadedCount > 0
+      ? { ...current, kind: "success-data" as const, failure: null } : null;
     activeData.current = null;
     if (!enabled) {
       setState(idleState);
@@ -175,31 +190,20 @@ export const useProductResults = (
       }
     }
 
-    setState({
-      kind: "loading",
-      products: [],
-      loadedProducts: [],
-      loadedCount: 0,
-      renderedCount: 0,
-      totalCount: null,
-      nextCursor: null,
-      hasMore: false,
-      failure: null,
-    });
+    setState(shown ?? { ...idleState, kind: "loading" });
     const firstPageQuery = { ...queryRef.current };
     delete firstPageQuery.cursor;
     const response = await api.getProducts(firstPageQuery);
     if (requestGeneration.current !== requestId || catalogueGeneration !== getCatalogueGeneration()) return;
     if (!isApiSuccess(response)) {
-      setState(createFailureState(response));
+      // Làm mới ngầm không được thì vẫn còn danh sách cũ để xem.
+      if (shown) activeData.current = { key: cacheKey, generation: catalogueGeneration };
+      setState(shown ? { ...shown } : createFailureState(response));
       return;
     }
 
-    const nextState = createSuccessState(
-      mergeUniqueProducts([], response.data),
-      getPageInfo(response),
-      initialRenderedCount,
-    );
+    const firstPage = mergeUniqueProducts([], response.data);
+    const nextState = shown ? refreshResults(shown, firstPage, getPageInfo(response)) : createSuccessState(firstPage, getPageInfo(response), initialRenderedCount);
     rememberState(nextState);
     activeData.current = { key: cacheKey, generation: catalogueGeneration };
     setState(nextState);

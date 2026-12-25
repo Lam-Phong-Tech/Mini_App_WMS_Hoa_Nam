@@ -1,7 +1,7 @@
 import type Lenis from "lenis";
 import { RefObject, useEffect } from "react";
 
-import { loadGsap, prefersReducedMotion } from "./gsap";
+import { prefersReducedMotion } from "./gsap";
 
 const instances: Lenis[] = [];
 const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
@@ -12,7 +12,6 @@ const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));
  * - Cảm ứng (điện thoại, máy tính bảng): giữ cuộn gốc của máy vì đã mượt và
  *   đúng cảm giác hệ điều hành. Ở đó Lenis không làm gì ngoài một vòng lặp
  *   khung hình chạy mãi, nên không nạp thư viện và không tạo vòng lặp.
- * - Đồng bộ với GSAP ScrollTrigger để các hiệu ứng theo cuộn khớp nhau.
  */
 const hasFinePointer = (): boolean => typeof window.matchMedia === "function"
   && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -26,7 +25,7 @@ export const useSmoothScroll = (contentRef: RefObject<HTMLElement>): void => {
     let disposed = false;
     let lenis: Lenis | null = null;
     void import("lenis").then(({ default: LenisScroller }) => {
-      if (disposed) return undefined;
+      if (disposed) return;
       lenis = new LenisScroller({
         wrapper,
         content,
@@ -37,10 +36,6 @@ export const useSmoothScroll = (contentRef: RefObject<HTMLElement>): void => {
         autoRaf: true,
       });
       instances.push(lenis);
-      const active = lenis;
-      return loadGsap().then(({ ScrollTrigger }) => {
-        if (!disposed) active.on("scroll", ScrollTrigger.update);
-      });
     }).catch(() => undefined);
 
     return () => {

@@ -16,10 +16,12 @@ describe("UAT_Dev_v8 TC_UI_21 catalogue filtering", () => {
   });
 
   it("renders the approved filter title, close action, outline reset, and apply CTA", () => {
-    expect(sheet).toContain('aria-label="Đóng bộ lọc"');
-    expect(sheet).toContain('className="filter-sheet__clear"');
-    expect(sheet).toContain('className="filter-sheet__apply"');
-    expect(sheet).toContain('<h2>Lọc và sắp xếp</h2>');
+    // Tiêu đề và nút đóng do tấm trượt dùng chung vẽ; hai nút ở chân tấm: viền là xóa, đặc là áp dụng.
+    expect(sheet).toContain('<BottomSheet className="filter-sheet" title="Lọc và sắp xếp"');
+    expect(sheet).toContain('className="order-button order-button--secondary filter-sheet__clear"');
+    expect(sheet).toContain('className="order-button filter-sheet__apply"');
+    expect(sheet).toContain("Xóa bộ lọc</button>");
+    expect(sheet).toContain('"Áp dụng"');
   });
 
   it("uses the large rounded sheet geometry and framed reset action", () => {

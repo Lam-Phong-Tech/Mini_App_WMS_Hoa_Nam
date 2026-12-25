@@ -13,7 +13,7 @@ const toConfirm = async (session, recipient) => {
   await flows.review(session);
 };
 const waitSuccess = (session, timeout = 30_000) => flows.orderCode(session.page, timeout);
-const waitFailure = async (session, timeout = 30_000) => { await session.page.waitForSelector(".order-failure", { timeout }); return session.text(".order-failure"); };
+const waitFailure = (session, timeout = 30_000) => flows.failure(session.page, timeout);
 const isEnvelope = (json) => json && typeof json.success === "boolean" && "data" in json && "meta" in json;
 
 module.exports = [
@@ -54,7 +54,7 @@ module.exports = [
       const message = await waitFailure(session);
       expect(/Thử lại/.test(message) && /không bị tạo trùng|chưa nhận được/i.test(message), `Thông báo: ${message}`);
       offline = false;
-      await session.page.locator(".order-failure button", { hasText: "Thử lại" }).click();
+      await flows.retryOrder(session.page);
       await waitSuccess(session);
       const keys = orderPosts(session).map((call) => call.headers["idempotency-key"]);
       expect(keys.length === 2 && keys[0] === keys[1], `Khóa các lần gửi: ${keys.join(" / ")}`);
@@ -117,7 +117,7 @@ module.exports = [
       const waited = Date.now() - orderPosts(session)[0].at;
       expect(waited >= 19_000 && waited <= 23_500, `App chờ ${waited}ms kể từ lúc gửi (mong đợi khoảng 20.000ms)`);
       hung = false;
-      await session.page.locator(".order-failure button", { hasText: "Thử lại" }).click();
+      await flows.retryOrder(session.page);
       await waitSuccess(session);
       const keys = orderPosts(session).map((call) => call.headers["idempotency-key"]);
       expect(new Set(keys).size === 1, `Khóa: ${keys.join(" / ")}`);
@@ -131,7 +131,7 @@ module.exports = [
     run: async (t) => {
       const cases = [
         [409, "IDEMPOTENCY_CONFLICT", {}, /thay đổi|kiểm tra/i],
-        [422, "VALIDATION_FAILED", { errors: { phone: ["Số điện thoại không hợp lệ."] } }, /chưa hợp lệ|kiểm tra/i],
+        [422, "VALIDATION_FAILED", { errors: { phone: ["Số điện thoại không hợp lệ."] } }, /chưa đúng.*xem lại/i],
         [428, "IDEMPOTENCY_KEY_REQUIRED", {}, /không gửi được|thử lại|kiểm tra và gửi lại/i],
         [429, "RATE_LIMITED", { headers: { "Retry-After": "30" } }, /quá nhanh|thử lại sau/i],
         [500, "INTERNAL_ERROR", {}, /không gửi được|thử lại/i],
@@ -181,7 +181,7 @@ module.exports = [
   },
   {
     id: "TC_API_008", layer: L, kind: "Negative", env: "mock", name: "Dịch vụ địa chỉ (AddressKit) sập: vẫn chọn được tỉnh/phường",
-    pre: "Mọi yêu cầu tới dịch vụ địa chỉ trả 503.", steps: "1. Mở bước Nhận hàng, chọn Giao đến địa chỉ<br>2. Mở ô tỉnh, chọn tỉnh; mở ô phường, chọn phường",
+    pre: "Mọi yêu cầu tới dịch vụ địa chỉ trả 503.", steps: "1. Mở bước Nhận hàng, chọn Giao tận nơi<br>2. Mở ô tỉnh, chọn tỉnh; mở ô phường, chọn phường",
     expected: "App lùi về danh sách dự phòng, khách vẫn chọn được tỉnh và phường, không lỗi JavaScript.",
     run: async (t) => {
       const session = await t.open({ addressKitDown: true });
@@ -216,7 +216,7 @@ module.exports = [
       await session.go("/products", 600);
       const cards = await session.page.locator(".product-card").count();
       await session.page.locator(".product-card__link").nth(1).click();
-      await session.page.waitForSelector(".detail-template, .order-detail-purchase, .product-detail", { timeout: 12_000 });
+      await session.page.waitForSelector(".pd", { timeout: 12_000 });
       expect(cards >= 10 && !session.pageErrors.length, `${cards} thẻ; lỗi ${session.pageErrors[0] ?? "không"}`);
       expect(session.api.calls.some((call) => call.route === "/promotions"), "App không gọi /promotions");
       return `${cards} thẻ hiện đủ dù thiếu trường tùy chọn; /promotions 404 → khối ưu đãi ẩn; không lỗi`;

@@ -9,7 +9,7 @@ export interface BootstrapState {
   usingDevMock: boolean;
 }
 
-/** Retain public config for offline contact, but never keep catalogue visible. */
+/** Marks the connection as lost. What is already on screen stays (see `offline` in app-context); a cold start shows the full panel. */
 export const markBootstrapOffline = (current: BootstrapState): BootstrapState => ({
   ...current,
   phase: "ready",

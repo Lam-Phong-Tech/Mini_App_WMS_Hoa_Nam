@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const page = readFileSync(new URL("../pages/compare.tsx", import.meta.url), "utf8");
+const sheet = readFileSync(new URL("../components/bottom-sheet.tsx", import.meta.url), "utf8");
 const style = readFileSync(new URL("./uat-dev6-tc-ui06.scss", import.meta.url), "utf8");
 
 describe("UAT_Dev_v6 TC_UI_06 empty comparison flow", () => {
@@ -21,27 +22,30 @@ describe("UAT_Dev_v6 TC_UI_06 empty comparison flow", () => {
   });
 
   it("uses the approved list-plus affordance for adding comparison models", () => {
-    expect(page).toContain('name="listPlus" size={22}');
-    expect(page).toContain('name="listPlus" size={20}');
+    // Một nút duy nhất trong lưới thẻ: ô trống cạnh máy đầu tiên, hoặc một hàng dưới hai máy.
+    expect(page.match(/<UiIcon name="listPlus" size=\{\d+\} \/>\{addLabel\}/g)).toHaveLength(1);
   });
 
   it("keeps the second-model selection in an accessible comparison dialog", () => {
     expect(page).toContain("Thêm sản phẩm so sánh");
-    expect(page).toContain('role="dialog"');
-    expect(page).toContain("compare-add-modal__list");
+    // Hộp thoại nay là tấm trượt dùng chung: vai trò "dialog", giữ tiêu điểm, đóng bằng Esc và nút Back.
+    expect(page).toContain('<BottomSheet title="Thêm sản phẩm so sánh"');
+    expect(sheet).toContain('role="dialog"');
+    expect(sheet).toContain('aria-modal="true"');
+    expect(page).toContain('aria-label="Model có thể thêm vào so sánh"');
     expect(page).not.toContain("navigate(addModelPath");
     expect(style).toContain(".compare-add-modal");
   });
 
   it("waits for two models before rendering comparison facts and their CTA", () => {
-    expect(page).toMatch(/products\.length >= 2 \? \(\s*<div className="compare-features">/);
-    expect(page).toMatch(/products\.length >= 1 \? \(\s*<div className="compare-actions">/);
+    expect(page).toMatch(/products\.length >= 2 \? \(\s*<div className="versus__facts">/);
+    expect(page).toMatch(/products\.length >= 2 \? \(\s*<div className="action-bar">/);
   });
 
   it("keeps the one-model note and consultation CTA below the add-model control", () => {
-    const addControl = page.indexOf('className="compare-add"');
-    const note = page.indexOf('className="compare-selection-note"');
-    const consultation = page.indexOf('className="compare-actions"');
+    const addControl = page.indexOf("versus__add--tile");
+    const note = page.indexOf("Chọn thêm một model cùng danh mục để đối chiếu.");
+    const consultation = page.indexOf('className="action-bar"');
     expect(addControl).toBeGreaterThan(-1);
     expect(note).toBeGreaterThan(addControl);
     expect(consultation).toBeGreaterThan(note);

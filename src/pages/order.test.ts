@@ -11,6 +11,7 @@ import { ProductCardDto } from "@/types/public-api";
 const { cart, params } = vi.hoisted(() => ({ cart: vi.fn(), params: vi.fn() }));
 vi.mock("@/state/order-context", async (importOriginal) => ({ ...(await importOriginal<object>()), useOrderCart: cart }));
 vi.mock("@/state/app-context", () => ({ useAppContext: () => ({ api: { getFulfillmentOptions: vi.fn(() => new Promise(() => undefined)) }, config: null }) }));
+vi.mock("@/state/product-library-context", () => ({ useProductLibrary: () => ({ recentIds: [], savedIds: [], reconcileMissing: vi.fn(), toggleSaved: vi.fn() }) }));
 vi.mock("@/state/quote-workflow-context", () => ({ useQuoteWorkflow: () => ({ setSelectedItems: vi.fn(), rememberSelectedProducts: vi.fn() }) }));
 vi.mock("@/components/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => createElement("main", null, children) }));
 vi.mock("zmp-ui", () => ({ useNavigate: () => vi.fn(), useParams: params, useSnackbar: () => ({ openSnackbar: vi.fn() }) }));
@@ -41,11 +42,11 @@ describe("order screens", () => {
 
   it("lists unit prices, quantity controls and an estimate that flags unpriced items", () => {
     const html = renderToStaticMarkup(createElement(OrderCartPage));
-    expect(html).toContain("/ chiếc");
+    expect(html).toContain("/\u00a0chiếc");
     expect(html).toContain("Liên hệ báo giá");
     expect(html).toContain("4.980.000");
     expect(html).toContain('aria-label="Số lượng DCZC02-26"');
-    expect(html).toContain("chưa công bố giá");
+    expect(html).toContain("Chưa gồm sản phẩm chờ báo giá. Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn.");
     expect(html).toContain("<span>Đặt hàng</span>");
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
@@ -53,9 +54,17 @@ describe("order screens", () => {
   it("blocks checkout while a line is no longer sellable", () => {
     cart.mockReturnValue(cartValue({ lines: [{ ...lines[0], unavailable: true }], mockMode: true }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
-    expect(html).toContain("đăng ký đặt trước");
+    expect(html).toContain("Sản phẩm không còn bán.");
+    expect(html).toContain("Bỏ sản phẩm hết hàng khỏi giỏ để đặt hàng.");
     expect(html).toMatch(/class="order-button order-place" aria-disabled="true"/);
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
+  });
+
+  it("offers a preorder on the line itself when the product just ran out", () => {
+    cart.mockReturnValue(cartValue({ lines: [{ ...lines[0], unavailable: true, product: { ...product, availability: "PREORDER" } }] }));
+    const html = renderToStaticMarkup(createElement(OrderCartPage));
+    expect(html).toContain("Sản phẩm vừa hết hàng.");
+    expect(html).toContain(">Đặt trước</button>");
   });
 
   it("renders an empty cart without a checkout action", () => {

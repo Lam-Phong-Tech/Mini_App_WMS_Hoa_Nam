@@ -122,7 +122,7 @@ Dùng **POST** để số điện thoại nằm trong body, không lộ trong UR
 | `address` | không | Che số nhà và đường; chỉ giữ phường/xã và tỉnh/thành |
 | `pickup_point` | khi PICKUP | `{name, address, phone, open_time, close_time, maps_url}`. `maps_url` phải là `https://`; app dùng nó để mở Google Maps, bản đồ nhỏ dựng theo `address` |
 | `items` | có, ≥ 1 dòng | Giá **chốt tại lúc đặt**, không phải giá hiện tại. `unit_price: null` nghĩa là sản phẩm chưa có giá |
-| `history` | có (có thể rỗng) | App tự sắp xếp theo `at`. `note` là ghi chú công khai, **không** chứa ghi chú nội bộ |
+| `history` | có (có thể rỗng) | App tự sắp xếp theo `at`. `note` là ghi chú công khai viết cho khách đọc ("Bạn đã hủy đơn.", không viết "Khách hủy đơn"), **không** chứa ghi chú nội bộ |
 | `can_cancel` | có | BE quyết định; app vẫn tự chặn khi trạng thái không phải `NEW`/`CONFIRMED` |
 | `cancel_reason` | không | Nhãn lý do hủy, hiển thị khi `CANCELLED` |
 | `updated_at` | không | Mặc định lấy `created_at` |

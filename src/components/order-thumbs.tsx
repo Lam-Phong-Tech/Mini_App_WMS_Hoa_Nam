@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 
-import { formatCount } from "@/components/count-badge";
-import { PublicImage } from "@/components/catalogue/public-image";
 import type { OrderHistoryLine } from "@/order/order-history";
 import { useAppContext } from "@/state/app-context";
 import { isApiSuccess, MediaDto } from "@/types/public-api";
@@ -30,10 +28,3 @@ export const useOrderThumbs = (lines: OrderHistoryLine[] | null | undefined, lim
   return new Map((lines ?? []).flatMap((line) => { const thumb = cache.get(line.slug); return thumb ? [[line.sku_id, thumb] as const] : []; }));
 };
 
-export const OrderThumbs = ({ lines, total }: { lines: OrderHistoryLine[]; total: number }) => {
-  const thumbs = Array.from(useOrderThumbs(lines).values());
-  return <span className="order-thumbs">
-    {thumbs.map((thumb, index) => <PublicImage key={index} media={thumb.media} alt={thumb.name} />)}
-    {thumbs.length && total > thumbs.length ? <small aria-label={`và ${total - thumbs.length} sản phẩm khác`}>+{formatCount(total - thumbs.length, 9)}</small> : null}
-  </span>;
-};

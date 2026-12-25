@@ -6,27 +6,22 @@ import { filterLocations, locationKind } from "@/components/location-picker";
 import { formatTimeRange } from "@/order/order-history";
 
 const style = readFileSync(new URL("./order-preview.scss", import.meta.url), "utf8");
-const sectionStart = style.indexOf("Rà lỗi nhỏ (26): rà");
-const section = style.slice(sectionStart);
 const require = createRequire(import.meta.url);
 
 describe("Rà lỗi nhỏ (26)", () => {
-  it("keeps the section at the end of order-preview.scss", () => {
-    expect(section.length).toBeGreaterThan(2000);
-    expect(sectionStart).toBeGreaterThan(style.indexOf("Rà bản chưa đặt hàng (25)"));
-  });
-
   it("lets sheets and dialogs cover the header (no lingering stacking context on <main>)", () => {
-    expect(section).toMatch(/\.hn-content--fade\s*\{\s*animation-fill-mode:\s*backwards;\s*\}/);
+    expect(style).toMatch(/\.hn-content--fade \{ animation: hn-content-fade [^;}]* backwards; \}/);
+    expect(style).not.toMatch(/hn-content-fade [^;}]*\b(both|forwards)\b/);
   });
 
   it("positions toasts from the measured bottom bars and no longer special-cases the cart", () => {
-    expect(section).toContain("bottom: var(--hn-toast-bottom");
+    expect(style).toContain("bottom: var(--hn-toast-bottom");
     expect(style).not.toContain("body:not(:has(.order-sticky-bar)) .zaui-snackbar");
   });
 
   it("uses one brand navy for every primary surface", () => {
-    expect(section).toMatch(/--hn-primary:\s*#0b4f6e/);
+    expect(style).toMatch(/--hn-primary:\s*#0b4f6e/);
+    expect(style).toMatch(/--st-navy:\s*#0b4f6e/);
   });
 
   it("only applies :hover styles on devices that can hover", async () => {

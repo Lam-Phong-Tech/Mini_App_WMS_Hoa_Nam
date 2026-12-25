@@ -4,6 +4,7 @@ import { useNavigate } from "@/motion/nav";
 import { AutoCarousel } from "@/components/auto-carousel";
 import { useCartActions } from "@/components/order-controls";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
+import { getOfferBadge, isShortBadge } from "@/order/voucher-offers";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
 import { isApiSuccess, PromotionDto } from "@/types/public-api";
@@ -19,7 +20,7 @@ const OFFER_ICONS: Record<PromotionDto["tone"], UiIconName> = { primary: "ticket
 /**
  * Home promotions (P10). Shows only running campaigns with their real end
  * date: no countdown timers and no invented scarcity. "Dùng mã" keeps the
- * code for checkout, where P11 checks it against the cart.
+ * code for checkout, where P11 checks it against the cart; tapping again drops it.
  */
 export const PromotionStrip = () => {
   const { api } = useAppContext();
@@ -36,9 +37,9 @@ export const PromotionStrip = () => {
   }, [api, enabled]);
   if (!cart || !actions || !promotions.length) return null;
 
-  const applyCode = (code: string) => {
-    cart.setDraft({ ...cart.draft, voucher_code: code });
-    actions.notify(cart.lines.length ? `Đã chọn mã ${code}. Mã được kiểm tra khi bạn đặt hàng.` : `Đã lưu mã ${code}. Chọn sản phẩm rồi đặt hàng để dùng mã.`, cart.lines.length > 0);
+  const toggleCode = (code: string, selected: boolean) => {
+    cart.setDraft({ ...cart.draft, voucher_code: selected ? "" : code });
+    actions.notify(selected ? `Đã bỏ mã ${code}` : `Đã chọn mã ${code}. Mã sẽ dùng khi đặt hàng.`, false);
   };
   const open = (link: NonNullable<PromotionDto["link"]>) => {
     const query = new URLSearchParams();
@@ -53,17 +54,17 @@ export const PromotionStrip = () => {
     <AutoCarousel className="offer-rail" align="start" label="Ưu đãi đang diễn ra" slides={promotions.map((promotion) => {
       const code = promotion.voucher_code;
       const selected = Boolean(code) && cart.draft.voucher_code === code;
-      const badge = promotion.badge ?? "Ưu đãi";
+      const badge = getOfferBadge(promotion.badge, "Ưu đãi");
       return { key: promotion.id, label: promotion.title, render: () => <article className={`offer-ticket${selected ? " is-selected" : ""}`}>
         {/* Cuống vé rộng theo chữ dài nhất trong nhãn, nên nhãn nào cũng nằm gọn bên trong. */}
-        <div className="offer-ticket__stub" aria-hidden="true"><UiIcon name={OFFER_ICONS[promotion.tone]} size={20} /><strong className={badge.length <= 4 ? "is-short" : undefined}>{badge}</strong></div>
+        <div className="offer-ticket__stub" aria-hidden="true"><UiIcon name={OFFER_ICONS[promotion.tone]} size={20} /><strong className={isShortBadge(badge) ? "is-short" : undefined}>{badge}</strong></div>
         <div className="offer-ticket__body">
           <h3>{promotion.title}</h3>
           {promotion.subtitle ? <p>{promotion.subtitle}</p> : null}
           <div className="offer-ticket__foot">
-            <small>{promotion.ends_at ? `Đến hết ${formatEnd(promotion.ends_at)}` : "Thường xuyên"}</small>
+            <small>{promotion.ends_at ? `Đến\u00a0${formatEnd(promotion.ends_at)}` : "Thường xuyên"}</small>
             {code
-              ? <button type="button" aria-pressed={selected} aria-label={selected ? `Đã chọn mã ${code}` : `Dùng mã ${code}`} onClick={() => applyCode(code)}><span>{selected ? <><UiIcon name="check" size={16} />Đã chọn</> : "Dùng mã"}</span></button>
+              ? <button type="button" aria-pressed={selected} aria-label={selected ? `Đã chọn mã ${code}, bấm để bỏ` : `Dùng mã ${code}`} onClick={() => toggleCode(code, selected)}><span>{selected ? "Đã chọn" : "Dùng mã"}</span></button>
               : promotion.link ? <button type="button" aria-label={`Xem hàng: ${promotion.title}`} onClick={() => open(promotion.link as NonNullable<PromotionDto["link"]>)}><span>Xem hàng</span></button> : null}
           </div>
         </div>

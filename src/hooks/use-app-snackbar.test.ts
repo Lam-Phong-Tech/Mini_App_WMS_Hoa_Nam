@@ -16,6 +16,6 @@ describe("toast clearance above the bottom bars", () => {
   it("ignores the product buy bar while it is tucked away", () => {
     expect(BOTTOM_BAR_SELECTOR).toContain(".detail-template__conversion:not(.is-tucked)");
     expect(BOTTOM_BAR_SELECTOR).toContain(".order-sticky-bar");
-    expect(BOTTOM_BAR_SELECTOR).toContain(".hn-bottom-navigation");
+    expect(BOTTOM_BAR_SELECTOR).toContain(".tab-bar");
   });
 });

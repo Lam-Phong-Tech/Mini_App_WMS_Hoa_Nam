@@ -3,50 +3,55 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(process.cwd(), "src/css/order-preview.scss"), "utf8");
-const section = css.slice(css.indexOf("Máy tính bảng (27): rà"));
+const page = (name: string) => readFileSync(new URL(`../pages/${name}.tsx`, import.meta.url), "utf8");
 
-describe("Máy tính bảng (27)", () => {
-  it("đặt sau đợt Rà lỗi nhỏ (26)", () => {
-    expect(css.indexOf("Máy tính bảng (27): rà")).toBeGreaterThan(css.indexOf("Rà lỗi nhỏ (26): rà"));
+/** Mọi luật nằm trong `@media (min-width: 701px)`, kể cả khi còn thêm điều kiện chiều cao. */
+const tablet = [...css.matchAll(/@media \(min-width: 701px\)([^{]*)\{/g)].map((match) => {
+  let depth = 1;
+  let end = match.index + match[0].length;
+  while (depth && end < css.length) { if (css[end] === "{") depth += 1; if (css[end] === "}") depth -= 1; end += 1; }
+  return css.slice(match.index, end);
+}).join("\n");
+
+describe("Máy tính bảng", () => {
+  it("không có khung máy tính riêng: Zalo thật luôn là khung di động ở mọi bề rộng", () => {
+    expect(css).not.toContain("hn-desktop-navigation");
+    expect(css).not.toMatch(/data-host="browser"/);
   });
 
-  it("bản trình duyệt dùng khung di động ở mọi bề rộng, giống Zalo thật", () => {
-    expect(css).not.toMatch(/@media \(min-width: 701px\) and \(max-width: 1199px\) \{\s*\/\* Ẩn hàng menu kiểu máy tính/);
-    expect(css).toMatch(/@media \(min-width: 701px\) \{\s*\/\* Ẩn hàng menu kiểu máy tính/);
+  it("lề nội dung là một biến: 12px ở máy rất hẹp, 16px trên điện thoại, 32px trên máy tính bảng", () => {
+    expect(css).toMatch(/\.hn-page \{[^}]*--hn-gutter: 16px;/);
+    expect(css).toContain("@media (max-width: 359px) { .hn-page { --hn-gutter: 12px; } }");
+    expect(css).toContain("@media (min-width: 701px) { .hn-page { --hn-gutter: 32px; } }");
+    // Hàng trượt ngang, thanh dính và đầu trang đều tính từ biến này, không đóng cứng 16px.
+    expect(css).toContain("scroll-padding-inline: var(--hn-gutter)");
+    expect(css).toMatch(/\.order-sticky-bar \{[^}]*var\(--hn-gutter\)/);
+    expect(css).toMatch(/\.action-bar \{[^}]*var\(--hn-gutter\)/);
   });
 
-  it("lề nội dung dùng chung một biến cho băng cuộn, ô tìm và thanh dính", () => {
-    expect(section).toContain("@media (min-width: 701px) { .hn-page { --hn-gutter: 32px; } }");
-    expect(section).toContain("scroll-padding-inline: var(--hn-gutter)");
-    expect(section).toContain(".hn-topbar-search { width: calc(100% - 2 * var(--hn-gutter)) !important;");
-    expect(section).toContain(".detail-template__conversion { padding-inline: var(--hn-gutter) !important; }");
+  it("một mốc điện thoại và máy tính bảng: 700px và 701px", () => {
+    const widths = [...css.matchAll(/\((?:min|max)-width: (\d+)px\)/g)].map((match) => Number(match[1]));
+    // 600 và 1000 chỉ đổi số cột của lưới sản phẩm; 359 là máy rất hẹp.
+    expect([...new Set(widths)].sort((a, b) => a - b)).toEqual([359, 600, 700, 701, 1000]);
+    expect(css).toContain("--grid-cols: 3;");
+    expect(css).toContain("--grid-cols: 4;");
   });
 
-  it("thẻ dính nằm dưới đầu trang và thẻ sản phẩm của form yêu cầu không dính", () => {
-    expect(section).toContain(".order-summary { top: calc(var(--hn-header-h) + 16px); }");
-    expect(section).toContain(".quote-screen .quote-context { position: static; }");
-  });
-
-  it("tấm lọc, kết quả tìm kiếm và mã giảm giá có bố cục riêng cho máy bảng", () => {
-    expect(section).toContain(".zaui-sheet-content:has(> .filter-sheet__content)");
-    expect(section).toContain("grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;");
-    expect(section).toContain(".order-summary .cart-vouchers ul { flex-wrap: wrap; overflow: visible; }");
-  });
-
-  it("Bố cục máy tính bảng (28): dùng cột thay vì kéo giãn bố cục điện thoại", () => {
-    const layout = css.slice(css.indexOf("Bố cục máy tính bảng (28):"));
-    expect(layout).toContain(".order-timeline { display: grid; grid-auto-flow: column;");
-    expect(layout).toContain(":is(.compare-roster, .compare-model-facts, .compare-spec-values)");
-    expect(layout).toContain(".selection-screen__products:has(> .selection-list) > .selection-summary { position: sticky;");
-    expect(layout).toContain(".detail-template__layout { grid-template-columns: repeat(2, minmax(0, 1fr));");
-  });
-
-  it("iOS và giỏ hàng máy tính bảng (29): ô nhập đủ 16px, gợi ý không chạy dưới khung tóm tắt", () => {
-    const section = css.slice(css.indexOf("iOS và giỏ hàng máy tính bảng (29):"));
-    expect(section).toMatch(/select, textarea\) \{ font-size: 16px !important; \}/);
-    expect(section).toContain(".order-summary { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / span 2; }");
+  it("giỏ và chi tiết đơn chia hai cột, tóm tắt dính ngay dưới đầu trang khi màn đủ cao", () => {
+    expect(tablet).toMatch(/:is\(\.order-screen--cart, \.order-screen--detail\) \.order-layout \{ grid-template-columns: minmax\(0, 1fr\) minmax\(290px, 350px\)/);
+    expect(css).toMatch(/@media \(min-width: 701px\) and \(min-height: 821px\) \{[^}]*\.order-summary \{ position: sticky; top: calc\(var\(--hn-header-h, 60px\) \+ 16px\)/);
     // Gợi ý thêm đứng ngoài khung hai cột, chiếm trọn hàng ở mọi cỡ máy.
-    const order = readFileSync(new URL("../pages/order.tsx", import.meta.url), "utf8");
-    expect(order).toMatch(/<\/aside>\s*<\/div>[^<]*<CartSuggestions/);
+    expect(page("order")).toMatch(/<\/aside>\s*<\/div>[^<]*<CartSuggestions/);
+  });
+
+  it("dùng cột thay vì kéo giãn bố cục điện thoại", () => {
+    expect(tablet).toMatch(/\.detail-template__layout \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(tablet).toMatch(/\.pd-stage \{ position: sticky; top: calc\(var\(--hn-header-h, 53px\) \+ 16px\)/);
+    expect(tablet).toMatch(/\.order-timeline \{[^}]*grid-auto-flow: column/);
+    expect(tablet).toMatch(/\.result-list:not\(\.result-list--virtual\)[^{]*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  });
+
+  it("ô nhập đủ 16px: nhỏ hơn thì iPhone tự phóng to màn khi chạm", () => {
+    expect(css).toMatch(/select, textarea\) \{ font-size: 16px !important; \}/);
   });
 });

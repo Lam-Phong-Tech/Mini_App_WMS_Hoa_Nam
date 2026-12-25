@@ -6,7 +6,7 @@ const style = readFileSync(new URL("../css/uat-retest-v9-tc-ui10.scss", import.m
 
 describe("saved-products request action", () => {
   it("shows the approved device-local storage notice for saved products", () => {
-    expect(page).toContain('library-storage-note library-storage-note--saved');
+    expect(page).toContain('className="library-foot"');
     expect(page).toContain("Danh sách chỉ lưu trên máy này");
   });
 
@@ -18,16 +18,18 @@ describe("saved-products request action", () => {
   });
 
   it("renders a count/CTA row and the saved-library progress line", () => {
-    expect(page).toContain('className="library-saved-request"');
+    expect(page).toContain("<output>{library.products.length} sản phẩm</output>");
+    expect(page).toContain('className="library-head"');
     expect(page).toContain("Đã hiển thị {library.products.length} / {library.products.length} sản phẩm");
     expect(style).toMatch(/\.hn-page--saved \.library-saved-request\s*\{[\s\S]*?display: flex;/);
     expect(style).toMatch(/background: var\(--hn-gradient-primary\);/);
   });
 
   it("uses the approved compact empty state for a saved library with no products", () => {
-    expect(page).toContain('className="library-empty-count"');
+    expect(page).toContain('className="hn-empty"');
     expect(page).toContain("Bạn chưa lưu sản phẩm nào");
-    expect(page).toContain("Chạm “Lưu” trên sản phẩm để tìm lại tại đây.");
+    // Nút lưu trên thẻ là hình trái tim, không có chữ "Lưu", nên câu chỉ dẫn gọi đúng thứ khách nhìn thấy.
+    expect(page).toContain("Chạm hình trái tim trên sản phẩm để lưu lại.");
     expect(page).toContain("Khám phá sản phẩm");
     expect(page).not.toContain("<EmptyCatalogue");
     expect(style).toMatch(/\.hn-page--saved \.library-empty--saved\s*\{[\s\S]*?border-radius: 16px;/);

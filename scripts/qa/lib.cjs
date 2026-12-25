@@ -28,7 +28,9 @@ const { chromium } = require("playwright");
 const ROOT = path.resolve(__dirname, "..", "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "hn-qa-"));
 // catalogue = bản CHƯA bật đặt hàng (chế độ dev-preview, dữ liệu mẫu, chỉ xem và gửi yêu cầu).
-const PORTS = { mock: 4190, http: 4191, dist: 4192, catalogue: 4193 };
+// QA_PORT_BASE: đổi dải cổng để chạy hai lượt kiểm thử cùng lúc.
+const PORT_BASE = Number(process.env.QA_PORT_BASE) || 4190;
+const PORTS = { mock: PORT_BASE, http: PORT_BASE + 1, dist: PORT_BASE + 2, catalogue: PORT_BASE + 3 };
 const MOCK_LATENCY_MS = 350;
 
 const readEnvValue = (file, key) => {
@@ -319,7 +321,7 @@ const openSession = async (browser, server, options = {}) => {
     /** Chờ app dựng xong và hết khung chờ tải. */
     async settle(timeout = 15_000) {
       await page.waitForSelector(".hn-shell, .hn-page, .route-loading", { timeout });
-      await page.waitForFunction(() => !document.querySelector('.route-loading, .catalogue-skeleton, .detail-skeleton, .row-skeleton, .home-stage__skeleton, [aria-busy="true"]:not(button)'), null, { timeout }).catch(() => undefined);
+      await page.waitForFunction(() => !document.querySelector('.route-loading, .wait, .home-stage__skeleton, [aria-busy="true"]:not(button)'), null, { timeout }).catch(() => undefined);
       await page.waitForTimeout(250);
     },
     scrollTo: (y) => page.evaluate((top) => document.querySelector(".hn-page")?.scrollTo(0, top), y),
@@ -338,6 +340,9 @@ const openSession = async (browser, server, options = {}) => {
 
 /* Luồng dùng chung (máy chủ mẫu) --------------------------------------------- */
 
+/** Tấm trượt mở, đóng xong và bắt đầu nhận chạm (bottom-sheet.tsx: TAP_GUARD_MS, EXIT_MS 300ms). */
+const SHEET_MS = 450;
+
 const flows = {
   /** Chọn ô radio/checkbox bằng cách chạm vào nhãn của nó (ô gốc bị ẩn sau thẻ tùy biến). */
   async pick(page, selector) {
@@ -350,7 +355,7 @@ const flows = {
     await session.go("/products");
     const buttons = session.page.locator(".order-add-button:not(.order-add-button--preorder)");
     await buttons.first().waitFor({ timeout: 10_000 });
-    const inCart = () => Number.parseInt(document.querySelector(".hn-nav-badge")?.textContent ?? "0", 10) || 0;
+    const inCart = () => Number.parseInt(document.querySelector(".tab-bar__badge")?.textContent ?? "0", 10) || 0;
     for (let index = 0; index < count; index += 1) {
       const before = await session.page.evaluate(inCart);
       await buttons.first().click();
@@ -385,13 +390,13 @@ const flows = {
     await page.waitForSelector(".order-row--recipient", { timeout: 20_000 });
     await page.locator(".order-row--recipient").click();
     await page.waitForSelector("#order-full_name, .recipient-card", { timeout: 10_000 });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(SHEET_MS);
   },
   /** Bấm nút xác nhận của tấm đang mở; tấm đóng khi thông tin hợp lệ. */
   async saveSheet(page) {
-    if (!(await page.locator(".order-form-sheet").count())) return;
-    await page.locator(".order-form-sheet__foot .order-button").click();
-    await page.waitForTimeout(500);
+    if (!(await page.locator(".order-form-sheet:not(.is-closing)").count())) return;
+    await page.locator(".order-form-sheet .hn-sheet__foot .order-button").click();
+    await page.waitForTimeout(SHEET_MS);
   },
   /** Tên và SĐT đã có sẵn thì gói thành thẻ; bấm "Sửa" để mở lại hai ô nhập. */
   async editRecipient(page) {
@@ -404,17 +409,16 @@ const flows = {
   async applyVoucher(page, code) {
     if (!(await page.locator(".voucher-sheet").count())) await page.locator(".voucher-row").first().click();
     await page.waitForSelector('.voucher-sheet__list[aria-busy="false"]', { timeout: 10_000 });
+    await page.waitForTimeout(SHEET_MS);
     await page.fill('input[aria-label="Nhập mã giảm giá"]', code);
     await page.locator('.voucher-sheet__form button[type="submit"]').click();
+    // Mã đúng thì tấm tự đóng và dòng "Mã giảm giá" đổi thành mã vừa gõ; mã sai thì tấm mở nguyên kèm lý do.
     const outcome = await page.waitForFunction((code) => {
       const error = document.querySelector("#voucher-sheet-error")?.textContent.trim();
       if (error) return { error };
-      return document.querySelector('.voucher-sheet__form input').value === "" && document.querySelector(".voucher-sheet").textContent.includes(code) ? { error: null } : false;
+      return !document.querySelector(".voucher-sheet") && document.querySelector(".voucher-row.is-applied b")?.textContent === code ? { error: null } : false;
     }, code.toUpperCase(), { timeout: 8000 }).then((handle) => handle.jsonValue());
-    if (outcome.error) return outcome.error;
-    await page.locator(".voucher-sheet__apply").click();
-    await page.waitForSelector(".voucher-row.is-applied", { timeout: 8000 });
-    return null;
+    return outcome.error;
   },
   async fillRecipient(session, { name = "Nguyễn Văn An", phone = "0901234567", method = "PICKUP" } = {}) {
     const { page } = session;
@@ -430,7 +434,7 @@ const flows = {
     await flows.saveSheet(page);
     await page.locator(".order-row--time").click();
     await page.waitForSelector("#order-note", { timeout: 10_000 });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(SHEET_MS);
   },
   async fillNote(session, note) {
     await flows.openTime(session.page);
@@ -443,12 +447,9 @@ const flows = {
     await flows.pick(page, 'input[name="fulfillment_method"][value="DELIVERY"]');
     await page.waitForTimeout(400);
     if (await page.locator("button#order-province_code").count()) {
-      await page.click("button#order-province_code");
-      await page.locator(".order-location-sheet__list button").first().click();
-      await page.waitForTimeout(500);
+      await flows.pickPlace(page, "#order-province_code");
       if (await page.locator("button#order-ward_name").count()) {
-        await page.click("button#order-ward_name");
-        await page.locator(".order-location-sheet__list button").first().click();
+        await flows.pickPlace(page, "#order-ward_name");
       } else {
         await page.fill("input#order-ward_name", "Phường Ba Đình");
       }
@@ -456,6 +457,14 @@ const flows = {
     } else {
       await page.fill("#order-address", `${street}, Phường Ba Đình, Hà Nội`);
     }
+  },
+  /** Mở tấm chọn tỉnh hoặc phường, chọn dòng thứ `index` rồi chờ tấm đóng hẳn. */
+  async pickPlace(page, field, index = 0) {
+    await page.click(`button${field}`);
+    await page.waitForSelector(".location-sheet__list button", { timeout: 10_000 });
+    await page.waitForTimeout(SHEET_MS);
+    await page.locator(".location-sheet__list button").nth(index).click();
+    await page.waitForTimeout(SHEET_MS);
   },
   /** Lưu thông tin nhận hàng để về lại màn giỏ, nơi có tóm tắt đơn và nút "Đặt hàng". */
   async review(session) {
@@ -508,14 +517,24 @@ const flows = {
     const handle = await page.waitForFunction(() => { const code = document.querySelector(".order-success__meta b")?.textContent?.trim() ?? ""; return /^PV-[A-Z0-9-]+$/.test(code) ? code : false; }, null, { timeout });
     return handle.jsonValue();
   },
+  /** Câu báo đơn chưa gửi được, đứng ngay trên nút đặt hàng ở đáy màn. */
+  async failure(page, timeout = 25_000) {
+    const note = page.locator(".order-sticky-bar .order-stop:not(.order-stop--info)");
+    await note.waitFor({ timeout });
+    return note.innerText();
+  },
+  /** Gửi hỏng thì chính nút đặt hàng đổi thành "Thử lại". */
+  async retryOrder(page) {
+    await page.locator(".order-sticky-bar .order-place", { hasText: "Thử lại" }).click();
+  },
   /** Mở chi tiết một đơn như khách quay lại sau: tra cứu bằng mã đơn + số điện thoại. */
   async openOrder(session, code, phone = "0901234567") {
     const { page } = session;
     await session.go(`/orders/${code}`, 500);
+    // Đường dẫn đã có mã đơn nên app chỉ hỏi số điện thoại.
     if (await page.locator("#lookup-phone").count()) {
-      await page.fill("#lookup-code", code);
       await page.fill("#lookup-phone", phone);
-      await page.getByRole("button", { name: /Tra cứu/ }).click();
+      await page.getByRole("button", { name: "Xem đơn hàng" }).click();
     }
     await page.waitForSelector(".order-status-card", { timeout: 12_000 });
     await session.settle();

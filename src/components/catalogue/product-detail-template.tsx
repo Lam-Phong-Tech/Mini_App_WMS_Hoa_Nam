@@ -5,7 +5,8 @@ import { useOrderCart } from "@/state/order-context";
 
 import { getAvailabilityLabel, getProductDisplayName, getProductMedia, getVisibleVariants, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { getKeySpecs } from "@/catalogue/key-specs";
-import { SpecValue } from "@/components/catalogue/spec-value";
+import { formatSpecText, SpecValue } from "@/components/catalogue/spec-value";
+import { ChipChoice } from "@/components/chip-choice";
 import { ContactActions } from "@/components/catalogue/contact-actions";
 import { DetailTabs } from "@/components/catalogue/detail-tabs";
 import { ProductGallery } from "@/components/catalogue/product-gallery";
@@ -129,138 +130,100 @@ export const ProductDetailTemplate = ({
     state: isPreorder ? "is-preorder" : "is-success",
   });
 
+  // Bước mua đứng ngay dưới giá; hàng đặt trước thì khách đọc về máy trước rồi mới tới cách đặt.
+  const purchase = orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} /> : null;
+  const linkedList = (title: string, items: typeof visibleBundleItems) => items.length ? <div className="pd-block">
+    <h2>{title}</h2>
+    <ul className="pd-list">
+      {items.map((item, index) => <li key={`${item.product_slug ?? "label"}:${index}`}>
+        {item.product_slug ? <button type="button" className="stage-link" onClick={() => onOpenProduct(item.product_slug!)}>{visibleText(item.label)}</button> : visibleText(item.label)}
+      </li>)}
+    </ul>
+  </div> : null;
+
   return (
-    <article className="product-detail-template" ref={articleRef}>
+    <article className="pd" ref={articleRef}>
       <DetailTabs hostRef={articleRef} resetKey={`${product.product_id}:${relatedProducts.length}`} />
       <div className="detail-template__layout">
-      <section className="detail-template__gallery" aria-label="Hình ảnh sản phẩm">
-        <ProductGallery product={product} variant={selectedVariant} />
-        {hasGalleryMedia ? <button className="detail-template__zoom" type="button" onClick={() => onOpenGallery(selectedVariant?.variant_id)}>
-          <UiIcon name="zoomIn" size={17} strokeWidth={2} />
-          Xem ảnh lớn
-        </button> : null}
+      <section className="pd-stage" aria-label="Hình ảnh sản phẩm">
+        <ProductGallery product={product} variant={selectedVariant} onOpen={() => onOpenGallery(selectedVariant?.variant_id)} />
+        {hasGalleryMedia ? <button className="pd-zoom" type="button" aria-label="Xem ảnh lớn" onClick={() => onOpenGallery(selectedVariant?.variant_id)}><UiIcon name="zoomIn" size={20} /></button> : null}
       </section>
 
       <div className="detail-template__summary">
-      <section className="detail-template__identity">
-        <div className="detail-template__topline">
-          {codeLabel ? <p className="detail-template__code">{codeLabel}</p> : null}
-          <p className={`detail-template__status${isPreorder ? " is-preorder" : ""}`}><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={17} />{isPreorder ? "Hàng đặt trước" : availabilityLabel}</p>
+      <section className="pd-buy">
+        <div className="pd-top">
+          <div className="pd-top__facts">
+            {codeLabel ? <p>{codeLabel}</p> : null}
+            <p className="pd-top__status"><UiIcon name={isPreorder ? "clock" : "checkCircle"} size={17} />{isPreorder ? "Hàng đặt trước" : availabilityLabel}</p>
+          </div>
           <div className="detail-template__identity-actions">
-            <button type="button" className={`detail-template__save ${isSaved ? "is-saved" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
-              <UiIcon name="heart" size={22} /><span className="order-visually-hidden">{isSaved ? "Đã lưu" : "Lưu"}</span>
+            <button type="button" className={`pd-tool${isSaved ? " is-on" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
+              <UiIcon name="heart" size={23} /><span className="order-visually-hidden">{isSaved ? "Đã lưu" : "Lưu"}</span>
             </button>
-            <button type="button" className={`detail-template__save ${isCompared ? "is-saved" : ""}`} aria-label={isCompared ? "Bỏ khỏi so sánh" : "So sánh sản phẩm"} aria-pressed={isCompared} onClick={onToggleCompare}>
-              <UiIcon name="gitCompare" size={22} /><span className="order-visually-hidden">{isCompared ? "Đang so sánh" : "So sánh"}</span>
+            <button type="button" className={`pd-tool${isCompared ? " is-on" : ""}`} aria-label={isCompared ? "Bỏ khỏi so sánh" : "So sánh sản phẩm"} aria-pressed={isCompared} onClick={onToggleCompare}>
+              <UiIcon name="gitCompare" size={23} /><span className="order-visually-hidden">{isCompared ? "Đang so sánh" : "So sánh"}</span>
             </button>
           </div>
         </div>
         <h1>{getProductDisplayName(product)}</h1>
+        {category ? <p className="detail-template__model">{category}</p> : null}
         <OrderPrice product={product} variant={selectedVariant} />
-        {keySpecs.length ? <dl className="detail-template__key-specs">
+        {/* Hàng chưa về: giá trên app là giá tham khảo, nói rõ ngay dưới giá để không trái với bước "xác nhận giá". */}
+        {orderCart && isPreorder && getSellable(product, selectedVariant).unitPrice !== null ? <p className="pd-price-note">Giá dự kiến, Hoa&nbsp;Nam xác nhận khi có hàng</p> : null}
+        {variants.length > 1 && selectedVariant ? <ChipChoice name="detail-variant" legend="Phiên bản" wrap value={selectedVariant.variant_id}
+          options={variants.map((variant, index) => ({ value: variant.variant_id, label: visibleText(variant.variant_name) ?? visibleText(variant.primary_code) ?? `Phiên bản ${index + 1}` }))} onChange={setSelectedVariantId} /> : null}
+        {canAddToCart ? purchase : null}
+        {keySpecs.length ? <dl className="pd-specs">
           {keySpecs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}
         </dl> : null}
-        {lead ? <p className="detail-template__lead">{lead}</p> : null}
-        {category ? <p className="detail-template__model">{category}</p> : null}
-        {variants.length > 1 ? (
-          <div className="detail-template__variants" aria-label="Chọn phiên bản">
-            <span>Phiên bản</span>
-            <div>
-              {variants.map((variant) => (
-                <button
-                  key={variant.variant_id}
-                  type="button"
-                  className={selectedVariant?.variant_id === variant.variant_id ? "is-selected" : ""}
-                  aria-pressed={selectedVariant?.variant_id === variant.variant_id}
-                  onClick={() => setSelectedVariantId(variant.variant_id)}
-                >
-                  {visibleText(variant.variant_name)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {orderCart ? <OrderDetailPurchase product={product} variant={selectedVariant} quantity={orderQuantity} onQuantityChange={setOrderQuantity} /> : null}
+        {lead ? <p className="pd-lead">{lead}</p> : null}
+        {canAddToCart ? null : purchase}
       </section>
 
-      <section className="detail-template__panel detail-template__panel--reference">
-        {benefitItems.length ? (
-          <div className="detail-template__block detail-template__benefits">
-            <h2>Công dụng và đặc điểm</h2>
-            <ul className="detail-template__feature-chips">
-              {benefitItems.map((benefit, index) => <li key={`${benefit}:${index}`}><UiIcon name="check" size={16} strokeWidth={2.2} />{benefit}</li>)}
-            </ul>
-          </div>
-        ) : null}
-        {usage ? <p className="detail-template__body detail-template__usage">{usage}</p> : null}
-        {packageContents ? (
-          <div className="detail-template__block detail-template__block--muted">
-            <h2>Phụ kiện và cấu hình</h2>
-            <p className="detail-template__body">{packageContents}</p>
-          </div>
-        ) : null}
-        {visibleBundleItems.length ? (
-          <div className="detail-template__block detail-template__block--muted">
-            <h2>Bao gồm</h2>
-            <ul className="detail-template__linked-list">
-              {visibleBundleItems.map((item, index) => (
-                <li key={`${item.product_slug ?? "label"}:${index}`}>
-                  {item.product_slug ? <button type="button" onClick={() => onOpenProduct(item.product_slug!)}>{visibleText(item.label)}</button> : visibleText(item.label)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {visibleCompatibility.length ? (
-          <div className="detail-template__block detail-template__block--muted">
-            <h2>Tương thích</h2>
-            <ul className="detail-template__linked-list">
-              {visibleCompatibility.map((item, index) => (
-                <li key={`${item.product_slug ?? "label"}:${index}`}>
-                  {item.product_slug ? <button type="button" onClick={() => onOpenProduct(item.product_slug!)}>{visibleText(item.label)}</button> : visibleText(item.label)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <div className="detail-template__consult-card">
-          <span className="detail-template__consult-icon"><UiIcon name="message" size={20} /></span>
-          <p className="detail-template__consult-copy">{canAddToCart ? "Cần tư vấn thêm trước khi đặt? Gọi hoặc nhắn Hoa Nam để được hỗ trợ." : "Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng."}</p>
-          {orderCart ? <ContactActions config={config} className="detail-template__consult-actions" /> : null}
+      <section className="pd-section">
+        {benefitItems.length ? <div className="pd-block">
+          <h2>Công dụng và đặc điểm</h2>
+          <ul className="pd-list">{benefitItems.map((benefit, index) => <li key={`${benefit}:${index}`}>{benefit}</li>)}</ul>
+        </div> : null}
+        {usage ? <p className="pd-text">{usage}</p> : null}
+        {packageContents ? <div className="pd-block"><h2>Phụ kiện và cấu hình</h2><p className="pd-text">{packageContents}</p></div> : null}
+        {linkedList("Bao gồm", visibleBundleItems)}
+        {linkedList("Tương thích", visibleCompatibility)}
+        <div className="pd-consult">
+          <UiIcon name="message" size={22} />
+          <p>{orderCart ? "Cần tư vấn thêm? Gọi hoặc nhắn Hoa\u00a0Nam để được hỗ trợ." : "Quan tâm đến sản phẩm này? Gửi yêu cầu để được tư vấn về sản phẩm và đặt hàng."}</p>
+          {orderCart ? <ContactActions config={config} /> : null}
         </div>
       </section>
-
       </div>
       </div>
 
       <div className="detail-template__information-grid">
-      <section className="detail-template__information" aria-label="Thông tin sản phẩm">
+      <section className="pd-section" aria-label="Thông tin sản phẩm">
         <h2>Thông tin sản phẩm</h2>
-        <dl className="detail-template__classification">
+        <dl className="pd-facts">
           {productFacts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd className={fact.state}>
             {fact.state ? <span className="detail-template__availability"><UiIcon name={fact.state === "is-preorder" ? "clock" : "checkCircle"} size={16} />{fact.value}</span> : fact.value}
           </dd></div>)}
         </dl>
       </section>
 
-      <section className="detail-template__specifications detail-template__information" aria-label="Thông số kỹ thuật">
+      <section className="pd-section pd-section--specs" aria-label="Thông số kỹ thuật">
         <h2>Thông số kỹ thuật</h2>
-        {specGroups.map((group) => (
-          <div key={group.code} className="detail-template__spec-group">
-            {specGroups.length > 1 ? <h3>{group.label}</h3> : null}
-            {group.items.map((item) => <div key={item.code}><span>{item.label}</span><strong>{item.value}{item.unit ? ` ${item.unit}` : ""}</strong></div>)}
-          </div>
-        ))}
-        <p className="detail-template__spec-note">Liên hệ để được tư vấn thông số phù hợp với công việc của bạn.</p>
-        <button type="button" className="detail-template__spec-help" onClick={onRequestSpecification}>Tư vấn thông số <UiIcon name="arrowRight" size={18} /></button>
+        {specGroups.map((group) => <div key={group.code} className="pd-spec-group">
+          {specGroups.length > 1 ? <h3>{group.label}</h3> : null}
+          <dl className="pd-facts">{group.items.map((item) => <div key={item.code}><dt>{item.label}</dt><dd>{formatSpecText(`${item.value}${item.unit ? ` ${item.unit}` : ""}`)}</dd></div>)}</dl>
+        </div>)}
+        <p className="pd-text">Liên hệ để được tư vấn thông số phù hợp với công việc của bạn.</p>
+        <button type="button" className="stage-link" onClick={onRequestSpecification}>Tư vấn thông số<UiIcon name="arrowRight" size={18} /></button>
       </section>
-
       </div>
 
       {relatedProducts.length ? (
-        <section className="detail-template__related" aria-label="Sản phẩm liên quan">
+        <section className="pd-section pd-section--related" aria-label="Sản phẩm liên quan">
           <h2>Sản phẩm liên quan</h2>
-          <p>{relatedAreSameCategory ? "Khám phá thêm sản phẩm cùng danh mục." : "Khám phá thêm sản phẩm cùng nhóm."}</p>
+          <p className="pd-text">{relatedAreSameCategory ? "Khám phá thêm sản phẩm cùng danh mục." : "Khám phá thêm sản phẩm cùng nhóm."}</p>
           <ProductRail products={relatedProducts} label="Sản phẩm liên quan" onOpen={(related) => onOpenProduct(related.slug)} />
         </section>
       ) : null}

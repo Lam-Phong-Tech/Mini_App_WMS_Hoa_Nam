@@ -100,13 +100,14 @@ export const isOrderOpen = (status: PublicOrderStatus): boolean => status !== "D
 
 export type OrderStatusTone = "info" | "progress" | "success" | "danger";
 
-export const ORDER_STATUS_META: Record<PublicOrderStatus, { label: string; description: string; tone: OrderStatusTone }> = {
-  NEW: { label: "Chờ xác nhận", description: "Hoa Nam đã nhận đơn và sẽ gọi xác nhận trong giờ làm việc.", tone: "info" },
+/** `passed`: tên của bước khi đơn đã đi qua nó, để đơn hoàn tất không còn đọc thấy "Đang soạn hàng". */
+export const ORDER_STATUS_META: Record<PublicOrderStatus, { label: string; passed?: string; description: string; tone: OrderStatusTone }> = {
+  NEW: { label: "Chờ xác nhận", passed: "Đã đặt hàng", description: "Hoa\u00a0Nam đã nhận đơn và sẽ gọi xác nhận trong giờ làm việc.", tone: "info" },
   CONFIRMED: { label: "Đã xác nhận", description: "Đơn đã được xác nhận, kho sẽ soạn hàng theo ngày bạn chọn.", tone: "progress" },
-  PREPARING: { label: "Đang soạn hàng", description: "Kho đang soạn hàng cho đơn của bạn.", tone: "progress" },
-  SHIPPING: { label: "Đang giao hàng", description: "Đơn đang trên đường giao đến bạn. Vui lòng để ý điện thoại.", tone: "progress" },
-  READY: { label: "Sẵn sàng nhận", description: "Hàng đã sẵn sàng tại điểm nhận. Mang mã đơn khi đến nhận.", tone: "progress" },
-  DONE: { label: "Hoàn tất", description: "Đơn hàng đã hoàn tất. Cảm ơn bạn đã mua hàng tại Hoa Nam.", tone: "success" },
+  PREPARING: { label: "Đang soạn hàng", passed: "Đã soạn hàng", description: "Kho đang soạn hàng cho đơn của bạn.", tone: "progress" },
+  SHIPPING: { label: "Đang giao hàng", passed: "Đã giao hàng", description: "Đơn đang trên đường giao đến bạn. Vui lòng để ý điện thoại.", tone: "progress" },
+  READY: { label: "Sẵn sàng nhận", passed: "Đã sẵn sàng", description: "Hàng đã sẵn sàng tại điểm nhận. Mang mã đơn khi đến nhận.", tone: "progress" },
+  DONE: { label: "Hoàn tất", description: "Đơn hàng đã hoàn tất. Cảm ơn bạn đã mua hàng tại Hoa\u00a0Nam.", tone: "success" },
   CANCELLED: { label: "Đã hủy", description: "Đơn hàng đã được hủy.", tone: "danger" },
 };
 
@@ -117,9 +118,17 @@ export const getOrderSteps = (method: FulfillmentMethodCode): PublicOrderStatus[
 export const formatOrderDateTime = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  // Giờ Việt Nam cố định: khách và cửa hàng đọc cùng một mốc dù máy đặt múi giờ khác.
-  return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
+  // Giờ Việt Nam cố định: khách và cửa hàng đọc cùng một mốc dù máy đặt múi giờ khác. Ngày trước, giờ sau, như lịch nhận hàng.
+  const local = new Date(date.getTime() + 7 * 3_600_000).toISOString();
+  return `${formatIsoDay(local)}/${local.slice(0, 4)}, ${local.slice(11, 16)}`;
 };
+
+const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+const formatIsoDay = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** Ngày nhận hàng, một kiểu cho mọi màn: "Thứ Bảy 26/12". Dấu cách không ngắt để thứ và ngày không bị tách dòng. */
+export const formatReceiveDate = (isoDate: string): string =>
+  `${WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()]} ${formatIsoDay(isoDate)}`.replace(/ /g, "\u00a0");
 
 /** Khung giờ viết một kiểu "08:00–12:00" dù nguồn trả "08:00 - 12:00" hay "08:00-12:00". */
 export const formatTimeRange = (label: string | null | undefined): string =>

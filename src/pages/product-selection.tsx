@@ -1,13 +1,14 @@
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { INPUT_LIMITS, limitTyping } from "@/validation/text-input";
-import { useNavigate } from "@/motion/nav";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "zmp-ui";
+import { INPUT_LIMITS, limitTyping, SEARCH_PLACEHOLDER } from "@/validation/text-input";
+import { useBack, useNavigate } from "@/motion/nav";
 
-import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
-import { PublicImage } from "@/components/catalogue/public-image";
+import { ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { ProductPick } from "@/components/catalogue/product-pick";
 import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
-import { getAvailabilityLabel, getProductDisplayName, getPublicProducts, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
+import { getPublicProducts, normalizeSearchText } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
@@ -22,10 +23,17 @@ const route = getFoundationRoute("selection");
 
 const ProductSelectionPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Mở từ form ("Chọn sản phẩm", "Sửa danh sách") thì xong là về lại đúng form đó.
+  const fromForm = (location.state as { toForm?: boolean } | null)?.toForm === true;
+  const goBack = useBack("/home");
   const { api, home, phase: bootstrapPhase, systemState, refresh } = useAppContext();
   const { savedIds, reconcileMissing } = useProductLibrary();
-  const { selectedItems, selectedProductSnapshots, setSelectedItems, rememberSelectedProducts, maxItems } = useQuoteWorkflow();
+  const { selectedItems, setSelectedItems, rememberSelectedProducts, maxItems } = useQuoteWorkflow();
+  // Món đã chọn từ trước đứng đầu để khách thấy ngay; chốt một lần lúc mở màn, chạm chọn thêm thì danh sách không nhảy.
+  const [chosenFirst] = useState(() => new Set(selectedItems.map((item) => item.product_id)));
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [onlySaved, setOnlySaved] = useState(false);
   const [phase, setPhase] = useState<"loading" | "ready">("loading");
   const [products, setProducts] = useState<ProductCardDto[]>([]);
@@ -85,24 +93,15 @@ const ProductSelectionPage = () => {
   const usesHomeFallback = !onlySaved && phase === "ready" && !failure && !products.length && Boolean(homeProducts.length);
   // An error/unfinished request is never an empty catalogue. Only a confirmed
   // successful empty response can use valid Home records as its fallback.
-  const catalogueProducts = failure || phase !== "ready" ? [] : products.length ? products : usesHomeFallback ? homeProducts : [];
+  // Đang tìm chữ mới thì giữ danh sách cũ, làm mờ: không chớp khung chờ sau mỗi chữ gõ.
+  const held = !onlySaved && phase === "loading" && products.length > 0;
   const selectionLoading = onlySaved ? savedProducts.phase === "loading" : phase === "loading";
   const selectionFailure = onlySaved ? savedProducts.failure : failure;
-  const visibleProducts = onlySaved
-    ? (selectionLoading || selectionFailure ? [] : savedProducts.products).filter((product) => `${product.name} ${product.primary_code ?? ""} ${product.model ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-    : catalogueProducts.filter((product) => `${product.name} ${product.primary_code ?? ""} ${product.model ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const selectedProductSummaries = useMemo(() => {
-    const candidates = onlySaved ? savedProducts.products : catalogueProducts;
-    return selectedItems.map((item) => {
-      const product = candidates.find((candidate) => candidate.product_id === item.product_id);
-      const snapshot = selectedProductSnapshots.find((candidate) => candidate.product_id === item.product_id);
-      return {
-        productId: item.product_id,
-        model: product ? getProductModelLabel(product) : snapshot?.model ?? snapshot?.name ?? "Sản phẩm đã chọn",
-        name: product ? getProductDisplayName(product) : visibleText(snapshot?.name),
-      };
-    });
-  }, [catalogueProducts, onlySaved, savedProducts.products, selectedItems, selectedProductSnapshots]);
+  const matches = (product: ProductCardDto) => normalizeSearchText(`${product.name} ${product.primary_code ?? ""} ${product.model ?? ""}`).includes(normalizeSearchText(query));
+  // Kết quả từ máy chủ đã khớp từ khóa (gõ không dấu, gõ nhóm hàng cũng ra), lọc lại ở đây chỉ làm mất bớt.
+  const visibleProducts = selectionFailure ? []
+    : onlySaved ? (selectionLoading ? [] : savedProducts.products.filter(matches))
+      : products.length ? products : usesHomeFallback ? homeProducts.filter(matches) : [];
   const toggle = (product: ProductCardDto, checked: boolean) => {
     if (checked) {
       setSelectedItems([...selectedItems, { product_id: product.product_id, variant_id: null, quantity: null }]);
@@ -111,70 +110,51 @@ const ProductSelectionPage = () => {
     else setSelectedItems(selectedItems.filter((item) => item.product_id !== product.product_id));
   };
 
-  // Vào từ nút "Đặt trước": mọi sản phẩm đã chọn đều mang cờ đặt trước.
-  const preorderFlow = selectedItems.length > 0 && selectedItems.every((item) =>
-    selectedProductSnapshots.some((snapshot) => snapshot.product_id === item.product_id && snapshot.preorder));
   const stage = {
     route,
-    title: preorderFlow ? "Đăng ký đặt trước" : "Yêu cầu nhiều sản phẩm",
+    title: "Yêu cầu nhiều sản phẩm",
     titleId: "selection-screen-title",
-    subtitle: preorderFlow
-      ? "Sản phẩm đã được chọn sẵn. Bấm “Tiếp tục” để để lại thông tin."
-      : "Chọn sản phẩm bạn quan tâm rồi để lại thông tin.",
-    onBack: () => (preorderFlow ? navigate(-1) : navigate("/home", { animate: false })),
+    subtitle: "Chọn sản phẩm bạn quan tâm rồi để lại thông tin.",
+    onBack: goBack,
+    headExtra: <div className="stage-search stage-search--input" role="search">
+      <UiIcon name="search" size={20} />
+      <input ref={inputRef} type="search" aria-label="Tìm sản phẩm để thêm vào yêu cầu" value={query} onChange={(event) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))}
+        onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur(); }}
+        maxLength={INPUT_LIMITS.search} autoComplete="off" enterKeyHint="search" placeholder={SEARCH_PLACEHOLDER} />
+      {query ? <button type="button" aria-label="Xóa chữ đã gõ" onPointerDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); inputRef.current?.focus(); }}><UiIcon name="x" size={18} /></button> : null}
+    </div>,
   };
   if (bootstrapPhase === "loading") return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
   if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
 
+  const full = selectedItems.length >= maxItems;
+  const picks = [...visibleProducts].sort((first, second) => Number(chosenFirst.has(second.product_id)) - Number(chosenFirst.has(first.product_id)));
   return (
     <AppShell {...stage}>
-      <section className="selection-screen" aria-labelledby="selection-screen-title">
-        <label className="selection-search">
-          <UiIcon name="search" size={22} />
-          <span className="sr-only">Tìm sản phẩm để thêm vào yêu cầu</span>
-          <input value={query} type="search" onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))} maxLength={INPUT_LIMITS.search} autoComplete="off" placeholder="Tìm tên sản phẩm hoặc model" />
-        </label>
-        <section className="selection-screen__products" aria-labelledby="selection-products-title">
-          <div className="selection-toolbar">
-            <h2 id="selection-products-title">Chọn sản phẩm</h2>
-            <button type="button" className={onlySaved ? "is-active" : ""} aria-pressed={onlySaved} onClick={() => setOnlySaved((current) => !current)}><UiIcon name="heart" size={21} /><span>Đã lưu</span></button>
-          </div>
-          {selectionLoading ? <CatalogueSkeleton cards={2} /> : null}
-          {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => setReloadToken((current) => current + 1)} /> : null}
-          {usesHomeFallback && visibleProducts.length ? <p className="library-storage-note"><UiIcon name="info" size={16} />Đang hiển thị các sản phẩm nổi bật của Hoa Nam.</p> : null}
-          {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="selection-empty hn-empty" role="status">
-            <span className="hn-empty__icon"><UiIcon name="searchX" size={24} /></span>
-            <h2>{onlySaved && !savedProducts.products.length ? "Bạn chưa lưu sản phẩm nào" : "Không tìm thấy sản phẩm phù hợp"}</h2>
-            <button type="button" onClick={() => { setOnlySaved(false); setQuery(""); }}>Xem tất cả sản phẩm</button>
-          </section> : null}
-          {visibleProducts.length > 0 ? <div className="selection-list" aria-label="Danh sách chọn sản phẩm">
-            {(preorderFlow
-              // Đặt trước: sản phẩm đã chọn lên đầu để khách thấy ngay.
-              ? [...visibleProducts].sort((first, second) => Number(selectedItems.some((item) => item.product_id === second.product_id)) - Number(selectedItems.some((item) => item.product_id === first.product_id)))
-              : visibleProducts).map((product) => {
-              const checked = selectedIds.has(product.product_id);
-              const preorder = isPreorderAvailability(product.availability);
-              return <label key={product.product_id} className={`selection-product${checked ? " is-selected" : ""}`}>
-                <PublicImage media={product.cover_media} alt={product.name} />
-                <span>
-                  <strong>{getProductModelLabel(product)}</strong>
-                  <small>{getProductDisplayName(product)}</small>
-                  <em className={preorder ? "is-preorder" : ""}><UiIcon name={preorder ? "clock" : "checkCircle"} size={15} />{getAvailabilityLabel(product.availability)}</em>
-                </span>
-                <input type="checkbox" checked={checked} disabled={!checked && selectedItems.length >= maxItems} onChange={(event) => toggle(product, event.target.checked)} aria-label={`Chọn ${getProductModelLabel(product)}`} />
-              </label>;
-            })}
-          </div> : null}
-          <section className={`selection-summary${selectedItems.length ? "" : " selection-summary--empty"}`} aria-live="polite" aria-labelledby="selection-summary-title">
-            <div className="selection-summary__heading"><h2 id="selection-summary-title">Danh sách yêu cầu</h2><output>{selectedItems.length}</output></div>
-            <p>Rà soát sản phẩm trước khi tiếp tục.</p>
-            {selectedItems.length ? <ul>
-              {selectedProductSummaries.map((product) => <li key={product.productId}><span><strong>{product.model}</strong>{product.name && product.name !== product.model ? <small>{product.name}</small> : null}</span><button type="button" aria-label={`Bỏ sản phẩm ${product.model}`} onClick={() => setSelectedItems(selectedItems.filter((item) => item.product_id !== product.productId))}><UiIcon name="x" size={22} /></button></li>)}
-            </ul> : <p className="selection-summary__empty">Chọn ít nhất một sản phẩm từ danh sách.</p>}
-            <button type="button" disabled={!selectedItems.length} onClick={() => navigate("/quote", { animate: false })}>{selectedItems.length ? <>Tiếp tục với {selectedItems.length} sản phẩm <UiIcon name="arrowRight" size={22} /></> : "Chọn sản phẩm để tiếp tục"}</button>
-            <p className="selection-summary__hint">Bạn có thể chỉnh sửa trước khi gửi.</p>
-          </section>
-        </section>
+      <section className="pick-screen" aria-labelledby="selection-screen-title">
+        <div className="chip-links chip-links--toggle">
+          <button type="button" aria-pressed={!onlySaved} onClick={() => setOnlySaved(false)}><span>Tất cả</span></button>
+          <button type="button" aria-pressed={onlySaved} onClick={() => setOnlySaved(true)}><UiIcon name="heart" size={16} /><span>Đã lưu</span></button>
+        </div>
+        {selectionLoading && !held ? <ResultSkeleton rows={5} /> : null}
+        {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => setReloadToken((current) => current + 1)} /> : null}
+        {usesHomeFallback && visibleProducts.length ? <p className="versus__note">Đang hiển thị các sản phẩm nổi bật của Hoa&nbsp;Nam.</p> : null}
+        {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="hn-empty" role="status">
+          <span className="hn-empty__icon"><UiIcon name={onlySaved && !savedProducts.products.length ? "heart" : "searchX"} size={28} /></span>
+          <h2>{onlySaved && !savedProducts.products.length ? "Bạn chưa lưu sản phẩm nào" : "Không tìm thấy sản phẩm phù hợp"}</h2>
+          <button type="button" className="hn-empty__link" onClick={() => { setOnlySaved(false); setQuery(""); }}>Xem tất cả sản phẩm</button>
+        </section> : null}
+        {picks.length ? <div className={`pick-list${held ? " is-held" : ""}`} role="group" aria-label="Danh sách chọn sản phẩm" aria-busy={held ? true : undefined}>
+          {picks.map((product) => {
+            const checked = selectedIds.has(product.product_id);
+            return <ProductPick key={product.product_id} product={product} picked={checked} disabled={!checked && full} label={`Chọn ${getProductModelLabel(product)}`} onClick={() => toggle(product, !checked)} />;
+          })}
+        </div> : null}
+        <div className="action-bar">
+          {full ? <p role="status">Mỗi yêu cầu gồm tối đa {maxItems} sản phẩm.</p> : null}
+          <button type="button" className="order-button" disabled={!selectedItems.length} aria-live="polite" onClick={() => { if (fromForm) goBack(); else navigate("/quote", { animate: false }); }}>
+            {selectedItems.length ? <>Tiếp tục với {selectedItems.length} sản phẩm</> : "Chọn ít nhất một sản phẩm"}</button>
+        </div>
       </section>
     </AppShell>
   );

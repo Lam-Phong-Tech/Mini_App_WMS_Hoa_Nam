@@ -1,22 +1,27 @@
-import { FormEvent, ReactNode, Ref, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { INPUT_LIMITS, limitTyping, typeName, typePhone } from "@/validation/text-input";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatLocalPhone, INPUT_LIMITS, keepNames, limitTyping, PHONE_EXAMPLE, typeName, typePhone } from "@/validation/text-input";
 import { FieldCount } from "@/components/field-count";
+import { useBackLayer } from "@/motion/back-guard";
 import { useBack, useNavigate } from "@/motion/nav";
-import { useSheetDrag } from "@/motion/sheet-drag";
 
-import { getProductDisplayName } from "@/catalogue/catalogue-utils";
+
+import { getProductDisplayName, isPreorderAvailability } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
+import { BottomSheet, useLingering } from "@/components/bottom-sheet";
+import { ChipChoice } from "@/components/chip-choice";
 import { PublicImage } from "@/components/catalogue/public-image";
-import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ProductRail } from "@/components/catalogue/product-rail";
+import { RailSkeleton, RowSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { useLibraryProducts } from "@/hooks/use-library-products";
 import { useRelatedProducts } from "@/hooks/use-product-detail";
+import { useProductResults } from "@/hooks/use-product-results";
+import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
-import { SheetPortal } from "@/components/sheet-portal";
 import { StoreMapCard } from "@/components/store-map-card";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, toOrderLines } from "@/order/cart-model";
-import { formatTimeRange } from "@/order/order-history";
+import { formatReceiveDate, formatTimeRange } from "@/order/order-history";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import {
   classifyOrderFailure,
@@ -28,6 +33,7 @@ import {
   validateOrderDraft,
 } from "@/services/order-service";
 import { openDeviceDialer } from "@/services/phone-dialer";
+import { openExternal } from "@/services/floating-support-actions";
 import { loadProvinces, loadWards } from "@/services/address-kit";
 import { LocationPicker } from "@/components/location-picker";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
@@ -36,6 +42,7 @@ import { ZaloAutofill } from "@/components/zalo-autofill";
 import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { CheckoutDraft, OrderReceipt, useOrderCart } from "@/state/order-context";
+import { useProductLibrary } from "@/state/product-library-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { ApiEnvelope, FulfillmentOptionsDto, isApiSuccess, LocationDto, PublicOrderAcceptedDto, PublicOrderInput } from "@/types/public-api";
 import { AnimatedNumber } from "@/motion/animated-number";
@@ -45,33 +52,55 @@ const lineLabel = (line: CartLine) => line.product.primary_code ?? line.product.
 
 const OrderUnavailable = () => {
   const navigate = useNavigate();
-  return <AppShell route={route} title="Giỏ hàng" titleId="order-unavailable-title" onBack={() => navigate("/home", { animate: false })}><section className="order-screen" aria-labelledby="order-unavailable-title">
-    <section className="order-empty order-empty--unavailable hn-empty">
+  const goBack = useBack("/home");
+  return <AppShell route={route} title="Giỏ hàng" onBack={goBack}>
+    <section className="hn-empty" aria-labelledby="order-unavailable-title">
       <span className="hn-empty__icon"><UiIcon name="shoppingCart" size={34} /></span>
-      <h2>Đặt hàng trực tuyến chưa mở</h2>
-      <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
+      <h2 id="order-unavailable-title">Đặt hàng trực tuyến chưa mở</h2>
+      <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa&nbsp;Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
       <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn</button>
-      <button type="button" className="order-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
+      <button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
     </section>
-  </section></AppShell>;
+  </AppShell>;
 };
 
+const MAX_EMPTY_SUGGESTIONS = 8;
+
+/** Giỏ trống: mời xem hàng, kèm vài sản phẩm vừa xem (chưa xem gì thì hàng bán chạy) để khỏi thành ngõ cụt. */
 const OrderEmpty = () => {
   const navigate = useNavigate();
-  return <section className="order-empty hn-empty"><span className="hn-empty__icon"><UiIcon name="shoppingCart" size={34} /></span><h2>Giỏ hàng đang trống</h2><p>Chọn sản phẩm và số lượng để đặt hàng.</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button>
-    <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/orders", { animate: false })}><UiIcon name="truck" size={19} />Đơn hàng của tôi</button></section>;
+  const { api, catalogueGeneration } = useAppContext();
+  const { recentIds, reconcileMissing } = useProductLibrary();
+  const viewed = recentIds.length > 0;
+  const recent = useLibraryProducts(api, recentIds.slice(0, MAX_EMPTY_SUGGESTIONS), reconcileMissing, catalogueGeneration);
+  const best = useProductResults(api, { sort: "best_selling", limit: MAX_EMPTY_SUGGESTIONS }, !viewed, MAX_EMPTY_SUGGESTIONS, MAX_EMPTY_SUGGESTIONS, "cart-empty", catalogueGeneration);
+  const products = viewed ? recent.products : best.products;
+  const title = viewed ? "Bạn vừa xem" : "Sản phẩm bán chạy";
+  return <>
+    <section className="hn-empty" aria-labelledby="order-empty-title">
+      <span className="hn-empty__icon"><UiIcon name="shoppingCart" size={34} /></span>
+      <h2 id="order-empty-title">Giỏ hàng đang trống</h2>
+      <p>Chọn sản phẩm và số lượng để đặt hàng.</p>
+      <button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button>
+      <button type="button" className="hn-empty__link" onClick={() => navigate("/orders", { animate: false })}>Đơn hàng của tôi</button>
+    </section>
+    {products.length ? <section className="cart-suggest" aria-labelledby="cart-empty-suggest">
+      <h2 id="cart-empty-suggest">{title}</h2>
+      <ProductRail products={products} returnPath="/cart" label={title} />
+    </section> : null}
+  </>;
 };
 
-const EstimateRows = ({ subtotal, discount = 0, shippingFee, total, hasUnpricedItems, shippingKnown, tierSaving = 0, voucherCode = null, shippingDiscount = 0 }: { subtotal: number; discount?: number; shippingFee: number; total: number; hasUnpricedItems: boolean; shippingKnown: boolean; tierSaving?: number; voucherCode?: string | null; shippingDiscount?: number }) =>
+const EstimateRows = ({ subtotal, discount = 0, shippingFee, total, hasUnpricedItems, delivery, shippingKnown, tierSaving = 0, voucherCode = null, shippingDiscount = 0 }: { subtotal: number; discount?: number; shippingFee: number; total: number; hasUnpricedItems: boolean; delivery: boolean; shippingKnown: boolean; tierSaving?: number; voucherCode?: string | null; shippingDiscount?: number }) =>
   <div className="order-totals">
     <dl>
-    <div><dt>Tạm tính</dt><dd><AnimatedNumber value={subtotal} format={formatOrderMoney} /></dd></div>
+    <div><dt>Tiền hàng</dt><dd><AnimatedNumber value={subtotal} format={formatOrderMoney} /></dd></div>
     {tierSaving > 0 ? <div className="order-totals__saving"><dt>Đã gồm giá sỉ</dt><dd>tiết kiệm {formatOrderMoney(tierSaving)}</dd></div> : null}
     {discount > 0 ? <div className="order-totals__discount"><dt>Mã giảm giá{voucherCode ? ` (${voucherCode})` : ""}</dt><dd>−{formatOrderMoney(discount)}</dd></div> : null}
-    <div><dt>Phí giao hàng</dt><dd>{shippingKnown ? shippingFee ? formatOrderMoney(shippingFee) : shippingDiscount > 0 ? <span className="order-totals__free">Miễn phí <small>({voucherCode})</small></span> : "Miễn phí" : "Đang tính…"}</dd></div>
-    <div className="order-totals__total"><dt>Tổng</dt><dd><AnimatedNumber value={total} format={formatOrderMoney} /></dd></div>
+    {delivery ? <div><dt>Phí giao hàng{shippingKnown && shippingDiscount > 0 && voucherCode ? ` (${voucherCode})` : ""}</dt><dd>{shippingKnown ? shippingFee ? formatOrderMoney(shippingFee) : "Miễn phí" : "Đang tính…"}</dd></div> : null}
+    <div className="order-totals__total"><dt>Tổng tiền</dt><dd><AnimatedNumber value={total} format={formatOrderMoney} /></dd></div>
     </dl>
-    <p>{hasUnpricedItems ? "Có sản phẩm chưa công bố giá: Hoa Nam sẽ báo giá khi xác nhận đơn. " : ""}Số tiền chính xác được Hoa Nam xác nhận khi tạo đơn. Thanh toán khi nhận hàng.</p>
+    {hasUnpricedItems ? <p>Chưa gồm sản phẩm chờ báo giá. Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn.</p> : null}
   </div>;
 
 /* Giỏ hàng: chọn hàng, nhận hàng và đặt hàng trong một màn ---------------- */
@@ -84,16 +113,21 @@ const OrderHelpLine = ({ hotline, hotlineHref }: { hotline: ReturnType<typeof ge
     : <button type="button" onClick={() => navigate("/contact", { animate: false })}>Liên hệ Hoa Nam</button>}</p>;
 };
 
-/** Gợi ý thêm cho đơn: sản phẩm liên quan tới món đầu giỏ, chưa có trong giỏ. */
+/**
+ * Gợi ý thêm cho đơn: sản phẩm liên quan tới món đầu giỏ, chưa có trong giỏ lúc mở trang.
+ * Danh sách chốt một lần: bấm "+" thì thẻ đổi thành bộ đếm tại chỗ, không biến mất ngay dưới ngón tay.
+ */
 const CartSuggestions = ({ lines }: { lines: CartLine[] }) => {
   const { api } = useAppContext();
-  const related = useRelatedProducts(api, lines.find((line) => !line.unavailable)?.product.slug);
-  const inCart = new Set(lines.map((line) => line.product.product_id));
+  const [anchor] = useState(() => lines.find((line) => !line.unavailable)?.product.slug);
+  const [inCart] = useState(() => new Set(lines.map((line) => line.product.product_id)));
+  const related = useRelatedProducts(api, anchor);
+  const loading = related.phase === "loading";
   const products = related.products.filter((product) => !inCart.has(product.product_id) && product.availability === "IN_STOCK").slice(0, 8);
-  if (!products.length) return null;
+  if (!loading && !products.length) return null;
   return <section className="cart-suggest" aria-labelledby="cart-suggest-title">
     <h2 id="cart-suggest-title">Gợi ý thêm cho đơn này</h2>
-    <ProductRail products={products} returnPath="/cart" label="Gợi ý thêm cho đơn này" />
+    {loading ? <RailSkeleton /> : <ProductRail products={products} returnPath="/cart" label="Gợi ý thêm cho đơn này" />}
   </section>;
 };
 
@@ -104,11 +138,6 @@ const TIME_FIELDS = ["requested_date", "time_slot", "note"];
 const POPULAR_PROVINCES = ["Hồ Chí Minh", "Hà Nội", "Đà Nẵng"];
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const MAX_DATE_OPTIONS = 31;
-
-export const formatOrderDate = (isoDate: string) => {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  return `${WEEKDAYS[date.getUTCDay()]}, ${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}/${isoDate.slice(0, 4)}`;
-};
 
 /** Every selectable date in the P1 window, minus days the pickup point is closed. */
 export const getDateOptions = (options: FulfillmentOptionsDto, draft: Pick<CheckoutDraft, "fulfillment_method" | "pickup_point_id">): string[] => {
@@ -144,46 +173,44 @@ const FieldError = ({ id, errors }: { id: string; errors: OrderFieldErrors }) =>
 const getLimits = (options: FulfillmentOptionsDto) =>
   options.limits ? { maxItems: options.limits.max_items, maxQuantity: options.limits.max_quantity } : undefined;
 
-const LONG_WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-const longDate = (iso: string) => `${LONG_WEEKDAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const shortDate = (iso: string) => { const date = new Date(`${iso}T00:00:00Z`); return `${WEEKDAYS[date.getUTCDay()]}, ${iso.slice(8, 10)}/${iso.slice(5, 7)}`; };
-
-/** Hàng chip chọn một: ngày nhận, khung giờ. Vuốt ngang khi không đủ chỗ. */
-const ChipChoice = ({ name, legend, value, options, invalid, describedBy, onChange }: {
-  name: string; legend: string; value: string; options: { value: string; label: string }[]; invalid: boolean; describedBy?: string; onChange: (value: string) => void;
-}) => <fieldset className="chip-choice" id={`order-${name}`} aria-invalid={invalid || undefined} aria-describedby={describedBy}>
-  <legend>{legend}</legend>
-  <div>{options.map((option) => <label key={option.value}><input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} /><span>{option.label}</span></label>)}</div>
-</fieldset>;
 
 type OrderSheetKey = "recipient" | "time";
 
-/** Tấm trượt có biểu mẫu: sửa xong bấm một nút là về lại màn giỏ hàng. */
-const OrderFormSheet = ({ title, submitLabel, formRef, onSubmit, onClose, children }: {
-  title: string; submitLabel: string; formRef: Ref<HTMLFormElement>; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onClose: () => void; children: ReactNode;
-}) => {
-  const drag = useSheetDrag(onClose);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  useEffect(() => { panelRef.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => {
-    // Tấm chọn tỉnh, phường mở chồng lên trên thì phím Esc chỉ đóng tấm trên cùng.
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !document.querySelector(".order-location-sheet")) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return <SheetPortal><div className="order-sheet order-form-sheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="order-sheet__panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={panelRef}>
-      <header className="stage-sheet-head order-sheet__grab" {...drag}>
-        <h2 id={titleId}>{title}</h2>
-        <button type="button" aria-label="Đóng" onClick={onClose}><UiIcon name="x" size={22} /></button>
-      </header>
-      <form ref={formRef} className="order-shipping-form" onSubmit={onSubmit} noValidate aria-labelledby={titleId}>
-        <div className="order-form-sheet__body">{children}</div>
-        <footer className="order-form-sheet__foot"><button type="submit" className="order-button">{submitLabel}</button></footer>
-      </form>
+/** Một dòng trong giỏ. Thùng rác luôn ở góc phải, nên đổi số lượng không làm dòng cao thấp hay nút chạy chỗ. */
+const CartRow = ({ line, locked, onOpen, onQuantity, onRemove }: { line: CartLine; locked: boolean; onOpen: () => void; onQuantity: (quantity: number) => void; onRemove: () => void }) => {
+  const name = getProductDisplayName(line.product) ?? line.product.name;
+  const label = lineLabel(line);
+  const priced = line.unitPrice !== null;
+  return <li className={`cart-line${line.unavailable ? " is-unavailable" : ""}`}>
+    <button type="button" className="cart-line__photo" aria-label={`Xem ${name}`} onClick={onOpen}><PublicImage media={line.product.cover_media} alt="" className="cart-line__image" /></button>
+    <div className="cart-line__copy">
+      <h3><button type="button" onClick={onOpen}>{name}</button></h3>
+      <small>{[label, line.variantName].filter(Boolean).join(", ")}</small>
+      {line.unavailable
+        ? <p className="cart-line__stop" role="alert">{isPreorderAvailability(line.product.availability)
+          ? <>Sản phẩm vừa hết hàng. <button type="button" className="stage-link" onClick={onOpen}>Đặt trước</button></> : "Sản phẩm không còn bán."}</p>
+        : <>
+          <div className="cart-line__buy">
+            <span className="cart-line__price"><strong>{priced ? formatOrderMoney(line.unitPrice! * line.quantity) : "Liên hệ báo giá"}</strong>
+              {priced && line.quantity > 1 ? <small>{formatUnitPrice(line.unitPrice, line.unit)}</small> : null}</span>
+            <OrderQuantity quantity={line.quantity} label={label} onChange={onQuantity} />
+          </div>
+          <OrderPackHint quantity={line.quantity} packSize={line.packSize} unit={line.unit} tiers={line.priceTiers} basePrice={getLineBasePrice(line)} onChange={onQuantity} />
+          <OrderTierNudge basePrice={getLineBasePrice(line)} unitPrice={line.unitPrice} tiers={line.priceTiers} unit={line.unit} quantity={line.quantity} onChange={onQuantity} />
+        </>}
     </div>
-  </div></SheetPortal>;
+    <button type="button" className="cart-line__remove" aria-label={`Bỏ ${label} khỏi giỏ`} disabled={locked} onClick={onRemove}><UiIcon name="trash" size={20} /></button>
+  </li>;
+};
+
+/** Đưa chỗ khách cần xử lý vào giữa màn hình và cho nó lắc nhẹ một cái. */
+const showProblem = (selector: string) => {
+  const target = document.querySelector<HTMLElement>(selector);
+  if (!target) return;
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.dataset.nudge = "";
+  window.setTimeout(() => { delete target.dataset.nudge; }, 1200);
 };
 
 /** Một dòng của đơn: biểu tượng, hai dòng chữ, chữ "Đổi" bên phải; bấm cả dòng để sửa. */
@@ -202,14 +229,17 @@ export const OrderCartPage = () => {
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const navigate = useNavigate();
   const goBack = useBack("/products");
+  const { openSnackbar } = useAppSnackbar();
   const [optionsState, setOptionsState] = useState<OptionsState>({ phase: "loading" });
   const [sheet, setSheet] = useState<OrderSheetKey | null>(null);
+  const [shownSheet, sheetClosing] = useLingering(sheet);
   const [errors, setErrors] = useState<OrderFieldErrors>({});
   const [failure, setFailure] = useState<OrderFailureAction | null>(null);
   const [pending, setPending] = useState(false);
   const [editRecipient, setEditRecipient] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const closeSheet = useCallback(() => setSheet(null), []);
+  /** Thông tin lúc mở tấm. */
+  const beforeSheet = useRef<{ draft: CheckoutDraft; complete: boolean } | null>(null);
   // P6/P7 (proposed): when the province list is unavailable the form falls
   // back to one free-text address line, so ordering never depends on it.
   const [provinces, setProvinces] = useState<LocationDto[] | "loading" | "failed">("loading");
@@ -262,10 +292,11 @@ export const OrderCartPage = () => {
   const voucherItems = useMemo(() => (cart?.lines ?? []).filter((line) => !line.unavailable).map((line) => ({ product_id: line.skuId, quantity: line.quantity })), [cart?.lines]);
   const voucher = useVoucher(currentDraft?.voucher_code ?? "", voucherItems, currentDraft?.fulfillment_method ?? "DELIVERY");
 
+  // Đang gửi đơn: nút Back của máy cũng chưa cho rời màn, để khách luôn thấy kết quả của đơn vừa gửi.
+  useBackLayer(pending, () => false);
+
   if (!cart) return <OrderUnavailable />;
-  if (!cart.lines.length) return <AppShell route={route} title="Giỏ hàng" titleId="order-cart-title">
-    <section className="order-screen order-screen--cart" aria-labelledby="order-cart-title"><OrderEmpty /></section>
-  </AppShell>;
+  if (!cart.lines.length) return <AppShell route={route} title="Giỏ hàng" titleId="order-cart-title" onBack={goBack}><OrderEmpty /></AppShell>;
 
   // Lives in the cart context, not this screen: leaving checkout after a
   // timeout must not give the same order a new Idempotency-Key.
@@ -307,10 +338,29 @@ export const OrderCartPage = () => {
     field?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, 60);
   const openSheet = (key: OrderSheetKey, shown: OrderFieldErrors = {}) => {
+    beforeSheet.current = { draft, complete: !Object.keys(findErrors(key === "time" ? TIME_FIELDS : RECIPIENT_FIELDS)).length };
     setErrors(shown);
     setEditRecipient(Boolean(shown.full_name || shown.phone));
     setSheet(key);
     if (Object.keys(shown).length) focusFirstError();
+  };
+  /**
+   * Đóng tấm mà không bấm "Xong". Thông tin trước đó đã đủ thì giữ nguyên bản cũ (lỡ tay xóa ô rồi đóng cũng
+   * không mất); đang điền dở lần đầu thì giữ phần đã gõ để lần sau điền tiếp.
+   */
+  const cancelSheet = () => {
+    const before = beforeSheet.current;
+    const edited = draft;
+    const fields = sheet === "time" ? TIME_FIELDS : RECIPIENT_FIELDS;
+    setSheet(null);
+    setErrors({});
+    if (!before?.complete || JSON.stringify(before.draft) === JSON.stringify(edited)) return;
+    const usable = !Object.keys(findErrors(fields)).length;
+    cart.setDraft(before.draft);
+    if (usable) openSnackbar({
+      text: "Bạn chưa bấm Xong nên thông tin vẫn như cũ.", type: "default", icon: false, duration: 5000, verticalAction: true,
+      action: { text: "Dùng bản vừa sửa", close: true, onClick: () => cart.setDraft(edited) },
+    });
   };
   const submitSheet = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -322,7 +372,7 @@ export const OrderCartPage = () => {
       return;
     }
     setEditRecipient(false);
-    closeSheet();
+    setSheet(null);
   };
 
   const handleResult = async (result: ApiEnvelope<PublicOrderAcceptedDto>, payload: PublicOrderInput) => {
@@ -359,7 +409,7 @@ export const OrderCartPage = () => {
       keys.forget(payload);
       session.lastAttempt = null;
     }
-    // network / unknown / rate-limited keep lastAttempt so "Thử lại" reuses the same key.
+    // network / unknown / rate-limited keep lastAttempt: sending the same order again reuses the same key.
   };
 
   const placeOrder = async () => {
@@ -377,29 +427,31 @@ export const OrderCartPage = () => {
     finally { setPending(false); }
   };
 
-  const retry = async () => {
-    const attempt = session.lastAttempt;
-    if (!attempt || pending) return;
-    setPending(true); setFailure(null);
-    try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload); }
-    finally { setPending(false); }
-  };
-
   const switchToQuote = () => {
     setSelectedItems(cart.lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.variantId, quantity: line.quantity })));
     rememberSelectedProducts(cart.lines.map((line) => createProductSelectionSnapshot(line.product)));
     navigate("/quote", { animate: false });
   };
 
+  const forgetSaved = () => {
+    const undo = cart.forgetRecipient();
+    // Khách chủ ý xóa: đóng tấm không được đưa thông tin cũ trở lại.
+    beforeSheet.current = null;
+    setErrors({});
+    openSnackbar({ text: "Đã xóa thông tin nhận hàng đã lưu", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: undo } });
+  };
+
   const hotline = getPublicHotline(config);
   const { hotlineHref } = getContactTargets(config);
+  const policyUrl = config?.privacy_policy_url;
   const openProduct = (line: CartLine) => navigate(`/products/${encodeURIComponent(line.product.slug)}`, { animate: false });
   const sellableLines = cart.lines.filter((line) => !line.unavailable);
   const blocked = sellableLines.length < cart.lines.length;
   const appliedQuote = voucher.state.phase === "applied" ? voucher.state.quote : null;
   const estimate = estimateOrderTotals(toOrderLines(sellableLines), options ? draft.fulfillment_method : "PICKUP", options ?? { shipping_fee: 0, free_shipping_from: null }, appliedQuote);
   const tierSaving = sellableLines.reduce((sum, line) => sum + getLineTierSaving(line), 0);
-  const voucherBlocking = Boolean(draft.voucher_code) && voucher.state.phase !== "applied";
+  const voucherChecking = Boolean(draft.voucher_code) && voucher.state.phase === "checking";
+  const voucherFailed = Boolean(draft.voucher_code) && voucher.state.phase === "error";
   const pickupPoint = options?.pickup_points.find((point) => point.id === draft.pickup_point_id) ?? null;
   const invalid = (field: string) => Boolean(errors[field]?.length);
   const describedBy = (field: string) => invalid(field) ? `order-${field}-error` : undefined;
@@ -413,59 +465,60 @@ export const OrderCartPage = () => {
   // Danh sách tỉnh, phường còn đang tải thì chưa biết địa chỉ đủ hay thiếu: chờ, không báo thiếu nhầm.
   const placesLoading = delivery && provinces === "loading";
   const missing = !placesLoading && Object.keys(findErrors(RECIPIENT_FIELDS)).length > 0;
-  const place = delivery
+  const place = keepNames(delivery
     ? provinces === "failed" ? draft.address.trim() : [draft.address, draft.ward_name, draft.province_name].map((part) => part.trim()).filter(Boolean).join(", ")
-    : [pickupPoint?.name, pickupPoint?.address].filter(Boolean).join(", ");
+    : [pickupPoint?.name, pickupPoint?.address].filter(Boolean).join(", "));
   const slotLabel = formatTimeRange(options?.time_slots.find((slot) => slot.code === draft.time_slot)?.label);
-  const waiting = !options || placesLoading;
-  const orderLocked = waiting || pending || voucherBlocking || blocked;
+  const waiting = optionsState.phase === "loading" || placesLoading || voucherChecking;
+  const stopped = blocked || voucherFailed || optionsState.phase === "error";
+  const paused = failure?.kind === "disabled";
+  // Gửi lại đúng đơn cũ hay đơn vừa sửa đều qua một nút: cùng nội dung thì cùng khóa chống trùng.
+  const canRetry = failure !== null && ["network", "unknown", "rate-limited"].includes(failure.kind);
+  /** Nút không bao giờ im lặng: còn vướng chỗ nào thì đưa khách tới đúng chỗ đó. */
   const pressPlaceOrder = () => {
-    if (orderLocked) return;
+    if (pending || waiting) return;
+    if (paused) { switchToQuote(); return; }
+    if (optionsState.phase === "error") { showProblem(".order-rows-error"); return; }
+    if (blocked) { showProblem(".cart-line.is-unavailable"); return; }
     if (missing) { openSheet("recipient"); return; }
+    if (voucherFailed) { showProblem(".voucher-row-wrap"); return; }
     if (!draft.consent) {
       setErrors({ consent: ["Tích ô đồng ý để đặt hàng."] });
-      const box = document.querySelector<HTMLElement>(".order-acknowledge");
-      box?.scrollIntoView({ block: "center", behavior: "smooth" });
-      box?.querySelector("input")?.focus({ preventScroll: true });
+      showProblem(".order-acknowledge");
+      document.querySelector<HTMLElement>(".order-acknowledge input")?.focus({ preventScroll: true });
       return;
     }
     void placeOrder();
   };
-  const placeButton = <button type="button" className="order-button order-place" aria-disabled={orderLocked} aria-busy={pending} onClick={pressPlaceOrder}>
-    <span>{pending ? "Đang gửi đơn…" : missing ? "Điền thông tin nhận hàng" : "Đặt hàng"}</span>
-    {pending || missing ? null : <b><AnimatedNumber value={estimate.total} format={formatOrderMoney} /></b>}
+  const placeLabel = pending ? "Đang gửi đơn…" : paused ? "Gửi yêu cầu tư vấn" : canRetry ? "Thử lại" : missing && !blocked ? "Điền thông tin nhận hàng" : "Đặt hàng";
+  const placeButton = <button type="button" className="order-button order-place" aria-disabled={pending || waiting || (stopped && !paused)} aria-busy={pending} onClick={pressPlaceOrder}>
+    <span>{placeLabel}</span>
+    {placeLabel === "Đặt hàng" ? <b><AnimatedNumber value={estimate.total} format={formatOrderMoney} /></b> : null}
   </button>;
+  /** Một câu ngay trên nút: vì sao chưa đặt được, hoặc đơn vừa gửi hỏng ở đâu. */
+  const stopReason = failure ? `${failure.message}${failure.retryAfterSeconds ? ` (khoảng ${failure.retryAfterSeconds} giây)` : ""}`
+    : blocked ? "Bỏ sản phẩm hết hàng khỏi giỏ để đặt hàng."
+      : voucherFailed ? `Mã ${draft.voucher_code} chưa dùng được cho đơn này.` : null;
+  const stopNote = stopReason ? <p className="order-stop" role="alert">{stopReason}</p> : null;
+  const editLine = (change: () => void) => { setFailure(null); change(); };
 
   return <AppShell route={route} title="Giỏ hàng" titleId="order-cart-title" onBack={() => { if (!pending) goBack(); }} navigationLocked={pending}>
     <section className="order-screen order-screen--cart" aria-labelledby="order-cart-title">
-      {priceNotice ? <p className="order-session-note" role="status"><UiIcon name="info" size={16} />Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại.</p> : null}
+      {priceNotice ? <p className="order-muted-note" role="status">Giá một số sản phẩm vừa được cập nhật. Vui lòng kiểm tra lại.</p> : null}
       <div className="order-layout">
         <div className="order-main">
-          <ul className="order-lines order-lines--cart" aria-label="Sản phẩm trong giỏ">{cart.lines.map((line) => <li key={line.key} className={line.unavailable ? "is-unavailable" : undefined}>
-            <button type="button" className="order-lines__photo" aria-label={`Xem ${getProductDisplayName(line.product)}`} onClick={() => openProduct(line)}><PublicImage media={line.product.cover_media} alt="" className="order-lines__image" /></button>
-            <div className="order-lines__copy">
-              <h3><button type="button" className="order-lines__name" onClick={() => openProduct(line)}>{getProductDisplayName(line.product)}</button></h3>
-              <small>{lineLabel(line)}{line.variantName ? ` · ${line.variantName}` : ""}{line.unitPrice !== null && line.quantity > 1 ? ` · ${formatUnitPrice(line.unitPrice, line.unit)}` : ""}</small>
-              <div className="order-lines__row">
-                <strong className="order-lines__price">{line.unitPrice === null ? "Liên hệ báo giá" : formatOrderMoney(line.unitPrice * line.quantity)}</strong>
-                {line.unavailable ? null : <OrderQuantity quantity={line.quantity} label={lineLabel(line)} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} onRemove={() => actions?.remove(line)} />}
-              </div>
-              {line.unavailable ? <p className="order-field-error" role="alert">Sản phẩm vừa hết hàng hoặc ngừng bán. Hãy xóa khỏi giỏ hoặc <button type="button" className="order-text-button" onClick={() => openProduct(line)}>đăng ký đặt trước</button>.</p>
-                : <><OrderPackHint quantity={line.quantity} packSize={line.packSize} unit={line.unit} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} />
-                  <OrderTierNudge basePrice={getLineBasePrice(line)} unitPrice={line.unitPrice} tiers={line.priceTiers} unit={line.unit} quantity={line.quantity} onChange={(quantity) => cart.updateQuantity(line.key, quantity)} /></>}
-              {line.unavailable || line.quantity > 1 ? <button type="button" className="order-lines__remove" aria-label={`Xóa ${lineLabel(line)} khỏi giỏ`} disabled={pending} onClick={() => actions?.remove(line)}>Xóa khỏi giỏ</button> : null}
-            </div>
-          </li>)}</ul>
+          <ul className="cart-lines" aria-label="Sản phẩm trong giỏ">{cart.lines.map((line) => <CartRow key={line.key} line={line} locked={pending} onOpen={() => openProduct(line)}
+            onQuantity={(quantity) => editLine(() => cart.updateQuantity(line.key, quantity))} onRemove={() => editLine(() => actions?.remove(line))} />)}</ul>
 
           {optionsState.phase === "loading" ? <RowSkeleton rows={2} label="Đang tải cách nhận hàng" />
             : !options ? <section className="order-rows-error" role="alert"><h2>Chưa tải được cách nhận hàng</h2><p>Vui lòng kiểm tra kết nối và thử lại.</p><button type="button" className="order-button order-button--secondary" onClick={() => void loadOptions()}>Thử lại</button></section>
             : <section className="order-rows" aria-label="Nhận hàng và thanh toán">
               <OrderRow id="recipient" icon={delivery ? "mapPin" : "store"} disabled={pending} missing={missing} action={contactReady ? "Đổi" : "Thêm"} onClick={() => openSheet("recipient")}
-                title={contactReady ? `${draft.full_name.trim()}, ${draft.phone.trim()}` : "Người nhận và địa chỉ"}
-                detail={contactReady ? missing ? delivery ? "Chưa đủ địa chỉ giao hàng" : "Chưa chọn điểm nhận hàng" : place : "Để Hoa Nam giao hàng và gọi xác nhận"} />
+                title={contactReady ? `${draft.full_name.trim()}, ${formatLocalPhone(draft.phone.trim())}` : "Người nhận và địa chỉ"}
+                detail={contactReady ? missing ? delivery ? "Chưa đủ địa chỉ giao hàng" : "Chưa chọn điểm nhận hàng" : place : "Để Hoa\u00a0Nam giao hàng và gọi xác nhận"} />
               <OrderRow id="time" icon="clock" disabled={pending} action="Đổi" missing={!dateOptions.length} onClick={() => openSheet("time")}
-                title={draft.requested_date ? `${longDate(draft.requested_date)}${slotLabel ? `, ${slotLabel}` : ""}` : "Chọn ngày nhận"}
-                detail={`${delivery ? "Giao tận nơi" : "Đến cửa hàng nhận"}, ${delivery && estimate.shippingFee ? `phí ${formatOrderMoney(estimate.shippingFee)}` : "miễn phí"}`}
+                title={draft.requested_date ? `${formatReceiveDate(draft.requested_date)}${slotLabel ? `, ${slotLabel}` : ""}` : "Chọn ngày nhận"}
+                detail={delivery ? `Giao tận nơi, ${estimate.shippingFee ? `phí ${formatOrderMoney(estimate.shippingFee)}` : "miễn phí"}` : "Nhận tại cửa hàng"}
                 extra={draft.note.trim() ? `Ghi chú: ${draft.note.trim()}` : undefined} />
               <VoucherRow state={voucher.state} code={draft.voucher_code ?? ""} items={voucherItems} method={draft.fulfillment_method} disabled={pending} onChange={(code) => { cart.setDraft((current) => ({ ...current, voucher_code: code })); setFailure(null); }} />
               <div className="order-row order-row--payment"><UiIcon name="banknote" size={22} />
@@ -475,38 +528,34 @@ export const OrderCartPage = () => {
 
         <aside className="order-card order-summary" aria-label="Tóm tắt đơn hàng">
           {options && delivery && !deliveryFree ? <FreeShippingBar subtotal={estimate.subtotal} freeShippingFrom={options.free_shipping_from} /> : null}
-          <EstimateRows {...estimate} tierSaving={tierSaving} voucherCode={appliedQuote?.code ?? null} shippingDiscount={appliedQuote?.shipping_discount ?? 0} shippingKnown={options !== null} />
-          {options?.checkout_note ? <p className="order-session-note"><UiIcon name="info" size={16} />{options.checkout_note}</p> : null}
-          <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} aria-describedby={describedBy("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>Tôi đồng ý để Hoa Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này{config?.privacy_policy_url ? <> (<a href={config.privacy_policy_url} target="_blank" rel="noopener noreferrer">chính sách dữ liệu</a>)</> : null}.</span></label>
+          <EstimateRows {...estimate} delivery={delivery} tierSaving={tierSaving} voucherCode={appliedQuote?.code ?? null} shippingDiscount={appliedQuote?.shipping_discount ?? 0} shippingKnown={options !== null} />
+          {options?.checkout_note ? <p className="order-muted-note">{options.checkout_note}</p> : null}
+          <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} aria-describedby={describedBy("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>{delivery ? "Tôi đồng ý để Hoa\u00a0Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này." : "Tôi đồng ý để Hoa\u00a0Nam dùng họ tên và số điện thoại để xử lý đơn hàng này."}</span></label>
           <FieldError id="consent" errors={errors} />
-          {blocked ? <p className="order-field-error" role="alert">Xóa sản phẩm không còn bán trước khi đặt hàng.</p> : null}
-          {voucherBlocking ? <p className="order-field-error">{voucher.state.phase === "checking" ? "Đang kiểm tra mã giảm giá…" : "Bỏ mã giảm giá chưa hợp lệ hoặc chọn mã khác trước khi đặt hàng."}</p> : null}
+          {/* Đứng ngoài ô đồng ý: chạm lệch vào chữ không tự tích đồng ý. */}
+          {policyUrl ? <button type="button" className="stage-link order-policy" onClick={() => void openExternal(policyUrl).catch(() => undefined)}>Xem chính sách dữ liệu</button> : null}
+          {stopNote}
           {placeButton}
-          {failure ? <div className="order-failure" role="alert">
-            <p className="order-field-error">{failure.message}{failure.retryAfterSeconds ? ` (khoảng ${failure.retryAfterSeconds} giây)` : ""}</p>
-            {(failure.kind === "network" || failure.kind === "unknown" || failure.kind === "rate-limited") && session.lastAttempt ? <button type="button" className="order-button order-button--secondary" disabled={pending} onClick={() => void retry()}>Thử lại</button> : null}
-            {failure.kind === "disabled" ? <button type="button" className="order-button order-button--secondary" onClick={switchToQuote}>Gửi yêu cầu tư vấn</button> : null}
-            {hotline && hotlineHref ? <a className="order-text-button" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={16} />Gọi hotline {hotline.display}</a> : null}
-          </div> : <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />}
+          <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />
         </aside>
       </div>
       {/* Ngoài khung hai cột: máy bảng cũng có trọn một hàng, khung tóm tắt dính không đè lên. */}
       <CartSuggestions lines={cart.lines} />
       {/* Điện thoại dùng thanh này, máy tính bảng dùng nút trong Tóm tắt: CSS chỉ hiện một nút. */}
       <div className="order-sticky-bar order-sticky-bar--single">
-        {blocked ? <p className="order-sticky-bar__blocked">Bỏ sản phẩm hết hàng khỏi giỏ để đặt hàng.</p>
-          : estimate.hasUnpricedItems && !missing ? <p className="order-sticky-bar__blocked">Chưa gồm món đang chờ báo giá.</p> : null}
+        {stopNote ?? (estimate.hasUnpricedItems && placeLabel === "Đặt hàng" ? <p className="order-stop order-stop--info">Chưa gồm sản phẩm chờ báo giá.</p> : null)}
         {placeButton}
       </div>
     </section>
 
-    {sheet === "recipient" && options ? <OrderFormSheet title="Thông tin nhận hàng" submitLabel="Lưu thông tin" formRef={formRef} onSubmit={submitSheet} onClose={closeSheet}>
+    {shownSheet === "recipient" && options ? <BottomSheet className="order-form-sheet" title="Thông tin nhận hàng" closing={sheetClosing} formRef={formRef} onSubmit={submitSheet} onClose={cancelSheet}
+      foot={<button type="submit" className="order-button">Xong</button>}>
           <fieldset className="method-switch" aria-invalid={invalid("fulfillment_method")}><legend className="sr-only">Cách nhận hàng</legend>
             {options.methods.filter((method) => method.enabled).map((method) => <label key={method.code}>
               <input type="radio" name="fulfillment_method" value={method.code} checked={draft.fulfillment_method === method.code} onChange={() => update("fulfillment_method", method.code)} />
               <span>{method.code === "DELIVERY"
                 ? <><b>Giao tận nơi</b><small>{deliveryFree ? "Miễn phí đơn này" : `Phí ${formatOrderMoney(options.shipping_fee)}`}</small></>
-                : <><b>Đến cửa hàng</b><small>Miễn phí</small></>}</span>
+                : <><b>Nhận tại cửa hàng</b><small>Miễn phí</small></>}</span>
             </label>)}
           </fieldset>
           <FieldError id="fulfillment_method" errors={errors} />
@@ -514,11 +563,10 @@ export const OrderCartPage = () => {
           <section className="form-block" aria-label="Người nhận">
             {recipientReady ? <div className="recipient-card">
               <span className="recipient-card__icon"><UiIcon name="user" size={24} /></span>
-              <span className="recipient-card__copy"><b>{draft.full_name}</b><small>{draft.phone}</small></span>
+              <span className="recipient-card__copy"><b>{draft.full_name}</b><small>{formatLocalPhone(draft.phone)}</small></span>
               <button type="button" className="stage-link" aria-label="Sửa người nhận" onClick={() => { setEditRecipient(true); requestAnimationFrame(() => document.getElementById("order-full_name")?.focus()); }}>Sửa</button>
             </div> : <h3>Người nhận</h3>}
-            {savedRecipient
-              ? <p className="order-saved-recipient" role="status"><span>Thông tin bạn lưu lần trước.</span><button type="button" className="order-text-button" onClick={() => { cart.forgetRecipient(); setErrors({}); }}>Xóa thông tin đã lưu</button></p>
+            {savedRecipient ? null
               : <ZaloAutofill needsFill={!draft.full_name.trim() || !draft.phone.trim()} current={{ full_name: draft.full_name, phone: draft.phone }} onFill={(values, onlyEmpty) => {
                 cart.setDraft((current) => ({
                   ...current,
@@ -532,14 +580,14 @@ export const OrderCartPage = () => {
                 <input id="order-full_name" name="full_name" autoComplete="name" placeholder="Tên người nhận" maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" value={draft.full_name} required aria-invalid={invalid("full_name")} aria-describedby={describedBy("full_name")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("full_name", typeName(event.target.value))} /><FieldCount value={draft.full_name} max={INPUT_LIMITS.fullName} /></div>
               <FieldError id="full_name" errors={errors} />
               <div className="st-field"><label htmlFor="order-phone">Số điện thoại <span aria-hidden="true">*</span></label>
-                <input id="order-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="Ví dụ 0912345678" maxLength={INPUT_LIMITS.phone} value={draft.phone} required aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("phone", typePhone(event.target.value))} /></div>
+                <input id="order-phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder={PHONE_EXAMPLE} maxLength={INPUT_LIMITS.phone} value={draft.phone} required aria-invalid={invalid("phone")} aria-describedby={describedBy("phone")} onFocus={() => setEditRecipient(true)} onChange={(event) => update("phone", typePhone(event.target.value))} /></div>
               <FieldError id="phone" errors={errors} />
             </>}
           </section>
 
           {draft.fulfillment_method === "DELIVERY" ? <section className="form-block" aria-labelledby="order-address-title">
             <h3 id="order-address-title">Địa chỉ giao hàng</h3>
-            {provinces === "loading" ? <p className="order-muted-note" role="status">Đang tải danh sách tỉnh, thành phố…</p> : null}
+            {provinces === "loading" ? <p className="order-muted-note" role="status"><span className="hn-spinner" aria-hidden="true" />Đang tải danh sách tỉnh, thành phố…</p> : null}
             {structured ? <>
               <div className="st-field"><label htmlFor="order-province_code">Tỉnh/Thành phố <span aria-hidden="true">*</span></label>
                 <LocationPicker id="order-province_code" label="Chọn tỉnh, thành phố" placeholder="Chọn tỉnh, thành phố" items={provinces} value={draft.province_name} popular={POPULAR_PROVINCES} total="tỉnh, thành phố"
@@ -568,18 +616,20 @@ export const OrderCartPage = () => {
           </section> : <section className="form-block"><fieldset className="order-delivery" aria-invalid={invalid("pickup_point_id")}><legend>Điểm nhận hàng</legend>
             {options.pickup_points.map((point) => <label key={point.id}>
               <input type="radio" name="pickup_point_id" value={point.id} checked={draft.pickup_point_id === point.id} onChange={() => update("pickup_point_id", point.id)} />
-              <span><b>{point.name}</b><small>{point.address}{point.open_time && point.close_time ? ` · ${point.open_time}–${point.close_time}` : ""}</small></span>
+              <span><b>{keepNames(point.name)}</b><small>{keepNames(point.address)}{point.open_time && point.close_time ? <><br />Mở cửa {point.open_time}–{point.close_time}</> : null}</small></span>
             </label>)}
           </fieldset>{pickupPoint ? <StoreMapCard key={pickupPoint.id} name={pickupPoint.name} address={pickupPoint.address} mapsUrl={pickupPoint.maps_url} /> : null}<FieldError id="pickup_point_id" errors={errors} /></section>}
-          <label className="order-remember"><input type="checkbox" checked={cart.rememberRecipient} onChange={(event) => cart.setRememberRecipient(event.target.checked)} /><span><b>Lưu thông tin nhận hàng cho lần đặt sau</b><small>Chỉ lưu trên thiết bị này. Bạn có thể xóa bất cứ lúc nào.</small></span></label>
-    </OrderFormSheet> : null}
+          <label className="order-remember"><input type="checkbox" checked={cart.rememberRecipient} onChange={(event) => cart.setRememberRecipient(event.target.checked)} /><span><b>Lưu thông tin cho lần đặt sau</b><small>Chỉ lưu trên điện thoại này.</small></span></label>
+          {cart.savedRecipient ? <button type="button" className="stage-link order-forget" onClick={forgetSaved}>Xóa thông tin đã lưu</button> : null}
+    </BottomSheet> : null}
 
-    {sheet === "time" && options ? <OrderFormSheet title="Thời gian nhận" submitLabel="Xong" formRef={formRef} onSubmit={submitSheet} onClose={closeSheet}>
-      {dateOptions.length ? <ChipChoice name="requested_date" legend="Ngày nhận" value={draft.requested_date} options={dateOptions.map((date) => ({ value: date, label: shortDate(date) }))} invalid={invalid("requested_date")} describedBy={describedBy("requested_date")} onChange={(value) => update("requested_date", value)} />
+    {shownSheet === "time" && options ? <BottomSheet className="order-form-sheet" title="Thời gian nhận" closing={sheetClosing} formRef={formRef} onSubmit={submitSheet} onClose={cancelSheet}
+      foot={<button type="submit" className="order-button">Xong</button>}>
+      {dateOptions.length ? <ChipChoice id="order-requested_date" name="requested_date" legend="Ngày nhận" value={draft.requested_date} options={dateOptions.map((date) => ({ value: date, label: shortDate(date) }))} invalid={invalid("requested_date")} describedBy={describedBy("requested_date")} onChange={(value) => update("requested_date", value)} />
         : <p className="order-field-error">Không có ngày nhận phù hợp. Hãy chọn cách nhận khác.</p>}
       <FieldError id="requested_date" errors={errors} />
       {options.time_slots.length ? <>
-        <ChipChoice name="time_slot" legend="Khung giờ" value={draft.time_slot} options={options.time_slots.map((slot) => ({ value: slot.code, label: formatTimeRange(slot.label) }))} invalid={invalid("time_slot")} describedBy={describedBy("time_slot")} onChange={(value) => update("time_slot", value)} />
+        <ChipChoice id="order-time_slot" name="time_slot" legend="Khung giờ" value={draft.time_slot} options={options.time_slots.map((slot) => ({ value: slot.code, label: formatTimeRange(slot.label) }))} invalid={invalid("time_slot")} describedBy={describedBy("time_slot")} onChange={(value) => update("time_slot", value)} />
         <FieldError id="time_slot" errors={errors} />
       </> : null}
       <section className="form-block" aria-label="Ghi chú">
@@ -587,6 +637,6 @@ export const OrderCartPage = () => {
           <textarea id="order-note" name="note" rows={2} maxLength={INPUT_LIMITS.note} placeholder="Lưu ý cho đơn hàng" value={draft.note} aria-invalid={invalid("note")} onChange={(event) => update("note", limitTyping(event.target.value, INPUT_LIMITS.note))} /><FieldCount value={draft.note} max={INPUT_LIMITS.note} /></div>
         <FieldError id="note" errors={errors} />
       </section>
-    </OrderFormSheet> : null}
+    </BottomSheet> : null}
   </AppShell>;
 };

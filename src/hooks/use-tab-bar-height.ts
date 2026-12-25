@@ -1,6 +1,6 @@
 import { RefObject, useEffect, useRef } from "react";
 
-const BUY_BAR = ".detail-template__conversion, .order-sticky-bar";
+const BUY_BAR = ".detail-template__conversion, .order-sticky-bar, .action-bar";
 
 /**
  * Đo khoảng thanh tab chiếm ở đáy màn hình và ghi vào `--hn-tabbar-h` của trang, để thanh

@@ -1,5 +1,4 @@
 import {
-  KeyboardEvent,
   ReactNode,
   Ref,
   Suspense,
@@ -10,9 +9,11 @@ import {
   useState,
 } from "react";
 import { Page, useLocation } from "zmp-ui";
+import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { CountBadge } from "@/components/count-badge";
 import { BrandLogo } from "@/components/brand-logo";
-import { isNavTransitionActive, setNavPath, useNavigate } from "@/motion/nav";
+import { SheetHostContext } from "@/components/sheet-portal";
+import { isNavTransitionActive, setNavPath, useNavigate, useOpenSearch } from "@/motion/nav";
 
 import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey, getBottomNavigation, ORDER_BOTTOM_NAVIGATION } from "@/routes";
 import { ShortcutMenuButton } from "@/components/zalo-engage";
@@ -21,28 +22,30 @@ import { useCompare } from "@/state/compare-context";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useAppContext } from "@/state/app-context";
 import { SystemStatePanel } from "@/components/system-state-panel";
+import { useAppSnackbar, useSnackbarPerPage } from "@/hooks/use-app-snackbar";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
+import { useRetryFeedback } from "@/hooks/use-retry-feedback";
+import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
-import { useScrollEffects } from "@/motion/use-scroll-effects";
-import { useHeaderTone } from "@/hooks/use-header-tone";
+import { startsOnStage, useHeaderTone } from "@/hooks/use-header-tone";
 import { useOrderCart } from "@/state/order-context";
 import { useTabBarHeight } from "@/hooks/use-tab-bar-height";
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"] | (typeof ORDER_BOTTOM_NAVIGATION)[number]["key"];
 
-const MENU_DESTINATIONS = [
-  { label: "Trang chủ", path: "/home", icon: "home" },
-  { label: "Danh mục", path: "/categories", icon: "grid" },
-  { label: "Tìm kiếm", path: "/search", icon: "search" },
+/** Ba ô lớn ở đầu tấm Tiện ích: những màn không có trên thanh menu dưới. */
+const MENU_TILES = [
   { label: "Đã xem", path: "/recent", icon: "clock" },
   { label: "Đã lưu", path: "/saved", icon: "heart" },
   { label: "So sánh", path: "/compare", icon: "gitCompare" },
+] as const satisfies ReadonlyArray<{ label: string; path: string; icon: UiIconName }>;
+
+const MENU_ROWS = [
+  { label: "Đơn hàng của tôi", path: "/orders", icon: "package" },
   { label: "Yêu cầu nhiều sản phẩm", path: "/selection", icon: "listPlus" },
   { label: "Yêu cầu đã gửi", path: "/requests", icon: "send" },
-  { label: "Đơn hàng của tôi", path: "/orders", icon: "package" },
   { label: "Hướng dẫn", path: "/help", icon: "bookOpen" },
-  { label: "Liên hệ", path: "/contact", icon: "phone" },
 ] as const satisfies ReadonlyArray<{ label: string; path: string; icon: UiIconName }>;
 
 const BottomNavigationIcon = ({ itemKey }: { itemKey: BottomNavigationKey }) => {
@@ -54,6 +57,13 @@ const BottomNavigationIcon = ({ itemKey }: { itemKey: BottomNavigationKey }) => 
     support: "headset",
   };
   return <UiIcon name={iconByItemKey[itemKey]} size={22} strokeWidth={1.8} />;
+};
+
+/** Dải báo mất mạng ngay trên thanh menu; phần đang xem vẫn dùng được. Có mạng lại thì tự mất. */
+const OfflineStrip = ({ onRetry }: { onRetry: () => void }) => {
+  const { busy, failed, retry } = useRetryFeedback(onRetry);
+  return <p className="offline-strip" role="status"><UiIcon name="wifiOff" size={18} /><span>{failed ? "Vẫn chưa có mạng" : "Đang mất mạng"}</span>
+    <button type="button" aria-busy={busy} disabled={busy} onClick={retry}>{busy ? "Đang thử lại…" : "Thử lại"}</button></p>;
 };
 
 interface AppShellProps {
@@ -73,7 +83,8 @@ interface AppShellProps {
   headExtra?: ReactNode;
   /** Thay cả khối tiêu đề (màn Hỗ trợ, đặt hàng thành công). */
   head?: ReactNode;
-  scrollKey?: string;
+  /** Tab sáng ở thanh dưới, khi không theo đường dẫn (vừa đặt hàng xong vẫn là "Giỏ hàng"). */
+  activeTab?: BottomNavigationKey;
   onContentTouchStart?: TouchEventHandler<HTMLElement>;
   onContentTouchEnd?: TouchEventHandler<HTMLElement>;
 }
@@ -81,6 +92,10 @@ interface AppShellProps {
 // Tải riêng: giỏ trống thì không cần, gói khởi động nhẹ hơn.
 const MiniCart = lazy(() => import("@/components/mini-cart").then((module) => ({ default: module.MiniCart })));
 const MINI_CART_ROUTES = new Set<FoundationRoute["key"]>(["home", "categories", "products", "search", "saved", "recent"]);
+/** Trang gốc của từng tab; mọi màn khác giữ sáng tab mà khách đã đi vào từ đó. */
+const TAB_ROOTS = new Set(["/home", "/categories", "/cart", "/checkout", "/contact"]);
+let lastTab = "";
+const COMPARE_NOTICE_ROUTES = new Set<FoundationRoute["key"]>(["home", "categories", "products", "search", "product-detail", "saved", "recent"]);
 
 /**
  * Shared G2 shell. ZaUI Page remains the only scroll owner until D06's
@@ -98,35 +113,35 @@ export const AppShell = ({
   subtitle,
   headExtra,
   head,
-  scrollKey,
+  activeTab,
   onContentTouchStart,
   onContentTouchEnd,
 }: AppShellProps) => {
   const location = useLocation();
   setNavPath(location.pathname);
   const navigate = useNavigate();
+  const openSearch = useOpenSearch();
   const orderCart = useOrderCart();
   const ordering = orderCart !== null;
-  const cartBadge = <CountBadge count={orderCart?.count ?? 0} label="sản phẩm trong giỏ" className="hn-nav-badge" />;
   const { recentIds, savedIds } = useProductLibrary();
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
-  const { systemState, refresh } = useAppContext();
+  const { systemState, offline, refresh } = useAppContext();
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
-  const activeKey = getActiveNavigationKey(location.pathname, ordering, route.key);
+  const ownTab = getActiveNavigationKey(location.pathname, ordering, route.key);
+  const isTabRoot = TAB_ROOTS.has(location.pathname);
+  const activeKey = activeTab ?? (isTabRoot ? ownTab : lastTab || ownTab);
+  useEffect(() => { if (isTabRoot || activeTab) lastTab = activeKey; }, [activeKey, activeTab, isTabRoot]);
   const bottomNavigation = getBottomNavigation(ordering);
   const [menuOpen, setMenuOpen] = useState(false);
   // Trang mới mờ dần vào, trừ khi trình duyệt đang tự chạy hiệu ứng chuyển trang (View Transitions).
   const [fadeIn] = useState(() => !isNavTransitionActive());
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);
+  useScrollRestoration(shellRef, location.key);
   useScrollReveal(shellRef);
   useSmoothScroll(shellRef);
-  useScrollEffects(shellRef);
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const menuDialogRef = useRef<HTMLDivElement | null>(null);
-  const shouldRestoreMenuFocus = useRef(false);
   // Nền tối chỉ ở khu ảnh máy (trang chủ, chi tiết); cuộn qua khu ảnh hoặc ở màn khác thì đầu trang sáng.
-  const tone = useHeaderTone(shellRef, route.key === "home" || route.key === "product-detail");
+  const tone = useHeaderTone(shellRef, startsOnStage(route.key));
   // Giỏ thu nhỏ ở các màn chọn hàng: khách thấy ngay tổng tiền và vào giỏ bằng một chạm.
   const showsMiniCart = MINI_CART_ROUTES.has(route.key) && !keyboardOpen && Boolean(orderCart?.lines.length);
   // Danh mục có sẵn ô tìm ngay dưới tiêu đề nên nút trái mở menu tiện ích.
@@ -135,79 +150,41 @@ export const AppShell = ({
   const hasHead = head !== undefined || title !== undefined;
 
   const closeMenu = () => setMenuOpen(false);
-
-  useEffect(() => {
-    if (!menuOpen) {
-      if (shouldRestoreMenuFocus.current) {
-        menuButtonRef.current?.focus();
-        shouldRestoreMenuFocus.current = false;
-      }
-      return undefined;
-    }
-
-    shouldRestoreMenuFocus.current = true;
-    const scrollRoot = document.querySelector<HTMLElement>(".hn-page");
-    const restoreScrollTop = scrollRoot?.scrollTop;
-    scrollRoot?.classList.add("hn-page--menu-open");
-    const focusTimer = window.setTimeout(() => {
-      menuDialogRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
-    }, 0);
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    const originalHistoryBack = window.history.back;
-    // ZaUI's runtime owns the native-back message listener. During this modal
-    // state, consume its history.back call and restore the exact handler after
-    // the menu closes so normal route back behaviour is unchanged.
-    window.history.back = () => closeMenu();
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener("keydown", onKeyDown);
-      window.history.back = originalHistoryBack;
-      scrollRoot?.classList.remove("hn-page--menu-open");
-      if (scrollRoot && typeof restoreScrollTop === "number") scrollRoot.scrollTop = restoreScrollTop;
-    };
-  }, [menuOpen]);
-
-  const trapMenuFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab") return;
-    const focusable = Array.from(
-      menuDialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]") ?? [],
-    );
-    if (!focusable.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  const [menuShown, menuClosing] = useLingering(menuOpen || null);
+  // Tấm trượt nằm ngoài nội dung trang nên phủ được cả thanh menu dưới.
+  const [sheetHost, setSheetHost] = useState<HTMLElement | null>(null);
+  const menuCounts: Record<string, string | number> = { "/recent": recentIds.length, "/saved": savedIds.length, "/compare": comparisonItems.length ? `${comparisonItems.length}/3` : 0 };
 
   const navigateFromMenu = (path: string) => {
     closeMenu();
     if (path !== location.pathname) navigate(path, { animate: false });
   };
-  const showCompareNotice = !offlineState && Boolean(compareNotice) && ["home", "categories", "products", "search", "product-detail"].includes(route.key);
+  // Kết quả của nút "So sánh" dùng chung kiểu thông báo với giỏ hàng. Trang So sánh tự hiện kết quả nên không nhắc.
+  const { openSnackbar } = useAppSnackbar();
+  useSnackbarPerPage(location.pathname);
+  const announcesCompare = COMPARE_NOTICE_ROUTES.has(route.key);
+  useEffect(() => {
+    if (!compareNotice) return;
+    dismissNotice();
+    if (!announcesCompare) return;
+    const long = compareNotice.message.length > 48;
+    openSnackbar({
+      text: compareNotice.message, type: "default", icon: false, duration: long ? 6000 : 3500, verticalAction: long,
+      ...(compareNotice.canOpenComparison ? { action: { text: "Mở so sánh", close: true, onClick: () => navigate("/compare", { animate: false }) } } : {}),
+    });
+  }, [announcesCompare, compareNotice, dismissNotice, navigate, openSnackbar]);
 
   return (
+    <SheetHostContext.Provider value={sheetHost}>
     <Page
-      name={scrollKey ?? route.key}
-      className={`hn-page hn-page--${route.key} hn-page--stage hn-page--tone-${tone}${showsMiniCart ? " hn-page--mini-cart" : ""}${menuOpen ? " hn-page--menu-open" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
-      resetScroll
-      restoreScrollOnBack
+      className={`hn-page hn-page--${route.key} hn-page--stage hn-page--tone-${tone}${showsMiniCart ? " hn-page--mini-cart" : ""}${keyboardOpen ? " hn-page--keyboard-open" : ""}`}
       hideScrollbar
     >
       <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""} hn-stage`} data-tone={tone} ref={shellRef}>
-        <div className="hn-topbar">
-          <header className="hn-header hn-header--safe-area-top hn-header--zalo-capsule-safe hn-header--centered-brand" aria-label="Điều hướng Hoa Nam Tools">
+        <div className="app-bar">
+          <header className="app-bar__row" aria-label="Điều hướng Hoa Nam Tools">
             {showsMenu ? <button
-              ref={menuButtonRef}
-              className="hn-header-action hn-header-action--stage"
+              className="app-bar__button"
               type="button"
               aria-label="Mở menu"
               aria-expanded={menuOpen}
@@ -215,34 +192,15 @@ export const AppShell = ({
               onClick={() => setMenuOpen(true)}
             >
               <UiIcon name="menu" size={22} />
-            </button> : <button className="hn-header-action hn-header-action--stage" type="button" aria-label={onBack ? "Quay lại" : "Tìm sản phẩm"}
-              onClick={() => (onBack ? onBack() : navigate("/search", { animate: false }))}>
+            </button> : <button className="app-bar__button" type="button" aria-label={onBack ? "Quay lại" : "Tìm sản phẩm"}
+              onClick={onBack ?? openSearch}>
               <UiIcon name={onBack ? "chevronLeft" : "search"} size={22} />
             </button>}
-            <button className="hn-wordmark" type="button" onClick={() => navigate("/home", { animate: false })} aria-label="Hoa Nam, về Trang chủ">
+            <button className="app-bar__logo" type="button" onClick={() => navigate("/home", { animate: false })} aria-label="Hoa Nam, về Trang chủ">
               <BrandLogo className="hn-wordmark__lockup" decorative />
             </button>
-            <nav className="hn-desktop-navigation" aria-label="Điều hướng trên máy tính">
-              {bottomNavigation.map((item) => (
-                <button key={item.key} type="button" aria-current={activeKey === item.key ? "page" : undefined}
-                  onClick={() => navigate(item.path, { animate: false })}>
-                  <BottomNavigationIcon itemKey={item.key} /><span>{item.label}</span>{item.key === "cart" ? cartBadge : null}
-                </button>
-              ))}
-            </nav>
           </header>
         </div>
-        {showCompareNotice && compareNotice ? (
-          <aside className="compare-notice" aria-live="polite">
-            <p>{compareNotice.message}</p>
-            {compareNotice.canOpenComparison ? (
-              <button type="button" onClick={() => navigate("/compare", { animate: false })}>Mở so sánh</button>
-            ) : null}
-            <button type="button" aria-label="Đóng thông báo so sánh" onClick={dismissNotice}>
-              <UiIcon name="x" size={20} />
-            </button>
-          </aside>
-        ) : null}
         <main
           // Chuyển trang: mờ dần vào bằng CSS (chỉ opacity để thanh dính cố định không bị lệch).
           className={`hn-content${fadeIn ? " hn-content--fade" : ""}`}
@@ -260,95 +218,15 @@ export const AppShell = ({
         </main>
       </div>
 
-      {menuOpen ? (
-        <div className="hn-menu-layer hn-theme" role="presentation">
-          <button className="hn-menu-backdrop" type="button" aria-label="Đóng menu" onClick={closeMenu} />
-          <div
-            id="hn-navigation-menu"
-            ref={menuDialogRef}
-            className="hn-menu-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Tiện ích sản phẩm"
-            onKeyDown={trapMenuFocus}
-          >
-            <div className="hn-menu-dialog__heading">
-              <div>
-                <BrandLogo className="hn-menu-dialog__brand" decorative />
-                <h2>Tiện ích sản phẩm</h2>
-                <p>{ordering ? "Xem lại sản phẩm, so sánh và theo dõi đơn hàng." : "Xem lại sản phẩm, so sánh và gửi yêu cầu tư vấn."}</p>
-              </div>
-              <button type="button" aria-label="Đóng menu" onClick={closeMenu}><UiIcon name="x" size={22} /></button>
-            </div>
-            <div className="hn-menu-dialog__items">
-              <section aria-labelledby="hn-menu-review-title">
-                <h3 id="hn-menu-review-title">Xem lại</h3>
-                <div className="hn-menu-dialog__group-grid">
-                  {MENU_DESTINATIONS.filter((item) => item.path === "/recent" || item.path === "/saved").map((item) => (
-                    <button
-                      key={item.path}
-                      type="button"
-                      aria-label={item.path === "/recent" ? "Sản phẩm đã xem" : "Sản phẩm đã lưu"}
-                      aria-current={location.pathname === item.path ? "page" : undefined}
-                      onClick={() => navigateFromMenu(item.path)}
-                    >
-                      <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
-                      <span>{item.path === "/recent" ? "Đã xem" : "Đã lưu"}</span>
-                      {(item.path === "/recent" ? recentIds.length : savedIds.length) ? <output>{item.path === "/recent" ? recentIds.length : savedIds.length}</output> : null}
-                    </button>
-                  ))}
-                </div>
-              </section>
-              <section aria-labelledby="hn-menu-choice-title">
-                <h3 id="hn-menu-choice-title">Lựa chọn &amp; tư vấn</h3>
-                <div className="hn-menu-dialog__group-grid">
-                  {MENU_DESTINATIONS.filter((item) => item.path === "/compare" || item.path === "/selection").map((item) => (
-                    <button
-                      key={item.path}
-                      type="button"
-                      aria-label={item.path === "/compare" ? "So sánh sản phẩm" : item.label}
-                      aria-current={location.pathname === item.path ? "page" : undefined}
-                      onClick={() => navigateFromMenu(item.path)}
-                    >
-                      <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
-                      <span>{item.path === "/compare" ? "So sánh" : item.label}</span>
-                      {item.path === "/compare" && comparisonItems.length ? <output>{comparisonItems.length}/3</output> : null}
-                    </button>
-                  ))}
-                </div>
-              </section>
-              <section aria-labelledby="hn-menu-help-title">
-                <h3 id="hn-menu-help-title">{ordering ? "Đơn hàng & hỗ trợ" : "Hỗ trợ"}</h3>
-                <div className="hn-menu-dialog__group-grid hn-menu-dialog__group-rows">
-                  {MENU_DESTINATIONS.filter((item) => item.path === "/requests" || item.path === "/help" || (ordering && item.path === "/orders")).map((item) => (
-                    <button
-                      key={item.path}
-                      type="button"
-                      aria-label={item.path === "/help" ? "Hướng dẫn & câu hỏi" : item.label}
-                      aria-current={location.pathname === item.path ? "page" : undefined}
-                      onClick={() => navigateFromMenu(item.path)}
-                    >
-                      <span className="hn-menu-icon"><UiIcon name={item.icon} size={24} /></span>
-                      <span>{item.label}</span>
-                      <UiIcon className="hn-menu-arrow" name="chevronRight" size={20} />
-                    </button>
-                  ))}
-                  <ShortcutMenuButton onDone={closeMenu} />
-                </div>
-              </section>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {showNavigation && !keyboardOpen ? (
-        <nav ref={navRef} className={`hn-bottom-navigation${bottomNavigation.length === 4 ? " hn-bottom-navigation--four" : ""}`} aria-label="Điều hướng chính">
+        <nav ref={navRef} className="tab-bar" aria-label="Điều hướng chính">
+          {offline ? <OfflineStrip onRetry={() => void refresh()} /> : null}
           {showsMiniCart ? <Suspense fallback={null}><MiniCart /></Suspense> : null}
-          {bottomNavigation.map((item) => (
+          <div className="tab-bar__items">{bottomNavigation.map((item) => (
             <button
               key={item.key}
               type="button"
-              className={`hn-bottom-navigation__item${activeKey === item.key ? " is-active" : ""}`}
+              className={`tab-bar__item${activeKey === item.key ? " is-active" : ""}`}
               aria-current={activeKey === item.key ? "page" : undefined}
               data-cart-target={item.key === "cart" ? "" : undefined}
               aria-disabled={navigationLocked || undefined}
@@ -363,11 +241,28 @@ export const AppShell = ({
             >
               <BottomNavigationIcon itemKey={item.key} />
               <span>{item.label}</span>
-              {item.key === "cart" ? cartBadge : null}
+              {item.key === "cart" ? <CountBadge count={orderCart?.count ?? 0} label="chiếc trong giỏ" className="tab-bar__badge" /> : null}
             </button>
-          ))}
+          ))}</div>
         </nav>
       ) : null}
+
+      <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""} hn-stage hn-sheet-root`} ref={setSheetHost} />
+      {menuShown ? <BottomSheet id="hn-navigation-menu" className="menu-sheet" title="Tiện ích" closing={menuClosing} onClose={closeMenu}>
+        <div className="menu-tiles">
+          {MENU_TILES.map((item) => <button key={item.path} type="button" aria-current={location.pathname === item.path ? "page" : undefined} onClick={() => navigateFromMenu(item.path)}>
+            <UiIcon name={item.icon} size={24} /><span>{item.label}</span>
+            {menuCounts[item.path] ? <output>{menuCounts[item.path]}</output> : null}
+          </button>)}
+        </div>
+        <div className="menu-rows">
+          {MENU_ROWS.filter((item) => ordering || item.path !== "/orders").map((item) => <button key={item.path} type="button" aria-current={location.pathname === item.path ? "page" : undefined} onClick={() => navigateFromMenu(item.path)}>
+            <UiIcon name={item.icon} size={22} /><span>{item.label}</span><UiIcon name="chevronRight" size={20} />
+          </button>)}
+          <ShortcutMenuButton onDone={closeMenu} />
+        </div>
+      </BottomSheet> : null}
     </Page>
+    </SheetHostContext.Provider>
   );
 };

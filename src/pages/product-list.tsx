@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "zmp-ui";
-import { useNavigate } from "@/motion/nav";
+import { useBack, useNavigate, useReplaceSearch } from "@/motion/nav";
 
 import {
   createProductReturnPath,
   normalizeProductQuery,
   parseProductQuery,
   PRODUCT_PAGE_LIMIT,
-  productQueryCacheKey,
-  serializeProductQuery,
   visibleText,
 } from "@/catalogue/catalogue-utils";
-import { getActiveCatalogueFilterCount, getCatalogueCountCopy, getCategoryFilterLabel, getCategoryProductTotal } from "@/catalogue/catalogue-filter-utils";
+import { getActiveCatalogueFilterCount, getCatalogueCountCopy, getCategoryFilterLabel, getCategoryProductTotal, parseAvailability, serializeCatalogueState } from "@/catalogue/catalogue-filter-utils";
 import { DOMAIN_PRESENTATION } from "@/catalogue/category-presentation";
 import {
   getHomeCategoryCollection,
@@ -21,6 +19,7 @@ import {
 import {
   CatalogueFailure,
   CatalogueSkeleton,
+  StockEmpty,
 } from "@/components/catalogue/catalogue-feedback";
 import { FilterSheet } from "@/components/catalogue/filter-sheet";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
@@ -31,32 +30,24 @@ import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useProductResults } from "@/hooks/use-product-results";
 import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
-import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { createLoadingState } from "@/state/system-state";
+import type { ProductQuery } from "@/types/public-api";
 
 const productsRoute = getFoundationRoute("products");
-const DOMAIN_TITLES = {
-  POWER_TOOLS: DOMAIN_PRESENTATION.POWER_TOOLS.title,
-  HAND_TOOLS: DOMAIN_PRESENTATION.HAND_TOOLS.title,
-  ACCESSORIES: DOMAIN_PRESENTATION.ACCESSORIES.title,
-} as const;
-
-const DOMAIN_FILTER_LABELS = {
-  POWER_TOOLS: DOMAIN_PRESENTATION.POWER_TOOLS.tabLabel,
-  HAND_TOOLS: DOMAIN_PRESENTATION.HAND_TOOLS.tabLabel,
-  ACCESSORIES: DOMAIN_PRESENTATION.ACCESSORIES.tabLabel,
-} as const;
 
 export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const replaceSearch = useReplaceSearch();
+  const goBack = useBack("/categories");
   const { api, home, phase, systemState, refresh, catalogueGeneration } = useAppContext();
   const [filterVisible, setFilterVisible] = useState(openFilter);
-  const [availability, setAvailability] = useState<AvailabilityFilterValue>("ALL");
   const dataEnabled = phase === "ready" && !systemState;
   const query = useMemo(() => parseProductQuery(location.search), [location.search]);
+  const availability = parseAvailability(location.search);
+  const showList = (next: ProductQuery, stock: AvailabilityFilterValue = availability) => replaceSearch(`/products${serializeCatalogueState(next, stock)}`);
   const isHomeConcreteCollection = isConcreteHomeCollection(query);
   // The approved Home entry contains six fixed public models.  Fetch the
   // category once so the presentation collection is complete before cards
@@ -86,8 +77,6 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
     if (previous.enabled && dataEnabled && previous.generation !== catalogueGeneration) categoryState.reload();
   }, [catalogueGeneration, categoryState.reload, dataEnabled]);
   const returnPath = createProductReturnPath(location.pathname, location.search);
-  const scrollKey = `products:${productQueryCacheKey(query)}`;
-  useScrollRestoration(scrollKey, results.kind === "success-data" || results.kind === "success-empty" || results.kind === "load-more-error");
 
   /* Availability is a presentation filter because the public endpoint does
      not expose an availability query.  Continue the existing cursor flow
@@ -106,7 +95,7 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
     if (openFilter) setFilterVisible(true);
   }, [openFilter]);
 
-  const stage = { route: productsRoute, scrollKey, titleId: "catalogue-screen-title", onBack: () => navigate("/categories", { animate: false }) };
+  const stage = { route: productsRoute, titleId: "catalogue-screen-title", onBack: goBack };
   if (phase === "loading") {
     return <AppShell {...stage} title="Sản phẩm"><SystemStatePanel state={createLoadingState()} /></AppShell>;
   }
@@ -129,68 +118,63 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
       ? results.totalCount ?? categoryTotal
       : !results.hasMore ? results.loadedProducts.filter((product) => product.availability === availability).length : null;
   const countCopy = getCatalogueCountCopy(visibleProducts.length, totalCount, hasMore);
-  const isLoadingAvailability = availability !== "ALL"
-    && !visibleProducts.length
-    && (results.renderedCount < results.loadedCount || results.hasMore);
   // Availability is a presentation filter, but it is still a selected filter
   // for the toolbar count.  It must add one here without becoming a duplicate
   // active-filter chip below the stock-state controls.
   const activeFilterCount = getActiveCatalogueFilterCount(query, availability)
     + Number((query.sort ?? "featured") !== "featured");
-  const clearAppliedFilters = () => {
-    setAvailability("ALL");
-    navigate(`/products${serializeProductQuery(normalizeProductQuery({ q: query.q, sort: "featured" }))}`, { replace: true, animate: false });
-  };
+  const clearAppliedFilters = () => showList(normalizeProductQuery({ q: query.q, sort: "featured" }), "ALL");
   const categoryTitle = query.category
     ? getCategoryFilterLabel(query.category, categoryState.categories, results.loadedProducts)
     : null;
   const title = getHomeCategoryTitle(query) ?? (categoryTitle
     ? categoryTitle
     : query.domain
-      ? DOMAIN_TITLES[query.domain]
-      : "Tất cả sản phẩm");
+      ? DOMAIN_PRESENTATION[query.domain].tabLabel
+      : query.sort === "best_selling" ? "Sản phẩm bán chạy" : "Tất cả sản phẩm");
+  // Danh mục có thật nhưng chưa có hàng: không phải lỗi gõ sai, mời khách nhờ tìm thay vì bảo đổi từ khóa.
+  const emptyCategory = Boolean(query.category) && !visibleText(query.q);
 
   return (
     <AppShell {...stage} title={title}>
       <section className={`catalogue-screen${isHomeConcreteCollection ? " catalogue-screen--home-category" : ""}`} aria-labelledby="catalogue-screen-title">
         <div className="catalogue-tools" aria-label="Điều khiển danh sách sản phẩm">
-          <AvailabilityFilter value={availability} onChange={setAvailability} />
+          <AvailabilityFilter value={availability} onChange={(stock) => showList(query, stock)} />
           <FilterButton count={activeFilterCount} onClick={() => setFilterVisible(true)} />
         </div>
-        <output className="catalogue-count" aria-live="polite">{results.kind === "loading" ? "Đang tải…" : countCopy.result}</output>
-        {query.domain || query.category || query.home_category ? (
-          <div className="catalogue-active-filters" aria-label="Bộ lọc đang áp dụng">
-            {query.domain ? <button type="button" onClick={() => navigate(`/products${serializeProductQuery({ ...query, domain: undefined, category: undefined, home_category: undefined })}`, { replace: true, animate: false })}>{DOMAIN_FILTER_LABELS[query.domain]} <UiIcon name="x" size={14} /></button> : null}
-            {query.category ? <button type="button" onClick={() => navigate(`/products${serializeProductQuery({ ...query, category: undefined, home_category: undefined })}`, { replace: true, animate: false })}>{getHomeCategoryTitle(query) ?? getCategoryFilterLabel(query.category, categoryState.categories, results.loadedProducts)} <UiIcon name="x" size={14} /></button> : null}
-            <button type="button" className="catalogue-active-filters__clear" onClick={clearAppliedFilters}>Xóa bộ lọc</button>
-          </div>
-        ) : null}
+        {/* Tiêu đề đã nói đang xem nhóm nào, nên ở đây chỉ cần số lượng và lối bỏ lọc. */}
+        <div className="catalogue-status">
+          <output className="catalogue-count" aria-live="polite">{results.kind === "loading" ? "Đang tải…" : countCopy.result}{visibleText(query.q) ? ` cho “${visibleText(query.q)}”` : ""}</output>
+          {activeFilterCount ? <button type="button" className="catalogue-active-filters__clear" onClick={clearAppliedFilters}>Xóa bộ lọc</button> : null}
+        </div>
       </section>
-      {visibleText(query.q) ? <p className="result-caption">Kết quả cho “{visibleText(query.q)}”</p> : null}
 
       {results.kind === "loading" ? <CatalogueSkeleton /> : null}
       {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}
-      {results.kind === "success-empty" && !hasMore ? <section className="catalogue-empty-category hn-empty" aria-label="Danh mục chưa có sản phẩm">
+      {!hasProducts && !hasMore && (results.kind === "success-empty" || results.kind === "success-data") ? <section className="catalogue-empty-category hn-empty" aria-label="Danh mục chưa có sản phẩm">
         <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>
-        <h2>Chưa tìm thấy sản phẩm phù hợp</h2>
-        <p>Thử từ khóa khác hoặc xóa bộ lọc để xem thêm sản phẩm.</p>
-        <div>
-          <button type="button" onClick={clearAppliedFilters}>Xem tất cả sản phẩm <UiIcon name="arrowRight" size={18} /></button>
-        </div>
+        {emptyCategory ? <>
+          <h2>Danh mục này chưa có hàng trên app</h2>
+          <p>Cho Hoa&nbsp;Nam biết bạn cần máy gì, nhân viên sẽ tìm giúp.</p>
+          <button type="button" className="order-button" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp</button>
+          <button type="button" className="hn-empty__link" onClick={clearAppliedFilters}>Xem tất cả sản phẩm</button>
+        </> : <>
+          <h2>Chưa tìm thấy sản phẩm phù hợp</h2>
+          <p>Thử từ khóa khác hoặc xóa bộ lọc để xem thêm sản phẩm.</p>
+          <button type="button" className="order-button" onClick={() => showList(normalizeProductQuery({}), "ALL")}>Xem tất cả sản phẩm</button>
+        </>}
       </section> : null}
       {hasProducts && visibleProducts.length ? <ProductGrid products={visibleProducts} loadedCount={visibleProducts.length} returnPath={returnPath} label="Danh sách sản phẩm" /> : null}
-      {hasProducts && !visibleProducts.length ? <p className="catalogue-filter-empty" role="status">{isLoadingAvailability ? "Đang tìm thêm sản phẩm theo trạng thái đã chọn…" : "Chưa có sản phẩm phù hợp với trạng thái hàng đã chọn."}</p> : null}
-      {hasProducts || hasMore ? (
+      {availability !== "ALL" && hasProducts && !visibleProducts.length
+        ? hasMore ? <CatalogueSkeleton cards={2} /> : <StockEmpty stock={availability} onClear={() => showList(query, "ALL")} /> : null}
+      {visibleProducts.length ? (
         <footer className="catalogue-list-footer">
           <p aria-live="polite">{countCopy.progress}</p>
           {results.kind === "load-more-error" ? <p className="infinite-load__error" role="status">Không thể tải thêm. Nội dung đã hiển thị vẫn được giữ lại.</p> : null}
-          {hasMore ? <button type="button" className="catalogue-list-footer__more" disabled={results.kind === "loading-more"} onClick={() => void results.loadMore()}>
+          {hasMore ? <button type="button" className="order-button order-button--secondary" disabled={results.kind === "loading-more"} aria-busy={results.kind === "loading-more"} onClick={() => void results.loadMore()}>
             {results.kind === "loading-more" ? "Đang tải thêm…" : results.kind === "load-more-error" ? "Thử tải lại" : "Xem thêm sản phẩm"}
-            <UiIcon name="arrowRight" size={18} />
           </button> : null}
-          <button type="button" onClick={() => navigate("/categories", { animate: false })}>
-            Xem toàn bộ danh mục <UiIcon name="arrowRight" size={18} />
-          </button>
+          <button type="button" className="stage-link" onClick={() => navigate("/categories", { animate: false })}>Xem toàn bộ danh mục</button>
         </footer>
       ) : null}
 
@@ -200,15 +184,14 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
         query={query}
         availability={availability}
         domains={home?.domains ?? []}
-        productCount={visibleProducts.length}
+        productCount={totalCount ?? undefined}
         onClose={() => {
           setFilterVisible(false);
-          if (openFilter) navigate(`/products${serializeProductQuery(query)}`, { replace: true, animate: false });
+          if (openFilter) showList(query);
         }}
         onApply={(nextQuery, nextAvailability) => {
           setFilterVisible(false);
-          setAvailability(nextAvailability);
-          navigate(`/products${serializeProductQuery(nextQuery)}`, { animate: false });
+          showList(nextQuery, nextAvailability);
         }}
       />
     </AppShell>

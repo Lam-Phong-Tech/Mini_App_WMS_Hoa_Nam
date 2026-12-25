@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { list } = require("postcss");
 const tailwindcss = require("tailwindcss");
 
 /**
@@ -29,8 +30,10 @@ hoverOnlyWithPointer.postcss = true;
 
 /**
  * Bản phát hành: bỏ các luật nhắm vào lớp không còn xuất hiện trong mã nguồn (giao diện cũ đã thay).
- * Chỉ đụng tới CSS của app trong src/css; lớp của zmp-ui giữ nguyên. Lớp ghép động như
- * `support-tile--${id}` được nhận theo phần đầu. Trong :not()/:is()/:has() thì không xét (giữ lại).
+ * Chỉ đụng tới CSS của app trong src/css; lớp do thư viện sinh lúc chạy (zmp-ui, Swiper, biểu tượng lucide) giữ nguyên. Lớp ghép động như
+ * `support-tile--${id}` hay `is-${state}` được nhận theo phần đầu; phần đầu không có "--" (id của ô nhập như `order-${field}`)
+ * không tính là lớp, nếu không thì mọi luật cũ tên "order-…" đều lọt vào bản phát hành.
+ * :is()/:where()/:has() chỉ bỏ khi mọi lựa chọn bên trong đều là lớp đã mất; :not() thì không xét (giữ lại).
  */
 const SOURCE = path.join(__dirname, "src");
 const readSources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).map((entry) => {
@@ -45,13 +48,22 @@ const dropUnusedClasses = () => {
     if (!names) {
       const code = readSources(SOURCE) + fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
       names = new Set(code.match(/[A-Za-z_][\w-]*/g));
-      prefixes = [...new Set([...code.matchAll(/([A-Za-z_][\w-]*-)\$\{/g)].map((match) => match[1]))];
+      prefixes = [...new Set([...code.matchAll(/([A-Za-z_][\w-]*-)\$\{/g)].map((match) => match[1]))].filter((prefix) => prefix.includes("--") || prefix === "is-");
     }
-    return /^(zaui|zmp|swiper|lenis)/.test(name) || names.has(name) || prefixes.some((prefix) => name.startsWith(prefix));
+    return /^(zaui|zmp|swiper|lenis|lucide)/.test(name) || names.has(name) || prefixes.some((prefix) => name.startsWith(prefix));
   };
-  const withoutFunctions = (selector) => {
-    let depth = 0;
-    return [...selector].filter((char) => { if (char === "(") depth += 1; const keep = depth === 0; if (char === ")") depth -= 1; return keep; }).join("");
+  const neverMatches = (selector) => {
+    let plain = "";
+    for (let index = 0; index < selector.length; index += 1) {
+      if (selector[index] !== "(") { plain += selector[index]; continue; }
+      const start = index;
+      for (let depth = 0; index < selector.length; index += 1) {
+        if (selector[index] === "(") depth += 1;
+        else if (selector[index] === ")") { depth -= 1; if (!depth) break; }
+      }
+      if (/:(is|where|has)$/.test(plain) && list.comma(selector.slice(start + 1, index)).every(neverMatches)) return true;
+    }
+    return (plain.match(/\.(-?[A-Za-z_][\w-]*)/g) ?? []).some((name) => !isUsed(name.slice(1)));
   };
   return {
     postcssPlugin: "hn-drop-unused-classes",
@@ -59,7 +71,7 @@ const dropUnusedClasses = () => {
       root.walkRules((rule) => {
         const file = rule.source?.input.file ?? "";
         if (!file.startsWith(path.join(SOURCE, "css")) || file.endsWith("tailwind.scss") || /keyframes$/.test(rule.parent.name ?? "")) return;
-        const kept = rule.selectors.filter((selector) => (withoutFunctions(selector).match(/\.(-?[A-Za-z_][\w-]*)/g) ?? []).every((name) => isUsed(name.slice(1))));
+        const kept = rule.selectors.filter((selector) => !neverMatches(selector));
         if (!kept.length) rule.remove();
         else if (kept.length < rule.selectors.length) rule.selectors = kept;
       });

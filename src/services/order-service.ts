@@ -1,7 +1,7 @@
 import { createSafeFailure } from "@/services/api-client";
 import { PublicApiAdapter } from "@/services/public-api";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
-import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS } from "@/validation/text-input";
+import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS, PHONE_ERROR } from "@/validation/text-input";
 import {
   ApiEnvelope,
   ApiFailure,
@@ -175,7 +175,7 @@ export const validateOrderDraft = (
   if (nameError) add("full_name", nameError);
   // Ô còn trống thì nhắc nhập; đã gõ mà sai mới giải thích định dạng.
   if (!draft.phone.trim()) add("phone", "Vui lòng nhập số điện thoại.");
-  else if (getVietnamesePhoneValidationError(draft.phone)) add("phone", "Số điện thoại gồm 10 chữ số, ví dụ 0901\u00a0234\u00a0567.");
+  else if (getVietnamesePhoneValidationError(draft.phone)) add("phone", PHONE_ERROR);
 
   const method = options.methods.find((candidate) => candidate.code === draft.fulfillment_method);
   if (!method?.enabled) add("fulfillment_method", "Cách nhận hàng này hiện không khả dụng.");
@@ -300,7 +300,7 @@ const sendOrder = async (
   idempotencyKey: string,
 ): Promise<ApiEnvelope<PublicOrderAcceptedDto>> => {
   if (!ORDER_IDEMPOTENCY_KEY.test(idempotencyKey)) {
-    return validationFailure({ idempotency_key: ["Mã chống trùng đơn chưa hợp lệ."] });
+    return validationFailure({ idempotency_key: ["Chưa tạo được đơn. Vui lòng bấm đặt hàng lại."] });
   }
   try {
     return await api.createOrder(payload, idempotencyKey);
@@ -373,7 +373,7 @@ export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction =>
     case "VALIDATION_ERROR":
     case "PRODUCT_NOT_AVAILABLE":
     case "PRODUCT_NOT_FOUND":
-      return { ...base, kind: "fields", fieldErrors: failure.errors ?? {}, message: "Một số thông tin chưa hợp lệ hoặc sản phẩm không còn nhận đặt. Vui lòng kiểm tra lại." };
+      return { ...base, kind: "fields", fieldErrors: failure.errors ?? {}, message: "Có thông tin chưa đúng hoặc sản phẩm vừa hết hàng. Vui lòng xem lại các chỗ báo đỏ." };
     case "VOUCHER_INVALID":
     case "VOUCHER_NOT_APPLICABLE":
       return { ...base, kind: "fields", fieldErrors: { voucher_code: failure.errors?.voucher_code ?? ["Mã giảm giá không còn áp dụng."] }, message: "Mã giảm giá không còn áp dụng cho đơn này. Hãy bỏ mã hoặc chọn mã khác rồi đặt lại." };
@@ -392,7 +392,7 @@ export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction =>
       return { ...base, kind: "rate-limited", retryAfterSeconds: failure.meta.retry_after_seconds ?? null, message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút." };
     case "UPSTREAM_UNAVAILABLE":
     case "SERVICE_UNAVAILABLE":
-      return { ...base, kind: "network", message: "Chưa nhận được phản hồi từ Hoa Nam. Bấm “Thử lại” — đơn sẽ không bị tạo trùng." };
+      return { ...base, kind: "network", message: "Chưa gửi được đơn. Kiểm tra mạng rồi bấm “Thử lại”, đơn sẽ không bị tạo trùng." };
     default:
       return { ...base, kind: "unknown", message: "Không gửi được đơn hàng lúc này. Vui lòng thử lại hoặc gọi hotline." };
   }

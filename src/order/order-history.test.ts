@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatOrderDateTime,
+  formatReceiveDate,
+  formatTimeRange,
   getOrderSteps,
   isOrderOpen,
   MAX_ORDER_HISTORY,
@@ -65,5 +68,21 @@ describe("order history on the device", () => {
     expect(["NEW", "CONFIRMED", "PREPARING", "SHIPPING", "READY"].every((status) => isOrderOpen(status as never))).toBe(true);
     expect(isOrderOpen("DONE")).toBe(false);
     expect(isOrderOpen("CANCELLED")).toBe(false);
+  });
+});
+
+describe("ngày giờ hiện cho khách", () => {
+  it("luôn theo giờ Việt Nam, ngày trước giờ sau", () => {
+    expect(formatOrderDateTime("2026-12-25T01:43:00Z")).toBe("25/12/2026, 08:43");
+    // Gần nửa đêm: giờ quốc tế còn hôm trước, ở Việt Nam đã sang ngày mới.
+    expect(formatOrderDateTime("2026-12-31T18:05:00Z")).toBe("01/01/2027, 01:05");
+    expect(formatOrderDateTime("hôm qua")).toBe("");
+  });
+
+  it("ngày nhận hàng kèm thứ, khung giờ một kiểu gạch", () => {
+    expect(formatReceiveDate("2026-12-26")).toBe("Thứ\u00a0Bảy\u00a026/12");
+    expect(formatReceiveDate("2026-12-27")).toBe("Chủ\u00a0Nhật\u00a027/12");
+    expect(["08:00 - 12:00", "08:00-12:00", "08:00–12:00"].map(formatTimeRange)).toEqual(Array(3).fill("08:00–12:00"));
+    expect(formatTimeRange(null)).toBe("");
   });
 });

@@ -20,12 +20,10 @@ export const AnimatedNumber = ({ value, format }: { value: number; format: (valu
       element.textContent = format(value);
       return undefined;
     }
-    element.classList.add("is-counting");
     const controls = animate(from, value, {
       duration: 0.65,
       ease: [0.22, 0.8, 0.24, 1],
       onUpdate: (latest) => { element.textContent = format(Math.round(latest)); },
-      onComplete: () => element.classList.remove("is-counting"),
     });
     return () => controls.stop();
   }, [format, value]);

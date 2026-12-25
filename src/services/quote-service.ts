@@ -1,5 +1,5 @@
 import { createSafeFailure } from "@/services/api-client";
-import { cleanLine, cleanParagraph, getNameError, getNoteError, INPUT_LIMITS } from "@/validation/text-input";
+import { cleanLine, cleanParagraph, getNameError, getNoteError, INPUT_LIMITS, PHONE_ERROR } from "@/validation/text-input";
 import { PublicApiAdapter } from "@/services/public-api";
 import {
   ApiEnvelope,
@@ -22,6 +22,9 @@ export interface QuoteDraftInput {
 }
 
 export type QuoteFieldErrors = Record<string, string[]>;
+
+/** Mã của máy chủ dài 36 ký tự: màn hình ghi 8 ký tự cuối cho dễ đọc, nút sao chép vẫn chép đủ. */
+export const getShortRequestId = (requestId: string): string => (requestId.length > 16 ? requestId.replace(/[^\da-z]/gi, "").slice(-8).toUpperCase() : requestId);
 
 export interface QuoteLimits {
   maxItems: number;
@@ -73,7 +76,7 @@ export const getVietnamesePhoneValidationError = (phone: string): string | null 
   const normalized = normalizeVietnamesePhone(phone);
   return (VIETNAMESE_MOBILE_LOCAL.test(phone.trim()) || VIETNAMESE_MOBILE_CANONICAL.test(normalized))
     ? null
-    : "Nhập số di động Việt Nam, ví dụ 0901234567 hoặc +84901234567.";
+    : phone.trim() ? PHONE_ERROR : "Vui lòng nhập số điện thoại.";
 };
 
 const normalizeNote = (note: string | null | undefined): string | null => {
@@ -189,6 +192,10 @@ export const createQuoteIdempotencyKeyTracker = (createKey: () => string = gener
       const key = createKey();
       keysByFingerprint.set(fingerprint, key);
       return key;
+    },
+    /** Máy chủ báo khóa này đã dùng cho nội dung khác: lần gửi sau phải có khóa mới, nếu không sẽ lỗi mãi. */
+    forget(input: QuoteRequestInput): void {
+      keysByFingerprint.delete(getQuoteFingerprint(input));
     },
   };
 };

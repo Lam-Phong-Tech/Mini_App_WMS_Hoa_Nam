@@ -6,8 +6,9 @@ const style = readFileSync(new URL("./uat-dev8-request-summary.scss", import.met
 const app = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
 
 describe("two-scroll request-summary layout", () => {
-  it("keeps one roster panel mounted for both empty and selected states", () => {
-    expect(page).toContain('selection-summary--empty');
+  it("keeps one action bar mounted for both empty and selected states", () => {
+    expect(page).toContain('className="action-bar"');
+    expect(page).not.toMatch(/selectedItems\.length \? <div className="action-bar"/);
     expect(page).toContain('disabled={!selectedItems.length}');
   });
 
