@@ -63,7 +63,7 @@ export const PromotionStrip = () => {
           <h3>{keepUnits(promotion.title)}</h3>
           {promotion.subtitle ? <p>{keepUnits(promotion.subtitle)}</p> : null}
           <div className="offer-ticket__foot">
-            <small>{promotion.ends_at ? `Đến\u00a0${formatEnd(promotion.ends_at)}` : "Thường xuyên"}</small>
+            {promotion.ends_at ? <small>Đến {formatEnd(promotion.ends_at)}</small> : null}
             {code
               ? <button type="button" aria-pressed={selected} aria-label={selected ? `Đã chọn mã ${code}, bấm để bỏ` : `Dùng mã ${code}`} onClick={() => toggleCode(code, selected)}><span>{selected ? "Đã chọn" : "Dùng mã"}</span></button>
               : promotion.link ? <button type="button" aria-label={`Xem hàng: ${promotion.title}`} onClick={() => open(promotion.link as NonNullable<PromotionDto["link"]>)}><span>Xem hàng</span></button> : null}

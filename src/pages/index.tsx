@@ -12,7 +12,7 @@ import {
 } from "@/catalogue/catalogue-utils";
 import { parseAvailability, serializeCatalogueState } from "@/catalogue/catalogue-filter-utils";
 import { HomeCatalogueDomain, needsHomeDomainCandidates, selectHomeCatalogue } from "@/catalogue/home-catalogue";
-import { getVisibleHomeJobs } from "@/catalogue/home-stage";
+import { getHeroSlides, getVisibleHomeJobs } from "@/catalogue/home-stage";
 import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { CatalogueSkeleton, EmptyCatalogue, RailSkeleton, StockEmpty } from "@/components/catalogue/catalogue-feedback";
 import { AvailabilityFilter } from "@/components/catalogue/availability-filter";
@@ -212,13 +212,12 @@ const HomePage = () => {
   const bestSellers = getPublicProducts(bestSellerResults.loadedProducts).slice(0, HOME_BEST_SELLER_LIMIT);
   const bestSellerLoading = bestSellerResults.kind === "idle" || bestSellerResults.kind === "loading";
   // Banner trượt: tối đa 4 sản phẩm nổi bật đang có hàng, ưu tiên sản phẩm đang giảm giá.
-  const heroProducts = getPublicProducts(featuredProducts)
+  const heroSlides = getHeroSlides(getPublicProducts(featuredProducts)
     .filter((product) => product.availability === "IN_STOCK")
-    .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price)))
-    .slice(0, HERO_PRODUCT_LIMIT);
+    .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price))), HERO_PRODUCT_LIMIT);
   return (
     <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-      {heroProducts.length || !catalogueLoading ? <HomeHeroCarousel products={heroProducts} ordering={ordering} /> : <HeroSkeleton />}
+      {heroSlides.length || !catalogueLoading ? <HomeHeroCarousel slides={heroSlides} ordering={ordering} /> : <HeroSkeleton />}
 
       {/* Kéo để làm mới: huy hiệu logo bám theo tay kéo, đập nhịp trong lúc tải lại. */}
       <div ref={pullToRefresh.indicatorRef} className={`pull-refresh-badge${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><BrandMark decorative /></div>
@@ -233,9 +232,9 @@ const HomePage = () => {
             <button type="button" className="stage-link" aria-label="Tất cả danh mục" onClick={() => navigate("/categories", { animate: false })}>Tất cả<UiIcon name="chevronRight" size={18} /></button>
           </div>
           <div ref={jobsRef} className="home-jobs__rail">
-            {homeJobs.map(({ category, label, image, homeCategory }) => (
+            {homeJobs.map(({ category, label, image, homeCategory, tall }) => (
               <button
-                className="home-job"
+                className={`home-job${tall ? " home-job--tall" : ""}`}
                 key={category.code}
                 type="button"
                 onClick={() => navigate(`/products${serializeProductQuery({
@@ -275,19 +274,19 @@ const HomePage = () => {
         <h2 id="featured-products-title">Tất cả sản phẩm</h2>
         <div className="home-catalogue-toolbar">
           <AvailabilityFilter value={catalogueAvailability} onChange={(stock) => replaceSearch(`/home${serializeCatalogueState({}, stock)}`)} />
-          {visibleFeaturedProducts.length ? <p className="home-product-count" aria-live="polite">{visibleFeaturedProducts.length} sản phẩm</p> : null}
+          <p className="order-visually-hidden" role="status">{visibleFeaturedProducts.length ? `Đang hiện ${visibleFeaturedProducts.length} sản phẩm` : ""}</p>
         </div>
         {catalogueLoading && !visibleFeaturedProducts.length ? <CatalogueSkeleton /> : null}
         {visibleFeaturedProducts.length ? <ProductGrid products={visibleFeaturedProducts} returnPath="/home" label="Tất cả sản phẩm" loadedCount={visibleFeaturedProducts.length} /> : null}
         {catalogueLoading && visibleFeaturedProducts.length ? <CatalogueSkeleton cards={2} /> : null}
-        {catalogueAvailability !== "ALL" && !catalogueLoading && !catalogueFailure && !cataloguePending && !visibleFeaturedProducts.length
+        {catalogueAvailability !== "ALL" && !catalogueLoading && !catalogueFailure && !visibleFeaturedProducts.length
           ? <StockEmpty stock={catalogueAvailability} onClear={() => replaceSearch("/home")} /> : null}
         <div className="more-actions">
-          {!catalogueLoading && (catalogueFailure || cataloguePending) ? <>
-            <p role="status">{catalogueFailure ? visibleFeaturedProducts.length ? "Chưa tải đầy đủ sản phẩm. Vui lòng thử lại." : "Chưa tải được sản phẩm. Vui lòng thử lại." : "Còn sản phẩm chưa kiểm tra trạng thái hàng."}</p>
-            <button type="button" className="order-button order-button--secondary" onClick={continueCatalogueScan}>{catalogueFailure ? "Thử lại" : "Tiếp tục tải sản phẩm"}</button>
+          {!catalogueLoading && catalogueFailure ? <>
+            <p role="status">{visibleFeaturedProducts.length ? "Chưa tải đầy đủ sản phẩm. Vui lòng thử lại." : "Chưa tải được sản phẩm. Vui lòng thử lại."}</p>
+            <button type="button" className="order-button order-button--secondary" onClick={continueCatalogueScan}>Thử lại</button>
           </> : null}
-          <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/products", { animate: false })}>Xem tất cả sản phẩm</button>
+          <button type="button" className="order-button order-button--secondary" onClick={() => navigate(`/products${serializeCatalogueState({}, catalogueAvailability)}`, { animate: false })}>Xem tất cả sản phẩm</button>
         </div>
       </section>
 

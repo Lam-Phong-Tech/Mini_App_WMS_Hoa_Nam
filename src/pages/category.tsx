@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useLocation } from "zmp-ui";
-import { useNavigate, useOpenSearch } from "@/motion/nav";
+import { useNavigate } from "@/motion/nav";
 
 import {
   getCanonicalDomains,
@@ -10,20 +10,19 @@ import { DOMAIN_PRESENTATION } from "@/catalogue/category-presentation";
 import { CatalogueFailure } from "@/components/catalogue/catalogue-feedback";
 import { CategoryBrowser } from "@/components/catalogue/category-browser";
 import { AppShell } from "@/components/app-shell";
+import { HomeSearch } from "@/components/home-search";
 import { SegmentedTabs } from "@/components/segmented-tabs";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { SEARCH_PLACEHOLDER } from "@/validation/text-input";
 
 const categoryRoute = getFoundationRoute("categories");
 
 const CategoryPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const openSearch = useOpenSearch();
   const { api, home, phase, systemState, refresh } = useAppContext();
   const requestedDomain = useMemo(() => parseProductQuery(location.search).domain, [location.search]);
   const canonicalDomains = useMemo(() => getCanonicalDomains(home?.domains), [home?.domains]);
@@ -36,9 +35,7 @@ const CategoryPage = () => {
     route: categoryRoute,
     title: "Danh mục",
     titleId: "category-browser-title",
-    headExtra: <button className="stage-search" type="button" onClick={openSearch}>
-      <UiIcon name="search" size={20} /><span>{SEARCH_PLACEHOLDER}</span>
-    </button>,
+    headExtra: <HomeSearch />,
   };
   if (phase === "loading") {
     return <AppShell {...stage}><div className="category-stage-skeleton" aria-busy="true" aria-label="Đang tải danh mục" /></AppShell>;

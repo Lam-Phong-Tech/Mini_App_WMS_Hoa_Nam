@@ -256,7 +256,7 @@ export const formatPackConversion = (quantity: number, packSize: number | null |
   const conversion = getPackConversion(quantity, packSize);
   if (!conversion?.packs) return null;
   const piece = unit.toLocaleLowerCase("vi");
-  return `${conversion.packs.toLocaleString("vi-VN")} ${PACK_UNIT_LABEL}${conversion.loose ? ` và ${conversion.loose} ${piece} lẻ` : ""}`;
+  return `${conversion.packs.toLocaleString("vi-VN")}\u00a0${PACK_UNIT_LABEL}${conversion.loose ? ` và ${conversion.loose}\u00a0${piece}\u00a0lẻ` : ""}`;
 };
 
 export interface FreeShippingProgress {

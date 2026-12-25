@@ -76,7 +76,7 @@ export const keepUnits = (text: string): string => text
   .replace(/(\d) (?=(?:mm|cm|m|kg|g|V|W|Ah|inch|chi tiết|pin|món|thùng|chiếc|cái|bộ|sản phẩm|triệu|₫|năm|tháng|ngày|giờ)(?![\p{L}\d]))/gu, "$1\u00a0")
   .replace(/chi tiết/gu, "chi\u00a0tiết")
   // "Bộ combo không / dây không chổi than" đọc sai nghĩa: các cụm này đi liền nhau.
-  .replace(/(không) (dây)|(chổi) (than)|(bu) (lông)/giu, (words) => words.replace(" ", "\u00a0"));
+  .replace(/(không) (dây)|(chổi) (than)|(bu) (lông)|(dụng) (cụ)|(đầu) (vít)|(cờ) (lê)|(đo) (lường)|(chiếu) (sáng)|(thiết) (bị)|(bê) (tông)|(làm) (vườn)|(làm) (sạch)|(phát) (điện)/giu, (words) => words.replace(" ", "\u00a0"));
 
 /** The public API may append the model and variant group to a marketing name
  * (for example, `Tên sản phẩm - DCZC02-26 (EM/FK/H2K/Z)`).  The model is

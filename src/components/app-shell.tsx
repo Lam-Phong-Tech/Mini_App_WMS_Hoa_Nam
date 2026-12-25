@@ -33,6 +33,7 @@ import { smoothScrollTo, useSmoothScroll } from "@/motion/smooth-scroll";
 import { startsOnStage, useHeaderTone } from "@/hooks/use-header-tone";
 import { useOrderCart } from "@/state/order-context";
 import { useTabBarHeight } from "@/hooks/use-tab-bar-height";
+import { keepWords } from "@/validation/text-input";
 
 type BottomNavigationKey = (typeof BOTTOM_NAVIGATION)[number]["key"] | (typeof ORDER_BOTTOM_NAVIGATION)[number]["key"];
 
@@ -231,7 +232,7 @@ export const AppShell = ({
         >
           {hasHead ? <>
             {head ?? <header className="stage-head">
-              <h1 id={titleId} ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{title}</h1>
+              <h1 id={titleId} ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{typeof title === "string" ? keepWords(title) : title}</h1>
               {subtitle ? <p>{subtitle}</p> : null}
               {offlineState ? null : headExtra}
             </header>}

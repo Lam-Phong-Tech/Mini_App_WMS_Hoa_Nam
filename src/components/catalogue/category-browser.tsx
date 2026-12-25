@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getPublicProducts, serializeProductQuery, visibleText } from "@/catalogue/catalogue-utils";
+import { getPublicProducts, keepUnits, serializeProductQuery, visibleText } from "@/catalogue/catalogue-utils";
 import { getCategoryIcon } from "@/catalogue/category-icons";
 import { getCategoryImage } from "@/catalogue/home-stage";
 import { AutoCarousel } from "@/components/auto-carousel";
@@ -87,7 +87,7 @@ export const CategoryBrowser = ({ domain, categories: source }: { domain: Domain
     <AutoCarousel className="category-stage" label="Danh mục" interval={0} showControls={false} initialIndex={initial} controller={goTo} onActiveChange={onActiveChange}
       slides={categories.map((category) => {
         const image = getCategoryImage(category.code);
-        const name = visibleText(category.display_name) ?? category.code;
+        const name = keepUnits(visibleText(category.display_name) ?? category.code);
         const vacant = category.product_count === 0;
         return { key: category.code, label: name, render: ({ active: shown }) => <button type="button" className="category-slide" aria-label={vacant ? `${name}: chưa có hàng, nhờ Hoa Nam tìm giúp` : `Xem tất cả ${name}`} tabIndex={shown ? undefined : -1} onClick={() => navigate(vacant ? "/contact" : listPath(category), { animate: false })}>
           <span className="category-slide__copy">
@@ -105,7 +105,7 @@ export const CategoryBrowser = ({ domain, categories: source }: { domain: Domain
         const image = getCategoryImage(category.code);
         return <button key={category.code} type="button" aria-pressed={index === active} onClick={() => goTo.current?.(index)}>
           <span className="category-thumbs__photo">{image ? <img src={image} alt="" decoding="async" draggable={false} /> : <UiIcon name={getCategoryIcon(category.code)} size={30} strokeWidth={1.5} />}</span>
-          <span>{visibleText(category.display_name)}</span>
+          <span>{keepUnits(visibleText(category.display_name) ?? "")}</span>
         </button>;
       })}
     </div> : null}

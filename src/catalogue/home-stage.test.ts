@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getStageHeadline, getVisibleHomeJobs, HOME_JOBS } from "@/catalogue/home-stage";
+import { getHeroSlides, getStageHeadline, getVisibleHomeJobs, HOME_JOBS } from "@/catalogue/home-stage";
 import { getKeySpecs } from "@/catalogue/key-specs";
 import { isCutoutImage, MACHINE_IMAGES, resolvePackagedAsset } from "@/catalogue/machine-images";
 import type { CategoryDto, ProductCardDto, ProductDetailDto } from "@/types/public-api";
@@ -19,6 +19,12 @@ describe("Sân khấu tối", () => {
   it("câu mở đầu theo nhóm sản phẩm, nhóm lạ dùng câu chung", () => {
     expect(getStageHeadline(product("PT_SAW"))).toEqual(["Đường cắt thẳng,", "việc xong nhanh."]);
     expect(getStageHeadline(product("KHAC"))).toEqual(["Đúng dụng cụ,", "tốt công việc."]);
+  });
+
+  it("banner không lặp câu mở đầu: mỗi loại việc một máy trước, máy trùng loại hiện tên", () => {
+    const machine = (name: string, code: string) => ({ name, category: { code }, primary_code: null, model: null }) as unknown as ProductCardDto;
+    const slides = getHeroSlides([machine("Máy khoan pin", "PT_DRILL_DRIVER"), machine("Máy khoan búa", "PT_DRILL_DRIVER"), machine("Máy vặn vít pin", "PT_DRILL_DRIVER"), machine("Máy cưa đĩa", "PT_SAW")], 4);
+    expect(slides.map((slide) => slide.headline.join(" ").replace(/\u00a0/gu, " "))).toEqual(["Bắt vít gọn trong một tay.", "Khoan bê tông, chắc từng mũi.", "Đường cắt thẳng, việc xong nhanh.", "Máy vặn vít pin"]);
   });
 
   it("mọi ảnh máy khai báo đều có tệp", () => {

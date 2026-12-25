@@ -2,7 +2,7 @@ import { SyntheticEvent } from "react";
 
 import { useNavigate } from "@/motion/nav";
 import { createProductDetailPath, getProductDisplayName, visibleText } from "@/catalogue/catalogue-utils";
-import { getStageHeadline } from "@/catalogue/home-stage";
+import type { getHeroSlides } from "@/catalogue/home-stage";
 import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { AutoCarousel } from "@/components/auto-carousel";
 import { PublicImage } from "@/components/catalogue/public-image";
@@ -15,14 +15,14 @@ import { ProductCardDto } from "@/types/public-api";
 
 interface HomeHeroCarouselProps {
   /** Sản phẩm nổi bật thật từ catalogue (không bịa nhãn "bán chạy"). */
-  products: ProductCardDto[];
+  slides: ReturnType<typeof getHeroSlides>;
   ordering: boolean;
 }
 
 /** Trang chủ có đúng một h1: câu của trang banner đầu tiên. */
-const Headline = ({ first, lines }: { first: boolean; lines: readonly [string, string] }) => {
+const Headline = ({ first, lines }: { first: boolean; lines: readonly string[] }) => {
   const Tag = first ? "h1" : "h2";
-  return <Tag>{lines[0]}<br />{lines[1]}</Tag>;
+  return <Tag>{lines[0]}{lines[1] ? <><br />{lines[1]}</> : null}</Tag>;
 };
 
 /** Máy nằm ngang (kéo cắt cành, bàn cắt) đặt sát đáy khung để không lơ lửng giữa khoảng trống. */
@@ -31,7 +31,7 @@ const markWide = (event: SyntheticEvent<HTMLElement>) => {
   event.currentTarget.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight * 1.6);
 };
 
-const ProductSlide = ({ product, ordering, first, active, near }: { product: ProductCardDto; ordering: boolean; first: boolean; active: boolean; near: boolean }) => {
+const ProductSlide = ({ product, headline, ordering, first, active, near }: { product: ProductCardDto; headline: readonly string[]; ordering: boolean; first: boolean; active: boolean; near: boolean }) => {
   const navigate = useNavigate();
   const specs = useKeySpecs(near ? product.slug : undefined, active);
   const name = getProductDisplayName(product) ?? product.name;
@@ -39,7 +39,7 @@ const ProductSlide = ({ product, ordering, first, active, near }: { product: Pro
   const percent = getDiscountPercent(product.price, product.list_price);
   // Cả trang banner là một lối vào, không chỉ nút: ảnh máy lớn là thứ khách chạm trước. Vuốt thì carousel đã chặn cú chạm.
   return <article className="hero-slide" onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}>
-    <Headline first={first} lines={getStageHeadline(product)} />
+    <Headline first={first} lines={headline} />
     <div className="hero-slide__media" onLoadCapture={markWide}><PublicImage media={product.cover_media} alt={product.name} eager={first} /></div>
     <div className="hero-slide__copy">
       {/* Hai thông số quan trọng nhất; đủ bộ nằm ở trang chi tiết. Chỗ của chúng luôn chừa sẵn nên thông số về sau không đẩy banner cao lên. */}
@@ -78,12 +78,12 @@ const BrandSlide = ({ ordering }: { ordering: boolean }) => {
  * chuyển không bao giờ chồng lên nhau, trang đi theo đúng ngón tay. Nền xanh đứng yên phía sau; chữ và máy
  * lệch lớp nhẹ theo biến `--p`.
  */
-export const HomeHeroCarousel = ({ products, ordering }: HomeHeroCarouselProps) => <section className="home-stage" aria-label="Nổi bật">
-  <AutoCarousel className="home-stage__carousel" label="Nổi bật" gap={0} interval={4800} slides={products.length
-    ? products.map((product, index) => ({
+export const HomeHeroCarousel = ({ slides, ordering }: HomeHeroCarouselProps) => <section className="home-stage" aria-label="Nổi bật">
+  <AutoCarousel className="home-stage__carousel" label="Nổi bật" gap={0} interval={4800} slides={slides.length
+    ? slides.map(({ product, headline }, index) => ({
       key: product.product_id,
       label: getProductDisplayName(product) ?? product.name,
-      render: ({ active, near }) => <ProductSlide product={product} ordering={ordering} first={index === 0} active={active} near={near} />,
+      render: ({ active, near }) => <ProductSlide product={product} headline={headline} ordering={ordering} first={index === 0} active={active} near={near} />,
     }))
     : [{ key: "brand", render: () => <BrandSlide ordering={ordering} /> }]} />
 </section>;

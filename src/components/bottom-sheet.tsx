@@ -7,6 +7,7 @@ import { getFocusedFieldScrollDelta } from "@/hooks/use-native-keyboard";
 import { useBackLayer } from "@/motion/back-guard";
 import { prefersReducedMotion } from "@/motion/gsap";
 import { useSheetDrag } from "@/motion/sheet-drag";
+import { keepWords } from "@/validation/text-input";
 
 /** Tấm trượt xuống trong 220ms rồi còn nằm lại (trong suốt) thêm một nhịp: chạm đúp vào nút đóng không rơi xuống trang bên dưới. */
 const EXIT_MS = 300;
@@ -138,7 +139,7 @@ export const BottomSheet = ({ title, hint, head, foot, children, id, className, 
   return <SheetPortal><div className={`hn-sheet${className ? ` ${className}` : ""}${closing ? " is-closing" : ""}`} role="presentation" ref={layerRef} onClickCapture={ignoreEarlyTap} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
     <div id={id} className={`hn-sheet__panel${tall ? " hn-sheet__panel--tall" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={panelRef} onKeyDown={keepFocusInside}>
       <header className="hn-sheet__head" {...drag}>
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId}>{typeof title === "string" ? keepWords(title) : title}</h2>
         <button type="button" className="hn-sheet__close" aria-label="Đóng" disabled={locked} onClick={close}><UiIcon name="x" size={20} strokeWidth={2.2} /></button>
         {hint ? <p>{hint}</p> : null}
       </header>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { CSSProperties, useLayoutEffect, useRef, useState } from "react";
 
 import { formatQuantity } from "@/components/count-badge";
 import { PublicImage } from "@/components/catalogue/public-image";
@@ -26,7 +26,7 @@ export const MiniCart = () => {
   return <button ref={ref} type="button" className={`mini-cart${entering ? " mini-cart--enter" : ""}`} onClick={() => navigate("/cart", { animate: false })}>
     <PublicImage media={latest.product.cover_media} alt="" className="mini-cart__photo" />
     <span className="mini-cart__copy"><small>{formatQuantity(cart.count)} chiếc</small>
-      <b>{subtotal ? <AnimatedNumber value={subtotal} format={formatOrderMoney} /> : "Chờ báo giá"}{partial ? <em> + báo giá</em> : null}</b></span>
+      <b style={{ "--chars": formatOrderMoney(subtotal).length } as CSSProperties}>{subtotal ? <AnimatedNumber value={subtotal} format={formatOrderMoney} /> : "Chờ báo giá"}{partial ? <>{" "}<em>+ báo giá</em></> : null}</b></span>
     <span className="mini-cart__go">Xem giỏ<UiIcon name="chevronRight" size={18} /></span>
   </button>;
 };

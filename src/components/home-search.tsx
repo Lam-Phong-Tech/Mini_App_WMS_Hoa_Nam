@@ -3,7 +3,7 @@ import { UiIcon } from "@/components/ui-icon";
 import { useOpenSearch } from "@/motion/nav";
 import { SEARCH_PLACEHOLDER } from "@/validation/text-input";
 
-/** Ô tìm ngay dưới banner: chạm vào là sang màn Tìm kiếm với con trỏ đặt sẵn trong ô. */
+/** Ô tìm ở Trang chủ và Danh mục: chạm vào là sang màn Tìm kiếm với con trỏ đặt sẵn trong ô. */
 export const HomeSearch = () => {
   const openSearch = useOpenSearch();
   return <div className="home-finder">

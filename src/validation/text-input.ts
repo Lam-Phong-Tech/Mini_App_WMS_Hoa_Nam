@@ -37,6 +37,9 @@ export const formatLocalPhone = (phone: string): string => {
 /** Tên cửa hàng và địa chỉ trong dữ liệu xuống dòng ở dấu phẩy, không bẻ đôi "Hoa Nam", "Thành phố" hay "Hồ Chí Minh". */
 export const keepNames = (text: string): string => text.replace(/Hoa Nam|Thành phố|Hồ Chí Minh/g, (name) => name.replace(/ /g, "\u00a0"));
 
+/** Tiêu đề xuống dòng giữa hai từ, không bẻ đôi một từ ghép: "Gửi yêu cầu / tư vấn" chứ không "Gửi yêu / cầu tư vấn". */
+export const keepWords = (text: string): string => text.replace(/yêu cầu|tư vấn|sản phẩm|báo giá|đơn hàng|đặt hàng|đặt trước|nhận hàng|điện thoại|thông tin|hệ thống|giảm giá|thông số|danh mục/giu, (word) => word.replace(" ", "\u00a0"));
+
 /** Ký tự điều khiển, ký tự rộng 0 và ký tự đảo chiều chữ: không nhìn thấy nhưng giả mạo hoặc phá bố cục. */
 const HIDDEN = "\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\uFEFF\\uFFF9-\\uFFFB";
 const HIDDEN_CHARACTER = new RegExp(`[${HIDDEN}]`);

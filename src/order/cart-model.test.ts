@@ -76,8 +76,8 @@ describe("cart model", () => {
 describe("carton conversion (orders in pieces, warehouse ships cartons)", () => {
   it("splits pieces into full cartons and loose pieces", () => {
     expect(getPackConversion(52, 24)).toEqual({ packs: 2, loose: 4, packSize: 24 });
-    expect(formatPackConversion(52, 24, "Chiếc")).toBe("2 thùng và 4 chiếc lẻ");
-    expect(formatPackConversion(48, 24, "Chiếc")).toBe("2 thùng");
+    expect(formatPackConversion(52, 24, "Chiếc")).toBe("2\u00a0thùng và 4\u00a0chiếc\u00a0lẻ");
+    expect(formatPackConversion(48, 24, "Chiếc")).toBe("2\u00a0thùng");
     expect(formatPackConversion(5, 24, "Chiếc")).toBeNull();
   });
   it("shows nothing when the pack size is unknown or invalid", () => {
