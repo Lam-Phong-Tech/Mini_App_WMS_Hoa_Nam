@@ -31,7 +31,10 @@ const o1=cp.execFileSync,o2=cp.execFile;
 cp.execFileSync=function(cmd,args,o){if(cmd==='curl'){const u=new URL(args[args.length-1]);const r=decodeURIComponent(u.pathname.split('/api/v1/public')[1]);return JSON.stringify(reply(r,u.searchParams))+'\n200 0.01'}return o1.apply(this,arguments)};
 cp.execFile=function(cmd,args,cb){if(cmd==='curl'){setImmediate(()=>cb(new Error('ngoại tuyến')));return {}}return o2.apply(this,arguments)};
 const R=require('../rv.cjs');
+fs.mkdirSync(Z+'/that/img',{recursive:true});
 const imgs=fs.readdirSync(Z+'/that/img').filter(f=>!f.endsWith('.tam')).map(f=>Z+'/that/img/'+f);
+// Máy mới chưa có ảnh sản phẩm lưu sẵn: dùng tạm ảnh có trong kho mã.
+if(!imgs.length)imgs.push(path.resolve(__dirname,'../../../docs/brand/hoanam-icon-512.png'));
 const openReal=async(o={})=>{OPT.gia=o.gia||false;const s=await R.open({...o,build:'http'});
   await s.context.route(/images\.bigk\.click/,async(route)=>{const url=route.request().url();if(o.anh===false)return route.abort();let h=0;for(const ch of url)h=(h*31+ch.charCodeAt(0))>>>0;const crypto=require('crypto');const own=Z+'/that/img/'+crypto.createHash('md5').update(url).digest('hex');const f=fs.existsSync(own)?own:imgs[h%imgs.length];const b=fs.readFileSync(f);const type=b[0]===0x89?'image/png':b.slice(8,12).toString()==='WEBP'?'image/webp':'image/jpeg';return route.fulfill({status:200,contentType:type,body:b}).catch(()=>undefined)});
   s.api.on((c)=>c.method==='GET'&&reply(c.route,c.query)!==null,(c)=>({json:reply(c.route,c.query),delayMs:o.tre||0}));
