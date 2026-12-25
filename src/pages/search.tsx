@@ -7,7 +7,6 @@ import {
   SEARCH_DEBOUNCE_MS,
   PROGRESSIVE_INITIAL_BATCH,
   PROGRESSIVE_BATCH_SIZE,
-  countActiveFilters,
   normalizeProductQuery,
   parseProductQuery,
   serializeProductQuery,
@@ -19,7 +18,7 @@ import {
   ResultSkeleton,
   StockEmpty,
 } from "@/components/catalogue/catalogue-feedback";
-import { parseAvailability, serializeCatalogueState } from "@/catalogue/catalogue-filter-utils";
+import { getActiveCatalogueFilterCount, parseAvailability, serializeCatalogueState } from "@/catalogue/catalogue-filter-utils";
 import { FilterSheet } from "@/components/catalogue/filter-sheet";
 import { SearchResultList } from "@/components/catalogue/search-result-list";
 import { AvailabilityFilter, AvailabilityFilterValue } from "@/components/catalogue/availability-filter";
@@ -32,7 +31,8 @@ import { addRecentSearch, readRecentSearches, writeRecentSearches } from "@/cata
 import { CategoryDto, isApiSuccess } from "@/types/public-api";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useProductResults } from "@/hooks/use-product-results";
+import { useHeldResults, useProductResults } from "@/hooks/use-product-results";
+import { useStockFilter } from "@/hooks/use-stock-filter";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 
@@ -62,12 +62,8 @@ const SearchPage = () => {
   );
   const hasSearch = Boolean(visibleText(debouncedSearch));
   const results = useProductResults(api, query, phase === "ready" && !systemState, PROGRESSIVE_INITIAL_BATCH, PROGRESSIVE_BATCH_SIZE, "search", catalogueGeneration);
-  // Đang tìm từ khóa mới thì giữ kết quả cũ, làm mờ: không chớp khung chờ sau mỗi lần dừng gõ.
   const searching = results.kind === "idle" || results.kind === "loading";
-  const settled = useRef<typeof results | null>(null);
-  if (!searching) settled.current = results;
-  const held = searching && settled.current?.products.length ? settled.current : null;
-  const shown = held ?? results;
+  const { shown, held } = useHeldResults(results);
 
   // Vừa chạm ô tìm hoặc kính lúp là để gõ. Quay lại từ một sản phẩm thì khách đang xem kết quả, không bật bàn phím.
   useEffect(() => {
@@ -90,13 +86,7 @@ const SearchPage = () => {
     setAvailability(parseAvailability(location.search));
   }, [initialQuery, location.search]);
 
-  useEffect(() => {
-    const hasVisibleAvailability = availability === "ALL" || results.products.some((product) => product.availability === availability);
-    const canLoadMore = results.renderedCount < results.loadedCount || results.hasMore;
-    if (availability !== "ALL" && !hasVisibleAvailability && canLoadMore && results.kind === "success-data") {
-      void results.loadMore();
-    }
-  }, [availability, results.hasMore, results.kind, results.loadedCount, results.loadMore, results.products, results.renderedCount]);
+  const { visible: stockProducts, hasMore: hasMorePages, loadMore, scanning } = useStockFilter(results, results.products, availability);
 
   // "Tìm gần đây": remember searches that found something.
   const [recentSearches, setRecentSearches] = useState<string[]>(readRecentSearches);
@@ -187,12 +177,13 @@ const SearchPage = () => {
   }
   const returnPath = path;
   const hasProducts = shown.products.length > 0;
-  const visibleProducts = shown.products.filter((product) =>
-    availability === "ALL" || product.availability === availability,
-  );
+  const visibleProducts = held
+    ? shown.products.filter((product) => availability === "ALL" || product.availability === availability)
+    : stockProducts;
   // Availability is client-side, but is still an applied search filter.  The
   // reference shows “(1)” when only Sẵn hàng or Đặt trước is active.
-  const activeFilterCount = countActiveFilters(query) + Number(Boolean(query.domain)) + Number(availability !== "ALL");
+  const activeFilterCount = getActiveCatalogueFilterCount(query, "ALL") + Number(availability !== "ALL")
+    + Number((query.sort ?? "featured") !== "featured");
   const queryPending = !isComposing && searchInput !== debouncedSearch;
   // Không có kết quả: nếu đang lọc thì gỡ lọc trước (giữ từ khóa), không thì xóa từ khóa.
   const hasFilters = activeFilterCount > 0;
@@ -200,7 +191,7 @@ const SearchPage = () => {
     setAvailability("ALL");
     setFilters(normalizeProductQuery({ q: searchInput }));
   };
-  const hasMoreResults = !held && (results.renderedCount < results.loadedCount || results.hasMore);
+  const hasMoreResults = !held && hasMorePages;
   // The count beside the filter control describes the currently visible stock
   // state.  The approved Preorder example reads “2 sản phẩm”, not the total
   // number of unfiltered search matches.
@@ -228,7 +219,11 @@ const SearchPage = () => {
           <AvailabilityFilter value={availability} onChange={setAvailability} />
           <FilterButton count={activeFilterCount} onClick={() => setFilterVisible(true)} />
         </div>
-        {nothingFound || (results.failure && !hasProducts) ? null : <output className="catalogue-count" aria-live="polite">{searching || queryPending || isComposing ? "Đang tìm…" : hasSearch ? `${displayedTotal} sản phẩm phù hợp` : `${displayedTotal} sản phẩm`}</output>}
+        {nothingFound || (results.failure && !hasProducts) ? null : <div className="catalogue-status">
+          <output className="catalogue-count" aria-live="polite">{searching || queryPending || isComposing || scanning ? "Đang tìm…"
+            : availability !== "ALL" && hasMoreResults ? `Đang hiện ${displayedTotal} sản phẩm` : hasSearch ? `${displayedTotal} sản phẩm phù hợp` : `${displayedTotal} sản phẩm`}</output>
+          {hasFilters ? <button type="button" className="catalogue-active-filters__clear" onClick={clearFilters}>Xóa bộ lọc</button> : null}
+        </div>}
       </div>}
 
       {searching && !held ? <ResultSkeleton /> : null}
@@ -237,9 +232,9 @@ const SearchPage = () => {
         <section className="hn-empty" aria-live="polite">
           <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>
           <h2>{hasSearch ? `Không tìm thấy “${visibleText(debouncedSearch)}”` : "Không có sản phẩm phù hợp"}</h2>
-          <p>{!hasSearch ? "Bỏ bộ lọc để xem các sản phẩm khác." : hasFilters ? "Thử bỏ bộ lọc, hoặc kiểm tra lại model, mã hàng." : "Kiểm tra lại model, mã hàng hoặc thử từ khóa ngắn hơn."}</p>
+          <p>{!hasSearch ? "Xóa bộ lọc để xem các sản phẩm khác." : hasFilters ? "Thử xóa bộ lọc, hoặc kiểm tra lại model, mã hàng." : "Kiểm tra lại model, mã hàng hoặc thử từ khóa ngắn hơn."}</p>
           {hasFilters
-            ? <button type="button" className="order-button" onClick={clearFilters}>Bỏ bộ lọc</button>
+            ? <button type="button" className="order-button" onClick={clearFilters}>Xóa bộ lọc</button>
             : hasSearch ? <button type="button" className="order-button" onClick={clearSearch}>Xóa từ khóa</button> : null}
           <button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem tất cả sản phẩm</button>
         </section>
@@ -252,9 +247,9 @@ const SearchPage = () => {
         <SearchResultList products={visibleProducts} returnPath={returnPath} />
       </div> : null}
       {availability !== "ALL" && hasProducts && !visibleProducts.length && !held
-        ? hasMoreResults ? <ResultSkeleton rows={3} /> : <StockEmpty stock={availability} onClear={() => setAvailability("ALL")} /> : null}
+        ? scanning ? <ResultSkeleton /> : hasMoreResults ? null : <StockEmpty stock={availability} onClear={() => setAvailability("ALL")} /> : null}
       {hasProducts && !held ? <>
-        <InfiniteLoadTrigger loading={results.kind === "loading-more"} failure={results.kind === "load-more-error" ? results.failure : null} hasMore={hasMoreResults} onLoadMore={results.loadMore} />
+        <InfiniteLoadTrigger loading={results.kind === "loading-more"} failure={results.kind === "load-more-error" ? results.failure : null} hasMore={hasMoreResults} shown={results.renderedCount} onLoadMore={loadMore} />
         {!hasMoreResults && visibleProducts.length ? <p className="search-screen__progress">Đã hiển thị {visibleProducts.length} / {displayedTotal} sản phẩm</p> : null}
       </> : null}
 

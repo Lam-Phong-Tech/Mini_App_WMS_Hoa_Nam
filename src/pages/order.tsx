@@ -340,7 +340,8 @@ export const OrderCartPage = () => {
     setErrors((current) => { const next = { ...current }; delete next[field]; return next; });
     setFailure(null);
   };
-  const structured = Array.isArray(provinces);
+  /** Chỉ khi không tải được danh sách tỉnh mới lùi về một ô địa chỉ tự gõ; đang tải thì vẫn là ba ô, để tấm không đổi bố cục giữa chừng. */
+  const structured = provinces !== "failed";
   const toOrderDraft = (): OrderDraft => ({
     province_code: structured ? draft.province_code : null,
     province_name: structured ? draft.province_name : null,
@@ -628,23 +629,23 @@ export const OrderCartPage = () => {
 
           {draft.fulfillment_method === "DELIVERY" ? <section className="form-block" aria-labelledby="order-address-title">
             <h3 id="order-address-title">Địa chỉ giao hàng</h3>
-            {provinces === "loading" ? <p className="order-muted-note" role="status"><span className="hn-spinner" aria-hidden="true" />Đang tải danh sách tỉnh, thành phố…</p> : null}
             {structured ? <>
-              <div className="st-field"><label htmlFor="order-province_code">Tỉnh/Thành phố <span aria-hidden="true">*</span></label>
-                <LocationPicker id="order-province_code" label="Chọn tỉnh, thành phố" placeholder="Chọn tỉnh, thành phố" items={provinces} value={draft.province_name} popular={POPULAR_PROVINCES} total="tỉnh, thành phố"
+              <div className={`st-field${provinces === "loading" ? " is-disabled" : ""}`}><label htmlFor="order-province_code">Tỉnh/Thành phố <span aria-hidden="true">*</span></label>
+                {provinces === "loading" ? <input id="order-province_code" value={draft.province_name} placeholder="Đang tải tỉnh, thành phố…" disabled readOnly aria-busy="true" />
+                  : <LocationPicker id="order-province_code" label="Chọn tỉnh, thành phố" placeholder="Chọn tỉnh, thành phố" items={provinces} value={draft.province_name} popular={POPULAR_PROVINCES} total="tỉnh, thành phố"
                   invalid={invalid("province_code")} describedBy={describedBy("province_code")} onSelect={(province) => {
                     cart.setDraft({ ...draft, province_code: province.code, province_name: province.name, ward_name: draft.province_code === province.code ? draft.ward_name : "" });
                     setErrors((current) => { const next = { ...current }; delete next.province_code; delete next.ward_name; return next; });
                     setFailure(null);
-                  }} /></div>
+                  }} />}</div>
               <FieldError id="province_code" errors={errors} />
-              <div className={`st-field${draft.province_code ? "" : " is-disabled"}`}><label htmlFor="order-ward_name">Phường/Xã <span aria-hidden="true">*</span></label>
+              <div className={`st-field${draft.province_code && !wardsLoading ? "" : " is-disabled"}`}><label htmlFor="order-ward_name">Phường/Xã <span aria-hidden="true">*</span></label>
                 {wards.length
                   ? <LocationPicker id="order-ward_name" label="Chọn phường, xã" placeholder="Chọn phường, xã" items={wards} value={draft.ward_name} total="phường, xã"
                     context={{ name: draft.province_name, onChange: () => document.getElementById("order-province_code")?.click() }}
                     note="Từ 01/07/2025 địa chỉ mới không còn quận, huyện. Chỉ cần chọn phường hoặc xã."
                     invalid={invalid("ward_name")} describedBy={describedBy("ward_name")} onSelect={(ward) => update("ward_name", ward.name)} />
-                  : <input id="order-ward_name" name="ward_name" autoComplete="address-level2" maxLength={INPUT_LIMITS.ward} disabled={!draft.province_code} placeholder={!draft.province_code ? "Chọn tỉnh, thành phố trước" : wardsLoading ? "Đang tải phường, xã…" : "Nhập tên phường, xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", limitTyping(event.target.value, INPUT_LIMITS.ward))} />}</div>
+                  : <input id="order-ward_name" name="ward_name" autoComplete="address-level2" maxLength={INPUT_LIMITS.ward} disabled={!draft.province_code || wardsLoading} placeholder={!draft.province_code ? "Chọn tỉnh, thành phố trước" : wardsLoading ? "Đang tải phường, xã…" : "Nhập tên phường, xã"} value={draft.ward_name} aria-invalid={invalid("ward_name")} aria-describedby={describedBy("ward_name")} onChange={(event) => update("ward_name", limitTyping(event.target.value, INPUT_LIMITS.ward))} />}</div>
               <FieldError id="ward_name" errors={errors} />
               <div className="st-field"><label htmlFor="order-address">Số nhà, tên đường <span aria-hidden="true">*</span></label>
                 <input id="order-address" name="address" autoComplete="address-line1" placeholder="Ví dụ 12 Lê Lợi" maxLength={INPUT_LIMITS.street} value={draft.address} aria-invalid={invalid("address")} aria-describedby={describedBy("address")} onChange={(event) => update("address", limitTyping(event.target.value, INPUT_LIMITS.street))} /><FieldCount value={draft.address} max={INPUT_LIMITS.street} /></div>

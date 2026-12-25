@@ -1,9 +1,9 @@
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ProductCardDto } from "@/types/public-api";
 
 import { ProductCard } from "./product-card";
+import { VirtualRows } from "./virtual-rows";
 
 interface VirtualProductGridProps {
   products: ProductCardDto[];
@@ -12,89 +12,41 @@ interface VirtualProductGridProps {
   loadedCount: number;
 }
 
+/** Điện thoại 2 cột, máy tính bảng dọc 3 cột, máy tính bảng ngang 4 cột: khớp `--grid-cols` trong CSS. */
+export const readGridColumns = (): number =>
+  typeof window === "undefined" ? 2 : window.matchMedia("(min-width: 1000px)").matches ? 4 : window.matchMedia("(min-width: 600px)").matches ? 3 : 2;
+
+/** Lưới thường và lưới dài dùng chung số đo của từng hàng, nên đổi từ lưới này sang lưới kia mà trang không nhảy. */
+export const gridScope = (columns: number): string => `luoi-${columns}`;
+/** Thẻ cao nhất trên điện thoại (tên ba dòng, có dòng giá sỉ); chỉ dùng khi chưa đo được hàng nào. */
+const GRID_ROW_ESTIMATE = 340;
+
 /**
  * Virtual rows are owned solely by TanStack; neither GSAP nor route motion is
  * allowed to transform them. The ZaUI Page element stays the scroll owner.
  */
 export const VirtualProductGrid = ({ products, returnPath, label, loadedCount }: VirtualProductGridProps) => {
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
-  const [columns, setColumns] = useState(2);
-  const [focusedRow, setFocusedRow] = useState<number | null>(null);
-
+  const [columns, setColumns] = useState(readGridColumns);
   useEffect(() => {
-    setScrollRoot(rootRef.current?.closest<HTMLElement>(".hn-page") ?? null);
+    const queries = ["(min-width: 600px)", "(min-width: 1000px)"].map((query) => window.matchMedia(query));
+    const update = () => setColumns(readGridColumns());
+    queries.forEach((query) => query.addEventListener?.("change", update));
+    return () => queries.forEach((query) => query.removeEventListener?.("change", update));
   }, []);
-
-  useEffect(() => {
-    // Điện thoại 2 cột, máy tính bảng dọc 3 cột, máy tính bảng ngang 4 cột.
-    const tablet = window.matchMedia("(min-width: 600px)");
-    const wide = window.matchMedia("(min-width: 1000px)");
-    const updateColumns = () => setColumns(wide.matches ? 4 : tablet.matches ? 3 : 2);
-    updateColumns();
-    tablet.addEventListener?.("change", updateColumns);
-    wide.addEventListener?.("change", updateColumns);
-    return () => {
-      tablet.removeEventListener?.("change", updateColumns);
-      wide.removeEventListener?.("change", updateColumns);
-    };
-  }, []);
-
-  const rows = useMemo(() => Array.from(
-    { length: Math.ceil(products.length / columns) },
-    (_, rowIndex) => products.slice(rowIndex * columns, rowIndex * columns + columns),
-  ), [columns, products]);
-
-  const rangeExtractor = useCallback((range: Parameters<typeof defaultRangeExtractor>[0]) => {
-    const rangeItems = defaultRangeExtractor(range);
-    return focusedRow === null
-      ? rangeItems
-      : [...new Set([...rangeItems, focusedRow])].sort((first, second) => first - second);
-  }, [focusedRow]);
-
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRoot,
-    // Product cards include the bottom save/compare action bar. Keep the first
-    // range at least as tall as that complete mobile card to prevent transient
-    // row overlap before TanStack's measurements settle.
-    estimateSize: () => (columns === 2 ? 300 : 340),
-    overscan: 3,
-    getItemKey: (rowIndex) => rows[rowIndex]?.[0]?.product_id ?? rowIndex,
-    rangeExtractor,
-  });
-
-  useEffect(() => {
-    virtualizer.measure();
-  }, [columns, products.length, virtualizer]);
+  const rowKey = useCallback((row: number) => products[row * columns]?.product_id ?? String(row), [columns, products]);
 
   return (
-    <div
-      ref={rootRef}
-      className="product-grid product-grid--virtual"
-      aria-label={label}
-      data-virtual-columns={columns}
-      data-loaded-count={loadedCount}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setFocusedRow(null);
-      }}
-    >
-      <div className="product-grid__virtual-spacer" style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((virtualRow) => (
-          <div
-            key={virtualRow.key}
-            ref={virtualizer.measureElement}
-            data-index={virtualRow.index}
-            className="product-grid__virtual-row"
-            style={{ transform: `translateY(${virtualRow.start}px)` }}
-            onFocusCapture={() => setFocusedRow(virtualRow.index)}
-          >
-            {rows[virtualRow.index]?.map((product) => (
-              <ProductCard key={product.product_id} product={product} returnPath={returnPath} />
-            ))}
-          </div>
+    <div className="product-grid product-grid--virtual" aria-label={label} data-virtual-columns={columns} data-loaded-count={loadedCount}>
+      <VirtualRows
+        scope={gridScope(columns)}
+        count={Math.ceil(products.length / columns)}
+        rowKey={rowKey}
+        estimate={GRID_ROW_ESTIMATE}
+        rowClassName="product-grid__virtual-row"
+        renderRow={(row) => products.slice(row * columns, (row + 1) * columns).map((product) => (
+          <ProductCard key={product.product_id} product={product} returnPath={returnPath} />
         ))}
-      </div>
+      />
     </div>
   );
 };

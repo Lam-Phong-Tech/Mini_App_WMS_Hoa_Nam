@@ -79,6 +79,13 @@ export const toggleProductId = (ids: string[], productId: string, limit: number)
     : putProductIdFirst(ids, normalized, limit);
 };
 
+/** Hoàn tác "bỏ lưu": trả món về đúng chỗ cũ, không đẩy lên đầu làm xáo cả lưới. */
+export const restoreProductId = (ids: string[], productId: string, index: number, limit: number): string[] => {
+  const normalized = normalizeStoredProductIds([productId], 1)[0];
+  if (!normalized || ids.includes(normalized)) return ids;
+  return normalizeStoredProductIds([...ids.slice(0, index), normalized, ...ids.slice(index)], limit);
+};
+
 /** Only an authoritative successful missing_ids response may remove records. */
 export const removeMissingProductIds = (ids: string[], missingIds: string[]): string[] => {
   const missing = new Set(normalizeStoredProductIds(missingIds, SAVED_PRODUCTS_LIMIT));

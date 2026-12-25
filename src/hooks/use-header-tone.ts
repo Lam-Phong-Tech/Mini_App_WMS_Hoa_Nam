@@ -8,8 +8,6 @@ const TABLET_STAGE = ".home-stage";
 /** Màn mở ra với khu ảnh tối ngay dưới đầu trang: đầu trang tối từ khung hình đầu tiên, không chớp trắng. */
 export const startsOnStage = (routeKey: string): boolean =>
   routeKey === "home" || (routeKey === "product-detail" && typeof window !== "undefined" && window.innerWidth <= 700);
-/** Tấm trắng của trang trùm lên đáy khu ảnh chừng này: nền tối thật sự hết sớm hơn mép dưới của khu ảnh. */
-const SHEET_OVERLAP = 28;
 
 /**
  * Đầu trang tối khi đang nằm trên khu ảnh máy, sáng ở mọi chỗ khác. Thanh trạng thái của Zalo
@@ -27,7 +25,8 @@ export const useHeaderTone = (shellRef: RefObject<HTMLElement>, startsDark: bool
       const edge = bar?.getBoundingClientRect().bottom ?? 0;
       // Đã cuộn khỏi đỉnh thì đầu trang có một đường kẻ mảnh.
       bar?.classList.toggle("is-scrolled", page.scrollTop > 6);
-      setTone(stage && stage.getBoundingClientRect().bottom - SHEET_OVERLAP > edge ? "dark" : "light");
+      // Đổi khi khu ảnh đã cuộn hẳn lên: đổi sớm hơn thì hai góc bo của tấm trắng còn lộ hai mẩu tối dưới đầu trang trắng.
+      setTone(stage && stage.getBoundingClientRect().bottom > edge ? "dark" : "light");
     };
     read();
     page.addEventListener("scroll", read, { passive: true });

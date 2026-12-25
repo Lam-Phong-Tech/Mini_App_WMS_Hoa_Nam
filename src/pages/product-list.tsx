@@ -29,6 +29,7 @@ import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useProductResults } from "@/hooks/use-product-results";
+import { useStockFilter } from "@/hooks/use-stock-filter";
 import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
@@ -81,17 +82,8 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
   const returnPath = createProductReturnPath(location.pathname, location.search);
 
   /* Availability is a presentation filter because the public endpoint does
-     not expose an availability query.  Continue the existing cursor flow
-     until the selected state has a visible card instead of falsely rendering
-     an empty PREORDER result when it falls on a later page. */
-  useEffect(() => {
-    const hasVisibleAvailability = availability === "ALL" || collectionProducts.some((product) => product.availability === availability);
-    const canLoadMore = !isHomeConcreteCollection && (results.renderedCount < results.loadedCount || results.hasMore);
-    if (availability !== "ALL" && !hasVisibleAvailability && canLoadMore
-      && (results.kind === "success-data" || results.kind === "success-empty")) {
-      void results.loadMore();
-    }
-  }, [availability, collectionProducts, isHomeConcreteCollection, results.hasMore, results.kind, results.loadedCount, results.loadMore, results.renderedCount]);
+     not expose an availability query. */
+  const { visible: visibleProducts, hasMore, loadMore, scanning } = useStockFilter(results, collectionProducts, availability, !isHomeConcreteCollection);
 
   useEffect(() => {
     if (openFilter) setFilterVisible(true);
@@ -108,10 +100,6 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
   }
 
   const hasProducts = collectionProducts.length > 0;
-  const visibleProducts = collectionProducts.filter((product) =>
-    availability === "ALL" || product.availability === availability,
-  );
-  const hasMore = !isHomeConcreteCollection && (results.renderedCount < results.loadedCount || results.hasMore);
   const categoryTotal = categoryState.kind === "success-data" || categoryState.kind === "success-empty"
     ? getCategoryProductTotal(query, categoryState.categories) : null;
   const totalCount = isHomeConcreteCollection
@@ -144,8 +132,8 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
           <FilterButton count={activeFilterCount} onClick={() => setFilterVisible(true)} />
         </div>
         {/* Tiêu đề đã nói đang xem nhóm nào, nên ở đây chỉ cần số lượng và lối bỏ lọc. */}
-        {!hasProducts && (results.failure || nothingFound) ? null : <div className="catalogue-status">
-          <output className="catalogue-count" aria-live="polite">{results.kind === "loading" ? "Đang tải…" : countCopy.result}{visibleText(query.q) ? ` cho “${visibleText(query.q)}”` : ""}</output>
+        {(!hasProducts && (results.failure || nothingFound)) || (!visibleProducts.length && results.kind === "load-more-error") ? null : <div className="catalogue-status">
+          <output className="catalogue-count" aria-live="polite">{results.kind === "loading" || scanning ? "Đang tải…" : countCopy.result}{visibleText(query.q) ? ` cho “${visibleText(query.q)}”` : ""}</output>
           {activeFilterCount ? <button type="button" className="catalogue-active-filters__clear" onClick={clearAppliedFilters}>Xóa bộ lọc</button> : null}
         </div>}
       </section>
@@ -161,18 +149,19 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
           <button type="button" className="hn-empty__link" onClick={clearAppliedFilters}>Xem tất cả sản phẩm</button>
         </> : <>
           <h2>Chưa tìm thấy sản phẩm phù hợp</h2>
-          <p>Thử từ khóa khác hoặc xóa bộ lọc để xem thêm sản phẩm.</p>
-          <button type="button" className="order-button" onClick={() => showList(normalizeProductQuery({}), "ALL")}>Xem tất cả sản phẩm</button>
+          <p>{visibleText(query.q) ? "Thử từ khóa khác hoặc xóa bộ lọc để xem thêm sản phẩm." : "Bỏ bớt bộ lọc để xem thêm sản phẩm."}</p>
+          {activeFilterCount ? <button type="button" className="order-button" onClick={clearAppliedFilters}>Xóa bộ lọc</button>
+            : <button type="button" className="order-button" onClick={() => showList(normalizeProductQuery({}), "ALL")}>Xem tất cả sản phẩm</button>}
         </>}
       </section> : null}
       {hasProducts && visibleProducts.length ? <ProductGrid products={visibleProducts} loadedCount={visibleProducts.length} returnPath={returnPath} label="Danh sách sản phẩm" /> : null}
       {availability !== "ALL" && hasProducts && !visibleProducts.length
-        ? hasMore ? <CatalogueSkeleton cards={2} /> : <StockEmpty stock={availability} onClear={() => showList(query, "ALL")} /> : null}
+        ? scanning ? <CatalogueSkeleton /> : results.kind === "load-more-error" && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void loadMore()} /> : <StockEmpty stock={availability} onClear={() => showList(query, "ALL")} /> : null}
       {visibleProducts.length ? (
         <footer className="catalogue-list-footer">
           <p aria-live="polite">{countCopy.progress}</p>
           {results.kind === "load-more-error" ? <p className="infinite-load__error" role="status">Không thể tải thêm. Nội dung đã hiển thị vẫn được giữ lại.</p> : null}
-          {hasMore ? <button type="button" className="order-button order-button--secondary" disabled={results.kind === "loading-more"} aria-busy={results.kind === "loading-more"} onClick={() => void results.loadMore()}>
+          {hasMore ? <button type="button" className="order-button order-button--secondary" disabled={results.kind === "loading-more"} aria-busy={results.kind === "loading-more"} onClick={() => void loadMore()}>
             {results.kind === "loading-more" ? "Đang tải thêm…" : results.kind === "load-more-error" ? "Thử tải lại" : "Xem thêm sản phẩm"}
           </button> : null}
           <button type="button" className="stage-link" onClick={() => navigate("/categories", { animate: false })}>Xem toàn bộ danh mục</button>

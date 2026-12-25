@@ -15,6 +15,12 @@ const productListCache = new Map<string, StoredProductListCache>();
 const productViewCounts = new Map<string, ProductViewCount>();
 const scrollPositions = new Map<string, number>();
 
+/** Thẻ khách vừa chạm: thuộc danh sách nào, sản phẩm nào, cách mép trên của trang bao nhiêu. */
+export interface ScrollAnchor { list: string; card: string; offset: number }
+const scrollAnchors = new Map<string, { anchor: ScrollAnchor; position: number }>();
+/** Cuộn quá chừng này sau khi chạm thì thẻ đó không còn là mốc nữa. */
+const ANCHOR_SLACK_PX = 4;
+
 export const getCatalogueGeneration = (): number => catalogueGeneration;
 
 export const getProductListCache = (key: string, generation = catalogueGeneration): ProductListCacheEntry | undefined => {
@@ -63,3 +69,17 @@ export const rememberScrollPosition = (key: string, position: number): void => {
 
 export const getRememberedScrollPosition = (key: string): number =>
   scrollPositions.get(key) ?? 0;
+
+export const rememberScrollAnchor = (key: string, anchor: ScrollAnchor | null, position: number): void => {
+  if (anchor) scrollAnchors.set(key, { anchor, position });
+  else scrollAnchors.delete(key);
+};
+
+/**
+ * Phần phía trên có thể đã dài thêm trong lúc khách xem sản phẩm (khối "Xem tiếp" vừa có món đầu tiên), nên số px đã nhớ
+ * không còn đúng; vị trí của chính thẻ vừa chạm thì luôn đúng.
+ */
+export const getScrollAnchor = (key: string): ScrollAnchor | null => {
+  const saved = scrollAnchors.get(key);
+  return saved && Math.abs(saved.position - getRememberedScrollPosition(key)) <= ANCHOR_SLACK_PX ? saved.anchor : null;
+};

@@ -7,6 +7,7 @@ import {
   putProductIdFirst,
   readProductIds,
   removeMissingProductIds,
+  restoreProductId,
   toggleProductId,
   writeProductIds,
 } from "@/library/product-library";
@@ -17,6 +18,8 @@ interface ProductLibraryContextValue {
   storageAvailable: boolean;
   recordViewed: (productId: string) => void;
   toggleSaved: (productId: string) => void;
+  /** Hoàn tác "bỏ lưu": món về đúng chỗ cũ trong danh sách. */
+  restoreSaved: (productId: string, index: number) => void;
   clearRecent: () => void;
   reconcileMissing: (productIds: string[]) => void;
 }
@@ -56,6 +59,14 @@ export const ProductLibraryProvider = ({ children }: { children: ReactNode }) =>
   const toggleSaved = useCallback((productId: string) => {
     setSavedIds((current) => {
       const next = toggleProductId(current, productId, SAVED_PRODUCTS_LIMIT);
+      persist("saved", next);
+      return next;
+    });
+  }, [persist]);
+
+  const restoreSaved = useCallback((productId: string, index: number) => {
+    setSavedIds((current) => {
+      const next = restoreProductId(current, productId, index, SAVED_PRODUCTS_LIMIT);
       persist("saved", next);
       return next;
     });
@@ -102,9 +113,10 @@ export const ProductLibraryProvider = ({ children }: { children: ReactNode }) =>
     storageAvailable,
     recordViewed,
     toggleSaved,
+    restoreSaved,
     clearRecent,
     reconcileMissing,
-  }), [clearRecent, recentIds, reconcileMissing, recordViewed, savedIds, storageAvailable, toggleSaved]);
+  }), [clearRecent, recentIds, reconcileMissing, recordViewed, restoreSaved, savedIds, storageAvailable, toggleSaved]);
 
   return <ProductLibraryContext.Provider value={value}>{children}</ProductLibraryContext.Provider>;
 };

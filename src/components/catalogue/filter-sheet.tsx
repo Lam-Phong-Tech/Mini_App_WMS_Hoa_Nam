@@ -43,7 +43,8 @@ export const FilterSheet = ({ visible, api, query, availability, domains, produc
   const [shown, closing] = useLingering(visible || null);
   const [draft, setDraft] = useState<ProductQuery>(() => toSheetQuery(query));
   const [draftAvailability, setDraftAvailability] = useState<AvailabilityFilterValue>(availability);
-  const categories = useCatalogueCategories(api, draft.domain, visible);
+  // Lấy danh mục của mọi nhóm một lần: đổi nhóm trong tấm không phải tải lại, và biết nhóm nào chưa có hàng.
+  const categories = useCatalogueCategories(api, undefined, visible);
   // Xếp theo hàng bán chạy cần API P12, chỉ có khi app nhận đặt hàng.
   const ordering = useOrderCart() !== null;
 
@@ -64,7 +65,10 @@ export const FilterSheet = ({ visible, api, query, availability, domains, produc
     setDraftAvailability("ALL");
   };
   // Danh mục chưa có sản phẩm nào thì chọn vào chỉ ra danh sách trống.
-  const categoryOptions = categories.categories.filter((category) => category.product_count !== 0 || category.code === draft.category);
+  const categoryOptions = categories.categories.filter((category) => (!draft.domain || category.domain === draft.domain)
+    && (category.product_count !== 0 || category.code === draft.category));
+  const domainOptions = domains.filter((domain) => domain.code === draft.domain
+    || !categories.categories.length || getCategoryProductTotal({ domain: domain.code }, categories.categories) !== 0);
   const sort = draft.sort ?? "featured";
   const sortOptions = ordering || sort === "best_selling" ? [SORT_OPTIONS[0], { value: "best_selling" as const, label: "Bán chạy" }, ...SORT_OPTIONS.slice(1)] : SORT_OPTIONS;
 
@@ -74,8 +78,8 @@ export const FilterSheet = ({ visible, api, query, availability, domains, produc
       <button type="button" className="order-button filter-sheet__apply" onClick={() => onApply(draft, draftAvailability)}>{count === null ? "Áp dụng" : `Xem ${count} sản phẩm`}</button>
     </>}>
     <ChipChoice<AvailabilityFilterValue> wrap name="filter-availability" legend="Trạng thái hàng" value={draftAvailability} options={AVAILABILITY_OPTIONS} onChange={setDraftAvailability} />
-    {domains.length > 1 ? <ChipChoice<DomainCode | ""> wrap name="filter-domain" legend="Nhóm sản phẩm" value={draft.domain ?? ""}
-      options={[{ value: "", label: "Tất cả" }, ...domains.map((domain) => ({ value: domain.code, label: DOMAIN_PRESENTATION[domain.code]?.tabLabel ?? visibleText(domain.display_name) ?? domain.code }))]}
+    {domainOptions.length > 1 ? <ChipChoice<DomainCode | ""> wrap name="filter-domain" legend="Nhóm sản phẩm" value={draft.domain ?? ""}
+      options={[{ value: "", label: "Tất cả" }, ...domainOptions.map((domain) => ({ value: domain.code, label: DOMAIN_PRESENTATION[domain.code]?.tabLabel ?? visibleText(domain.display_name) ?? domain.code }))]}
       onChange={(domain) => change({ domain: domain || undefined, category: undefined })} /> : null}
     {categories.failure ? <div className="chip-choice chip-choice--failed" role="alert"><b>Danh mục</b><p>Chưa tải được danh mục.<button type="button" className="stage-link" onClick={categories.reload}>Thử lại</button></p></div>
       : categories.kind === "loading" ? <div className="chip-choice chip-choice--loading" role="status" aria-label="Đang tải danh mục"><b>Danh mục</b><div aria-hidden="true"><i /><i /><i /><i /></div></div>

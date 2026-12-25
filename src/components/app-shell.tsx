@@ -96,6 +96,8 @@ const MINI_CART_ROUTES = new Set<FoundationRoute["key"]>(["home", "categories", 
 /** Trang gốc của từng tab; mọi màn khác giữ sáng tab mà khách đã đi vào từ đó. */
 const TAB_ROOTS = new Set(["/home", "/categories", "/cart", "/checkout", "/contact"]);
 let lastTab = "";
+/** Tab sáng của từng bước lịch sử: quay lại một trang thì tab cũng sáng đúng như lúc rời trang đó. */
+const tabOfEntry = new Map<string, string>();
 const COMPARE_NOTICE_ROUTES = new Set<FoundationRoute["key"]>(["home", "categories", "products", "search", "product-detail", "saved", "recent"]);
 
 /**
@@ -131,8 +133,12 @@ export const AppShell = ({
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
   const ownTab = getActiveNavigationKey(location.pathname, ordering, route.key);
   const isTabRoot = TAB_ROOTS.has(location.pathname);
-  const activeKey = activeTab ?? (isTabRoot ? ownTab : lastTab || ownTab);
-  useEffect(() => { if (isTabRoot || activeTab) lastTab = activeKey; }, [activeKey, activeTab, isTabRoot]);
+  const activeKey = activeTab ?? (isTabRoot ? ownTab : tabOfEntry.get(location.key) ?? (lastTab || ownTab));
+  useEffect(() => {
+    if (!activeKey) return;
+    tabOfEntry.set(location.key, activeKey);
+    lastTab = activeKey;
+  }, [activeKey, location.key]);
   const bottomNavigation = getBottomNavigation(ordering);
   const [menuOpen, setMenuOpen] = useState(false);
   // Trang mới mờ dần vào, trừ khi trình duyệt đang tự chạy hiệu ứng chuyển trang (View Transitions).

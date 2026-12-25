@@ -29,10 +29,10 @@ export const CompareProvider = ({ children }: { children: ReactNode }) => {
     const result = toggleComparisonProduct(items, product);
     if (result.outcome === "added" || result.outcome === "removed") setItems(result.items);
     if (result.outcome === "added") {
-      setNotice({ message: "Đã thêm sản phẩm vào danh sách so sánh.", canOpenComparison: true });
+      setNotice({ message: "Đã thêm vào danh sách so sánh", canOpenComparison: true });
     }
     // Thông báo "đã thêm" có thể còn trên màn hình: thay bằng kết quả đúng.
-    if (result.outcome === "removed") setNotice({ message: "Đã bỏ khỏi danh sách so sánh.", canOpenComparison: false });
+    if (result.outcome === "removed") setNotice({ message: "Đã bỏ khỏi danh sách so sánh", canOpenComparison: false });
     if (result.outcome === "limit") {
       setNotice({ message: "Bạn có thể so sánh tối đa 3 sản phẩm. Hãy bỏ một sản phẩm để chọn thêm.", canOpenComparison: true });
     }

@@ -19,6 +19,9 @@ describe("catalogue filter labels and exact public counts", () => {
   it("counts availability as a customer-visible filter", () => {
     expect(getActiveCatalogueFilterCount({ domain: "POWER_TOOLS", sort: "featured" }, "ALL")).toBe(1);
     expect(getActiveCatalogueFilterCount({ domain: "POWER_TOOLS", sort: "featured" }, "PREORDER")).toBe(2);
+    // Vào từ tab Danh mục (có cả nhóm lẫn danh mục) hay chọn trong tấm lọc (chỉ danh mục) đều là một bộ lọc.
+    expect(getActiveCatalogueFilterCount({ domain: "POWER_TOOLS", category: "DRILL" }, "ALL")).toBe(1);
+    expect(getActiveCatalogueFilterCount({ category: "DRILL" }, "ALL")).toBe(1);
   });
 
   it("uses API taxonomy labels for every category rather than a short hardcoded map", () => {
@@ -54,7 +57,7 @@ describe("catalogue filter labels and exact public counts", () => {
   });
 
   it("keeps cursor-backed unknown totals honest, including a stale too-small API count", () => {
-    expect(getCatalogueCountCopy(20, null, true)).toEqual({ result: "20 sản phẩm đã hiển thị", progress: "Đã hiển thị 20 sản phẩm · Còn sản phẩm" });
+    expect(getCatalogueCountCopy(20, null, true)).toEqual({ result: "Đang hiện 20 sản phẩm", progress: "Đang hiện 20 sản phẩm, còn nữa" });
     expect(getCatalogueCountCopy(20, 20, true).progress).not.toBe("Đã hiển thị 20/20 sản phẩm");
     expect(getCatalogueCountCopy(7, null, false).progress).toBe("Đã hiển thị 7/7 sản phẩm");
   });

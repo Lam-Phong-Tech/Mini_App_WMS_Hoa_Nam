@@ -46,6 +46,27 @@ export interface ProductResultsState {
   failure: ApiFailure | null;
 }
 
+/** Một lần tải thêm đọc tối đa chừng này trang để tìm cho ra thẻ mới. */
+const MAX_PAGES_PER_STEP = 12;
+
+/** Danh sách đang lọc trong app (tình trạng hàng, máy chủ không lọc giúp được): chỉ những thẻ qua lọc mới tính là "có thêm". */
+export interface LoadMoreFilter {
+  accept: (product: ProductCardDto) => boolean;
+  atLeast: number;
+  maxPages?: number;
+}
+
+export type ProductResults = ProductResultsState & { reload: () => Promise<void>; loadMore: (filter?: LoadMoreFilter) => Promise<void> };
+
+/** Đang tìm chữ mới thì giữ kết quả cũ (nơi gọi làm mờ), không chớp khung chờ sau mỗi lần dừng gõ. */
+export const useHeldResults = (results: ProductResults): { shown: ProductResults; held: boolean } => {
+  const settled = useRef<ProductResults | null>(null);
+  const searching = results.kind === "idle" || results.kind === "loading";
+  if (!searching) settled.current = results;
+  const previous = searching && settled.current?.products.length ? settled.current : null;
+  return { shown: previous ?? results, held: previous !== null };
+};
+
 const idleState: ProductResultsState = {
   kind: "idle",
   products: [],
@@ -140,7 +161,7 @@ export const useProductResults = (
   renderedBatchSize = PROGRESSIVE_BATCH_SIZE,
   viewScope = "default",
   catalogueGeneration = getCatalogueGeneration(),
-): ProductResultsState & { reload: () => Promise<void>; loadMore: () => Promise<void> } => {
+): ProductResults => {
   const normalizedQuery = normalizeProductQuery(query);
   const cacheKey = productQueryCacheKey(normalizedQuery);
   const queryRef = useRef(normalizedQuery);
@@ -221,68 +242,53 @@ export const useProductResults = (
     await loadFirstPage(true);
   }, [cacheKey, loadFirstPage]);
 
-  const loadMore = useCallback(async () => {
-    const current = stateRef.current;
+  /**
+   * Hiện thêm một loạt. Danh sách đang lọc thì đọc tiếp cho tới khi thật sự có thêm thẻ khách nhìn thấy, để không có
+   * lần bấm "Xem thêm" nào mà danh sách đứng yên.
+   */
+  const loadMore = useCallback(async (filter?: LoadMoreFilter) => {
+    let current = stateRef.current;
     if (!enabled || loadingMore.current || catalogueGeneration !== getCatalogueGeneration()
       || activeData.current?.key !== cacheKey || activeData.current.generation !== catalogueGeneration) return;
     if (current.kind !== "success-data" && current.kind !== "success-empty" && current.kind !== "load-more-error") return;
 
-    if (current.renderedCount < current.loadedCount) {
-      const nextState = createSuccessState(
-        current.loadedProducts,
-        { next_cursor: current.nextCursor, has_more: current.hasMore, ...(typeof current.totalCount === "number" ? { total: current.totalCount } : {}) },
-        getNextRenderedProductCount(current.loadedCount, current.renderedCount, renderedBatchSize),
-      );
-      rememberState(nextState);
-      setState(nextState);
-      return;
-    }
-    if (!current.hasMore || !current.nextCursor) return;
-
     const requestId = requestGeneration.current;
-    const cursor = current.nextCursor;
-    loadingMore.current = true;
-    setState({
-      ...current,
-      kind: "loading-more",
-      products: current.products,
-      loadedProducts: current.loadedProducts,
-      loadedCount: current.loadedCount,
-      renderedCount: current.renderedCount,
-      nextCursor: cursor,
-      hasMore: true,
-      failure: null,
-    });
-    const response = await api.getProducts({ ...queryRef.current, cursor });
-    if (requestGeneration.current !== requestId || catalogueGeneration !== getCatalogueGeneration()) return;
-    loadingMore.current = false;
-    if (!isApiSuccess(response)) {
-      setState({
-        ...current,
-        kind: "load-more-error",
-        products: current.products,
-        loadedProducts: current.loadedProducts,
-        loadedCount: current.loadedCount,
-        renderedCount: current.renderedCount,
-        nextCursor: cursor,
-        hasMore: true,
-        failure: response,
-      });
-      return;
+    const count = (state: ProductResultsState): number => (filter ? state.products.filter(filter.accept).length : state.renderedCount);
+    const enough = count(current) + (filter?.atLeast ?? 1);
+    let pages = 0;
+    while (count(current) < enough) {
+      if (current.renderedCount < current.loadedCount) {
+        current = createSuccessState(
+          current.loadedProducts,
+          { next_cursor: current.nextCursor, has_more: current.hasMore, ...(typeof current.totalCount === "number" ? { total: current.totalCount } : {}) },
+          getNextRenderedProductCount(current.loadedCount, current.renderedCount, renderedBatchSize),
+        );
+        continue;
+      }
+      const cursor = current.nextCursor;
+      if (!current.hasMore || !cursor || pages >= (filter?.maxPages ?? MAX_PAGES_PER_STEP)) break;
+      pages += 1;
+      loadingMore.current = true;
+      setState({ ...current, kind: "loading-more", failure: null });
+      const response = await api.getProducts({ ...queryRef.current, cursor });
+      if (requestGeneration.current !== requestId || catalogueGeneration !== getCatalogueGeneration()) return;
+      loadingMore.current = false;
+      if (!isApiSuccess(response)) {
+        setState({ ...current, kind: "load-more-error", failure: response });
+        return;
+      }
+      const mergedProducts = mergeUniqueProducts(current.loadedProducts, response.data);
+      current = createSuccessState(
+        mergedProducts,
+        getPageInfo(response),
+        getNextRenderedProductCount(mergedProducts.length, current.renderedCount, renderedBatchSize),
+      );
+      // Máy chủ trả trang trống mà vẫn báo còn: không quay vòng mãi trong một lần bấm.
+      if (!filter) break;
     }
-
-    const mergedProducts = mergeUniqueProducts(current.loadedProducts, response.data);
-    const nextState = createSuccessState(
-      mergedProducts,
-      getPageInfo(response),
-      getNextRenderedProductCount(
-        mergedProducts.length,
-        current.renderedCount,
-        renderedBatchSize,
-      ),
-    );
-    rememberState(nextState);
-    setState(nextState);
+    if (current === stateRef.current) return;
+    rememberState(current);
+    setState(current);
   }, [api, cacheKey, catalogueGeneration, enabled, rememberState, renderedBatchSize]);
 
   return { ...state, reload, loadMore };

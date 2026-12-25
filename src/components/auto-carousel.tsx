@@ -34,6 +34,8 @@ interface AutoCarouselProps {
 const RESUME_AFTER_TOUCH_MS = 4000;
 /** Chỉ đặt tay để cuộn trang thì gần như chạy tiếp ngay. */
 const RESUME_AFTER_TAP_MS = 500;
+/** Vừa bấm một nút trong thẻ (thêm vào giỏ, tăng số lượng, dùng mã) thì có thể bấm tiếp: hàng không được trôi đi dưới ngón tay. */
+const RESUME_AFTER_ACTION_MS = 15_000;
 const SLIDE_SPEED_MS = 620;
 const RAIL_GAP_PX = 12;
 
@@ -72,7 +74,8 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
   const count = slides.length;
   const [active, setActive] = useState(() => Math.min(initialIndex, Math.max(0, count - 1)));
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
-  const [held, setHeld] = useState(false);
+  /** "touch": tay đang đặt trên hàng, thanh tiến độ đứng tại chỗ. "action": vừa bấm nút trong thẻ, nghỉ hẳn một lúc. */
+  const [held, setHeld] = useState<"touch" | "action" | null>(null);
   const [reduced] = useState(prefersReducedMotion);
   const [onScreen, setOnScreen] = useState(false);
   /** Mọi thẻ đã nằm gọn trong khung (máy tính bảng, ít sản phẩm): không có gì để chạy. */
@@ -130,14 +133,16 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     let touching = false;
     const hold = (ms: number) => {
       window.clearTimeout(resumeTimer);
-      setHeld(true);
-      resumeTimer = window.setTimeout(() => { settle(); setHeld(false); }, ms);
+      setHeld(ms === RESUME_AFTER_ACTION_MS ? "action" : "touch");
+      resumeTimer = window.setTimeout(() => { settle(); setHeld(null); }, ms);
     };
     const onDown = () => { touching = true; hold(RESUME_AFTER_TOUCH_MS); };
-    const onUp = () => {
+    const onUp = (event: Event) => {
       if (!touching) return;
       touching = false;
-      hold(Date.now() - draggedAt.current < 400 ? RESUME_AFTER_TOUCH_MS : RESUME_AFTER_TAP_MS);
+      const dragged = Date.now() - draggedAt.current < 400;
+      const pressed = !dragged && event.type === "pointerup" && event.target instanceof Element && view.contains(event.target) && event.target.closest("button, a, input");
+      hold(pressed ? RESUME_AFTER_ACTION_MS : dragged ? RESUME_AFTER_TOUCH_MS : RESUME_AFTER_TAP_MS);
       // Swiper xử lý nhấc tay trước; nếu nó bỏ lỡ thì trang vẫn được đưa về đúng chỗ.
       window.setTimeout(settle, 60);
     };
@@ -229,7 +234,7 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
 
   if (!count) return null;
   return <div ref={rootRef} className={`carousel ${align === "start" ? "carousel--rail " : ""}${className}`.trim()} role="group" aria-roledescription="carousel" aria-label={label}
-    data-playing={playing || undefined} style={{ "--gap": fixedGap !== undefined ? `${fixedGap}px` : align === "start" ? `${RAIL_GAP_PX}px` : "var(--hn-gutter)", "--interval": `${interval}ms` } as CSSProperties}>
+    data-playing={playing || undefined} data-waiting={(autoplays && !paused && held === "touch") || undefined} style={{ "--gap": fixedGap !== undefined ? `${fixedGap}px` : align === "start" ? `${RAIL_GAP_PX}px` : "var(--hn-gutter)", "--interval": `${interval}ms` } as CSSProperties}>
     {/* Nhả tay sau khi vuốt không phải là bấm. Swiper tự chặn nhưng đôi khi chậm hơn sự kiện click một nhịp. */}
     <div key={signature} ref={viewRef} className={`swiper carousel__view${count === 1 ? " is-single" : ""}`}
       onClickCapture={(event) => { if (Date.now() - draggedAt.current < 300) { event.preventDefault(); event.stopPropagation(); } }}>

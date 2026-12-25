@@ -1,4 +1,4 @@
-import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
+import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { useNavigate } from "@/motion/nav";
 import { canOrderSellable, getSellable } from "@/order/cart-model";
 import { useOrderCart } from "@/state/order-context";
@@ -19,12 +19,13 @@ export const useBulkOrder = (products: ProductCardDto[]): { label: string; run: 
   const sellable = products.filter((product) => canOrderSellable(getSellable(product)));
   const missing = sellable.filter((product) => !inCart.has(product.product_id));
   if (missing.length) return {
-    label: `Thêm ${missing.length} sản phẩm vào giỏ`,
+    // Đã có món nằm trong giỏ thì nói rõ là phần còn lại; còn đúng một món thì gọi tên, khỏi phải đoán máy nào.
+    label: `Thêm ${missing.length === 1 ? getProductModelLabel(missing[0]) : `${missing.length} ${missing.length < sellable.length ? "món còn lại" : "sản phẩm"}`} vào giỏ`,
     run: () => { missing.forEach((product) => cart.add(product)); navigate("/cart", { animate: false }); },
   };
   if (sellable.length) return { label: "Xem giỏ hàng", run: () => navigate("/cart", { animate: false }) };
   return {
-    label: `Đặt trước ${products.length} sản phẩm`,
+    label: `Đặt trước ${products.length === 1 ? getProductModelLabel(products[0]) : `${products.length} sản phẩm`}`,
     run: () => {
       setSelectedItems(products.map((product) => ({ product_id: product.product_id, variant_id: null, quantity: null })));
       rememberSelectedProducts(products.map((product) => ({ ...createProductSelectionSnapshot(product), preorder: true })));

@@ -39,7 +39,7 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
   };
 
   return (
-    <article className="product-card">
+    <article className="product-card" data-card={product.product_id}>
       <button
         type="button"
         className="product-card__link"

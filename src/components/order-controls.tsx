@@ -108,19 +108,29 @@ const getCartQuantity = (lines: CartLine[], skuId: string) => lines.find((line) 
 /** Ảnh máy của thẻ hoặc dòng đang chứa nút vừa bấm. */
 const findPhoto = (button: Element | null) => button?.closest(".product-card, .result-row")?.querySelector(".public-image__source");
 
-/** App PV price with its selling unit. Shown only while ordering is live. */
-export const OrderPrice = ({ product, variant }: { product: ProductCardDto; variant?: VariantDto | null }) => {
+/** "Giá sỉ −3% từ 1 thùng". Đứng riêng được: ở dòng kết quả tìm kiếm nó chiếm trọn một hàng dưới nút mua. */
+export const OrderTierLabel = ({ product, variant }: { product: ProductCardDto; variant?: VariantDto | null }) => {
+  const cart = useOrderCart();
+  const { unitPrice, priceTiers, packSize, unit } = getSellable(product, variant);
+  const first = priceTiers[0];
+  const percent = first ? getDiscountPercent(first.unit_price, unitPrice) : null;
+  if (!cart || !first || !percent) return null;
+  const from = packSize && first.min_quantity % packSize === 0
+    ? `${formatQuantity(first.min_quantity / packSize)}\u00a0thùng` : `${formatQuantity(first.min_quantity)}\u00a0${unit.toLocaleLowerCase("vi")}`;
+  return <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{percent}% từ&nbsp;{from}</small>;
+};
+
+/** App PV price with its selling unit. Shown only while ordering is live. `brief`: chỉ giá, không kèm lời giải thích và dòng giá sỉ. */
+export const OrderPrice = ({ product, variant, brief = false }: { product: ProductCardDto; variant?: VariantDto | null; brief?: boolean }) => {
   const cart = useOrderCart();
   if (!cart) return null;
   const sellable = getSellable(product, variant);
   const percent = getDiscountPercent(sellable.unitPrice, sellable.listPrice);
-  const firstTier = sellable.priceTiers[0];
-  const tierPercent = firstTier ? getDiscountPercent(firstTier.unit_price, sellable.unitPrice) : null;
   return <span className="order-preview-price">
-    <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)}<span className="order-preview-price__unit"><i> / </i>{sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
+    <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)} <span className="order-preview-price__unit"><i>/ </i>{sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
     {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
-    {firstTier && tierPercent ? <small className="order-preview-price__tier"><UiIcon name="tag" size={13} />Giá sỉ −{tierPercent}% {sellable.packSize && firstTier.min_quantity % sellable.packSize === 0 ? `từ\u00a0${firstTier.min_quantity / sellable.packSize}\u00a0thùng` : `từ\u00a0${firstTier.min_quantity}\u00a0${sellable.unit.toLocaleLowerCase("vi")}`}</small> : null}
-    {sellable.unitPrice === null ? <small>Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn</small> : null}
+    {brief ? null : <OrderTierLabel product={product} variant={variant} />}
+    {sellable.unitPrice === null && !brief ? <small>{canOrderSellable(sellable) ? "Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn" : "Hoa\u00a0Nam báo giá khi có hàng"}</small> : null}
   </span>;
 };
 
@@ -140,7 +150,7 @@ export const OrderPriceTiers = ({ basePrice, tiers, unit, packSize, quantity, on
   const piece = unit.toLocaleLowerCase("vi");
   const current = getTierPrice(basePrice, tiers, quantity);
   const next = getNextTier(basePrice, tiers, quantity);
-  const rows = [{ label: `${tiers[0].min_quantity > 2 ? `1–${tiers[0].min_quantity - 1}` : "1"} ${piece}`, price: basePrice, min: 1 },
+  const rows = [{ label: `${tiers[0].min_quantity > 2 ? `1–${formatQuantity(tiers[0].min_quantity - 1)}` : "1"} ${piece}`, price: basePrice, min: 1 },
     ...tiers.map((tier) => ({ label: formatTierThreshold(tier, unit, packSize), price: tier.unit_price, min: tier.min_quantity }))]
     // "Từ 1 thùng (20 chiếc)": phần trong ngoặc xuống dòng phụ, không gãy giữa ngoặc.
     .map((row) => ({ ...row, label: row.label.replace(/ \(.+\)$/, ""), detail: row.label.match(/\((.+)\)$/)?.[1] }));
@@ -225,7 +235,7 @@ export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, onCh
   const next = packs ? quantity + packSize : packSize;
   const sameAsTier = getNextTier(basePrice ?? null, tiers, quantity)?.tier.min_quantity === next;
   return <p className="buy-hint"><span>{packs
-    ? `${formatQuantity(quantity)} ${piece} = ${formatQuantity(packs)} thùng${loose ? ` và ${loose} ${piece} lẻ` : ""}` : `1 thùng có ${packSize} ${piece}`}</span>
+    ? `${formatQuantity(quantity)} ${piece} = ${formatQuantity(packs)} thùng${loose ? ` và ${formatQuantity(loose)} ${piece} lẻ` : ""}` : `1 thùng có ${formatQuantity(packSize)} ${piece}`}</span>
     {onChange && !sameAsTier && next <= MAX_CART_QUANTITY ? <button type="button" onClick={() => onChange(next)}>{packs ? "Thêm 1 thùng" : "Lấy 1 thùng"}</button> : null}</p>;
 };
 
@@ -299,7 +309,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
     const detail = response.data;
     const sellable = (detail.variants ?? []).filter((variant) => canOrderSellable(getSellable(detail, variant)));
     if ((detail.variants?.length ?? 0) > 1) {
-      actions.notify("Chọn quy cách trước khi thêm vào giỏ.", false);
+      actions.notify("Chọn phiên bản trước khi thêm vào giỏ", false);
       openDetail();
       return;
     }

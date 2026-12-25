@@ -45,8 +45,9 @@ export const getDiscountPercent = (price: number | null | undefined, reference: 
 /** "Từ 20 chiếc" or "Từ 1 thùng (20 chiếc)" when the break is a whole carton. */
 export const formatTierThreshold = (tier: PriceTierDto, unit: string, packSize?: number | null): string => {
   const piece = unit.toLocaleLowerCase("vi");
+  const from = tier.min_quantity.toLocaleString("vi-VN");
   if (packSize && packSize >= 2 && tier.min_quantity % packSize === 0) {
-    return `Từ ${tier.min_quantity / packSize} thùng (${tier.min_quantity} ${piece})`;
+    return `Từ ${(tier.min_quantity / packSize).toLocaleString("vi-VN")} thùng (${from} ${piece})`;
   }
-  return `Từ ${tier.min_quantity} ${piece}`;
+  return `Từ ${from} ${piece}`;
 };

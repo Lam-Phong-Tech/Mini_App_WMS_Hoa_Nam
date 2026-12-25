@@ -1,13 +1,14 @@
 import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { useBack, useNavigate } from "@/motion/nav";
 
-import { getProductDisplayName, getPublicProducts, getVisibleCategories, visibleText } from "@/catalogue/catalogue-utils";
+import { getProductDisplayName, getVisibleCategories, visibleText } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { CatalogueSkeleton, ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
-import { ProductPick } from "@/components/catalogue/product-pick";
+import { ModelPicker, ModelSearchField, PICK_SEARCH_FROM, useCategoryModels } from "@/components/catalogue/model-picker";
 import { PublicImage } from "@/components/catalogue/public-image";
+import { SearchResultRow } from "@/components/catalogue/search-result-list";
 import { formatSpecText } from "@/components/catalogue/spec-value";
 import { ChipChoice } from "@/components/chip-choice";
 import { OrderAddButton, OrderPrice } from "@/components/order-controls";
@@ -15,12 +16,13 @@ import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { useBulkOrder } from "@/hooks/use-bulk-order";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useCompare } from "@/state/compare-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { getSystemStateForFailure } from "@/state/system-state";
-import { ApiFailure, CategoryDto, ProductCardDto, ProductDetailDto, isApiSuccess } from "@/types/public-api";
+import { ApiFailure, CategoryDto, ProductDetailDto, isApiSuccess } from "@/types/public-api";
 
 const route = getFoundationRoute("compare");
 
@@ -109,14 +111,12 @@ const ComparePage = () => {
   const [reloadToken, setReloadToken] = useState(0);
   const [pickerCategories, setPickerCategories] = useState<CategoryDto[]>([]);
   const [pickerCategoryCode, setPickerCategoryCode] = useState("");
-  const [pickerCandidates, setPickerCandidates] = useState<ProductCardDto[]>([]);
+  const [pickerSearch, setPickerSearch] = useState("");
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerFailure, setPickerFailure] = useState<ApiFailure | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addShown, addClosing] = useLingering(addModalOpen || null);
-  const [addCandidates, setAddCandidates] = useState<ProductCardDto[]>([]);
-  const [addLoading, setAddLoading] = useState(false);
-  const [addFailure, setAddFailure] = useState<ApiFailure | null>(null);
+  const [addSearch, setAddSearch] = useState("");
   const selectedDomain = items[0]?.domain ?? null;
   const selectedCategoryCode = items[0]?.category_code ?? null;
 
@@ -167,62 +167,18 @@ const ComparePage = () => {
       setPickerLoading(false);
     });
     return () => { active = false; };
-  }, [api, items.length]);
+  }, [api, items.length, reloadToken]);
 
   const pickerCategory = useMemo(
     () => pickerCategories.find((category) => category.code === pickerCategoryCode) ?? null,
     [pickerCategories, pickerCategoryCode],
   );
 
-  useEffect(() => {
-    let active = true;
-    if (items.length || !pickerCategory) {
-      setPickerCandidates([]);
-      return () => { active = false; };
-    }
-
-    setPickerLoading(true);
-    setPickerFailure(null);
-    void api.getProducts({ domain: pickerCategory.domain, category: pickerCategory.code, limit: 50 }).then((response) => {
-      if (!active) return;
-      if (!isApiSuccess(response)) {
-        setPickerCandidates([]);
-        setPickerFailure(response);
-        setPickerLoading(false);
-        return;
-      }
-      setPickerCandidates(getPublicProducts(response.data));
-      setPickerLoading(false);
-    });
-    return () => { active = false; };
-  }, [api, items.length, pickerCategory]);
-
   // The approved second/third-model flow stays on Compare: keep the customer
   // in context and surface only models from the selected product's category.
-  // Đọc sẵn danh sách này: danh mục đã hết máy khác thì không mời "Thêm model" nữa.
-  useEffect(() => {
-    let active = true;
-    if (!selectedDomain || !selectedCategoryCode || items.length > 2) {
-      setAddCandidates([]);
-      return () => { active = false; };
-    }
-
-    setAddLoading(true);
-    setAddFailure(null);
-    void api.getProducts({ domain: selectedDomain, category: selectedCategoryCode, limit: 50 }).then((response) => {
-      if (!active) return;
-      if (!isApiSuccess(response)) {
-        setAddCandidates([]);
-        setAddFailure(response);
-        setAddLoading(false);
-        return;
-      }
-      const selectedIds = new Set(items.map((item) => item.product_id));
-      setAddCandidates(getPublicProducts(response.data).filter((product) => !selectedIds.has(product.product_id)));
-      setAddLoading(false);
-    });
-    return () => { active = false; };
-  }, [api, items, reloadToken, selectedCategoryCode, selectedDomain]);
+  // Đọc sẵn trang đầu của danh mục: đã hết máy khác thì không mời "Thêm model" nữa.
+  const sameCategory = useCategoryModels(selectedDomain ?? undefined, items.length < 3 ? selectedCategoryCode ?? undefined : undefined);
+  const selectedIds = items.map((item) => item.product_id);
 
   const categoryName = useMemo(
     () => visibleText(products[0]?.category.display_name) ?? "Danh mục sản phẩm",
@@ -247,7 +203,12 @@ const ComparePage = () => {
     openSnackbar({ text: "Đã xóa danh sách so sánh", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => restore(previous) } });
   };
   const waiting = phase === "loading" ? items.length - products.length : 0;
-  const canAddMore = !waiting && items.length < 3 && (addLoading || addFailure !== null || addCandidates.length > 0);
+  const canAddMore = !waiting && items.length < 3
+    && (sameCategory.kind === "loading" || sameCategory.kind === "idle" || sameCategory.failure !== null || sameCategory.hasMore
+      || sameCategory.loadedProducts.some((product) => !selectedIds.includes(product.product_id)));
+  // Ba cột trên điện thoại thì mỗi cột chỉ hơn 100px: tên, mã và giá không đủ chỗ. Xếp thành từng dòng, bảng thông số bên dưới vẫn ba cột.
+  const phone = !useMediaQuery("(min-width: 701px)");
+  const stacked = phone && (items.length === 3 || document.documentElement.hasAttribute("data-tight-text"));
   const addLabel = items.length === 1 ? "Thêm model thứ\u00a0hai" : "Thêm model thứ\u00a0ba";
 
   return (
@@ -255,14 +216,15 @@ const ComparePage = () => {
       {failure ? <SystemStatePanel state={getSystemStateForFailure(failure)} onRetry={() => setReloadToken((current) => current + 1)} /> : null}
 
       {!items.length ? <section className="versus-start" aria-labelledby="compare-picker-heading">
-        {pickerCategories.length ? <ChipChoice name="compare-category" legend="Danh mục so sánh" value={pickerCategoryCode} onChange={setPickerCategoryCode}
+        {pickerCategories.length ? <ChipChoice name="compare-category" legend="Danh mục so sánh" value={pickerCategoryCode} onChange={(code) => { setPickerCategoryCode(code); setPickerSearch(""); }}
           options={pickerCategories.map((category) => ({ value: category.code, label: visibleText(category.display_name) ?? category.code }))} /> : null}
         <h2 id="compare-picker-heading">Chọn model đầu tiên</h2>
-        {pickerLoading ? <ResultSkeleton rows={4} />
+        {pickerLoading && !pickerCategories.length ? <ResultSkeleton rows={4} />
           : pickerFailure ? <SystemStatePanel state={getSystemStateForFailure(pickerFailure)} onRetry={() => setReloadToken((current) => current + 1)} />
-            : pickerCandidates.length ? <div className="pick-list" role="group" aria-label="Danh sách model có thể so sánh">
-              {pickerCandidates.map((product) => <ProductPick key={product.product_id} product={product} label={`Thêm ${getProductModelLabel(product)} vào so sánh`} onClick={() => toggle(product)} />)}
-            </div> : <p className="versus__note">Chưa có model để so sánh trong danh mục này.</p>}
+            : pickerCategory ? <>
+              {(pickerCategory.product_count ?? PICK_SEARCH_FROM) >= PICK_SEARCH_FROM ? <ModelSearchField value={pickerSearch} onChange={setPickerSearch} /> : null}
+              <ModelPicker aria-label="Danh sách model có thể so sánh" key={pickerCategory.code} domain={pickerCategory.domain} category={pickerCategory.code} search={pickerSearch} exclude={selectedIds} onPick={toggle} />
+            </> : <p className="versus__note">Chưa có model để so sánh trong danh mục này.</p>}
       </section> : null}
 
       {items.length ? <section className="versus" aria-labelledby="compare-heading" style={{ "--cols": Math.max(2, items.length) } as CSSProperties}>
@@ -270,9 +232,11 @@ const ComparePage = () => {
           <output aria-live="polite">Đã chọn {items.length}/3 model</output>
           <button type="button" className="stage-link" onClick={removeAll}>Xóa lựa chọn</button>
         </div>
-        <div className="versus__cards" role="group" aria-label="Sản phẩm đang so sánh">
+        <div className={stacked ? "result-list" : "versus__cards"} role="group" aria-label="Sản phẩm đang so sánh">
           {products.map((product) => {
             const modelLabel = getProductModelLabel(product);
+            if (stacked) return <SearchResultRow key={product.product_id} product={product} returnPath="/compare"
+              trailing={<button type="button" className="result-row__remove" aria-label={`Bỏ ${modelLabel} khỏi so sánh`} onClick={() => toggle(product)}><UiIcon name="x" size={18} strokeWidth={2.2} /></button>} />;
             return <article className="product-card" key={product.product_id}>
               <button type="button" className="product-card__link" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })} aria-label={`Xem chi tiết ${modelLabel}`}>
                 <div className="product-card__media"><PublicImage media={product.cover_media} alt={product.name} className="product-card__image" /></div>
@@ -288,8 +252,8 @@ const ComparePage = () => {
               <div className="product-card__corner"><OrderAddButton product={product} /></div>
             </article>;
           })}
-          {waiting ? <CatalogueSkeleton cards={waiting} /> : null}
-          {canAddMore ? <button className={`versus__add${items.length === 1 ? " versus__add--tile" : ""}`} type="button" onClick={() => setAddModalOpen(true)}><UiIcon name="listPlus" size={22} />{addLabel}</button> : null}
+          {waiting ? stacked ? <ResultSkeleton rows={waiting} /> : <CatalogueSkeleton cards={waiting} /> : null}
+          {canAddMore ? <button className={`versus__add${items.length === 1 ? " versus__add--tile" : ""}`} type="button" onClick={() => { setAddSearch(""); setAddModalOpen(true); }}><UiIcon name="listPlus" size={22} />{addLabel}</button> : null}
         </div>
         {items.length === 1 && phase === "ready" ? <p className="versus__note">{canAddMore ? "Chọn thêm một model cùng danh mục để đối chiếu." : `Danh mục ${categoryName} chưa có model khác để so sánh.`}</p> : null}
 
@@ -303,9 +267,12 @@ const ComparePage = () => {
                 {comparisonSpecGroups.length > 1 ? <h3>{group.label}</h3> : null}
                 {group.rows.map((row) => <dl className="versus__row" key={row.key}>
                   <dt>{row.label}</dt>
-                  {products.map((product) => <dd key={product.product_id}><span className="sr-only">{getProductModelLabel(product)}: </span>{row.values.get(product.product_id) ?? "Chưa có"}</dd>)}
+                  {products.map((product) => <dd key={product.product_id}><span className="sr-only">{getProductModelLabel(product)}: </span>{row.values.get(product.product_id) ?? <i>Chưa có số liệu</i>}</dd>)}
                 </dl>)}
-              </div>) : <p className="versus__note">Chưa có thông số để đối chiếu giữa các model. Gửi yêu cầu để được tư vấn chi tiết.</p>}
+              </div>) : <>
+                <p className="versus__note">Chưa có thông số để đối chiếu giữa các model này.</p>
+                <button type="button" className="stage-link" onClick={() => requestConsultation(products)}>Nhờ Hoa&nbsp;Nam tư vấn<UiIcon name="chevronRight" size={16} /></button>
+              </>}
             </section>
             {hasComparisonUsage ? <section aria-labelledby="compare-use-heading">
               <h2 id="compare-use-heading">Công dụng và đặc điểm</h2>
@@ -325,12 +292,9 @@ const ComparePage = () => {
         ) : null}
       </section> : null}
 
-      {addShown ? <BottomSheet title="Thêm sản phẩm so sánh" hint={`Cùng danh mục: ${categoryName}`} closing={addClosing} onClose={() => setAddModalOpen(false)}>
-        {addLoading ? <ResultSkeleton rows={3} />
-          : addFailure ? <SystemStatePanel state={getSystemStateForFailure(addFailure)} onRetry={() => setReloadToken((current) => current + 1)} />
-            : addCandidates.length ? <div className="pick-list" role="group" aria-label="Model có thể thêm vào so sánh">
-              {addCandidates.map((product) => <ProductPick key={product.product_id} product={product} label={`Thêm ${getProductModelLabel(product)} vào so sánh`} onClick={() => { toggle(product); setAddModalOpen(false); }} />)}
-            </div> : <p className="versus__note">Không còn model phù hợp trong danh mục này.</p>}
+      {addShown && selectedDomain && selectedCategoryCode ? <BottomSheet title="Thêm sản phẩm so sánh" hint={`Cùng danh mục: ${categoryName}`} closing={addClosing} onClose={() => setAddModalOpen(false)}
+        tall={sameCategory.loadedCount >= PICK_SEARCH_FROM} head={sameCategory.loadedCount >= PICK_SEARCH_FROM ? <ModelSearchField value={addSearch} onChange={setAddSearch} /> : undefined}>
+        <ModelPicker aria-label="Model có thể thêm vào so sánh" domain={selectedDomain} category={selectedCategoryCode} search={addSearch} exclude={selectedIds} onPick={(product) => { toggle(product); setAddModalOpen(false); }} />
       </BottomSheet> : null}
     </AppShell>
   );

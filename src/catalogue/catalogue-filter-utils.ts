@@ -56,14 +56,15 @@ export const getCategoryFilterLabel = (
 
 /** The availability control is a real client-side filter even though its
  * value is not sent to the public catalogue endpoint. Count it together with
- * query filters so the toolbar always reports the customer-visible state. */
+ * query filters so the toolbar always reports the customer-visible state.
+ * Danh mục đã nằm trong một nhóm hàng nên có danh mục thì không đếm thêm nhóm. */
 export const getActiveCatalogueFilterCount = (
   query: ProductQuery,
   availability: AvailabilityFilterValue,
 ): number => {
   const normalized = normalizeProductQuery(query);
   return countActiveFilters(normalized)
-    + Number(Boolean(normalized.domain))
+    + Number(Boolean(normalized.domain) && !normalized.category)
     + Number(availability !== "ALL");
 };
 
@@ -77,9 +78,9 @@ export const getCatalogueCountCopy = (
     ? totalCount
     : hasMore ? null : renderedCount;
   return {
-    result: exactTotal === null ? `${renderedCount} sản phẩm đã hiển thị` : `${exactTotal} sản phẩm`,
+    result: exactTotal === null ? `Đang hiện ${renderedCount} sản phẩm` : `${exactTotal} sản phẩm`,
     progress: exactTotal === null
-      ? `Đã hiển thị ${renderedCount} sản phẩm · Còn sản phẩm`
+      ? `Đang hiện ${renderedCount} sản phẩm, còn nữa`
       : `Đã hiển thị ${renderedCount}/${exactTotal} sản phẩm`,
   };
 };

@@ -438,7 +438,7 @@ export const OrderDetailPage = () => {
             </div>
             {reorderLines ? <button type="button" className={`order-button${isOrderOpen(detail.status) ? " order-button--secondary" : ""}`} disabled={Boolean(reordering)} aria-busy={Boolean(reordering)} onClick={() => void reorder(code, reorderLines)}>Mua lại đơn này</button> : null}
             {detail.can_cancel && phone ? <button type="button" className="order-button order-button--quiet" onClick={() => setCancelOpen(true)}>Hủy đơn</button> : null}
-            <a className="hn-empty__link" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={18} />Gọi {hotline.display} để được hỗ trợ</a>
+            <a className="hn-empty__link" href={hotlineHref} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, hotlineHref); }}><UiIcon name="phone" size={18} />Gọi hỗ trợ {hotline.display}</a>
           </aside>
         </div>
         {cancelShown && phone ? <CancelSheet detail={detail} phone={phone} hotline={hotline} closing={cancelClosing} onClose={() => setCancelOpen(false)} onDone={(updated) => {

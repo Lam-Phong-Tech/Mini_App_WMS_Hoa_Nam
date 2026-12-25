@@ -26,11 +26,12 @@ export const OrderPeek = ({ order, brief = false, reordering = false, onOpen, on
         <UiIcon name="chevronRight" size={20} />
       </span>
       {isOrderOpen(order.last_status) ? <span className="order-peek__steps" aria-hidden="true">{steps.map((step, index) => <i key={step} className={index <= reached ? "is-done" : undefined} />)}</span> : null}
-      {brief ? null : <>
-        <small>Đặt {formatOrderDateTime(order.created_at)}, {order.fulfillment_method === "DELIVERY" ? "giao tận nơi" : "nhận tại cửa hàng"}</small>
-        <strong>{formatOrderMoney(order.total)}{order.has_unpriced_items ? " + báo giá" : ""}</strong>
-      </>}
+      {brief ? null : <small>Đặt {formatOrderDateTime(order.created_at)}, {order.fulfillment_method === "DELIVERY" ? "giao tận nơi" : "nhận tại cửa hàng"}</small>}
     </button>
-    {onReorder ? <button type="button" className="stage-link order-peek__again" disabled={reordering} aria-busy={reordering} aria-label={`Mua lại đơn ${order.code}`} onClick={onReorder}>{reordering ? "Đang thêm…" : "Mua lại"}</button> : null}
+    {/* Tổng tiền và "Mua lại" chung một hàng, thẳng chân chữ; phần còn lại của khối vẫn mở chi tiết (nút trên phủ cả khối). */}
+    {brief ? null : <div className="order-peek__foot">
+      <strong>{formatOrderMoney(order.total)}{order.has_unpriced_items ? " + báo giá" : ""}</strong>
+      {onReorder ? <button type="button" className="stage-link order-peek__again" disabled={reordering} aria-busy={reordering} aria-label={`Mua lại đơn ${order.code}`} onClick={onReorder}>{reordering ? "Đang thêm…" : "Mua lại"}</button> : null}
+    </div>}
   </article>;
 };

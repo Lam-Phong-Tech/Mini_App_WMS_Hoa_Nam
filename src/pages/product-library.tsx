@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useBack, useNavigate } from "@/motion/nav";
 
 import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
@@ -28,11 +28,13 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
   const navigate = useNavigate();
   const goBack = useBack("/home");
   const { api, catalogueGeneration } = useAppContext();
-  const { recentIds, savedIds, storageAvailable, clearRecent, reconcileMissing, toggleSaved } = useProductLibrary();
+  const { recentIds, savedIds, storageAvailable, clearRecent, reconcileMissing, restoreSaved } = useProductLibrary();
   const { openSnackbar } = useAppSnackbar();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const ids = kind === "recent" ? recentIds : savedIds;
-  const library = useLibraryProducts(api, ids, reconcileMissing, catalogueGeneration);
+  const stored = useLibraryProducts(api, ids, reconcileMissing, catalogueGeneration);
+  // Bỏ tim là món đó rời danh sách ngay, không đợi máy chủ trả lời (và cả khi đang mất mạng).
+  const library = useMemo(() => ({ ...stored, products: stored.products.filter((product) => ids.includes(product.product_id.toLowerCase())) }), [ids, stored]);
   const route = getFoundationRoute(kind === "recent" ? "recent" : "saved");
   const pageCopy = copy[kind];
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
@@ -42,12 +44,13 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
   const lastSaved = useRef(savedIds);
   const shownIds = useRef<string[]>([]);
   useEffect(() => {
-    const removed = lastSaved.current.filter((id) => !savedIds.includes(id));
+    const previous = lastSaved.current;
+    const removed = previous.filter((id) => !savedIds.includes(id));
     lastSaved.current = savedIds;
     if (kind !== "saved" || removed.length !== 1 || !shownIds.current.includes(removed[0])) return;
-    openSnackbar({ text: "Đã bỏ khỏi danh sách đã lưu", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => toggleSaved(removed[0]) } });
-  }, [kind, openSnackbar, savedIds, toggleSaved]);
-  useEffect(() => { shownIds.current = library.products.map((product) => product.product_id.toLowerCase()); }, [library.products]);
+    openSnackbar({ text: "Đã bỏ lưu sản phẩm", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => restoreSaved(removed[0], previous.indexOf(removed[0])) } });
+  }, [kind, openSnackbar, restoreSaved, savedIds]);
+  useEffect(() => { shownIds.current = stored.products.map((product) => product.product_id.toLowerCase()); }, [stored.products]);
   const isReadyEmpty = !library.failure && library.phase === "ready" && !library.products.length;
 
   const clearRecentHistory = () => {
@@ -68,7 +71,7 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
           ? <button type="button" className="stage-link" onClick={() => setClearConfirmOpen(true)}>Xóa lịch sử xem</button>
           : <button type="button" className="stage-link" onClick={bulkOrder?.run ?? requestSavedProducts}>{bulkOrder?.label ?? "Gửi yêu cầu cho danh sách"}</button>}
       </div> : null}
-      {library.phase === "loading" && !library.products.length ? <CatalogueSkeleton cards={4} /> : null}
+      {library.phase === "loading" && !library.products.length ? <CatalogueSkeleton /> : null}
       {library.failure ? <SystemStatePanel state={getSystemStateForFailure(library.failure)} onRetry={library.reload} /> : null}
       {isReadyEmpty ? <section className="hn-empty" aria-labelledby="library-empty-title">
         <span className="hn-empty__icon"><UiIcon name={kind === "recent" ? "clock" : "heart"} size={32} /></span>

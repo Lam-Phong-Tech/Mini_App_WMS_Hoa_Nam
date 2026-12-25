@@ -274,7 +274,7 @@ const HomePage = () => {
           <AvailabilityFilter value={catalogueAvailability} onChange={(stock) => replaceSearch(`/home${serializeCatalogueState({}, stock)}`)} />
           {visibleFeaturedProducts.length ? <p className="home-product-count" aria-live="polite">{visibleFeaturedProducts.length} sản phẩm</p> : null}
         </div>
-        {catalogueLoading && !visibleFeaturedProducts.length ? <CatalogueSkeleton cards={4} /> : null}
+        {catalogueLoading && !visibleFeaturedProducts.length ? <CatalogueSkeleton /> : null}
         {visibleFeaturedProducts.length ? <ProductGrid products={visibleFeaturedProducts} returnPath="/home" label="Tất cả sản phẩm" loadedCount={visibleFeaturedProducts.length} /> : null}
         {catalogueLoading && visibleFeaturedProducts.length ? <CatalogueSkeleton cards={2} /> : null}
         {catalogueAvailability !== "ALL" && !catalogueLoading && !catalogueFailure && !cataloguePending && !visibleFeaturedProducts.length

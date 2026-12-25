@@ -28,10 +28,18 @@ describe("mua cả danh sách", () => {
     const add = vi.fn();
     cart.mockReturnValue({ lines: [{ product: drill }], add });
     const action = useBulkOrder([drill, saw, soldOut]);
-    expect(action?.label).toBe("Thêm 1 sản phẩm vào giỏ");
+    expect(action?.label).toBe("Thêm B2 vào giỏ");
     action?.run();
     expect(add.mock.calls).toEqual([[saw]]);
     expect(navigate).toHaveBeenCalledWith("/cart", { animate: false });
+  });
+
+  it("nói rõ là phần còn lại khi đã có món trong giỏ", () => {
+    const nail = product("D4", "IN_STOCK");
+    cart.mockReturnValue({ lines: [{ product: drill }], add: vi.fn() });
+    expect(useBulkOrder([drill, saw, nail])?.label).toBe("Thêm 2 món còn lại vào giỏ");
+    cart.mockReturnValue({ lines: [], add: vi.fn() });
+    expect(useBulkOrder([drill, saw, soldOut])?.label).toBe("Thêm 2 sản phẩm vào giỏ");
   });
 
   it("mọi máy đã có trong giỏ thì nút dẫn tới giỏ", () => {
@@ -42,7 +50,7 @@ describe("mua cả danh sách", () => {
   it("toàn hàng chưa có sẵn thì chuyển sang đặt trước, kèm đúng các máy đó", () => {
     cart.mockReturnValue({ lines: [], add: vi.fn() });
     const action = useBulkOrder([soldOut]);
-    expect(action?.label).toBe("Đặt trước 1 sản phẩm");
+    expect(action?.label).toBe("Đặt trước C3");
     action?.run();
     expect(setSelectedItems).toHaveBeenCalledWith([{ product_id: "C3", variant_id: null, quantity: null }]);
     expect(navigate).toHaveBeenCalledWith("/quote", { animate: false });

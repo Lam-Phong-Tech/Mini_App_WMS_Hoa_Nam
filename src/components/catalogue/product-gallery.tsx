@@ -99,7 +99,8 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, a
 
   useEffect(() => setActiveIndex(0), [variant?.variant_id, product.product_id]);
 
-  if (!media.length) return null;
+  // Sản phẩm chưa có ảnh: giữ khung ảnh với biểu tượng, không để dải navy trống hay nửa trang trắng trên máy bảng.
+  if (!media.length) return galleryMode ? null : <div className="pd-photo pd-photo--none"><UiIcon name="imageOff" size={48} strokeWidth={1.4} /><p>Sản phẩm này chưa có ảnh</p></div>;
   if (galleryMode) return <ImageViewer product={product} media={media} asLayer={asLayer} onClose={onClose} />;
 
   const step = (by: 1 | -1) => setActiveIndex((current) => (current + by + media.length) % media.length);

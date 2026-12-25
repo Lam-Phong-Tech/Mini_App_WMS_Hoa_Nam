@@ -3,23 +3,25 @@ import { useLocation } from "zmp-ui";
 import { INPUT_LIMITS, limitTyping, SEARCH_PLACEHOLDER } from "@/validation/text-input";
 import { useBack, useNavigate } from "@/motion/nav";
 
-import { ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { InfiniteLoadTrigger, ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ProductPick } from "@/components/catalogue/product-pick";
 import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
-import { getPublicProducts, normalizeSearchText } from "@/catalogue/catalogue-utils";
+import { getPublicProducts, normalizeSearchText, SEARCH_DEBOUNCE_MS, visibleText } from "@/catalogue/catalogue-utils";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { getSystemStateForFailure } from "@/state/system-state";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLibraryProducts } from "@/hooks/use-library-products";
-import { createSafeFailure } from "@/services/api-client";
-import { ApiFailure, ProductCardDto, isApiSuccess } from "@/types/public-api";
+import { useHeldResults, useProductResults } from "@/hooks/use-product-results";
+import { ProductCardDto } from "@/types/public-api";
 
 const route = getFoundationRoute("selection");
+const PICK_PAGE = 50;
 
 const ProductSelectionPage = () => {
   const navigate = useNavigate();
@@ -27,7 +29,7 @@ const ProductSelectionPage = () => {
   // Mở từ form ("Chọn sản phẩm", "Sửa danh sách") thì xong là về lại đúng form đó.
   const fromForm = (location.state as { toForm?: boolean } | null)?.toForm === true;
   const goBack = useBack("/home");
-  const { api, home, phase: bootstrapPhase, systemState, refresh } = useAppContext();
+  const { api, catalogueGeneration, home, phase: bootstrapPhase, systemState, refresh } = useAppContext();
   const { savedIds, reconcileMissing } = useProductLibrary();
   const { selectedItems, setSelectedItems, rememberSelectedProducts, maxItems } = useQuoteWorkflow();
   // Món đã chọn từ trước đứng đầu để khách thấy ngay; chốt một lần lúc mở màn, chạm chọn thêm thì danh sách không nhảy.
@@ -35,10 +37,12 @@ const ProductSelectionPage = () => {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [onlySaved, setOnlySaved] = useState(false);
-  const [phase, setPhase] = useState<"loading" | "ready">("loading");
-  const [products, setProducts] = useState<ProductCardDto[]>([]);
-  const [failure, setFailure] = useState<ApiFailure | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const { value: term } = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
+  // Đọc dần từng trang nên chọn được mọi sản phẩm, không chỉ 50 món đầu.
+  const results = useProductResults(api, { q: visibleText(term) ?? undefined, limit: PICK_PAGE }, bootstrapPhase === "ready" && !systemState, PICK_PAGE, PICK_PAGE, "selection", catalogueGeneration);
+  // Đang tìm chữ mới thì giữ danh sách cũ, làm mờ: không chớp khung chờ sau mỗi chữ gõ.
+  const { shown, held: holding } = useHeldResults(results);
+  const products = useMemo(() => getPublicProducts(shown.products), [shown.products]);
   const savedProducts = useLibraryProducts(api, onlySaved ? savedIds : [], reconcileMissing);
   const wasConnectionBlocked = useRef(Boolean(systemState));
 
@@ -47,32 +51,6 @@ const ProductSelectionPage = () => {
     wasConnectionBlocked.current = Boolean(systemState);
     if (shouldReloadSaved) savedProducts.reload();
   }, [bootstrapPhase, onlySaved, savedProducts.reload, systemState]);
-
-  useEffect(() => {
-    let active = true;
-    if (onlySaved || bootstrapPhase !== "ready" || systemState) {
-      setProducts([]);
-      setFailure(null);
-      setPhase("ready");
-      return () => { active = false; };
-    }
-    setPhase("loading");
-    setFailure(null);
-    const timer = window.setTimeout(() => {
-      void api.getProducts({ q: query.trim() || undefined, limit: 50 }).then((response) => {
-        if (!active) return;
-        setProducts(isApiSuccess(response) ? response.data : []);
-        setFailure(isApiSuccess(response) ? null : response);
-        setPhase("ready");
-      }).catch(() => {
-        if (!active) return;
-        setProducts([]);
-        setFailure(createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true }));
-        setPhase("ready");
-      });
-    }, 250);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [api, bootstrapPhase, onlySaved, query, reloadToken, systemState]);
 
   const selectedIds = useMemo(() => new Set(selectedItems.map((item) => item.product_id)), [selectedItems]);
   const homeProducts = useMemo(() => {
@@ -90,12 +68,13 @@ const ProductSelectionPage = () => {
   // A list row without the required public domain is deliberately rejected by
   // the adapter. Keep selection usable with the current, valid Home records;
   // never infer a domain from a category code or use fixture data.
-  const usesHomeFallback = !onlySaved && phase === "ready" && !failure && !products.length && Boolean(homeProducts.length);
+  const searching = results.kind === "idle" || results.kind === "loading";
+  const failure = results.products.length ? null : results.failure;
+  const usesHomeFallback = !onlySaved && !searching && !failure && !products.length && !results.hasMore && Boolean(homeProducts.length);
   // An error/unfinished request is never an empty catalogue. Only a confirmed
   // successful empty response can use valid Home records as its fallback.
-  // Đang tìm chữ mới thì giữ danh sách cũ, làm mờ: không chớp khung chờ sau mỗi chữ gõ.
-  const held = !onlySaved && phase === "loading" && products.length > 0;
-  const selectionLoading = onlySaved ? savedProducts.phase === "loading" : phase === "loading";
+  const held = !onlySaved && holding;
+  const selectionLoading = onlySaved ? savedProducts.phase === "loading" : searching;
   const selectionFailure = onlySaved ? savedProducts.failure : failure;
   const matches = (product: ProductCardDto) => normalizeSearchText(`${product.name} ${product.primary_code ?? ""} ${product.model ?? ""}`).includes(normalizeSearchText(query));
   // Kết quả từ máy chủ đã khớp từ khóa (gõ không dấu, gõ nhóm hàng cũng ra), lọc lại ở đây chỉ làm mất bớt.
@@ -137,7 +116,7 @@ const ProductSelectionPage = () => {
           <button type="button" aria-pressed={onlySaved} onClick={() => setOnlySaved(true)}><UiIcon name="heart" size={16} /><span>Đã lưu</span></button>
         </div>
         {selectionLoading && !held ? <ResultSkeleton rows={5} /> : null}
-        {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => setReloadToken((current) => current + 1)} /> : null}
+        {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => void results.reload()} /> : null}
         {usesHomeFallback && visibleProducts.length ? <p className="versus__note">Đang hiển thị các sản phẩm nổi bật của Hoa&nbsp;Nam.</p> : null}
         {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="hn-empty" role="status">
           <span className="hn-empty__icon"><UiIcon name={onlySaved && !savedProducts.products.length ? "heart" : "searchX"} size={28} /></span>
@@ -150,6 +129,8 @@ const ProductSelectionPage = () => {
             return <ProductPick key={product.product_id} product={product} picked={checked} disabled={!checked && full} label={`Chọn ${getProductModelLabel(product)}`} onClick={() => toggle(product, !checked)} />;
           })}
         </div> : null}
+        {!onlySaved && !searching && !failure ? <InfiniteLoadTrigger loading={results.kind === "loading-more"} failure={results.kind === "load-more-error" ? results.failure : null}
+          hasMore={results.renderedCount < results.loadedCount || results.hasMore} shown={results.renderedCount} onLoadMore={results.loadMore} /> : null}
         <div className="action-bar">
           {full ? <p role="status">Mỗi yêu cầu gồm tối đa {maxItems} sản phẩm.</p> : null}
           <button type="button" className="order-button" disabled={!selectedItems.length} aria-live="polite" onClick={() => { if (fromForm) goBack(); else navigate("/quote", { animate: false }); }}>

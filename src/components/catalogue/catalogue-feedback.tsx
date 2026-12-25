@@ -12,17 +12,20 @@ const Wait = ({ className, label, children }: { className: string; label: string
   <div className={`wait ${className}`} role="status" aria-label={label} aria-busy="true">{children}</div>;
 const waitRows = (count: number, render: (index: number) => ReactNode) => Array.from({ length: count }, (_, index) => render(index));
 
-/** Khung chờ lưới sản phẩm: cùng lưới, cùng cỡ ảnh với thẻ thật nên dữ liệu tới không làm trang nhảy. */
-export const CatalogueSkeleton = ({ cards = 4 }: { cards?: number }) => (
-  <Wait className="wait--grid product-grid" label="Đang tải sản phẩm">
-    {waitRows(cards, (index) => <div key={index}><b /><i /><i /><i /></div>)}
+/** Một thẻ chờ: ảnh, hai dòng tên, mã, giá, cao đúng bằng thẻ thật. */
+const waitCard = (index: number) => <div key={index}><b /><i /><i /><i /><i /></div>;
+
+/** Khung chờ lưới sản phẩm: cùng lưới, cùng cỡ với thẻ thật nên dữ liệu tới không làm trang nhảy. Không ghi số thẻ thì đủ hai hàng ở mọi cỡ máy. */
+export const CatalogueSkeleton = ({ cards }: { cards?: number }) => (
+  <Wait className={`wait--grid product-grid${cards ? "" : " wait--two-rows"}`} label="Đang tải sản phẩm">
+    {waitRows(cards ?? 8, waitCard)}
   </Wait>
 );
 
 /** Khung chờ hàng sản phẩm ngang. */
 export const RailSkeleton = () => (
   <Wait className="wait--rail" label="Đang tải sản phẩm">
-    {waitRows(3, (index) => <div key={index}><b /><i /><i /><i /></div>)}
+    {waitRows(7, waitCard)}
   </Wait>
 );
 
@@ -63,19 +66,22 @@ export const StockEmpty = ({ stock, onClear }: { stock: PublicAvailability; onCl
   return <section className="hn-empty" role="status">
     <span className="hn-empty__icon"><UiIcon name={icon} size={28} /></span>
     <h2>Không có sản phẩm {label.toLocaleLowerCase("vi")}</h2>
-    <p>Bỏ lọc tình trạng hàng để xem các sản phẩm khác.</p>
-    <button type="button" className="order-button order-button--secondary" onClick={onClear}>Bỏ lọc</button>
+    <p>Danh sách này vẫn còn sản phẩm khác để xem.</p>
+    <button type="button" className="order-button order-button--secondary" onClick={onClear}>Xem tất cả</button>
   </section>;
 };
 
 export const InfiniteLoadTrigger = ({
   loading,
   hasMore,
+  shown,
   onLoadMore,
   failure = null,
 }: {
   loading: boolean;
   hasMore: boolean;
+  /** Số món đang hiện: mỗi lần tăng thì xét lại, vì chân danh sách có thể vẫn nằm trong khung mà không báo thêm lần nào. */
+  shown: number;
   onLoadMore: () => Promise<void>;
   failure?: ApiFailure | null;
 }) => {
@@ -92,12 +98,13 @@ export const InfiniteLoadTrigger = ({
     }, {
       // The G2 measurement establishes ZaUI Page as the scroll root. Using it
       // avoids a window observer that never reaches the sentinel in Mini App.
-      root: trigger.closest<HTMLElement>(".hn-page"),
+      // Danh sách nằm trong tấm chọn thì khung cuộn là thân tấm.
+      root: trigger.closest<HTMLElement>(".hn-sheet__body, .hn-page"),
       rootMargin: "160px 0px",
     });
     observer.observe(trigger);
     return () => observer.disconnect();
-  }, [failure, hasMore, loading, onLoadMore]);
+  }, [failure, hasMore, loading, onLoadMore, shown]);
 
   if (!hasMore) return null;
   return (
