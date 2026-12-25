@@ -173,7 +173,7 @@ const SearchPage = () => {
     return <AppShell {...stage}><ResultSkeleton /></AppShell>;
   }
   if (systemState) {
-    return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+    return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={refresh} /></AppShell>;
   }
   const returnPath = path;
   const hasProducts = shown.products.length > 0;
@@ -227,7 +227,7 @@ const SearchPage = () => {
       </div>}
 
       {searching && !held ? <ResultSkeleton /> : null}
-      {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}
+      {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={results.reload} /> : null}
       {nothingFound ? (
         <section className="hn-empty" aria-live="polite">
           <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>

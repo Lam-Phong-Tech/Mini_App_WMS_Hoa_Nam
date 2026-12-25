@@ -3,7 +3,6 @@ import {
   Ref,
   Suspense,
   TouchEventHandler,
-  lazy,
   useEffect,
   useRef,
   useState,
@@ -12,6 +11,7 @@ import { Page, useLocation } from "zmp-ui";
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { CountBadge } from "@/components/count-badge";
 import { BrandLogo } from "@/components/brand-logo";
+import { lazyPart, PartBoundary } from "@/components/lazy-part";
 import { SheetHostContext } from "@/components/sheet-portal";
 import { isNavTransitionActive, takeQuietEntry, setNavPath, useNavigate, useOpenSearch } from "@/motion/nav";
 
@@ -22,6 +22,7 @@ import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { useCompare } from "@/state/compare-context";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useAppContext } from "@/state/app-context";
+import type { BootstrapNotice } from "@/state/bootstrap-state";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { useAppSnackbar, useSnackbarPerPage } from "@/hooks/use-app-snackbar";
 import { useNativeKeyboard } from "@/hooks/use-native-keyboard";
@@ -60,10 +61,17 @@ const BottomNavigationIcon = ({ itemKey }: { itemKey: BottomNavigationKey }) => 
   return <UiIcon name={iconByItemKey[itemKey]} size={22} strokeWidth={1.8} />;
 };
 
-/** Dải báo mất mạng ngay trên thanh menu; phần đang xem vẫn dùng được. Có mạng lại thì tự mất. */
-const OfflineStrip = ({ onRetry }: { onRetry: () => void }) => {
+const STRIP_COPY: Record<NonNullable<BootstrapNotice>, { icon: UiIconName; text: string; failed: string }> = {
+  offline: { icon: "wifiOff", text: "Đang mất mạng", failed: "Vẫn chưa có mạng" },
+  // Máy chủ lỗi lúc tải lại: thứ trên màn là bản đã tải trước đó.
+  stale: { icon: "refreshCw", text: "Chưa cập nhật được", failed: "Vẫn chưa cập nhật được" },
+};
+
+/** Dải báo ngay trên thanh menu; phần đang xem vẫn dùng được. Có mạng lại, tải lại được thì tự mất. */
+const OfflineStrip = ({ notice, onRetry }: { notice: NonNullable<BootstrapNotice>; onRetry: () => unknown }) => {
   const { busy, failed, retry } = useRetryFeedback(onRetry);
-  return <p className="offline-strip" role="status"><UiIcon name="wifiOff" size={18} /><span>{failed ? "Vẫn chưa có mạng" : "Đang mất mạng"}</span>
+  const copy = STRIP_COPY[notice];
+  return <p className="offline-strip" role="status"><UiIcon name={copy.icon} size={18} /><span>{failed ? copy.failed : copy.text}</span>
     <button type="button" aria-busy={busy} disabled={busy} onClick={retry}>{busy ? "Đang thử lại…" : "Thử lại"}</button></p>;
 };
 
@@ -86,12 +94,15 @@ interface AppShellProps {
   head?: ReactNode;
   /** Tab sáng ở thanh dưới, khi không theo đường dẫn (vừa đặt hàng xong vẫn là "Giỏ hàng"). */
   activeTab?: BottomNavigationKey;
+  /** Màn không cần dữ liệu từ máy chủ (Hỗ trợ, Hướng dẫn): mất mạng vẫn hiện đủ, chỉ báo một dòng trên thanh menu. */
+  worksOffline?: boolean;
   onContentTouchStart?: TouchEventHandler<HTMLElement>;
   onContentTouchEnd?: TouchEventHandler<HTMLElement>;
 }
 
 // Tải riêng: giỏ trống thì không cần, gói khởi động nhẹ hơn.
-const MiniCart = lazy(() => import("@/components/mini-cart").then((module) => ({ default: module.MiniCart })));
+export const loadMiniCart = () => import("@/components/mini-cart");
+const MiniCart = lazyPart(() => loadMiniCart().then((module) => module.MiniCart));
 const MINI_CART_ROUTES = new Set<FoundationRoute["key"]>(["home", "categories", "products", "search", "saved", "recent"]);
 /** Trang gốc của từng tab; mọi màn khác giữ sáng tab mà khách đã đi vào từ đó. */
 const TAB_ROOTS = new Set(["/home", "/categories", "/cart", "/checkout", "/contact"]);
@@ -117,20 +128,23 @@ export const AppShell = ({
   headExtra,
   head,
   activeTab,
+  worksOffline = false,
   onContentTouchStart,
   onContentTouchEnd,
 }: AppShellProps) => {
   const location = useLocation();
-  setNavPath(location.pathname);
+  setNavPath(location.pathname, location.key);
   const navigate = useNavigate();
   const openSearch = useOpenSearch();
   const orderCart = useOrderCart();
   const { recentIds, savedIds } = useProductLibrary();
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
-  const { phase, config, systemState, offline, refresh } = useAppContext();
-  // Chưa có cấu hình (đang mở app, mở lúc mất mạng) thì khung app vẽ theo lần trước.
-  const ordering = orderCart !== null || (!config && (phase === "loading" || Boolean(systemState)) && expectsOrdering());
-  const offlineState = systemState?.kind === "no-network" ? systemState : null;
+  const { config, systemState, notice, refresh } = useAppContext();
+  // Chưa có cấu hình (đang mở app, mất mạng, máy chủ lỗi) thì khung app vẽ theo lần trước.
+  const ordering = orderCart !== null || (!config && expectsOrdering());
+  const offlineState = !worksOffline && systemState?.kind === "no-network" ? systemState : null;
+  // Tấm báo lỗi đã chiếm cả màn thì không báo thêm lần nữa ở thanh menu.
+  const strip = worksOffline || !systemState ? notice : null;
   const ownTab = getActiveNavigationKey(location.pathname, ordering, route.key);
   const isTabRoot = TAB_ROOTS.has(location.pathname);
   const activeKey = activeTab ?? (isTabRoot ? ownTab : tabOfEntry.get(location.key) ?? (lastTab || ownTab));
@@ -221,15 +235,15 @@ export const AppShell = ({
               {subtitle ? <p>{subtitle}</p> : null}
               {offlineState ? null : headExtra}
             </header>}
-            <div className="stage-sheet stage-sheet--page">{offlineState ? <SystemStatePanel state={offlineState} onRetry={() => void refresh()} /> : children}</div>
-          </> : offlineState ? <div className="stage-sheet"><SystemStatePanel state={offlineState} onRetry={() => void refresh()} /></div> : children}
+            <div className="stage-sheet stage-sheet--page">{offlineState ? <SystemStatePanel state={offlineState} onRetry={refresh} /> : children}</div>
+          </> : offlineState ? <div className="stage-sheet"><SystemStatePanel state={offlineState} onRetry={refresh} /></div> : children}
         </main>
       </div>
 
       {showNavigation && !keyboardOpen ? (
         <nav ref={navRef} className="tab-bar" aria-label="Điều hướng chính">
-          {offline ? <OfflineStrip onRetry={() => void refresh()} /> : null}
-          {showsMiniCart ? <Suspense fallback={null}><MiniCart /></Suspense> : null}
+          {strip ? <OfflineStrip key={strip} notice={strip} onRetry={refresh} /> : null}
+          {showsMiniCart ? <PartBoundary fallback={() => null}><Suspense fallback={null}><MiniCart /></Suspense></PartBoundary> : null}
           <div className="tab-bar__items">{bottomNavigation.map((item) => (
             <button
               key={item.key}

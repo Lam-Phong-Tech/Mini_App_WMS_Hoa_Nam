@@ -5,6 +5,7 @@ import { UiIcon } from "@/components/ui-icon";
 import { createProductDetailPath, getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { useLibraryProducts } from "@/hooks/use-library-products";
 import { useNavigate } from "@/motion/nav";
+import { useRailMemory } from "@/motion/rail-memory";
 import { formatOrderMoney } from "@/order/cart-model";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
@@ -24,6 +25,7 @@ export const HomeResume = () => {
   const { recentIds, reconcileMissing } = useProductLibrary();
   const recent = useLibraryProducts(api, recentIds.slice(0, RECENT_LIMIT), reconcileMissing, catalogueGeneration);
   const { reorder, pending } = useReorder();
+  const railRef = useRailMemory("Xem tiếp");
 
   const lines = cart?.lines ?? [];
   const lastOrder = !lines.length ? cart?.history.find((entry) => entry.lines?.length) : undefined;
@@ -51,7 +53,7 @@ export const HomeResume = () => {
         <h2>Xem tiếp</h2>
         <button type="button" className="stage-link" aria-label="Tất cả sản phẩm đã xem" onClick={() => navigate("/recent", { animate: false })}>Tất cả<UiIcon name="chevronRight" size={18} /></button>
       </div>
-      <ul>{recent.products.map((product) => <li key={product.product_id}>
+      <ul ref={railRef}>{recent.products.map((product) => <li key={product.product_id}>
         <button type="button" onClick={(event) => {
           const image = event.currentTarget.querySelector<HTMLImageElement>("img");
           const name = getProductDisplayName(product) ?? product.name;

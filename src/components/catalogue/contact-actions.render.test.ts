@@ -38,8 +38,8 @@ describe("call and chat buttons of the product detail bar", () => {
 
 describe("catalogue-only build (ordering off)", () => {
   it("gives the closed order pages the same exits as the closed cart", () => {
-    const orders = read("../../pages/orders.tsx");
-    const closed = orders.slice(orders.indexOf("const Unavailable"), orders.indexOf("/* Failures"));
+    const closed = read("../ordering-unavailable.tsx");
+    ["../../pages/orders.tsx", "../../pages/order.tsx"].forEach((page) => expect(read(page)).toContain("<OrderingUnavailable route={route}"));
     expect(closed).toContain('useBack("/home")');
     expect(closed).toContain("Gửi yêu cầu tư vấn</button>");
     expect(closed).toContain("Xem sản phẩm");

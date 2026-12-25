@@ -7,7 +7,7 @@ import { SupportBody, SupportHead } from "@/components/support-hub";
 import { mapBackendConfig } from "@/services/backend-public-mappers";
 
 const { cart } = vi.hoisted(() => ({ cart: vi.fn() }));
-vi.mock("@/motion/nav", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@/motion/nav", () => ({ useNavigate: () => vi.fn(), getNavKey: () => "/contact#1" }));
 vi.mock("@/state/order-context", () => ({ useOrderCart: cart }));
 vi.mock("@/hooks/use-fresh-orders", () => ({ useFreshOrders: vi.fn() }));
 vi.mock("@/services/phone-dialer", () => ({ openDeviceDialer: vi.fn() }));

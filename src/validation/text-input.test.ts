@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanLine, cleanParagraph, formatLocalPhone, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
+import { cleanLine, cleanParagraph, formatLocalPhone, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, normalizeOrderCode, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
 
 describe("làm sạch", () => {
   it("bỏ ký tự ẩn, ký tự đảo chiều và gộp khoảng trắng", () => {
@@ -80,5 +80,13 @@ describe("chữ hiện cho khách", () => {
   it("tên cửa hàng và địa chỉ trong dữ liệu không bị bẻ đôi giữa hai dòng", () => {
     expect(keepNames("Cửa hàng Hoa Nam Quận 1")).toBe("Cửa hàng Hoa\u00a0Nam Quận 1");
     expect(keepNames("12 Lê Lợi, Phường Tân Định, Thành phố Hồ Chí Minh")).toBe("12 Lê Lợi, Phường Tân Định, Thành\u00a0phố Hồ\u00a0Chí\u00a0Minh");
+  });
+});
+
+describe("mã đơn khách chép lại", () => {
+  it("thiếu gạch, thiếu PV hay gạch kiểu khác đều hiểu", () => {
+    ["PV-000123", "pv000123", " pv 000123 ", "000123", "PV–000123", "PV—000123", "PV--000123"].forEach((raw) => expect(normalizeOrderCode(raw)).toBe("PV-000123"));
+    expect(normalizeOrderCode("")).toBe("");
+    expect(isOrderCode(normalizeOrderCode("abc"))).toBe(false);
   });
 });

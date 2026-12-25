@@ -96,7 +96,7 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
     return <AppShell {...stage} title={earlyTitle}><CatalogueSkeleton /></AppShell>;
   }
   if (systemState) {
-    return <AppShell {...stage} title={earlyTitle}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+    return <AppShell {...stage} title={earlyTitle}><SystemStatePanel state={systemState} onRetry={refresh} /></AppShell>;
   }
 
   const hasProducts = collectionProducts.length > 0;
@@ -122,6 +122,8 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
   const title = getHomeCategoryTitle(query) ?? categoryTitle ?? getGroupTitle(query);
   // Danh mục có thật nhưng chưa có hàng: không phải lỗi gõ sai, mời khách nhờ tìm thay vì bảo đổi từ khóa.
   const emptyCategory = Boolean(query.category) && !visibleText(query.q);
+  // Không tìm, không lọc mà vẫn trống: lỗi không ở phía khách, đừng bảo khách bỏ bớt bộ lọc.
+  const unfiltered = !visibleText(query.q) && !activeFilterCount;
   const nothingFound = !hasProducts && !hasMore && (results.kind === "success-empty" || results.kind === "success-data");
 
   return (
@@ -139,7 +141,7 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
       </section>
 
       {results.kind === "loading" ? <CatalogueSkeleton /> : null}
-      {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}
+      {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={results.reload} /> : null}
       {nothingFound ? <section className="catalogue-empty-category hn-empty" aria-label="Danh mục chưa có sản phẩm">
         <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>
         {emptyCategory ? <>
@@ -147,6 +149,11 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
           <p>Cho Hoa&nbsp;Nam biết bạn cần máy gì, nhân viên sẽ tìm giúp.</p>
           <button type="button" className="order-button" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp</button>
           <button type="button" className="hn-empty__link" onClick={clearAppliedFilters}>Xem tất cả sản phẩm</button>
+        </> : unfiltered ? <>
+          <h2>Chưa có sản phẩm trên app</h2>
+          <p>Dữ liệu sản phẩm đang được cập nhật. Bạn cần máy gì, Hoa&nbsp;Nam tìm giúp.</p>
+          <button type="button" className="order-button" onClick={() => navigate("/contact", { animate: false })}>Nhờ Hoa Nam tìm giúp</button>
+          <button type="button" className="hn-empty__link" onClick={() => void results.reload()}>Thử lại</button>
         </> : <>
           <h2>Chưa tìm thấy sản phẩm phù hợp</h2>
           <p>{visibleText(query.q) ? "Thử từ khóa khác hoặc xóa bộ lọc để xem thêm sản phẩm." : "Bỏ bớt bộ lọc để xem thêm sản phẩm."}</p>
@@ -156,13 +163,13 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
       </section> : null}
       {hasProducts && visibleProducts.length ? <ProductGrid products={visibleProducts} loadedCount={visibleProducts.length} returnPath={returnPath} label="Danh sách sản phẩm" /> : null}
       {availability !== "ALL" && hasProducts && !visibleProducts.length
-        ? scanning ? <CatalogueSkeleton /> : results.kind === "load-more-error" && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void loadMore()} /> : <StockEmpty stock={availability} onClear={() => showList(query, "ALL")} /> : null}
+        ? scanning ? <CatalogueSkeleton /> : results.kind === "load-more-error" && results.failure ? <CatalogueFailure failure={results.failure} onRetry={loadMore} /> : <StockEmpty stock={availability} onClear={() => showList(query, "ALL")} /> : null}
       {visibleProducts.length ? (
         <footer className="catalogue-list-footer">
           <p aria-live="polite">{countCopy.progress}</p>
           {results.kind === "load-more-error" ? <p className="infinite-load__error" role="status">Không thể tải thêm. Nội dung đã hiển thị vẫn được giữ lại.</p> : null}
           {hasMore ? <button type="button" className="order-button order-button--secondary" disabled={results.kind === "loading-more"} aria-busy={results.kind === "loading-more"} onClick={() => void loadMore()}>
-            {results.kind === "loading-more" ? "Đang tải thêm…" : results.kind === "load-more-error" ? "Thử tải lại" : "Xem thêm sản phẩm"}
+            {results.kind === "loading-more" ? "Đang tải thêm…" : results.kind === "load-more-error" ? "Thử lại" : "Xem thêm sản phẩm"}
           </button> : null}
           <button type="button" className="stage-link" onClick={() => navigate("/categories", { animate: false })}>Xem toàn bộ danh mục</button>
         </footer>

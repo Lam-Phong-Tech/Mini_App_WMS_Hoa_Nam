@@ -18,8 +18,9 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   const ordering = useOrderCart() !== null;
   const route = getFoundationRoute(routeKey);
   const { phase, config, systemState, refresh } = useAppContext();
+  const contact = routeKey === "contact";
 
-  const stageTitle = routeKey !== "contact" ? "Trạng thái hệ thống" : ordering ? "Hỗ trợ" : "Liên hệ";
+  const stageTitle = !contact ? "Trạng thái hệ thống" : ordering ? "Hỗ trợ" : "Liên hệ";
   if (phase === "loading") {
     return (
       <AppShell route={route} title={stageTitle}>
@@ -28,19 +29,20 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
     );
   }
 
-  if (systemState) {
+  // Tab "Hỗ trợ" (bật đặt hàng) và tab "Liên hệ" (chưa bật) là cùng một trang: ba kênh, hỏi đáp, giờ làm việc.
+  // Mất mạng, máy chủ lỗi hay bảo trì là lúc khách cần gọi nhất: trang này luôn hiện đủ, thiếu cấu hình thì dùng số dự phòng.
+  if (contact) {
     return (
-      <AppShell route={route} title={stageTitle}>
-        <SystemStatePanel state={systemState} onRetry={() => void refresh()} />
+      <AppShell route={route} head={<SupportHead config={config} />} worksOffline>
+        <SupportBody config={config} />
       </AppShell>
     );
   }
 
-  // Tab "Hỗ trợ" (bật đặt hàng) và tab "Liên hệ" (chưa bật) là cùng một trang: ba kênh, hỏi đáp, giờ làm việc.
-  if (routeKey === "contact") {
+  if (systemState) {
     return (
-      <AppShell route={route} head={<SupportHead config={config} />}>
-        <SupportBody config={config} />
+      <AppShell route={route} title={stageTitle}>
+        <SystemStatePanel state={systemState} onRetry={refresh} />
       </AppShell>
     );
   }

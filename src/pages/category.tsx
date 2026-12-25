@@ -44,7 +44,7 @@ const CategoryPage = () => {
     return <AppShell {...stage}><div className="category-stage-skeleton" aria-busy="true" aria-label="Đang tải danh mục" /></AppShell>;
   }
   if (systemState) {
-    return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+    return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={refresh} /></AppShell>;
   }
 
   const advice = selectedDomain === "ACCESSORIES" ? "phụ kiện phù hợp với dụng cụ" : "sản phẩm phù hợp với công việc";
@@ -54,10 +54,10 @@ const CategoryPage = () => {
       {canonicalDomains.length > 1 ? <SegmentedTabs label="Nhóm hàng" value={selectedDomain}
         items={canonicalDomains.map((domain) => ({ value: domain.code, label: DOMAIN_PRESENTATION[domain.code].tabLabel }))}
         onChange={(domain) => navigate(`/categories?domain=${domain}`, { animate: false, replace: true })} /> : null}
-      {categoryState.kind === "loading" ? <div className="category-stage-skeleton" aria-busy="true" aria-label="Đang tải danh mục" /> : null}
+      {selectedDomain && categoryState.kind === "loading" ? <div className="category-stage-skeleton" aria-busy="true" aria-label="Đang tải danh mục" /> : null}
       {categoryState.failure ? <CatalogueFailure failure={categoryState.failure} onRetry={categoryState.reload} /> : null}
       {categoryState.kind === "success-data" && selectedDomain ? <CategoryBrowser key={selectedDomain} domain={selectedDomain} categories={categoryState.categories} /> : null}
-      {categoryState.kind === "success-empty" ? <section className="hn-empty" aria-live="polite">
+      {!selectedDomain || categoryState.kind === "success-empty" ? <section className="hn-empty" aria-live="polite">
         <span className="hn-empty__icon"><UiIcon name="packageOpen" size={28} /></span>
         <h2>Chưa có danh mục để hiển thị</h2>
         <p>Liên hệ để được tư vấn {advice} của bạn.</p>

@@ -27,7 +27,7 @@ export const useLibraryProducts = (
   catalogueGeneration = 0,
 ) => {
   const idsKey = ids.join("|");
-  const [state, setState] = useState<LibraryProductsState>({ phase: "ready", products: [], failure: null });
+  const [state, setState] = useState<LibraryProductsState>(() => ({ phase: ids.length ? "loading" : "ready", products: [], failure: null }));
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {

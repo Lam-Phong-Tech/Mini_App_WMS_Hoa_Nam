@@ -25,7 +25,7 @@ const HelpPage = () => {
   const hotline = getOfflineHotline(config);
   const goBack = useBack(ordering ? "/contact" : "/home");
 
-  return <AppShell route={route} title="Hướng dẫn" titleId="help-screen-title" onBack={goBack}>
+  return <AppShell route={route} title="Hướng dẫn" titleId="help-screen-title" onBack={goBack} worksOffline>
     <section className="help-screen" aria-labelledby="help-screen-title">
       <h2>{ordering ? "Đặt hàng trong 3 bước" : "Gửi yêu cầu trong 3 bước"}</h2>
       <ol className="step-list" aria-label={ordering ? "Ba bước đặt hàng" : "Ba bước gửi yêu cầu tư vấn"}>

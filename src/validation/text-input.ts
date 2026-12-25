@@ -111,8 +111,14 @@ const toAscii = (value: string): string => value.normalize("NFD").replace(/\p{M}
 export const typeVoucher = (value: string): string => toAscii(value).toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, INPUT_LIMITS.voucher);
 
 const ORDER_CODE = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
-export const typeOrderCode = (value: string): string => toAscii(value).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, INPUT_LIMITS.orderCode);
+export const typeOrderCode = (value: string): string => toAscii(value.replace(/[\u2010-\u2015\u2212]/g, "-")).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, INPUT_LIMITS.orderCode);
 export const isOrderCode = (value: string): boolean => ORDER_CODE.test(value);
+/** Khách chép mã hay bỏ gạch hoặc bỏ cả "PV": "PV000123", "000123" đều là PV-000123. */
+export const normalizeOrderCode = (value: string): string => {
+  const code = typeOrderCode(value);
+  const digits = /^(?:PV-*)?(\d{4,})$/.exec(code)?.[1];
+  return digits ? `PV-${digits}` : code;
+};
 
 /** Số lượng: chỉ chữ số ("1e3", "-5", "1.000" không lọt), dư một chữ số để còn báo "tối đa 9.999". */
 export const typeQuantity = (value: string): string => value.normalize("NFKC").replace(/\D/g, "").slice(0, 5);

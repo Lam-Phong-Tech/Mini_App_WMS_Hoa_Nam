@@ -5,11 +5,13 @@ import { useNavigate } from "@/motion/nav";
 import { UiIcon } from "@/components/ui-icon";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { flyToCart } from "@/motion/fly-to-cart";
+import { markAdded } from "@/motion/just-added";
+import { DOUBLE_TAP_MS } from "@/motion/tap-guard";
 import { canOrderSellable, CartLine, cartLineKey, formatOrderMoney, formatUnitPrice, getFreeShippingProgress, getPackConversion, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY, validCartQuantity } from "@/order/cart-model";
 import { formatTierThreshold, getDiscountPercent, getNextTier, getTierPrice } from "@/order/pricing";
 import { useAppContext } from "@/state/app-context";
 import { OrderHistoryLine } from "@/order/order-history";
-import { useOrderCart } from "@/state/order-context";
+import { ReorderResult, useOrderCart } from "@/state/order-context";
 import { useOptionalQuoteWorkflow } from "@/state/quote-workflow-context";
 import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { PREORDER_PROMISE } from "@/catalogue/preorder-promise";
@@ -22,8 +24,8 @@ const OVER_MAX_MS = 4000;
 const ADDED_MS = 1800;
 /** Thời gian còn bấm được "Hoàn tác". */
 const UNDO_MS = 5000;
-/** Chạm lại trong khoảng này sau khi vừa bỏ một món (hoặc nút trừ vừa thành thùng rác) là chạm đúp, không phải muốn bỏ tiếp. */
-const REPEAT_TAP_MS = 450;
+/** Thông báo dài hơn mức này cần thêm thời gian để đọc. */
+const LONG_TOAST = 48;
 /** Tên dài hơn mức này thì thông báo gọi sản phẩm bằng mã cho gọn. */
 const TOAST_NAME_MAX = 26;
 
@@ -49,7 +51,7 @@ export const useCartActions = () => {
   const notify = useCallback((text: string, withCart = true) => openSnackbar({
     // Typed snackbars draw their icon from a font hosted by Zalo, which may
     // not load; the plain style reads the same everywhere.
-    text, type: "default", icon: false, duration: 3500,
+    text, type: "default", icon: false, duration: text.length > LONG_TOAST ? 6000 : 3500,
     ...(withCart ? { action: { text: "Xem giỏ", close: true, onClick: () => navigate("/cart", { animate: false }) } } : {}),
   }), [navigate, openSnackbar]);
   // `silent`: nơi bấm đã tự báo kết quả (thẻ sản phẩm đổi thành bộ "− số +", trang chi tiết hiện
@@ -83,7 +85,8 @@ export const useCartActions = () => {
   const remove = useCallback((line: CartLine) => {
     if (!cart) return;
     const now = Date.now();
-    if (now - removedAt < REPEAT_TAP_MS) return;
+    // Vừa bỏ một món mà chạm lại ngay là chạm đúp, không phải muốn bỏ tiếp món vừa dồn lên.
+    if (now - removedAt < DOUBLE_TAP_MS) return;
     const batch = now - removedAt < UNDO_MS ? removedBatch.filter((item) => !cart.lines.some((current) => current.key === item.line.key)) : [];
     batch.push({ line, index: Math.max(0, cart.lines.findIndex((item) => item.key === line.key)) });
     removedBatch = batch;
@@ -242,25 +245,45 @@ export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, max 
     {onChange && !sameAsTier && next <= max ? <button type="button" onClick={() => onChange(next)}>{packs ? "Thêm 1 thùng" : "Lấy 1 thùng"}</button> : null}</p>;
 };
 
+/** Thành phần còn trên màn hay không: mạng chậm, lúc có kết quả khách có thể đã sang chỗ khác. */
+const useStillHere = () => {
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  return here;
+};
+
+/** Lời báo sau "Mua lại". `null`: mọi món đã vào giỏ, mở giỏ ra là thấy, không cần nói thêm. */
+export const describeReorder = (code: string, { added, kept, skipped, failed }: ReorderResult): string | null => {
+  const gone = skipped.length === 1 && skipped[0].label ? `${skipped[0].label} hiện hết hàng hoặc ngừng bán`
+    : skipped.length ? `${skipped.length} sản phẩm hiện hết hàng hoặc ngừng bán` : null;
+  if (!added && !kept) return failed ? `Chưa tải được sản phẩm của đơn ${code}. Vui lòng thử lại` : gone && skipped.length === 1 ? gone : "Các sản phẩm trong đơn này hiện không còn nhận đặt hàng";
+  if (!kept && !gone && !failed) return null;
+  return [
+    added ? `Đã thêm ${added} sản phẩm vào giỏ` : "Các sản phẩm của đơn này đã có sẵn trong giỏ",
+    added && kept ? `${kept} sản phẩm đã có sẵn trong giỏ` : null,
+    gone,
+    failed ? `${failed} sản phẩm chưa tải được, bạn bấm Mua lại lần nữa để thêm` : null,
+  ].filter(Boolean).join(". ");
+};
+
 /** "Mua lại": adds what can still be ordered, then opens the cart. */
 export const useReorder = () => {
   const cart = useOrderCart();
   const actions = useCartActions();
   const navigate = useNavigate();
+  const here = useStillHere();
   const [pending, setPending] = useState<string | null>(null);
   const reorder = async (code: string, lines: OrderHistoryLine[]) => {
     if (!cart || !actions || pending) return;
     setPending(code);
     const result = await cart.reorder(lines);
-    setPending(null);
-    if (!result.added && !result.kept) { actions.notify("Các sản phẩm trong đơn này hiện không còn nhận đặt hàng.", false); return; }
-    const said = [
-      result.added ? `Đã thêm ${result.added} sản phẩm vào giỏ.` : "Các sản phẩm của đơn này đã có sẵn trong giỏ.",
-      result.added && result.kept ? `${result.kept} sản phẩm đã có sẵn trong giỏ.` : null,
-      result.skipped ? `${result.skipped} sản phẩm hiện hết hàng hoặc ngừng bán.` : null,
-    ].filter(Boolean);
-    navigate("/cart", { animate: false });
-    if (result.kept || result.skipped) actions.notify(said.join(" "), false);
+    const said = describeReorder(code, result);
+    if (here.current) setPending(null);
+    if (!result.added && !result.kept) { if (said) actions.notify(said, false); return; }
+    // Khách đã rời trang đơn hàng thì chỉ báo, không kéo khách khỏi chỗ đang xem.
+    if (here.current) navigate("/cart", { animate: false });
+    else { actions.notify(said ?? `Đã thêm ${result.added} sản phẩm vào giỏ`); return; }
+    if (said) actions.notify(said, false);
   };
   return { reorder, pending };
 };
@@ -280,6 +303,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const loweredAt = useRef(-Infinity);
+  const here = useStillHere();
   const quoteWorkflow = useOptionalQuoteWorkflow();
   if (!cart || !actions) return null;
   const cardSellable = getSellable(product);
@@ -306,19 +330,28 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
   const openDetail = () => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false });
   const quickAdd = async () => {
     setPending(true);
-    const response = await api.getProduct(product.slug);
-    setPending(false);
-    if (!isApiSuccess(response)) { openDetail(); return; }
+    const response = await api.getProduct(product.slug).catch(() => null);
+    const stays = here.current;
+    if (stays) setPending(false);
+    if (!response || !isApiSuccess(response)) {
+      const gone = response?.error_code === "PRODUCT_NOT_FOUND" || response?.error_code === "PRODUCT_NOT_AVAILABLE";
+      actions.notify(gone ? "Sản phẩm này đã ngừng bán" : "Chưa thêm được vào giỏ. Vui lòng thử lại", false);
+      return;
+    }
     const detail = response.data;
     const sellable = (detail.variants ?? []).filter((variant) => canOrderSellable(getSellable(detail, variant)));
+    // Phải chọn phiên bản thì mở trang chi tiết, trừ khi khách đã đi chỗ khác trong lúc chờ.
     if ((detail.variants?.length ?? 0) > 1) {
+      if (!stays) return;
       actions.notify("Chọn phiên bản trước khi thêm vào giỏ", false);
       openDetail();
       return;
     }
-    if (detail.variants?.length === 1 && !sellable.length) { openDetail(); return; }
-    actions.add(detail, 1, sellable[0] ?? null, { silent: true });
-    flyToCart(findPhoto(buttonRef.current));
+    if (detail.variants?.length === 1 && !sellable.length) { if (stays) openDetail(); return; }
+    // Thẻ còn trên màn thì chính nó đổi thành bộ − số +, không thì phải báo bằng lời.
+    markAdded(stays ? buttonRef.current?.closest(".product-card, .result-row") : null);
+    actions.add(detail, 1, sellable[0] ?? null, { silent: stays });
+    if (stays) flyToCart(findPhoto(buttonRef.current));
   };
   // Đã có đúng một dòng trong giỏ: thẻ thành bộ tăng/giảm "− số +" để bớt ngay tại chỗ.
   const cardLines = cart.lines.filter((line) => line.product.product_id === product.product_id);
@@ -329,7 +362,7 @@ export const OrderAddButton = ({ product }: { product: ProductCardDto }) => {
       <button type="button" aria-label={line.quantity <= 1 ? `Bỏ ${product.name} khỏi giỏ` : `Giảm 1 ${product.name}`}
         onClick={() => {
           if (line.quantity > 1) { loweredAt.current = Date.now(); cart.updateQuantity(line.key, line.quantity - 1); return; }
-          if (Date.now() - loweredAt.current >= REPEAT_TAP_MS) actions.remove(line);
+          if (Date.now() - loweredAt.current >= DOUBLE_TAP_MS) actions.remove(line);
         }}>
         <UiIcon name={line.quantity <= 1 ? "trash" : "minus"} size={17} />
       </button>
@@ -419,6 +452,7 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
   const cart = useOrderCart();
   const actions = useCartActions();
   const [added, setAdded] = useState(0);
+  const tappedAt = useRef(-Infinity);
   useEffect(() => {
     if (!added) return undefined;
     const timer = window.setTimeout(() => setAdded(0), ADDED_MS);
@@ -432,6 +466,9 @@ export const OrderStickyBuy = ({ product, variant, quantity, onQuantityChange }:
   return <div className="order-sticky-buy">
     <OrderQuantity quantity={quantity} onChange={onQuantityChange} label={label} />
     <button type="button" className={`order-sticky-buy__add${added ? " is-added" : ""}`} disabled={full} onClick={() => {
+      // Chạm đúp là một lần thêm.
+      if (Date.now() - tappedAt.current < DOUBLE_TAP_MS) return;
+      tappedAt.current = Date.now();
       if (!actions.add(product, quantity, variant, { silent: true })) return;
       setAdded(Date.now());
       flyToCart(document.querySelector(".pd-stage .public-image__source"));

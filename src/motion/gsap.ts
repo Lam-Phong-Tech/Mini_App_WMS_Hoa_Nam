@@ -11,6 +11,10 @@ export const loadGsap = (): Promise<GsapBundle> => {
   loading ??= import("gsap").then(({ gsap }) => {
     gsap.defaults({ ease: "power3.out", duration: 0.6 });
     return { gsap };
+  }, (error) => {
+    // Lần sau tải lại, không giữ mãi một lần hỏng.
+    loading = null;
+    throw error;
   });
   return loading;
 };

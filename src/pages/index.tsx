@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "zmp-ui";
 import { useNavigate, useReplaceSearch } from "@/motion/nav";
+import { useRailMemory } from "@/motion/rail-memory";
 
 import {
   getPublicProducts,
@@ -69,6 +70,8 @@ const HomePage = () => {
   const [apiCategories, setApiCategories] = useState<CategoryDto[] | null>(null);
   // Ghi trên đường dẫn như ở danh sách: xem một sản phẩm rồi quay lại thì bộ lọc còn nguyên.
   const catalogueAvailability = parseAvailability(location.search);
+  const jobsRef = useRailMemory("Hôm nay bạn làm gì?");
+  const linksRef = useRailMemory("Tiện ích của bạn");
   const [catalogueScanBudget, setCatalogueScanBudget] = useState(HOME_CATALOGUE_SCAN_PAGE_BUDGET);
   const catalogueScannedCursors = useRef<Record<HomeCatalogueDomain, Set<string>>>({
     POWER_TOOLS: new Set(),
@@ -169,7 +172,7 @@ const HomePage = () => {
   if (systemState) {
     return (
       <AppShell route={homeRoute}>
-        <div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div>
+        <div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={refresh} /></div>
       </AppShell>
     );
   }
@@ -229,7 +232,7 @@ const HomePage = () => {
             <h2 id="home-jobs-title">Hôm nay bạn làm gì?</h2>
             <button type="button" className="stage-link" aria-label="Tất cả danh mục" onClick={() => navigate("/categories", { animate: false })}>Tất cả<UiIcon name="chevronRight" size={18} /></button>
           </div>
-          <div className="home-jobs__rail">
+          <div ref={jobsRef} className="home-jobs__rail">
             {homeJobs.map(({ category, label, image, homeCategory }) => (
               <button
                 className="home-job"
@@ -264,7 +267,7 @@ const HomePage = () => {
 
       <PromotionStrip />
 
-      <section className="chip-links chip-links--rail" aria-label="Tiện ích của bạn">
+      <section ref={linksRef} className="chip-links chip-links--rail" aria-label="Tiện ích của bạn">
         {libraryLinks.map((link) => <button key={link.path} type="button" onClick={() => navigate(link.path, { animate: false })}><UiIcon name={link.icon} size={18} /><span>{link.label}</span></button>)}
       </section>
 
@@ -281,14 +284,14 @@ const HomePage = () => {
           ? <StockEmpty stock={catalogueAvailability} onClear={() => replaceSearch("/home")} /> : null}
         <div className="more-actions">
           {!catalogueLoading && (catalogueFailure || cataloguePending) ? <>
-            <p role="status">{catalogueFailure ? "Chưa tải đầy đủ sản phẩm. Vui lòng thử lại." : "Còn sản phẩm chưa kiểm tra trạng thái hàng."}</p>
+            <p role="status">{catalogueFailure ? visibleFeaturedProducts.length ? "Chưa tải đầy đủ sản phẩm. Vui lòng thử lại." : "Chưa tải được sản phẩm. Vui lòng thử lại." : "Còn sản phẩm chưa kiểm tra trạng thái hàng."}</p>
             <button type="button" className="order-button order-button--secondary" onClick={continueCatalogueScan}>{catalogueFailure ? "Thử lại" : "Tiếp tục tải sản phẩm"}</button>
           </> : null}
           <button type="button" className="order-button order-button--secondary" onClick={() => navigate("/products", { animate: false })}>Xem tất cả sản phẩm</button>
         </div>
       </section>
 
-      {apiCategories && !homeJobs.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
+      {apiCategories && !homeJobs.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={refresh} /> : null}
       <footer className="home-brand-foot">
         <BrandLogo decorative />
         <p>Dụng cụ cho mọi công việc</p>

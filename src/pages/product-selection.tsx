@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "zmp-ui";
 import { INPUT_LIMITS, limitTyping, SEARCH_PLACEHOLDER } from "@/validation/text-input";
 import { useBack, useNavigate } from "@/motion/nav";
 
 import { InfiniteLoadTrigger, ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { ProductPick } from "@/components/catalogue/product-pick";
+import { PublicImage } from "@/components/catalogue/public-image";
 import { AppShell } from "@/components/app-shell";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
@@ -31,9 +32,13 @@ const ProductSelectionPage = () => {
   const goBack = useBack("/home");
   const { api, catalogueGeneration, home, phase: bootstrapPhase, systemState, refresh } = useAppContext();
   const { savedIds, reconcileMissing } = useProductLibrary();
-  const { selectedItems, setSelectedItems, rememberSelectedProducts, maxItems } = useQuoteWorkflow();
+  const { selectedItems, selectedProductSnapshots, setSelectedItems, removeSelectedItem, rememberSelectedProducts, maxItems } = useQuoteWorkflow();
   // Món đã chọn từ trước đứng đầu để khách thấy ngay; chốt một lần lúc mở màn, chạm chọn thêm thì danh sách không nhảy.
   const [chosenFirst] = useState(() => new Set(selectedItems.map((item) => item.product_id)));
+  // Hỏi riêng các món đã chọn: món nằm ở trang sau vẫn hiện, món ngừng bán thì nói rõ để khách bỏ ra.
+  const [chosenIds] = useState(() => selectedItems.map((item) => item.product_id));
+  const keepChosen = useCallback(() => undefined, []);
+  const chosen = useLibraryProducts(api, chosenIds, keepChosen, catalogueGeneration);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [onlySaved, setOnlySaved] = useState(false);
@@ -104,10 +109,14 @@ const ProductSelectionPage = () => {
     </div>,
   };
   if (bootstrapPhase === "loading") return <AppShell {...stage}><ResultSkeleton rows={5} /></AppShell>;
-  if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+  if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={refresh} /></AppShell>;
 
   const full = selectedItems.length >= maxItems;
-  const picks = [...visibleProducts].sort((first, second) => Number(chosenFirst.has(second.product_id)) - Number(chosenFirst.has(first.product_id)));
+  const plain = !onlySaved && !visibleText(query) && !selectionFailure && !selectionLoading;
+  const extra = plain ? getPublicProducts(chosen.products).filter((product) => !visibleProducts.some((item) => item.product_id === product.product_id)) : [];
+  const gone = plain && chosen.phase === "ready" && !chosen.failure
+    ? selectedItems.filter((item) => chosenFirst.has(item.product_id) && !chosen.products.some((product) => product.product_id === item.product_id)) : [];
+  const picks = [...extra, ...visibleProducts].sort((first, second) => Number(chosenFirst.has(second.product_id)) - Number(chosenFirst.has(first.product_id)));
   return (
     <AppShell {...stage}>
       <section className="pick-screen" aria-labelledby="selection-screen-title">
@@ -116,13 +125,19 @@ const ProductSelectionPage = () => {
           <button type="button" aria-pressed={onlySaved} onClick={() => setOnlySaved(true)}><UiIcon name="heart" size={16} /><span>Đã lưu</span></button>
         </div>
         {selectionLoading && !held ? <ResultSkeleton rows={5} /> : null}
-        {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : () => void results.reload()} /> : null}
+        {selectionFailure ? <SystemStatePanel state={getSystemStateForFailure(selectionFailure)} onRetry={onlySaved ? savedProducts.reload : results.reload} /> : null}
         {usesHomeFallback && visibleProducts.length ? <p className="versus__note">Đang hiển thị các sản phẩm nổi bật của Hoa&nbsp;Nam.</p> : null}
         {!selectionFailure && !selectionLoading && !visibleProducts.length ? <section className="hn-empty" role="status">
           <span className="hn-empty__icon"><UiIcon name={onlySaved && !savedProducts.products.length ? "heart" : "searchX"} size={28} /></span>
           <h2>{onlySaved && !savedProducts.products.length ? "Bạn chưa lưu sản phẩm nào" : "Không tìm thấy sản phẩm phù hợp"}</h2>
           <button type="button" className="hn-empty__link" onClick={() => { setOnlySaved(false); setQuery(""); }}>Xem tất cả sản phẩm</button>
         </section> : null}
+        {gone.length ? <ul className="quote-goods" aria-label="Sản phẩm đã ngừng bán">{gone.map((item) => {
+          const name = selectedProductSnapshots.find((product) => product.product_id === item.product_id)?.name ?? "Sản phẩm đã chọn";
+          return <li key={item.product_id}><PublicImage media={null} alt="" className="pick-row__image" />
+            <span className="pick-row__copy"><strong>{name}</strong><span className="quote-goods__gone">Đã ngừng bán
+              <button type="button" className="stage-link" onClick={() => removeSelectedItem(item.product_id)} aria-label={`Bỏ ${name} khỏi yêu cầu`}>Bỏ sản phẩm này</button></span></span></li>;
+        })}</ul> : null}
         {picks.length ? <div className={`pick-list${held ? " is-held" : ""}`} role="group" aria-label="Danh sách chọn sản phẩm" aria-busy={held ? true : undefined}>
           {picks.map((product) => {
             const checked = selectedIds.has(product.product_id);

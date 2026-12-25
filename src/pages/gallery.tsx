@@ -22,9 +22,9 @@ const GalleryPage = () => {
   const goBack = useBack(getSafeReturnPath(location.search) ?? (slug ? `/products/${slug}` : "/products"));
 
   if (phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><CatalogueSkeleton cards={1} /></AppShell>;
-  if (systemState) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+  if (systemState) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={systemState} onRetry={refresh} /></AppShell>;
   if (detail.phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><CatalogueSkeleton cards={1} /></AppShell>;
-  if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm này đã ngừng bán", message: "Bạn có thể xem sản phẩm khác hoặc gọi Hoa\u00a0Nam để được tư vấn." }} onRetry={() => void detail.reload()} /></AppShell>;
+  if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm này đã ngừng bán", message: "Bạn có thể xem sản phẩm khác hoặc gọi Hoa\u00a0Nam để được tư vấn." }} onRetry={detail.reload} /></AppShell>;
 
   const requestedVariantId = new URLSearchParams(location.search).get("variant_id");
   const selectedVariant = getVisibleVariants(detail.product.variants).find((variant) => variant.variant_id === requestedVariantId) ?? null;

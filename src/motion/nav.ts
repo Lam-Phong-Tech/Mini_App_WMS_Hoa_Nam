@@ -4,6 +4,7 @@ import { useNavigate as useZmpNavigate } from "zmp-ui";
 
 import { runNavigation } from "./back-guard";
 import { prefersReducedMotion } from "./gsap";
+import { DOUBLE_TAP_MS } from "./tap-guard";
 
 export type NavDirection = "forward" | "back" | "fade";
 
@@ -27,8 +28,11 @@ export const navDirection = (from: string, to: string | number): NavDirection =>
 };
 
 let currentPath = "/";
+let currentKey = "";
 /** AppShell báo đường dẫn đang mở (bản xem thử dùng router trong bộ nhớ nên không đọc được từ `window.location`). */
-export const setNavPath = (path: string): void => { currentPath = path; };
+export const setNavPath = (path: string, key = ""): void => { currentPath = path; currentKey = key; };
+/** Lượt mở màn đang hiện (`location.key`): bấm Quay lại thì về đúng khóa cũ, mở mới thì khóa mới. */
+export const getNavKey = (): string => `${currentPath}#${currentKey}`;
 
 type TransitionDocument = Document & { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
@@ -100,13 +104,25 @@ export const useNavigate = (): AppNavigate => {
   ), [navigate]) as AppNavigate;
 };
 
-/** Nút "Quay lại" trên đầu trang: về đúng màn vừa rời; mở thẳng bằng liên kết thì về `fallback`. */
+let lastBackTapAt = -Infinity;
+/** Chạm đúp nút "Quay lại" là một lần quay lại: cú thứ hai tới khi trang cũ chưa kịp đi thì bỏ qua, không lùi hai trang. */
+export const isRepeatedBack = (at: number): boolean => {
+  if (at - lastBackTapAt < DOUBLE_TAP_MS) return true;
+  lastBackTapAt = at;
+  return false;
+};
+
+/**
+ * Nút "Quay lại" trên đầu trang: về đúng màn vừa rời; mở thẳng bằng liên kết thì `fallback` thay chỗ trang này (không
+ * chồng thêm một bước, nếu không nút Back của máy cứ đưa khách qua lại giữa hai trang).
+ */
 export const useBack = (fallback: string): (() => void) => {
   const navigate = useNavigate();
   return useCallback(() => {
+    if (isRepeatedBack(nowMs())) return;
     const index = (typeof window === "undefined" ? null : window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (index > 0) navigate(-1);
-    else navigate(fallback, { animate: false });
+    else navigate(fallback, { animate: false, replace: true });
   }, [fallback, navigate]);
 };
 

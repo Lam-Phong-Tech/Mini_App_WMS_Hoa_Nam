@@ -18,18 +18,23 @@ import { OrderPrice, OrderQuantity } from "@/components/order-controls";
 import { ZaloAutofill } from "@/components/zalo-autofill";
 import { useProductDetail, useRelatedProducts } from "@/hooks/use-product-detail";
 import { useLibraryProducts } from "@/hooks/use-library-products";
+import { expectsOrdering } from "@/config/ordering";
 import { getFoundationRoute } from "@/routes";
 import { createQuoteIdempotencyKeyTracker, createQuoteSubmissionGuard, getShortRequestId, getVietnamesePhoneValidationError, QuoteDraftInput, validateQuoteDraft } from "@/services/quote-service";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
 import { QuoteRamDraft, useQuoteWorkflow } from "@/state/quote-workflow-context";
 import { getSystemStateForFailure } from "@/state/system-state";
+import { createSafeFailure, formatRetryWait } from "@/services/api-client";
+import { toTelHref } from "@/services/contact-config";
+import { getSupportHotline } from "@/services/floating-support-config";
+import { openDeviceDialer } from "@/services/phone-dialer";
 import { formatUnitPrice } from "@/order/cart-model";
-import { ApiFailure, QuoteRequestInput, VariantDto, isApiSuccess } from "@/types/public-api";
+import { ApiFailure, ProductCardDto, QuoteRequestInput, VariantDto, isApiSuccess } from "@/types/public-api";
 
 const route = getFoundationRoute("quote-request");
 
-interface AcceptedQuote { visit: string; requestId: string; preorder: boolean; phone: string; goods: { name: string; quantity: number | null }[] }
+interface AcceptedQuote { visit: string; requestId: string; preorder: boolean; phone: string; title: string; goods: { id: string; name: string; detail: string; quantity: number | null }[] }
 /**
  * Yêu cầu vừa gửi, theo đúng lượt mở trang (`location.key`). Rời màn thành công rồi bấm Back thì vẫn là
  * màn thành công, không hiện lại form đầy đủ dữ liệu khiến khách tưởng chưa gửi được và gửi lần nữa.
@@ -44,7 +49,7 @@ const describeSendFailure = (failure: ApiFailure): string => {
   switch (failure.error_code) {
     case "RATE_LIMITED":
     case "RATE_LIMIT_EXCEEDED":
-      return `Bạn gửi hơi nhanh. Vui lòng gửi lại sau ${Number.isFinite(seconds) && seconds > 0 ? `${seconds} giây` : "ít phút"}.`;
+      return `Bạn gửi hơi nhanh. Vui lòng gửi lại sau ${Number.isFinite(seconds) && seconds > 0 ? formatRetryWait(seconds) : "ít phút"}.`;
     case "VALIDATION_ERROR":
     case "VALIDATION_FAILED":
       return "Thông tin chưa hợp lệ. Vui lòng xem lại các ô báo đỏ.";
@@ -67,8 +72,10 @@ const QuoteRequestPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   // Chưa bật đặt hàng thì khách chỉ xem và gửi yêu cầu, không "mua sắm" trong app.
-  const ordering = useOrderCart() !== null;
-  const { api, config, phase, systemState, refresh, catalogueGeneration } = useAppContext();
+  const cart = useOrderCart();
+  const { api, config, phase, systemState, refresh, loadConfig, catalogueGeneration } = useAppContext();
+  const ordering = cart !== null || (!config && expectsOrdering());
+  const hotline = getSupportHotline(config);
   const detail = useProductDetail(api, slug);
   const {
     selectedItems,
@@ -86,6 +93,9 @@ const QuoteRequestPage = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [submitting, setSubmitting] = useState(false);
   const [responseFailure, setResponseFailure] = useState<ApiFailure | null>(null);
+  // Khách bấm Gửi khi app còn đang hỏi lại các máy đã chọn: nhớ cú bấm, hỏi xong thì gửi luôn.
+  const [sendWhenChecked, setSendWhenChecked] = useState(false);
+  const failedBefore = useRef<ApiFailure | null>(null);
   const [accepted, setAccepted] = useState<AcceptedQuote | null>(() => (lastAccepted?.visit === location.key ? lastAccepted : null));
   const successRef = useRef<HTMLHeadingElement>(null);
   const [privacyInfoOpen, setPrivacyInfoOpen] = useState(false);
@@ -112,6 +122,10 @@ const QuoteRequestPage = () => {
   // mutate it silently; the customer explicitly removes an unavailable item.
   const ignoreMissingSelectionIds = useCallback(() => undefined, []);
   const selectedProducts = useLibraryProducts(api, quoteItems.map((item) => item.product_id), ignoreMissingSelectionIds, catalogueGeneration);
+
+  // Máy chủ trả lời rồi mà thiếu máy nào thì máy đó đã ngừng bán. Chưa hỏi được thì chưa kết luận gì.
+  const checked = selectedProducts.phase === "ready" && !selectedProducts.failure;
+  const isGone = (productId: string) => checked && !selectedProducts.products.some((product) => product.product_id === productId);
 
   useEffect(() => setForm(savedDraft), [savedDraft]);
 
@@ -189,9 +203,9 @@ const QuoteRequestPage = () => {
     const variant = item.variant_id && snapshot?.variant_name ? snapshot : null;
     const code = known ? getProductModelLabel(known) : null;
     const name = (product ? getProductDisplayName(product) : visibleText(known?.name)) ?? code
-      ?? (selectedProducts.phase === "loading" ? "Đang kiểm tra sản phẩm…" : "Sản phẩm này đã ngừng bán");
+      ?? (selectedProducts.phase === "loading" ? "Đang kiểm tra sản phẩm…" : "Sản phẩm đã chọn");
     return {
-      id: item.product_id, product, name, quantity: item.quantity ?? 1,
+      id: item.product_id, product, name, quantity: item.quantity ?? 1, gone: isGone(item.product_id),
       detail: [code === name ? null : code, variant?.variant_name].filter(Boolean).join(", "),
       title: variant ? `${name}, ${variant.variant_name}` : name,
       price: variant ? variant.price : product?.price, unit: (variant ? variant.unit : product?.unit) ?? "chiếc",
@@ -214,7 +228,7 @@ const QuoteRequestPage = () => {
         request_id: response.data.request_id,
         status: response.data.status,
         sent_at: new Date().toISOString(),
-        preorder: preorderFlow,
+        kind: preorderFlow ? "preorder" : bulkQuote ? "bulk" : consultFlow ? "advice" : "order",
         items: attempt.payload.items,
         products: attempt.payload.items.map((item) => {
           const product = selectedProducts.products.find((candidate) => candidate.product_id === item.product_id)
@@ -227,7 +241,8 @@ const QuoteRequestPage = () => {
       });
       lastAccepted = {
         visit: location.key, requestId: response.data.request_id, preorder: preorderFlow, phone: attempt.payload.phone,
-        goods: quoteRows.map((row) => ({ name: row.title, quantity: counted ? row.quantity : null })),
+        title: preorderFlow ? "Đã đăng ký đặt trước" : bulkQuote ? "Đã nhận yêu cầu báo giá" : consultFlow ? "Đã tiếp nhận yêu cầu tư vấn" : "Đã nhận yêu cầu đặt hàng",
+        goods: quoteRows.map((row) => ({ id: row.id, name: row.name, detail: row.detail, quantity: counted ? row.quantity : null })),
       };
       setAccepted(lastAccepted);
       // Yêu cầu này đã xong: lần sau mở form chỉ còn tên và số điện thoại, không gửi trùng món cũ.
@@ -242,10 +257,11 @@ const QuoteRequestPage = () => {
     }
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const cannotSend = () => { setSubmitting(false); setResponseFailure(createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true })); };
+  const send = async () => {
     if (submitting || accepted) return;
-    const validation = validateQuoteDraft(draft, { maxItems, maxQuantity });
+    // Chưa tải được cấu hình thì vẫn kiểm tra các ô ngay, phiên bản chính sách hỏi lại ở dưới.
+    const validation = validateQuoteDraft({ ...draft, privacy_version: draft.privacy_version || "pending" }, { maxItems, maxQuantity });
     setFieldErrors(validation.errors);
     if (!validation.valid) {
       // Ô lỗi có thể nằm ngoài màn hình (nút gửi ở cuối form): đưa ô lỗi đầu tiên vào giữa màn và đặt con trỏ.
@@ -255,34 +271,72 @@ const QuoteRequestPage = () => {
         invalid?.focus({ preventScroll: true });
       });
     }
-    if (!validation.valid || !validation.value || !config?.privacy_policy_url || !selectedProductsReady) return;
+    if (validation.valid && goneRows.length) document.querySelector(".quote-goods__gone")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!validation.valid || !validation.value || goneRows.length) return;
+    if (!selectedProductsReady) {
+      // Đang hỏi thì chờ; lần hỏi trước hỏng thì hỏi lại rồi mới gửi.
+      setResponseFailure(null);
+      setSendWhenChecked(true);
+      failedBefore.current = selectedProducts.failure;
+      if (selectedProducts.failure) selectedProducts.reload();
+      return;
+    }
+    let privacyVersion = draft.privacy_version;
+    if (!privacyVersion) {
+      setSubmitting(true);
+      setResponseFailure(null);
+      privacyVersion = (await loadConfig())?.privacy_version ?? "";
+      if (!privacyVersion) { cannotSend(); return; }
+    }
+    const payload = { ...validation.value, privacy_version: privacyVersion };
     // Cùng nội dung thì cùng khóa chống trùng, nên "Gửi lại" không tạo thêm yêu cầu.
-    const attempt = { payload: validation.value, idempotencyKey: idempotencyKeys.current.getKey(validation.value) };
+    const attempt = { payload, idempotencyKey: idempotencyKeys.current.getKey(payload) };
     const again = retryAttempt.current?.idempotencyKey === attempt.idempotencyKey;
     retryAttempt.current = attempt;
     await submitAttempt(attempt, again ? "retry" : "new");
   };
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!sendWhenChecked) void send(); };
+
+  const snapshotsCoverSelection = quoteItems.every((item) => selectedProductSnapshots.some((product) => product.product_id === item.product_id));
+  const goneRows = quoteRows.filter((row) => row.gone);
+  // A successful ID lookup is authoritative: missing records must still be
+  // removed by the customer. Snapshots only bridge transient transport errors
+  // after Compare, never make an unavailable product appear valid.
+  const selectedProductsReady = selectedProducts.phase === "ready" && !goneRows.length && (!selectedProducts.failure || snapshotsCoverSelection);
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    // Lỗi còn nguyên từ trước cú bấm nghĩa là lần hỏi lại chưa bắt đầu.
+    if (!sendWhenChecked || selectedProducts.phase === "loading" || (selectedProducts.failure && selectedProducts.failure === failedBefore.current)) return;
+    setSendWhenChecked(false);
+    if (selectedProductsReady) void sendRef.current();
+    // Có máy ngừng bán thì lời báo ngay trên nút đã nói; hỏi lại vẫn hỏng thì báo chưa gửi được.
+    else if (selectedProducts.failure) setResponseFailure(selectedProducts.failure);
+  }, [selectedProducts.failure, selectedProducts.phase, selectedProductsReady, sendWhenChecked]);
 
   const stage = { route, title: preorderFlow ? "Đặt trước" : bulkQuote ? "Nhận báo giá" : submitLabel, titleId: "quote-screen-title", onBack: goBack };
   if (phase === "loading") return <AppShell {...stage}><RowSkeleton rows={4} /></AppShell>;
-  if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+  if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={refresh} /></AppShell>;
   if (slug && detail.phase === "loading") return <AppShell {...stage}><CatalogueSkeleton cards={1} /></AppShell>;
   if (slug && (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product))) {
-    return <AppShell {...stage}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm này đã ngừng bán", message: "Bạn có thể xem sản phẩm khác hoặc gọi Hoa\u00a0Nam để được tư vấn." }} onRetry={() => void detail.reload()} /></AppShell>;
+    return <AppShell {...stage}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm này đã ngừng bán", message: "Bạn có thể xem sản phẩm khác hoặc gọi Hoa\u00a0Nam để được tư vấn." }} onRetry={detail.reload} /></AppShell>;
   }
   if (isLegacyQuoteEntry) return <AppShell {...stage}><CatalogueSkeleton cards={1} /></AppShell>;
 
   if (accepted) {
     return <AppShell route={route} head={<header className="stage-head stage-head--success" role="status">
       <span className="order-success__check"><UiIcon name="check" size={34} strokeWidth={2.6} /></span>
-      <h1 ref={successRef} tabIndex={-1}>{accepted.preorder ? "Đã đăng ký đặt trước" : bulkQuote ? "Đã nhận yêu cầu báo giá" : "Đã tiếp nhận yêu cầu tư vấn"}</h1>
+      <h1 ref={successRef} tabIndex={-1}>{accepted.title}</h1>
       <p>{accepted.preorder ? `${PREORDER_PROMISE}.` : "Hoa\u00a0Nam sẽ gọi lại cho bạn theo số điện thoại dưới đây."}</p>
     </header>}>
       <section className="lead-success" aria-live="polite">
         <dl className="lead-success__facts">
           <div><dt>Số điện thoại</dt><dd>{formatLocalPhone(accepted.phone)}</dd></div>
-          {accepted.goods.length ? <div><dt>{accepted.preorder ? "Đặt trước" : "Sản phẩm"}</dt><dd>{accepted.goods.map((item) => <span key={item.name}>{item.name}{item.quantity ? ` × ${item.quantity.toLocaleString("vi-VN")}` : ""}</span>)}</dd></div> : null}
         </dl>
+        {accepted.goods.length ? <ul className="quote-goods quote-goods--sent" aria-label={accepted.preorder ? "Sản phẩm đặt trước" : "Sản phẩm trong yêu cầu"}>{accepted.goods.map((item) => <li key={item.id}>
+          <span className="pick-row__copy"><strong>{item.name}</strong>{item.detail ? <small>{item.detail}</small> : null}</span>
+          {item.quantity ? <b>× {item.quantity.toLocaleString("vi-VN")}</b> : null}
+        </li>)}</ul> : null}
         <CopyCode label="Mã yêu cầu" code={accepted.requestId} short={getShortRequestId(accepted.requestId)} />
         <p className="versus__note">Hãy lưu mã này. Đóng app thì danh sách “Yêu cầu đã gửi” sẽ trống.</p>
         <button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>{ordering ? "Tiếp tục mua sắm" : "Xem thêm sản phẩm"}</button>
@@ -291,28 +345,25 @@ const QuoteRequestPage = () => {
     </AppShell>;
   }
 
-  const snapshotsCoverSelection = quoteItems.every((item) => selectedProductSnapshots.some((product) => product.product_id === item.product_id));
-  const selectedProductsUnavailable = selectedProducts.phase === "ready"
-    && !selectedProducts.failure
-    && selectedProducts.products.length !== quoteItems.length;
-  // A successful ID lookup is authoritative: missing records must still be
-  // removed by the customer. Snapshots only bridge transient transport errors
-  // after Compare, never make an unavailable product appear valid.
-  const selectedProductsReady = selectedProducts.phase === "ready"
-    && !selectedProductsUnavailable
-    && (selectedProducts.products.length === quoteItems.length || Boolean(selectedProducts.failure && snapshotsCoverSelection));
   const quantityOf = (row: { id: string; name: string; quantity: number }) => <OrderQuantity quantity={row.quantity} label={row.name}
     onChange={(quantity) => setSelectedItems(quoteItems.map((entry) => entry.product_id === row.id ? { ...entry, quantity: Math.min(quantity, maxQuantity ?? quantity) } : entry))} />;
+  // Chỗ của ảnh có sẵn từ đầu nên tên không nhảy khi ảnh tới.
+  const photoOf = (row: { id: string; product?: ProductCardDto }) => row.product ? <PublicImage media={row.product.cover_media} alt="" className="pick-row__image" />
+    : selectedProducts.phase === "loading" ? <span className="public-image is-loading pick-row__image" aria-hidden="true" /> : <PublicImage media={null} alt="" className="pick-row__image" />;
+  const stoppedOf = (row: { id: string; name: string }) => <span className="quote-goods__gone">Đã ngừng bán
+    <button type="button" className="stage-link" onClick={() => removeSelectedItem(row.id)} aria-label={`Bỏ ${row.name} khỏi yêu cầu`}>Bỏ sản phẩm này</button></span>;
   return <AppShell {...stage} subtitle={preorderFlow ? `Chưa cần thanh toán. ${PREORDER_PROMISE}.`
     : bulkQuote ? "Chọn máy và số lượng, nhân viên sẽ gọi báo giá cho bạn." : "Để lại thông tin, nhân viên tư vấn sẽ gọi lại cho bạn."} showNavigation={false}>
     <section className="lead-screen" aria-labelledby="quote-screen-title">
       {preorderFlow && quoteItems.length ? <ul className="quote-goods" aria-label="Sản phẩm đặt trước">
         {quoteRows.map((row) => <li key={row.id}>
-          {row.product ? <PublicImage media={row.product.cover_media} alt="" className="pick-row__image" /> : null}
+          {photoOf(row)}
           <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}
-            {ordering && row.price ? <small>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</small> : null}
-            {counted ? quantityOf(row) : null}</span>
-          {quoteItems.length > 1 ? <button type="button" disabled={submitting} onClick={() => removeSelectedItem(row.id)} aria-label={`Bỏ ${row.name}`}><UiIcon name="x" size={18} /></button> : null}
+            {row.gone ? stoppedOf(row) : <>
+              {ordering && row.price ? <small>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</small> : null}
+              {counted ? quantityOf(row) : null}
+            </>}</span>
+          {quoteItems.length > 1 && !row.gone ? <button type="button" disabled={submitting} onClick={() => removeSelectedItem(row.id)} aria-label={`Bỏ ${row.name}`}><UiIcon name="x" size={18} /></button> : null}
         </li>)}
       </ul> : null}
     {selectedProducts.failure && !snapshotsCoverSelection ? <SystemStatePanel state={getSystemStateForFailure(selectedProducts.failure)} onRetry={selectedProducts.reload} /> : null}
@@ -332,14 +383,14 @@ const QuoteRequestPage = () => {
       }} />
       <div className="st-field"><label htmlFor="quote-full_name">Họ và tên <span aria-hidden="true">*</span></label><input id="quote-full_name" value={form.full_name} onChange={(event) => update("full_name", typeName(event.target.value))} maxLength={INPUT_LIMITS.fullName} autoCapitalize="words" autoComplete="name" required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "full_name"))} placeholder="Tên người liên hệ" /></div>
       {quoteFieldError(fieldErrors, "full_name") ? <p className="order-field-error" role="alert">{quoteFieldError(fieldErrors, "full_name")}</p> : null}
-      <div className="st-field"><label htmlFor="quote-phone">Số điện thoại <span aria-hidden="true">*</span></label><input id="quote-phone" type="tel" value={form.phone} onChange={(event) => update("phone", typePhone(event.target.value))} onBlur={(event) => { const error = getVietnamesePhoneValidationError(event.target.value); setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={INPUT_LIMITS.phone} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder={PHONE_EXAMPLE} /></div>
+      <div className="st-field"><label htmlFor="quote-phone">Số điện thoại <span aria-hidden="true">*</span></label><input id="quote-phone" type="tel" value={form.phone} onChange={(event) => update("phone", typePhone(event.target.value))} onBlur={(event) => { const error = event.target.value.trim() ? getVietnamesePhoneValidationError(event.target.value) : null; setFieldErrors((current) => ({ ...current, phone: error ? [error] : [] })); }} inputMode="tel" autoComplete="tel" maxLength={INPUT_LIMITS.phone} required disabled={submitting} aria-required="true" aria-invalid={Boolean(quoteFieldError(fieldErrors, "phone"))} placeholder={PHONE_EXAMPLE} /></div>
       {quoteFieldError(fieldErrors, "phone") ? <p className="order-field-error" role="alert">{quoteFieldError(fieldErrors, "phone", form.phone)}</p> : null}
       {preorderFlow ? null : <section className={`quote-pick${quoteFieldError(fieldErrors, "items") ? " has-error" : ""}`} aria-labelledby="quote-product-picker-title">
         <h3 id="quote-product-picker-title">Sản phẩm quan tâm <span aria-hidden="true">*</span></h3>
         {quoteItems.length ? <ul className="quote-goods" aria-label="Sản phẩm quan tâm đã chọn">
           {quoteRows.map((row) => <li key={row.id}>
-            {row.product ? <PublicImage media={row.product.cover_media} alt="" className="pick-row__image" /> : null}
-            <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}{counted ? quantityOf(row) : null}</span>
+            {photoOf(row)}
+            <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}{row.gone ? stoppedOf(row) : counted ? quantityOf(row) : null}</span>
           </li>)}
         </ul> : <p className="versus__note">Chọn sản phẩm để gửi cùng yêu cầu của bạn.</p>}
         <button type="button" className="order-button order-button--secondary" disabled={submitting} aria-label={quoteItems.length ? "Chỉnh sửa danh sách sản phẩm" : undefined} onClick={() => navigate("/selection", { animate: false, state: { toForm: true } })}>{quoteItems.length ? "Sửa danh sách" : "Chọn sản phẩm"}</button>
@@ -348,11 +399,10 @@ const QuoteRequestPage = () => {
       {preorderLabels.length && !preorderFlow ? <p className="versus__note" role="note">Yêu cầu được ghi nhận là <strong>đặt trước</strong> cho {preorderLabels.join(", ")}. {PREORDER_PROMISE}.</p> : null}
       <div className="st-field"><label htmlFor="quote-note">Ghi chú (không bắt buộc)</label><textarea id="quote-note" value={form.note} onChange={(event) => update("note", limitTyping(event.target.value, INPUT_LIMITS.note))} maxLength={INPUT_LIMITS.note} rows={3} disabled={submitting} placeholder="Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn" /><FieldCount value={form.note} max={INPUT_LIMITS.note} /></div>{inputError(fieldErrors, "note") ? <p className="order-field-error" role="alert">{inputError(fieldErrors, "note")}</p> : null}
       <p className="versus__note">Hoa&nbsp;Nam chỉ dùng thông tin này để tiếp nhận yêu cầu và liên hệ tư vấn. <button className="quote-privacy" type="button" onClick={() => setPrivacyInfoOpen(true)}>Xem cách sử dụng thông tin</button></p>
-      {selectedProducts.phase === "loading" ? <p className="order-muted-note" role="status"><span className="hn-spinner" aria-hidden="true" />Đang kiểm tra sản phẩm đã chọn…</p> : null}
-      {selectedProductsUnavailable ? <p className="order-field-error" role="alert">Có sản phẩm đã ngừng bán. Hãy sửa danh sách trước khi gửi yêu cầu.</p> : null}
       <div className="action-bar">
-        {responseFailure ? <p className="order-stop" role="alert">{describeSendFailure(responseFailure)}</p> : null}
-        <button className="order-button" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Đang gửi yêu cầu…" : responseFailure ? "Gửi lại" : preorderFlow ? "Gửi đăng ký" : <><UiIcon name="send" size={21} />{submitLabel}</>}</button>
+        {goneRows.length ? <p className="order-stop" role="alert">{goneRows.length === 1 ? `${goneRows[0].detail || goneRows[0].name} đã ngừng bán` : `${goneRows.length} sản phẩm đã ngừng bán`}. Bỏ khỏi danh sách để gửi yêu cầu.</p>
+          : responseFailure ? <p className="order-stop" role="alert">{describeSendFailure(responseFailure)} <a className="stage-link" href={toTelHref(hotline.tel)} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, toTelHref(hotline.tel)); }}>Gọi hotline</a></p> : null}
+        <button className="order-button" type="submit" disabled={submitting} aria-busy={submitting || sendWhenChecked}>{submitting ? "Đang gửi yêu cầu…" : sendWhenChecked ? "Đang kiểm tra sản phẩm…" : responseFailure ? "Gửi lại" : <><UiIcon name="send" size={21} />{preorderFlow ? "Gửi đăng ký" : submitLabel}</>}</button>
       </div>
     </form>
     {preorderFlow && alternatives.length ? <section className="lead-alternatives" aria-labelledby="quote-alternatives-title">

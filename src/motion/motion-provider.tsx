@@ -1,6 +1,8 @@
 import { LazyMotion, MotionConfig } from "framer-motion";
 import { ReactNode } from "react";
 
+import { loadPatiently } from "@/components/lazy-part";
+
 /**
  * Framer Motion cho toàn app: gói tính năng `domAnimation` nạp
  * một lần ở tệp riêng, bắt đầu tải ngay khi mô-đun này chạy. Trong lúc chờ,
@@ -8,7 +10,7 @@ import { ReactNode } from "react";
  * này mới hiện). Tôn trọng cài đặt "giảm chuyển động" của máy và dùng lò xo
  * mềm làm chuyển động mặc định.
  */
-const features = import("./motion-features").then((module) => module.default);
+const features = loadPatiently(() => import("./motion-features")).then((module) => module.default);
 // Tải lỗi thì app vẫn chạy, chỉ không có hiệu ứng: không để thành lỗi chưa xử lý.
 features.catch(() => undefined);
 const loadFeatures = () => features;

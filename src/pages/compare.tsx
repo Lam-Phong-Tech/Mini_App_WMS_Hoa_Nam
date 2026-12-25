@@ -134,10 +134,11 @@ const ComparePage = () => {
     setFailure(null);
     void Promise.all(items.map((item) => api.getProduct(item.slug))).then((responses) => {
       if (!active) return;
-      setProducts(responses.reduce<ProductDetailDto[]>(
-        (all, response) => isApiSuccess(response) ? all.concat(response.data) : all,
-        [],
-      ));
+      // Món vừa thêm chưa tải được thì chỉ thiếu món đó, các món đang xem vẫn còn.
+      setProducts((shown) => items.flatMap((item, index) => {
+        const response = responses[index];
+        return isApiSuccess(response) ? response.data : shown.find((product) => product.product_id === item.product_id) ?? [];
+      }));
       setFailure(responses.find((response): response is ApiFailure => !isApiSuccess(response)) ?? null);
       setPhase("ready");
     });
@@ -218,7 +219,8 @@ const ComparePage = () => {
 
       {!items.length ? <section className="versus-start" aria-labelledby="compare-picker-heading">
         {pickerCategories.length ? <ChipChoice name="compare-category" legend="Danh mục so sánh" value={pickerCategoryCode} onChange={(code) => { setPickerCategoryCode(code); setPickerSearch(""); }}
-          options={pickerCategories.map((category) => ({ value: category.code, label: visibleText(category.display_name) ?? category.code }))} /> : null}
+          options={pickerCategories.map((category) => ({ value: category.code, label: visibleText(category.display_name) ?? category.code }))} />
+          : pickerLoading ? <div className="chip-choice chip-choice--loading" aria-hidden="true"><b>Danh mục so sánh</b><div><i /><i /><i /></div></div> : null}
         <h2 id="compare-picker-heading">Chọn model đầu tiên</h2>
         {pickerLoading && !pickerCategories.length ? <ResultSkeleton rows={4} />
           : pickerFailure ? <SystemStatePanel state={getSystemStateForFailure(pickerFailure)} onRetry={() => setReloadToken((current) => current + 1)} />

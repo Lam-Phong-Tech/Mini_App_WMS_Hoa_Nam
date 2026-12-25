@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatOrderDateTime,
   formatReceiveDate,
+  formatRecentTime,
   formatTimeRange,
   getOrderSteps,
   isOrderOpen,
@@ -84,5 +85,23 @@ describe("ngày giờ hiện cho khách", () => {
     expect(formatReceiveDate("2026-12-27")).toBe("Chủ\u00a0Nhật\u00a027/12");
     expect(["08:00 - 12:00", "08:00-12:00", "08:00–12:00"].map(formatTimeRange)).toEqual(Array(3).fill("08:00–12:00"));
     expect(formatTimeRange(null)).toBe("");
+  });
+});
+
+describe("đơn đã lưu từ bản cũ", () => {
+  const parse = (extra: object) => parseOrderHistory(JSON.stringify({ version: 1, entries: [{ ...entry("PV-000001", "2026-01-01T00:00:00.000Z"), ...extra }] }))[0];
+  it("tách mã khỏi tên để cùng cách gọi với mọi màn khác", () => {
+    expect(parse({ first_item: "Máy cưa xích dùng pin – DCMY125 (BM)" })).toMatchObject({ first_item: "Máy cưa xích dùng pin", first_code: "DCMY125" });
+    expect(parse({ first_item: "Máy khoan" })).toMatchObject({ first_item: "Máy khoan" });
+    expect(parse({ first_item: "Máy khoan - bản cũ", first_code: "D020501" })).toMatchObject({ first_item: "Máy khoan - bản cũ", first_code: "D020501" });
+  });
+  it("giữ giờ xem trạng thái, bỏ giờ hỏng", () => {
+    expect(parse({ seen_at: "2026-01-02T00:00:00.000Z" }).seen_at).toBe("2026-01-02T00:00:00.000Z");
+    expect(parse({ seen_at: "hôm qua" }).seen_at).toBeUndefined();
+  });
+  it("mốc trong hôm nay chỉ ghi giờ", () => {
+    const now = Date.parse("2026-01-02T10:00:00+07:00");
+    expect(formatRecentTime("2026-01-02T07:36:00+07:00", now)).toBe("07:36");
+    expect(formatRecentTime("2026-01-01T07:36:00+07:00", now)).toContain("01/01");
   });
 });

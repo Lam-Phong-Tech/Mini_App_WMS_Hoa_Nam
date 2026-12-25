@@ -48,7 +48,7 @@ const ProductLibraryPage = ({ kind }: { kind: ProductLibraryPageKind }) => {
     const removed = previous.filter((id) => !savedIds.includes(id));
     lastSaved.current = savedIds;
     if (kind !== "saved" || removed.length !== 1 || !shownIds.current.includes(removed[0])) return;
-    openSnackbar({ text: "Đã bỏ lưu sản phẩm", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => restoreSaved(removed[0], previous.indexOf(removed[0])) } });
+    openSnackbar({ text: "Đã bỏ lưu", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => restoreSaved(removed[0], previous.indexOf(removed[0])) } });
   }, [kind, openSnackbar, restoreSaved, savedIds]);
   useEffect(() => { shownIds.current = stored.products.map((product) => product.product_id.toLowerCase()); }, [stored.products]);
   const isReadyEmpty = !library.failure && library.phase === "ready" && !library.products.length;

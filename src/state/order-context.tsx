@@ -8,6 +8,9 @@ import { CART_CHOICES_STORAGE_KEY, CartChoices, parseCartChoices, serializeCartC
 import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, serializeSavedRecipient } from "@/order/saved-recipient";
 import { useAppContext } from "@/state/app-context";
 import { createOrderIdempotencyKeyTracker, createOrderSubmission } from "@/services/order-service";
+import { createSafeFailure } from "@/services/api-client";
+import { getProductDisplayName } from "@/catalogue/catalogue-utils";
+import { getProductModelLabel } from "@/catalogue/product-identity";
 
 /**
  * Duplicate-order guard for the whole app session (RAM only). It outlives the
@@ -59,6 +62,15 @@ export interface OrderReceipt {
   recipient: { full_name: string; phone: string; place: string; slotLabel: string | null };
 }
 
+export interface ReorderResult {
+  added: number;
+  kept: number;
+  /** Món hết hàng hoặc ngừng bán, theo lời máy chủ. Có mã thì nêu được tên món. */
+  skipped: Array<{ label: string | null }>;
+  /** Món chưa hỏi được máy chủ (mất mạng, máy chủ lỗi): thử lại là được, không phải hết hàng. */
+  failed: number;
+}
+
 interface OrderCartContextValue {
   lines: CartLine[];
   count: number;
@@ -90,7 +102,7 @@ interface OrderCartContextValue {
    * still be ordered. A product already in the cart keeps the larger quantity
    * (`kept`): tapping twice never doubles an order.
    */
-  reorder: (lines: OrderHistoryLine[]) => Promise<{ added: number; kept: number; skipped: number }>;
+  reorder: (lines: OrderHistoryLine[]) => Promise<ReorderResult>;
   /** Opt-in recipient kept on this device, used to pre-fill checkout. */
   savedRecipient: SavedRecipient | null;
   rememberRecipient: boolean;
@@ -136,6 +148,13 @@ const writeSavedRecipient = (value: SavedRecipient | null) => {
     else window.localStorage.removeItem(SAVED_RECIPIENT_STORAGE_KEY);
   } catch { /* opt-in convenience only */ }
 };
+/** Món đầu của đơn, theo đúng cách mọi màn khác gọi sản phẩm: tên không kèm mã, mã đứng riêng. */
+const describeFirst = (product: Pick<ProductCardDto, "name" | "primary_code" | "model"> | null): Pick<OrderHistoryEntry, "first_item" | "first_code"> => {
+  if (!product) return { first_item: "" };
+  const code = product.primary_code ?? product.model ?? undefined;
+  return { first_item: getProductDisplayName(product) ?? product.name, ...(code ? { first_code: code } : {}) };
+};
+
 const draftFrom = (saved: SavedRecipient | null): CheckoutDraft => saved ? { ...EMPTY_CHECKOUT_DRAFT, ...saved } : EMPTY_CHECKOUT_DRAFT;
 
 const readCartChoices = (): Partial<CartChoices> => {
@@ -227,10 +246,11 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
       total: receipt.order.total,
       has_unpriced_items: receipt.order.has_unpriced_items,
       item_count: receipt.lines.length,
-      first_item: receipt.lines[0]?.product.name ?? "",
+      ...describeFirst(receipt.lines[0]?.product ?? null),
+      seen_at: new Date().toISOString(),
       fulfillment_method: receipt.order.fulfillment_method,
       last_status: receipt.order.status,
-      lines: receipt.lines.map((line) => ({ slug: line.product.slug, sku_id: line.skuId, variant_id: line.variantId, quantity: line.quantity })),
+      lines: receipt.lines.map((line) => ({ slug: line.product.slug, sku_id: line.skuId, variant_id: line.variantId, quantity: line.quantity, label: getProductModelLabel(line.product) })),
     }));
     linesRef.current = [];
     setLines([]);
@@ -277,7 +297,8 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
       total: detail.total,
       has_unpriced_items: detail.has_unpriced_items,
       item_count: detail.items.length,
-      first_item: detail.items[0]?.name ?? "",
+      ...describeFirst(detail.items[0] ? { name: detail.items[0].name, primary_code: detail.items[0].code ?? undefined, model: undefined } : null),
+      seen_at: new Date().toISOString(),
       fulfillment_method: detail.fulfillment_method,
       last_status: detail.status,
     }));
@@ -289,20 +310,27 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
 
   const reorder = useCallback(async (orderLines: OrderHistoryLine[]) => {
     const slugs = Array.from(new Set(orderLines.map((line) => line.slug)));
-    const details = new Map((await Promise.all(slugs.map(async (slug) => {
-      const response = await api.getProduct(slug);
-      return isApiSuccess(response) ? [slug, response.data] as const : null;
-    }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null));
+    const details = new Map(await Promise.all(slugs.map(async (slug) =>
+      [slug, await api.getProduct(slug).catch(() => createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true }))] as const)));
     let next = linesRef.current;
     let added = 0;
     let kept = 0;
+    let failed = 0;
+    const skipped: ReorderResult["skipped"] = [];
     orderLines.forEach((line) => {
-      const product = details.get(line.slug);
-      const variant = line.variant_id ? product?.variants?.find((item) => item.variant_id === line.variant_id) ?? null : null;
-      // A variant that disappeared must not silently become the parent product.
-      if (!product || (line.variant_id && !variant)) return;
+      const response = details.get(line.slug);
+      if (!response) return;
+      if (!isApiSuccess(response)) {
+        // Chỉ máy chủ mới nói được là ngừng bán; mất mạng hay lỗi máy chủ thì chưa biết gì về món này.
+        if (response.error_code === "PRODUCT_NOT_FOUND" || response.error_code === "PRODUCT_NOT_AVAILABLE") skipped.push({ label: line.label ?? null });
+        else failed += 1;
+        return;
+      }
+      const product = response.data;
+      const variant = line.variant_id ? product.variants?.find((item) => item.variant_id === line.variant_id) ?? null : null;
       const sellable = getSellable(product, variant);
-      if (!canOrderSellable(sellable)) return;
+      // A variant that disappeared must not silently become the parent product.
+      if ((line.variant_id && !variant) || !canOrderSellable(sellable)) { skipped.push({ label: getProductModelLabel(product) }); return; }
       const inCart = next.find((item) => item.key === cartLineKey(sellable.skuId));
       if (inCart && inCart.quantity >= line.quantity) { kept += 1; return; }
       const updated = addCartLine(next, product, line.quantity - (inCart?.quantity ?? 0), variant);
@@ -310,7 +338,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     });
     linesRef.current = next;
     setLines(next);
-    return { added, kept, skipped: orderLines.length - added - kept };
+    return { added, kept, skipped, failed };
   }, [api]);
 
   const value = useMemo<OrderCartContextValue>(() => ({

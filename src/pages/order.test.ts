@@ -10,7 +10,7 @@ import { ProductCardDto } from "@/types/public-api";
 
 const { cart, params } = vi.hoisted(() => ({ cart: vi.fn(), params: vi.fn() }));
 vi.mock("@/state/order-context", async (importOriginal) => ({ ...(await importOriginal<object>()), useOrderCart: cart }));
-vi.mock("@/state/app-context", () => ({ useAppContext: () => ({ api: { getFulfillmentOptions: vi.fn(() => new Promise(() => undefined)) }, config: null }) }));
+vi.mock("@/state/app-context", () => ({ useAppContext: () => ({ api: { getFulfillmentOptions: vi.fn(() => new Promise(() => undefined)) }, phase: "ready", systemState: null, config: { feature_flags: {} }, refresh: vi.fn() }) }));
 vi.mock("@/state/product-library-context", () => ({ useProductLibrary: () => ({ recentIds: [], savedIds: [], reconcileMissing: vi.fn(), toggleSaved: vi.fn() }) }));
 vi.mock("@/state/quote-workflow-context", () => ({ useQuoteWorkflow: () => ({ setSelectedItems: vi.fn(), rememberSelectedProducts: vi.fn() }) }));
 vi.mock("@/components/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => createElement("main", null, children) }));

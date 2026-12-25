@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from "react";
+import { ReactNode, Suspense, useEffect } from "react";
 import { RouteProgress } from "@/components/route-progress";
 import {
   AnimationRoutes,
@@ -6,8 +6,15 @@ import {
   Route,
   SnackbarProvider,
   ZMPRouter,
+  useLocation,
 } from "zmp-ui";
 
+import { AppShell, loadMiniCart } from "@/components/app-shell";
+import { isDeviceOnline, lazyPart, PartBoundary, preloadParts } from "@/components/lazy-part";
+import { SystemStatePanel } from "@/components/system-state-panel";
+import { getFoundationRoute } from "@/routes";
+import { useBack } from "@/motion/nav";
+import { watchDoubleTaps } from "@/motion/tap-guard";
 import { AppProvider } from "@/state/app-context";
 import { ProductLibraryProvider } from "@/state/product-library-context";
 import { QuoteWorkflowProvider } from "@/state/quote-workflow-context";
@@ -39,25 +46,25 @@ const routeLoaders = {
   OrderDetailPage: () => import("@/pages/orders"),
 };
 
-const FoundationScreen = lazy(() => routeLoaders.FoundationScreen().then((module) => ({ default: module.FoundationScreen })));
-const CategoryPage = lazy(() => routeLoaders.CategoryPage());
-const GalleryPage = lazy(() => routeLoaders.GalleryPage());
-const HomePage = lazy(() => routeLoaders.HomePage());
-const LaunchPage = lazy(() => routeLoaders.LaunchPage().then((module) => ({ default: module.LaunchPage })));
-const ProductDetailPage = lazy(() => routeLoaders.ProductDetailPage());
-const ProductListPage = lazy(() => routeLoaders.ProductListPage());
-const ProductLibraryPage = lazy(() => routeLoaders.ProductLibraryPage());
-const ProductSelectionPage = lazy(() => routeLoaders.ProductSelectionPage());
-const ComparePage = lazy(() => routeLoaders.ComparePage());
-const HelpPage = lazy(() => routeLoaders.HelpPage());
-const RequestReceiptsPage = lazy(() => routeLoaders.RequestReceiptsPage());
-const SearchPage = lazy(() => routeLoaders.SearchPage());
-const QuoteRequestPage = lazy(() => routeLoaders.QuoteRequestPage());
-const OrderCartPage = lazy(() => routeLoaders.OrderCartPage().then((module) => ({ default: module.OrderCartPage })));
-const OrdersPage = lazy(() => routeLoaders.OrdersPage().then((module) => ({ default: module.OrdersPage })));
-const OrderDetailPage = lazy(() => routeLoaders.OrderDetailPage().then((module) => ({ default: module.OrderDetailPage })));
+const FoundationScreen = lazyPart(() => routeLoaders.FoundationScreen().then((module) => module.FoundationScreen));
+const CategoryPage = lazyPart(() => routeLoaders.CategoryPage().then((module) => module.default));
+const GalleryPage = lazyPart(() => routeLoaders.GalleryPage().then((module) => module.default));
+const HomePage = lazyPart(() => routeLoaders.HomePage().then((module) => module.default));
+const LaunchPage = lazyPart(() => routeLoaders.LaunchPage().then((module) => module.LaunchPage));
+const ProductDetailPage = lazyPart(() => routeLoaders.ProductDetailPage().then((module) => module.default));
+const ProductListPage = lazyPart(() => routeLoaders.ProductListPage().then((module) => module.default));
+const ProductLibraryPage = lazyPart(() => routeLoaders.ProductLibraryPage().then((module) => module.default));
+const ProductSelectionPage = lazyPart(() => routeLoaders.ProductSelectionPage().then((module) => module.default));
+const ComparePage = lazyPart(() => routeLoaders.ComparePage().then((module) => module.default));
+const HelpPage = lazyPart(() => routeLoaders.HelpPage().then((module) => module.default));
+const RequestReceiptsPage = lazyPart(() => routeLoaders.RequestReceiptsPage().then((module) => module.default));
+const SearchPage = lazyPart(() => routeLoaders.SearchPage().then((module) => module.default));
+const QuoteRequestPage = lazyPart(() => routeLoaders.QuoteRequestPage().then((module) => module.default));
+const OrderCartPage = lazyPart(() => routeLoaders.OrderCartPage().then((module) => module.OrderCartPage));
+const OrdersPage = lazyPart(() => routeLoaders.OrdersPage().then((module) => module.OrdersPage));
+const OrderDetailPage = lazyPart(() => routeLoaders.OrderDetailPage().then((module) => module.OrderDetailPage));
 
-const preloadRoutes = () => { Object.values(routeLoaders).forEach((load) => { void load().catch(() => undefined); }); };
+const preloadRoutes = () => preloadParts([...Object.values(routeLoaders), loadMiniCart]);
 
 /** Màn chờ khi một trang chưa tải xong: logo với dấu chấm cam nhấp nháy, hiện mờ dần sau 120ms để không chớp. */
 const RouteLoading = () => <div className="route-loading" role="status" aria-live="polite" aria-busy="true">
@@ -65,7 +72,39 @@ const RouteLoading = () => <div className="route-loading" role="status" aria-liv
   <span className="route-loading__text">Đang mở…</span>
 </div>;
 
+/**
+ * Một trang không tải được mã (mạng rớt đúng lúc chuyển trang) hoặc hỏng lúc vẽ: vẫn còn đầu trang, thanh menu và lối
+ * quay lại, khách thử lại tại chỗ. Thử mãi không được dù máy đang có mạng thì mở lại cả app.
+ */
+const BrokenScreen = ({ onRetry, tries }: { onRetry: () => void; tries: number }) => {
+  const goBack = useBack("/home");
+  const online = isDeviceOnline();
+  return <AppShell route={getFoundationRoute("system-states")} onBack={goBack} worksOffline>
+    <div className="stage-sheet">
+      <SystemStatePanel
+        state={{ kind: online ? "api-error" : "no-network", title: "Chưa mở được trang này", message: online ? "Vui lòng thử lại." : "Vui lòng kiểm tra kết nối và thử lại." }}
+        onRetry={() => { if (tries > 1 && isDeviceOnline()) window.location.reload(); else onRetry(); }}
+      />
+    </div>
+  </AppShell>;
+};
+
+const Screens = ({ children }: { children: ReactNode }) => <PartBoundary
+  resetKey={useLocation().pathname}
+  fallback={(retry, tries) => <BrokenScreen onRetry={retry} tries={tries} />}
+>
+  <Suspense fallback={<RouteLoading />}>{children}</Suspense>
+</PartBoundary>;
+
+/** Lưới cuối cùng: lỗi nằm ngoài mọi trang. Không bao giờ để khách trước một màn trắng. */
+const AppBroken = () => <div className="route-loading" role="alert">
+  <BrandLogo className="route-loading__logo" decorative />
+  <span className="route-loading__text">App đang gặp sự cố.</span>
+  <button type="button" className="route-loading__again" onClick={() => window.location.reload()}>Mở lại app</button>
+</div>;
+
 const Layout = () => {
+  useEffect(() => watchDoubleTaps(), []);
   useEffect(() => {
     const win = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
     if (win.requestIdleCallback) win.requestIdleCallback(preloadRoutes, { timeout: 2500 });
@@ -75,6 +114,7 @@ const Layout = () => {
     // The approved Preview baseline is a light surface.  Do not inherit Zalo's
     // dark theme here because it changes the locked colour contract; controls
     // remain explicitly readable with the shared token theme.
+    <PartBoundary fallback={() => <AppBroken />}>
     <MotionProvider>
     <App theme="light">
       <SnackbarProvider>
@@ -86,7 +126,7 @@ const Layout = () => {
           {/* A web preview hosted under another path (not Zalo) cannot use the browser path. */}
           <ZMPRouter memoryRouter={import.meta.env.VITE_MEMORY_ROUTER === "true"}>
             <RouteProgress />
-            <Suspense fallback={<RouteLoading />}>
+            <Screens>
               <AnimationRoutes>
                 <Route path="/" element={<LaunchPage />}></Route>
                 <Route path="/home" element={<HomePage />}></Route>
@@ -113,7 +153,7 @@ const Layout = () => {
                 <Route path="/system" element={<FoundationScreen routeKey="system-states" />}></Route>
                 <Route path="*" element={<NotFoundPage />}></Route>
               </AnimationRoutes>
-            </Suspense>
+            </Screens>
             {/* App không có nút hỗ trợ nổi (đã xóa vì che nội dung trên điện thoại). Ba kênh hỗ trợ nằm ở trang
                 /contact: tab "Hỗ trợ" khi bật đặt hàng, tab "Liên hệ" khi chưa bật. */}
           </ZMPRouter>
@@ -125,6 +165,7 @@ const Layout = () => {
       </SnackbarProvider>
     </App>
     </MotionProvider>
+    </PartBoundary>
   );
 };
 export default Layout;

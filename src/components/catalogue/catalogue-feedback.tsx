@@ -57,7 +57,7 @@ export const CatalogueFailure = ({
   onRetry,
 }: {
   failure: ApiFailure;
-  onRetry: () => void;
+  onRetry: () => unknown;
 }) => <SystemStatePanel state={getSystemStateForFailure(failure)} onRetry={onRetry} />;
 
 /** Lọc theo tình trạng hàng mà không còn sản phẩm nào: nói rõ đang lọc gì, bỏ lọc ngay tại chỗ. */
@@ -111,7 +111,7 @@ export const InfiniteLoadTrigger = ({
     <div className="infinite-load" ref={triggerRef}>
       {failure ? <p className="infinite-load__error" role="status">Không thể tải thêm. Nội dung đã hiển thị vẫn được giữ lại.</p> : null}
       <button type="button" className="order-button order-button--secondary" onClick={() => void onLoadMore()} disabled={loading} aria-busy={loading}>
-        {loading ? "Đang tải thêm…" : failure ? "Thử tải lại" : "Xem thêm sản phẩm"}
+        {loading ? "Đang tải thêm…" : failure ? "Thử lại" : "Xem thêm sản phẩm"}
       </button>
     </div>
   );
@@ -124,7 +124,7 @@ export const EmptyCatalogue = ({
 }: {
   title?: string;
   message?: string;
-  onRetry?: () => void;
+  onRetry?: () => unknown;
 }) => {
   const state: SafeSystemState = { kind: "empty", title, message };
   return <SystemStatePanel state={state} onRetry={onRetry} />;

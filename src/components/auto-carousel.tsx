@@ -3,6 +3,7 @@ import type { Swiper as SwiperInstance } from "swiper";
 
 import { UiIcon } from "@/components/ui-icon";
 import { prefersReducedMotion } from "@/motion/gsap";
+import { recallPlace, rememberPlace, usePlaceKey } from "@/motion/rail-memory";
 
 export interface CarouselSlide {
   key: string;
@@ -72,7 +73,10 @@ export const isNearSlide = (index: number, active: number, count: number): boole
  */
 export const AutoCarousel = ({ label, slides, className = "", interval = 5200, gap: fixedGap, onActiveChange, controller, initialIndex = 0, showControls = true, align = "center" }: AutoCarouselProps) => {
   const count = slides.length;
-  const [active, setActive] = useState(() => Math.min(initialIndex, Math.max(0, count - 1)));
+  // Nơi gọi tự điều khiển (`controller`) thì tự nhớ trang; còn lại bấm Quay lại là hàng vẫn ở chỗ vừa rời.
+  const placeKey = usePlaceKey(label);
+  const getStart = () => Math.min((controller ? undefined : recallPlace(placeKey)) ?? initialIndex, Math.max(0, count - 1));
+  const [active, setActive] = useState(getStart);
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
   /** "touch": tay đang đặt trên hàng, thanh tiến độ đứng tại chỗ. "action": vừa bấm nút trong thẻ, nghỉ hẳn một lúc. */
   const [held, setHeld] = useState<"touch" | "action" | null>(null);
@@ -115,7 +119,8 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
   useEffect(() => {
     const view = viewRef.current;
     const root = rootRef.current;
-    setActive(Math.min(initialIndex, Math.max(0, count - 1)));
+    const start = getStart();
+    setActive(start);
     if (!view || !root || count < 2) return undefined;
     const centered = align === "center";
     const gutter = centered ? 0 : readGutter(view);
@@ -170,7 +175,7 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
         spaceBetween: gap,
         speed: reduced ? 0 : SLIDE_SPEED_MS,
         loop,
-        initialSlide: Math.min(initialIndex, count - 1),
+        initialSlide: start,
         watchSlidesProgress: true,
         threshold: 6,
         // Mặc định Swiper không cho vuốt khi nút dưới tay đang giữ tiêu điểm; ở đây cả trang là một nút.
@@ -179,7 +184,7 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
         on: {
           setTranslate: paint,
           setTransition: (_swiper, duration) => root.style.setProperty("--slide-ms", `${duration}ms`),
-          realIndexChange: (swiper) => { const index = swiper.realIndex % count; setActive(index); onActiveRef.current?.(index); },
+          realIndexChange: (swiper) => { const index = swiper.realIndex % count; rememberPlace(placeKey, index); setActive(index); onActiveRef.current?.(index); },
           // Xoay máy bảng: khung rộng hơn có thể cần thêm một lượt trang.
           resize: () => { const next = measureCopies(); if (next > copies) setCopies(next); },
           sliderMove: () => { draggedAt.current = Date.now(); hold(RESUME_AFTER_TOUCH_MS); },

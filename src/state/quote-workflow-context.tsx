@@ -18,7 +18,7 @@ export interface QuoteReceipt {
   products: Array<{ product_id: string; name: string; model: string | null; variant_name?: string }>;
   /** Giờ gửi (ISO) và loại yêu cầu, để khách nhận ra yêu cầu nào là yêu cầu nào. */
   sent_at?: string;
-  preorder?: boolean;
+  kind?: "preorder" | "bulk" | "order" | "advice";
 }
 
 /** Public product display data retained only while the Mini App remains open.
@@ -125,7 +125,9 @@ export const QuoteWorkflowProvider = ({ children }: { children: ReactNode }) => 
       return Array.from(snapshots.values());
     });
   }, []);
-  const addReceipt = useCallback((receipt: QuoteReceipt) => setReceipts((current) => current.some((item) => item.request_id === receipt.request_id) ? current : [receipt, ...current]), []);
+  const addReceipt = useCallback((receipt: QuoteReceipt) => setReceipts((current) => current.some((item) => item.request_id === receipt.request_id) ? current
+    // Mới nhất trước, nên "Hoàn tác" đưa yêu cầu về đúng chỗ cũ.
+    : [receipt, ...current].sort((first, second) => (second.sent_at ?? "").localeCompare(first.sent_at ?? ""))), []);
   const removeReceipt = useCallback((requestId: string) => setReceipts((current) => current.filter((item) => item.request_id !== requestId)), []);
 
   const value = useMemo<QuoteWorkflowContextValue>(() => ({

@@ -6,6 +6,7 @@ import {
   createNoNetworkState,
   getBootstrapSystemState,
   getSystemStateForFailure,
+  isConnectionFailure,
   isUpdateRequired,
 } from "@/state/system-state";
 import { ApiErrorCode, ApiFailure, PublicConfigDto } from "@/types/public-api";
@@ -73,5 +74,13 @@ describe("safe system states", () => {
     });
     expect(getSystemStateForFailure({ ...failure("UPSTREAM_UNAVAILABLE"), meta: { transport_error: false } }).kind).toBe("api-error");
     expect(getSystemStateForFailure({ ...failure("UPSTREAM_UNAVAILABLE"), meta: { transport_error: true } }).kind).toBe("no-network");
+  });
+});
+
+describe("mất kết nối khác với máy chủ báo lỗi", () => {
+  it("chỉ coi là mất kết nối khi lời gọi không tới được máy chủ", () => {
+    expect(isConnectionFailure({ ...failure("UPSTREAM_UNAVAILABLE"), meta: { transport_error: true } })).toBe(true);
+    expect(isConnectionFailure({ ...failure("UPSTREAM_UNAVAILABLE"), meta: { transport_error: false } })).toBe(false);
+    expect(isConnectionFailure(failure("RATE_LIMITED"))).toBe(false);
   });
 });

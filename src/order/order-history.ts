@@ -10,10 +10,14 @@ export interface OrderHistoryEntry {
   total: number;
   has_unpriced_items: boolean;
   item_count: number;
+  /** Tên hiển thị của món đầu (không kèm mã), và mã của nó. */
   first_item: string;
+  first_code?: string;
   fulfillment_method: FulfillmentMethodCode;
   /** Last status the app saw, for the list; the lookup is authoritative. */
   last_status: PublicOrderStatus;
+  /** When the shop last confirmed `last_status` to this device. */
+  seen_at?: string;
   /** What was bought, for "Mua lại". Product references only, no personal data. */
   lines?: OrderHistoryLine[];
 }
@@ -23,20 +27,28 @@ export interface OrderHistoryLine {
   sku_id: string;
   variant_id: string | null;
   quantity: number;
+  /** Mã hoặc tên ngắn, để "Mua lại" nói được món nào không còn. */
+  label?: string;
 }
 
 const MAX_HISTORY_LINES = 50;
+/** Bản cũ ghi nguyên tên trong kho, có mã ở cuối: "Máy cưa – DCMY125 (BM)". */
+const NAME_WITH_CODE = /^(.+?)\s*[-–—]\s*([A-Z]{1,6}\d[A-Z0-9-]*)(?:\s*\([^)]*\))?$/;
+const splitStoredName = (name: string): { first_item: string; first_code?: string } => {
+  const match = NAME_WITH_CODE.exec(name);
+  return match ? { first_item: match[1], first_code: match[2] } : { first_item: name };
+};
 
 const parseLines = (value: unknown): OrderHistoryLine[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const lines = value.reduce<OrderHistoryLine[]>((result, candidate) => {
     if (!isRecord(candidate)) return result;
-    const { slug, sku_id, variant_id, quantity } = candidate;
+    const { slug, sku_id, variant_id, quantity, label } = candidate;
     if (typeof slug !== "string" || !slug || slug.length > 200) return result;
     if (typeof sku_id !== "string" || !sku_id || sku_id.length > 100) return result;
     if (variant_id !== null && typeof variant_id !== "string") return result;
     if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) return result;
-    result.push({ slug, sku_id, variant_id, quantity });
+    result.push({ slug, sku_id, variant_id, quantity, ...(typeof label === "string" && label ? { label: label.slice(0, 120) } : {}) });
     return result;
   }, []).slice(0, MAX_HISTORY_LINES);
   return lines.length ? lines : undefined;
@@ -68,7 +80,7 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
     const seen = new Set<string>();
     return parsed.entries.reduce<OrderHistoryEntry[]>((entries, candidate) => {
       if (!isRecord(candidate)) return entries;
-      const { code, created_at, total, has_unpriced_items, item_count, first_item, fulfillment_method, last_status, lines } = candidate;
+      const { code, created_at, total, has_unpriced_items, item_count, first_item, first_code, fulfillment_method, last_status, seen_at, lines } = candidate;
       if (typeof code !== "string" || !/^[A-Za-z0-9-]{4,32}$/.test(code) || seen.has(code)) return entries;
       if (typeof created_at !== "string" || Number.isNaN(Date.parse(created_at))) return entries;
       if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) return entries;
@@ -81,9 +93,12 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
         total,
         has_unpriced_items: has_unpriced_items === true,
         item_count,
-        first_item: typeof first_item === "string" ? first_item.slice(0, 120) : "",
+        ...(typeof first_code === "string" && first_code
+          ? { first_item: typeof first_item === "string" ? first_item.slice(0, 120) : "", first_code: first_code.slice(0, 60) }
+          : splitStoredName(typeof first_item === "string" ? first_item.slice(0, 120) : "")),
         fulfillment_method,
         last_status: STATUSES.includes(last_status as PublicOrderStatus) ? last_status as PublicOrderStatus : "NEW",
+        ...(typeof seen_at === "string" && !Number.isNaN(Date.parse(seen_at)) ? { seen_at } : {}),
         ...(parseLines(lines) ? { lines: parseLines(lines) } : {}),
       });
       return entries;
@@ -121,6 +136,12 @@ export const formatOrderDateTime = (iso: string): string => {
   // Giờ Việt Nam cố định: khách và cửa hàng đọc cùng một mốc dù máy đặt múi giờ khác. Ngày trước, giờ sau, như lịch nhận hàng.
   const local = new Date(date.getTime() + 7 * 3_600_000).toISOString();
   return `${formatIsoDay(local)}/${local.slice(0, 4)}, ${local.slice(11, 16)}`;
+};
+
+/** Mốc vừa xảy ra trong hôm nay thì chỉ cần giờ. */
+export const formatRecentTime = (iso: string, now = Date.now()): string => {
+  const full = formatOrderDateTime(iso);
+  return full.slice(0, 10) === formatOrderDateTime(new Date(now).toISOString()).slice(0, 10) ? full.slice(-5) : full;
 };
 
 const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];

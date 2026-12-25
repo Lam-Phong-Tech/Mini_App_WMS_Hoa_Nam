@@ -49,7 +49,7 @@ export const ModelPicker = ({ domain, category, search, exclude, onPick, "aria-l
   const { shown, held } = useHeldResults(results);
   const products = getPublicProducts(shown.products).filter((product) => !exclude.includes(product.product_id));
   if (!products.length && (results.kind === "idle" || results.kind === "loading")) return <ResultSkeleton rows={4} />;
-  if (!shown.products.length && results.failure) return <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} />;
+  if (!shown.products.length && results.failure) return <CatalogueFailure failure={results.failure} onRetry={results.reload} />;
   if (!products.length && !results.hasMore) return <p className="versus__note" role="status">{visibleText(search) ? `Không tìm thấy “${visibleText(search)}” trong danh mục này.` : "Không còn model phù hợp trong danh mục này."}</p>;
   return <>
     <div className={`pick-list${held ? " is-held" : ""}`} role="group" aria-label={label} aria-busy={held ? true : undefined}>

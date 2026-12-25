@@ -1,8 +1,8 @@
-import { cleanParagraph, formatLocalPhone, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, PHONE_EXAMPLE, typeOrderCode, typePhone } from "@/validation/text-input";
+import { cleanParagraph, formatLocalPhone, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, normalizeOrderCode, PHONE_EXAMPLE, typeOrderCode, typePhone } from "@/validation/text-input";
 import { CountBadge, formatCount } from "@/components/count-badge";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "zmp-ui";
-import { useBack, useNavigate } from "@/motion/nav";
+import { useBack, useNavigate, useReplaceSearch } from "@/motion/nav";
 import { smoothScrollTo } from "@/motion/smooth-scroll";
 
 import { getProductDisplayName } from "@/catalogue/catalogue-utils";
@@ -13,6 +13,7 @@ import { PublicImage } from "@/components/catalogue/public-image";
 import { CopyCode } from "@/components/copy-code";
 import { useReorder } from "@/components/order-controls";
 import { OrderPeek } from "@/components/order-peek";
+import { OrderingUnavailable } from "@/components/ordering-unavailable";
 import { useOrderThumbs } from "@/components/order-thumbs";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { StoreMapCard } from "@/components/store-map-card";
@@ -21,7 +22,8 @@ import { FollowOaCard } from "@/components/zalo-engage";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { useFreshOrders } from "@/hooks/use-fresh-orders";
 import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
-import { CANCEL_REASON_LABELS, formatOrderDateTime, formatReceiveDate, formatTimeRange, getOrderSteps, isOrderOpen, ORDER_STATUS_META } from "@/order/order-history";
+import { CANCEL_REASON_LABELS, formatOrderDateTime, formatReceiveDate, formatRecentTime, formatTimeRange, getOrderSteps, isOrderOpen, ORDER_STATUS_META } from "@/order/order-history";
+import { formatRetryWait } from "@/services/api-client";
 import { toTelHref } from "@/services/contact-config";
 import { getSupportHotline } from "@/services/floating-support-config";
 import { generateOrderIdempotencyKey, toOrderPhone } from "@/services/order-service";
@@ -30,49 +32,62 @@ import { getVietnamesePhoneValidationError } from "@/services/quote-service";
 import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { OrderReceipt, useOrderCart } from "@/state/order-context";
-import { ApiEnvelope, ContactPhoneDto, isApiSuccess, OrderCancelReason, ProductCardDto, PublicOrderDetailDto } from "@/types/public-api";
+import { isConnectionFailure } from "@/state/system-state";
+import { ApiFailure, ContactPhoneDto, isApiSuccess, OrderCancelReason, ProductCardDto, PublicOrderDetailDto } from "@/types/public-api";
 
 const route: FoundationRoute = { key: "orders", path: "/orders", title: "Đơn hàng của tôi", eyebrow: "ĐƠN HÀNG" };
 
-const Unavailable = () => {
-  const navigate = useNavigate();
-  const goBack = useBack("/home");
-  // Cùng bố cục với màn "chưa mở" của giỏ hàng (order.tsx).
-  return <AppShell route={route} title="Đơn hàng của tôi" onBack={goBack}>
-    <section className="hn-empty" aria-labelledby="orders-unavailable-title">
-      <span className="hn-empty__icon"><UiIcon name="package" size={34} /></span>
-      <h2 id="orders-unavailable-title">Đặt hàng trực tuyến chưa mở</h2>
-      <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa&nbsp;Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
-      <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn</button>
-      <button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
-    </section>
-  </AppShell>;
-};
-
 /* Failures ------------------------------------------------------------------ */
 
-/** `call`: chỉ hotline mới xử lý được, nút chính đổi thành nút gọi. */
-interface LookupFailure { message: string; fieldErrors: Record<string, string[]>; retry: boolean; call?: true }
+/** `call`: chỉ hotline mới xử lý được, nút chính đổi thành nút gọi. `offline`: chưa tới được máy chủ. */
+interface LookupFailure { message: string; fieldErrors: Record<string, string[]>; retry: boolean; call?: true; offline?: true }
 
-const describeFailure = (response: ApiEnvelope<unknown>): LookupFailure => {
-  if (response.success) return { message: "", fieldErrors: {}, retry: false };
+/** Lỗi không tùy khách đang tra cứu hay đang hủy: mất mạng, máy chủ bận, đang bảo trì. */
+const describeServerFailure = (response: ApiFailure): LookupFailure => {
+  if (isConnectionFailure(response)) return { message: "Chưa kết nối được tới Hoa\u00a0Nam. Vui lòng kiểm tra mạng và thử lại.", fieldErrors: {}, retry: true, offline: true };
+  if (response.error_code === "MAINTENANCE" || response.error_code === "SERVICE_UNAVAILABLE") return { message: "Hệ thống đang bảo trì. Cần gấp, bạn gọi hotline để được phục vụ ngay.", fieldErrors: {}, retry: true };
+  return { message: "Máy chủ đang bận. Vui lòng thử lại sau ít phút.", fieldErrors: {}, retry: true };
+};
+
+const describeWait = (response: ApiFailure): string => {
+  const seconds = Number(response.meta.retry_after_seconds);
+  return Number.isFinite(seconds) && seconds > 0 ? `sau khoảng ${formatRetryWait(seconds)}` : "sau ít phút";
+};
+
+/** `knownCode`: khách mở một đơn có sẵn và chỉ nhập số điện thoại, nên không bảo khách kiểm tra lại mã. */
+const describeFailure = (response: ApiFailure, knownCode?: string): LookupFailure => {
   switch (response.error_code) {
     case "ORDER_NOT_FOUND":
-      return { message: "Không tìm thấy đơn với mã và số điện thoại này. Kiểm tra lại mã đơn (dạng PV-…) và số điện thoại đặt hàng.", fieldErrors: {}, retry: false };
+      return { message: knownCode ? `Số điện thoại chưa khớp với đơn ${knownCode}. Vui lòng nhập số đã dùng khi đặt.`
+        : "Không tìm thấy đơn với mã và số điện thoại này. Kiểm tra lại mã đơn (dạng PV-…) và số điện thoại đặt hàng.", fieldErrors: {}, retry: false };
     case "RATE_LIMITED":
-    case "RATE_LIMIT_EXCEEDED": {
-      const seconds = Number(response.meta.retry_after_seconds);
-      return { message: `Bạn đã tra cứu nhiều lần. Vui lòng thử lại sau${Number.isFinite(seconds) && seconds > 0 ? ` khoảng ${seconds} giây` : " ít phút"}.`, fieldErrors: {}, retry: false };
-    }
+    case "RATE_LIMIT_EXCEEDED":
+      return { message: `Bạn đã tra cứu nhiều lần. Vui lòng thử lại ${describeWait(response)}.`, fieldErrors: {}, retry: false };
     case "VALIDATION_FAILED":
-    case "VALIDATION_ERROR":
-      return { message: "Thông tin tra cứu chưa hợp lệ.", fieldErrors: response.errors ?? {}, retry: false };
-    case "IDEMPOTENCY_CONFLICT":
-      return { message: "Yêu cầu hủy đơn này đã được gửi trước đó. Đóng lại và tra cứu đơn để xem trạng thái mới nhất.", fieldErrors: {}, retry: false };
+    case "VALIDATION_ERROR": {
+      const fieldErrors = response.errors ?? {};
+      // Từng ô đã có lời báo riêng thì không lặp thêm một câu chung.
+      return { message: fieldErrors.code || fieldErrors.phone ? "" : "Thông tin tra cứu chưa hợp lệ.", fieldErrors, retry: false };
+    }
+    default:
+      return describeServerFailure(response);
+  }
+};
+
+const describeCancelFailure = (response: ApiFailure): LookupFailure => {
+  switch (response.error_code) {
     case "ORDER_NOT_CANCELLABLE":
       return { message: "Đơn đã được xử lý nên không thể hủy trên app. Vui lòng gọi hotline để được hỗ trợ.", fieldErrors: {}, retry: false, call: true };
+    case "RATE_LIMITED":
+    case "RATE_LIMIT_EXCEEDED":
+      return { message: `Bạn vừa thử hủy nhiều lần. Vui lòng thử lại ${describeWait(response)}.`, fieldErrors: {}, retry: true };
+    case "VALIDATION_FAILED":
+    case "VALIDATION_ERROR":
+    case "IDEMPOTENCY_CONFLICT":
+    case "ORDER_NOT_FOUND":
+      return { message: "Chưa hủy được đơn. Vui lòng gọi hotline để được hỗ trợ.", fieldErrors: {}, retry: false, call: true };
     default:
-      return { message: "Chưa kết nối được tới Hoa\u00a0Nam. Vui lòng kiểm tra mạng và thử lại.", fieldErrors: {}, retry: true };
+      return describeServerFailure(response);
   }
 };
 
@@ -92,7 +107,9 @@ const LookupForm = ({ knownCode, initialPhone = "", quiet = false, onFound }: { 
     event.preventDefault();
     if (pending) return;
     const next: Record<string, string> = {};
-    if (!isOrderCode(code)) next.code = "Nhập mã đơn, ví\u00a0dụ PV-000123.";
+    const wanted = normalizeOrderCode(code);
+    if (!wanted) next.code = "Vui lòng nhập mã đơn.";
+    else if (!isOrderCode(wanted)) next.code = "Mã đơn có dạng PV-000123.";
     const phoneError = getVietnamesePhoneValidationError(phone);
     if (phoneError) next.phone = phoneError;
     setErrors(next);
@@ -103,10 +120,11 @@ const LookupForm = ({ knownCode, initialPhone = "", quiet = false, onFound }: { 
     }
     setPending(true);
     const normalizedPhone = toOrderPhone(phone);
-    const response = await api.lookupOrder({ code, phone: normalizedPhone });
+    if (wanted !== code) setCode(wanted);
+    const response = await api.lookupOrder({ code: wanted, phone: normalizedPhone });
     setPending(false);
     if (response.success) { onFound(response.data, normalizedPhone); return; }
-    const described = describeFailure(response);
+    const described = describeFailure(response, knownCode);
     setFailure(described);
     setErrors(Object.fromEntries(Object.entries(described.fieldErrors).map(([field, messages]) => [field, messages[0]])));
   };
@@ -132,11 +150,15 @@ export const OrdersPage = () => {
   const cart = useOrderCart();
   const navigate = useNavigate();
   const goBack = useBack("/contact");
+  const { search } = useLocation();
+  const replaceSearch = useReplaceSearch();
   const { reorder, pending } = useReorder();
   useFreshOrders();
-  const openCount = cart?.history.filter((entry) => isOrderOpen(entry.last_status)).length ?? 0;
-  const [tab, setTab] = useState<OrdersTab>(openCount || !cart?.history.length ? "open" : "closed");
-  if (!cart) return <Unavailable />;
+  if (!cart) return <OrderingUnavailable route={route} title="Đơn hàng của tôi" icon="package" />;
+  const openCount = cart.history.filter((entry) => isOrderOpen(entry.last_status)).length;
+  // Tab khách chọn nằm trên đường dẫn nên xem một đơn rồi quay lại vẫn còn. Chưa chọn thì theo số đơn đang xử lý lúc này.
+  const chosen = new URLSearchParams(search).get("tab");
+  const tab: OrdersTab = chosen === "open" || chosen === "closed" ? chosen : openCount || !cart.history.length ? "open" : "closed";
   const open = (code: string) => navigate(`/orders/${encodeURIComponent(code)}`, { animate: false });
   const tabs: [OrdersTab, string, number][] = [["open", "Đang xử lý", openCount], ["closed", "Đã xong", cart.history.length - openCount]];
   const shown = cart.history.filter((entry) => isOrderOpen(entry.last_status) === (tab === "open"));
@@ -144,7 +166,7 @@ export const OrdersPage = () => {
     <div className="orders">
       <section aria-labelledby="orders-title">
         <div className="chip-links" role="tablist" aria-label="Lọc đơn hàng">{tabs.map(([key, label, count]) =>
-          <button key={key} type="button" role="tab" id={`orders-tab-${key}`} aria-selected={tab === key} aria-controls="orders-panel" onClick={() => setTab(key)}><span>{label}</span><CountBadge count={count} label="đơn" /></button>)}</div>
+          <button key={key} type="button" role="tab" id={`orders-tab-${key}`} aria-selected={tab === key} aria-controls="orders-panel" onClick={() => replaceSearch(`/orders?tab=${key}`)}><span>{label}</span><CountBadge count={count} label="đơn" /></button>)}</div>
         <div id="orders-panel" role="tabpanel" aria-labelledby={`orders-tab-${tab}`}>
           {shown.length ? <ul className="orders__list">{shown.map((entry) => <li key={entry.code}><OrderPeek order={entry} onOpen={() => open(entry.code)}
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : undefined} reordering={pending === entry.code} /></li>)}</ul>
@@ -247,19 +269,27 @@ const CancelSheet = ({ detail, phone, hotline, closing, onClose, onDone }: { det
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<LookupFailure | null>(null);
-  // After the first send the reason is locked: a retry must resend the exact
-  // same body under the same key, or the server answers with a conflict.
-  const [sent, setSent] = useState(false);
-  // One key per cancel intent: a retry after a timeout cannot cancel twice.
-  const key = useRef(generateOrderIdempotencyKey());
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  // Cùng lý do thì cùng khóa: gửi lại sau khi quá hạn chờ không hủy hai lần. Khách đổi lý do thì là khóa khác,
+  // nếu không máy chủ sẽ báo nội dung không khớp.
+  const keys = useRef(new Map<string, string>());
   const submit = async () => {
     if (!reason || pending) return;
-    setPending(true); setFailure(null); setSent(true);
-    const response = await api.cancelOrder(detail.code, { phone, reason_code: reason, note: cleanParagraph(note) || null }, key.current);
+    const cleanNote = reason === "OTHER" ? cleanParagraph(note) || null : null;
+    const body = `${reason}|${cleanNote ?? ""}`;
+    if (!keys.current.has(body)) keys.current.set(body, generateOrderIdempotencyKey());
+    setPending(true); setFailure(null);
+    const response = await api.cancelOrder(detail.code, { phone, reason_code: reason, note: cleanNote }, keys.current.get(body)!);
+    // Máy chủ không cho hủy nữa có thể vì lần bấm trước đã hủy xong mà câu trả lời bị rớt giữa đường.
+    const latest = !response.success && (response.error_code === "ORDER_NOT_CANCELLABLE" || response.error_code === "IDEMPOTENCY_CONFLICT")
+      ? await api.lookupOrder({ code: detail.code, phone }) : null;
     setPending(false);
     if (response.success) onDone(response.data);
-    else setFailure(describeFailure(response));
+    else if (latest?.success && latest.data.status === "CANCELLED") onDone(latest.data);
+    else setFailure(describeCancelFailure(response));
   };
+  // Ô ghi lý do hiện ra dưới cùng, có thể nằm khuất sau hàng nút.
+  useEffect(() => { if (reason === "OTHER") noteRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [reason]);
   return <BottomSheet className="cancel-sheet" title={`Hủy đơn ${detail.code}?`} hint="Đơn đã hủy không khôi phục được. Cho Hoa&nbsp;Nam biết lý do nhé." closing={closing} locked={pending} onClose={onClose}
     foot={<>
       <button type="button" className="order-button order-button--secondary" disabled={pending} onClick={onClose}>Giữ đơn</button>
@@ -267,10 +297,10 @@ const CancelSheet = ({ detail, phone, hotline, closing, onClose, onDone }: { det
         : <button type="button" className="order-button order-button--danger" disabled={!reason || pending} aria-busy={pending} onClick={() => void submit()}>{pending ? "Đang hủy…" : failure?.retry ? "Thử lại" : "Hủy đơn"}</button>}
     </>}>
     <fieldset className="choice-list" aria-label="Lý do hủy">
-      {CANCEL_REASONS.map(([code, label]) => <label key={code}><input type="radio" name="cancel-reason" value={code} checked={reason === code} disabled={pending || sent} onChange={() => setReason(code)} /><span>{label}</span></label>)}
+      {CANCEL_REASONS.map(([code, label]) => <label key={code}><input type="radio" name="cancel-reason" value={code} checked={reason === code} disabled={pending} onChange={() => { setReason(code); setFailure(null); }} /><span>{label}</span></label>)}
     </fieldset>
     {reason === "OTHER" ? <div className="st-field"><label htmlFor="cancel-note">Lý do cụ thể (không bắt buộc)</label>
-      <textarea id="cancel-note" rows={2} maxLength={INPUT_LIMITS.cancelNote} value={note} placeholder="Ví dụ đặt nhầm model" readOnly={sent} onChange={(event) => setNote(limitTyping(event.target.value.replace(/[<>]/g, ""), INPUT_LIMITS.cancelNote))} /></div> : null}
+      <textarea ref={noteRef} id="cancel-note" rows={2} maxLength={INPUT_LIMITS.cancelNote} value={note} placeholder="Ví dụ đặt nhầm máy" readOnly={pending} onChange={(event) => setNote(limitTyping(event.target.value.replace(/[<>]/g, ""), INPUT_LIMITS.cancelNote))} /></div> : null}
     {failure ? <p className="order-field-error" role="alert">{failure.message}</p> : null}
   </BottomSheet>;
 };
@@ -315,7 +345,7 @@ export const OrderDetailPage = () => {
     } else if (receipt) {
       setState({ phase: "ready", detail: receiptToDetail(receipt), fromReceipt: true });
     } else {
-      setState({ phase: "error", failure: describeFailure(response) });
+      setState({ phase: "error", failure: describeFailure(response, code) });
     }
   }, [api, code, receipt, rememberLookup]);
 
@@ -329,7 +359,7 @@ export const OrderDetailPage = () => {
       rememberLookup?.(response.data, lookupPhone);
       setState({ phase: "ready", detail: response.data, fromReceipt: false });
     }
-    openSnackbar({ text: response.success ? `${ORDER_STATUS_META[response.data.status].label}, cập nhật ${formatOrderDateTime(response.data.updated_at)}` : describeFailure(response).message, type: "default", icon: false, duration: 3000 });
+    openSnackbar({ text: response.success ? `${ORDER_STATUS_META[response.data.status].label}, cập nhật lúc ${formatRecentTime(response.data.updated_at)}` : describeFailure(response, code).message, type: "default", icon: false, duration: response.success ? 3000 : 5000 });
   };
 
   useEffect(() => {
@@ -339,7 +369,7 @@ export const OrderDetailPage = () => {
     // Load once per order code; later refreshes are explicit.
   }, [code, Boolean(cart)]);
 
-  if (!cart) return <Unavailable />;
+  if (!cart) return <OrderingUnavailable route={route} title="Đơn hàng của tôi" icon="package" />;
   const hotline = getSupportHotline(config);
   const hotlineHref = toTelHref(hotline.tel);
 
@@ -376,7 +406,7 @@ export const OrderDetailPage = () => {
     {state.phase === "loading" ? <RowSkeleton rows={3} label="Đang tải đơn hàng" /> : null}
     {state.phase === "need-phone" ? <LookupForm knownCode={code} initialPhone={savedPhone ?? ""} onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
     {state.phase === "error" ? <section className="hn-empty" role="alert">
-      <span className="hn-empty__icon"><UiIcon name={state.failure.retry ? "wifiOff" : "packageOpen"} size={30} /></span>
+      <span className="hn-empty__icon"><UiIcon name={state.failure.offline ? "wifiOff" : "packageOpen"} size={30} /></span>
       <h2>Chưa xem được đơn hàng</h2><p>{state.failure.message}</p>
       {state.failure.retry && phone ? <button type="button" className="order-button" onClick={() => void load(phone)}>Thử lại</button>
         : isOrderCode(code) ? <button type="button" className="order-button" onClick={() => setState({ phase: "need-phone" })}>Nhập lại số điện thoại</button>
@@ -433,7 +463,7 @@ export const OrderDetailPage = () => {
               <div><dt>Tiền hàng</dt><dd>{formatOrderMoney(detail.subtotal)}</dd></div>
               {detail.discount ? <div className="order-totals__discount"><dt>Mã giảm giá{detail.voucher_code ? ` (${detail.voucher_code})` : ""}</dt><dd>−{formatOrderMoney(detail.discount)}</dd></div> : null}
               {detail.fulfillment_method === "DELIVERY" ? <div><dt>Phí giao hàng</dt><dd>{detail.shipping_fee ? formatOrderMoney(detail.shipping_fee) : "Miễn phí"}</dd></div> : null}
-              <div className="order-totals__total"><dt>Tổng tiền</dt><dd>{formatOrderMoney(detail.total)}</dd></div>
+              <div className="order-totals__total"><dt>Tổng tiền</dt><dd>{formatOrderMoney(detail.total)}{detail.has_unpriced_items ? " + báo giá" : ""}</dd></div>
             </>}</dl>
               {detail.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa&nbsp;Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
               <p>{detail.payment_method === "COD" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng."}<br />Đặt lúc {formatOrderDateTime(detail.created_at)}</p>

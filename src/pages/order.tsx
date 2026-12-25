@@ -19,7 +19,7 @@ import { useProductResults } from "@/hooks/use-product-results";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartActions } from "@/components/order-controls";
 import { StoreMapCard } from "@/components/store-map-card";
-import { SystemStatePanel } from "@/components/system-state-panel";
+import { OrderingUnavailable } from "@/components/ordering-unavailable";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { CartLine, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, MAX_CART_QUANTITY, toOrderLines } from "@/order/cart-model";
 import { formatReceiveDate, formatTimeRange } from "@/order/order-history";
@@ -53,24 +53,6 @@ import { AnimatedNumber } from "@/motion/animated-number";
 
 const route: FoundationRoute = { key: "orders", path: "/cart", title: "Đặt hàng", eyebrow: "ĐẶT HÀNG" };
 const lineLabel = (line: CartLine) => line.product.primary_code ?? line.product.model ?? line.product.name;
-
-const OrderUnavailable = () => {
-  const navigate = useNavigate();
-  const goBack = useBack("/home");
-  const { phase, systemState, refresh } = useAppContext();
-  // Chưa biết cửa hàng có mở đặt hàng hay không thì chờ, không báo "chưa mở" rồi đổi ý.
-  if (phase === "loading") return <AppShell route={route} title="Giỏ hàng" onBack={goBack}><RowSkeleton rows={3} label="Đang mở giỏ hàng" /></AppShell>;
-  if (systemState) return <AppShell route={route} title="Giỏ hàng" onBack={goBack}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
-  return <AppShell route={route} title="Giỏ hàng" onBack={goBack}>
-    <section className="hn-empty" aria-labelledby="order-unavailable-title">
-      <span className="hn-empty__icon"><UiIcon name="shoppingCart" size={34} /></span>
-      <h2 id="order-unavailable-title">Đặt hàng trực tuyến chưa mở</h2>
-      <p>Bạn vẫn có thể gửi yêu cầu tư vấn để Hoa&nbsp;Nam liên hệ báo giá và hỗ trợ đặt hàng.</p>
-      <button type="button" className="order-button" onClick={() => navigate("/quote?source=contact", { animate: false })}>Gửi yêu cầu tư vấn</button>
-      <button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Xem sản phẩm</button>
-    </section>
-  </AppShell>;
-};
 
 const MAX_EMPTY_SUGGESTIONS = 8;
 
@@ -383,7 +365,7 @@ export const OrderCartPage = () => {
   useBackLayer(pending, () => false);
 
   // Đang bảo trì thì báo như mọi màn khác; hàng trong giỏ vẫn nằm trên máy của khách.
-  if (!cart || systemState?.kind === "maintenance") return <OrderUnavailable />;
+  if (!cart || systemState?.kind === "maintenance") return <OrderingUnavailable route={route} title="Giỏ hàng" icon="shoppingCart" />;
   if (!cart.lines.length) return <AppShell route={route} title="Giỏ hàng" titleId="order-cart-title" onBack={goBack}><OrderEmpty /></AppShell>;
 
   // Lives in the cart context, not this screen: leaving checkout after a
@@ -688,7 +670,7 @@ export const OrderCartPage = () => {
           <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} aria-describedby={describedBy("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>{delivery ? "Tôi đồng ý để Hoa\u00a0Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này." : "Tôi đồng ý để Hoa\u00a0Nam dùng họ tên và số điện thoại để xử lý đơn hàng này."}</span></label>
           <FieldError id="consent" errors={errors} />
           {/* Đứng ngoài ô đồng ý: chạm lệch vào chữ không tự tích đồng ý. */}
-          {policyUrl ? <button type="button" className="stage-link order-policy" onClick={() => void openExternal(policyUrl).catch(() => undefined)}>Xem chính sách dữ liệu</button> : null}
+          {policyUrl ? <button type="button" className="stage-link order-policy" onClick={() => void openExternal(policyUrl).catch(() => actions?.notify("Chưa mở được chính sách. Vui lòng thử lại", false))}>Xem chính sách dữ liệu</button> : null}
           {stopNote}
           {placeButton}
           <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />

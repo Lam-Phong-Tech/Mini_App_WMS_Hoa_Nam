@@ -34,7 +34,7 @@ const ProductDetailPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { api, config, phase, systemState, refresh } = useAppContext();
-  const { recordViewed, savedIds, toggleSaved } = useProductLibrary();
+  const { recordViewed, restoreSaved, savedIds, toggleSaved } = useProductLibrary();
   const { items: compared, toggle: toggleCompare } = useCompare();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const detail = useProductDetail(api, slug);
@@ -61,7 +61,7 @@ const ProductDetailPage = () => {
     return <AppShell onBack={goBack} route={detailRoute}><DetailSkeleton slug={slug} /></AppShell>;
   }
   if (systemState) {
-    return <AppShell onBack={goBack} route={detailRoute}><div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></div></AppShell>;
+    return <AppShell onBack={goBack} route={detailRoute}><div className="stage-sheet"><SystemStatePanel state={systemState} onRetry={refresh} /></div></AppShell>;
   }
   if (detail.phase === "loading") {
     return <AppShell onBack={goBack} route={detailRoute}><DetailSkeleton slug={slug} /></AppShell>;
@@ -70,7 +70,7 @@ const ProductDetailPage = () => {
     const state = detail.failure ? getSystemStateForFailure(detail.failure) : null;
     // Lỗi mạng thì mời thử lại; hàng đã ngừng bán thì thử lại vô ích, nút chính là xem sản phẩm khác.
     if (state && state.kind !== "unavailable") {
-      return <AppShell onBack={goBack} route={detailRoute}><div className="stage-sheet"><SystemStatePanel state={state} onRetry={() => void detail.reload()} /></div></AppShell>;
+      return <AppShell onBack={goBack} route={detailRoute}><div className="stage-sheet"><SystemStatePanel state={state} onRetry={detail.reload} /></div></AppShell>;
     }
     return (
       <AppShell onBack={goBack} route={detailRoute}>
@@ -118,9 +118,11 @@ const ProductDetailPage = () => {
   };
   const isSaved = savedIds.includes(product.product_id.toLowerCase());
   const onToggleSaved = () => {
+    const id = product.product_id.toLowerCase();
+    const place = savedIds.indexOf(id);
     toggleSaved(product.product_id);
     openSnackbar(isSaved
-      ? { text: "Đã bỏ lưu", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => toggleSaved(product.product_id) } }
+      ? { text: "Đã bỏ lưu", type: "default", icon: false, duration: 5000, action: { text: "Hoàn tác", close: true, onClick: () => restoreSaved(id, place) } }
       : { text: "Đã lưu sản phẩm", type: "default", icon: false, duration: 3500, action: { text: "Xem đã lưu", close: true, onClick: () => navigate("/saved", { animate: false }) } });
   };
 

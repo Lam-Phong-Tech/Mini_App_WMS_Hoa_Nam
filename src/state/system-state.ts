@@ -49,6 +49,17 @@ export const createNoNetworkState = (): SafeSystemState => ({
   message: "Vui lòng kiểm tra kết nối và thử lại.",
 });
 
+/** Chưa lấy được cấu hình cửa hàng: chưa biết có mở đặt hàng hay không, không được nói là chưa mở. */
+export const createConfigMissingState = (): SafeSystemState => ({
+  kind: "api-error",
+  title: "Chưa tải được nội dung",
+  message: "Vui lòng thử lại sau ít phút.",
+});
+
+/** Lời gọi không tới được máy chủ (mất mạng, quá hạn chờ), khác với máy chủ có trả lời nhưng báo lỗi. */
+export const isConnectionFailure = (failure: ApiFailure): boolean =>
+  failure.error_code === "UPSTREAM_UNAVAILABLE" && failure.meta.transport_error !== false;
+
 export const getSystemStateForFailure = (
   failure: ApiFailure,
 ): SafeSystemState => {
