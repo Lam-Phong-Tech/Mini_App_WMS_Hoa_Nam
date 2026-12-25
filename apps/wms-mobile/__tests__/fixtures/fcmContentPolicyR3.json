@@ -1,0 +1,23 @@
+[
+  {
+    "name": "warehouse",
+    "fields": {
+      "title": "Nhập kho · Phiếu mới",
+      "body": "Đã ghi nhận tạo phiếu nhập. Mở ứng dụng để xem mã phiếu và hàng hóa. Tham chiếu thông báo: 22222222."
+    }
+  },
+  {
+    "name": "security",
+    "fields": {
+      "title": "Thông báo bảo mật tài khoản",
+      "body": "Có cập nhật bảo mật tài khoản. Mở ứng dụng để xem chi tiết."
+    }
+  },
+  {
+    "name": "qa",
+    "fields": {
+      "title": "Hoa Nam · Kiểm tra thông báo DEV",
+      "body": "Thông báo thử đã được tạo trên DEV. Tham chiếu thông báo: 22222222."
+    }
+  }
+]

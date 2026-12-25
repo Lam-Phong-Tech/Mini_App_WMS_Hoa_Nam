@@ -1,0 +1,28 @@
+{
+    "evidence_kind": "ISOLATED_TEST_FIXTURE_NOT_DEV_HTTP",
+    "http_status": 200,
+    "body": {
+        "success": false,
+        "data": {
+            "receipt": {
+                "state": "REJECTED",
+                "request_id": "c6259d06-6ed4-4559-998d-29f07912e6a0",
+                "session_id": "0c37078e-ceb2-4f53-80e2-185c7700051f",
+                "event_id": null,
+                "warehouse_id": "01a226a7-fec0-72d0-a818-f66cc6c123c0",
+                "version": 1,
+                "recorded_at": "2026-11-29T09:34:33.000000Z",
+                "error_code": "LOOKUP_CODE_FORMAT_UNSAFE",
+                "retry_policy": "CHECK_ONLY",
+                "stock_effect": "NONE"
+            },
+            "target": null
+        },
+        "meta": {
+            "contract": "mini-app-lookup-scan-v1",
+            "revision": "lookup-scan-record-r1",
+            "request_id": "eb4215ac-9813-499d-ba88-7fcfeeb41e72",
+            "timestamp": "2026-11-29T09:34:33.000000Z"
+        }
+    }
+}

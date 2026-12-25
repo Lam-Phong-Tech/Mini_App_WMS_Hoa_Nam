@@ -6,6 +6,8 @@
  * KHÔNG phải contract đã được chủ sở hữu WMS xác nhận.
  */
 
+import type { PasswordPolicy } from '../contracts/p11Security';
+
 export type AppErrorKind =
   | 'network'
   | 'timeout'
@@ -46,10 +48,15 @@ export interface AppErrorInit {
   route?: string;
   /** X-Request-ID hoặc request_id từ phản hồi WMS, nếu có. */
   requestId?: string;
+  /** Số giây Retry-After đã xác minh từ HTTP 429. */
+  retryAfterSeconds?: number;
   /** Vân tay một chiều của lô mã, chỉ gắn cho conflict inbound/record. */
   scanFingerprint?: string;
   /** Số mã trong lô tạo ra scanFingerprint. */
   scanCount?: number;
+  fieldErrors?: Readonly<Record<string, readonly string[]>>;
+  /** Allowlisted non-secret P11 policy from a 422 error envelope. */
+  passwordPolicy?: PasswordPolicy;
   cause?: unknown;
 }
 
@@ -59,8 +66,11 @@ export class AppError extends Error {
   readonly code?: string;
   readonly route?: string;
   readonly requestId?: string;
+  readonly retryAfterSeconds?: number;
   readonly scanFingerprint?: string;
   readonly scanCount?: number;
+  readonly fieldErrors?: Readonly<Record<string, readonly string[]>>;
+  readonly passwordPolicy?: PasswordPolicy;
   readonly cause?: unknown;
 
   constructor(init: AppErrorInit) {
@@ -71,8 +81,11 @@ export class AppError extends Error {
     this.code = init.code;
     this.route = init.route;
     this.requestId = init.requestId;
+    this.retryAfterSeconds = init.retryAfterSeconds;
     this.scanFingerprint = init.scanFingerprint;
     this.scanCount = init.scanCount;
+    this.fieldErrors = init.fieldErrors;
+    this.passwordPolicy = init.passwordPolicy;
     this.cause = init.cause;
   }
 }
@@ -105,20 +118,64 @@ export function extractErrorMessage(body: unknown): string | undefined {
     return undefined;
   }
   const record = body as Record<string, unknown>;
-  if (typeof record.message === 'string' && record.message.length > 0) {
-    return record.message;
-  }
-  const nested = record.error;
-  if (typeof nested === 'object' && nested !== null) {
-    const nestedMessage = (nested as Record<string, unknown>).message;
-    if (typeof nestedMessage === 'string' && nestedMessage.length > 0) {
-      return nestedMessage;
+
+  // Đọc danh sách lỗi chi tiết từ errors object (Laravel / WMS validation)
+  let validationDetails: string | undefined;
+  const errorsObj = record.errors;
+  if (typeof errorsObj === 'object' && errorsObj !== null && !Array.isArray(errorsObj)) {
+    const list: string[] = [];
+    for (const [key, val] of Object.entries(errorsObj as Record<string, unknown>)) {
+      if (Array.isArray(val)) {
+        const msgs = val.filter((m) => typeof m === 'string' && m.trim().length > 0);
+        if (msgs.length > 0) {
+          list.push(`${key}: ${msgs.join(', ')}`);
+        }
+      } else if (typeof val === 'string' && val.trim().length > 0) {
+        list.push(`${key}: ${val.trim()}`);
+      }
+    }
+    if (list.length > 0) {
+      validationDetails = list.join('; ');
     }
   }
-  if (typeof record.error === 'string' && record.error.length > 0) {
-    return record.error;
+
+  let primaryMessage: string | undefined;
+  if (typeof record.message === 'string' && record.message.trim().length > 0) {
+    primaryMessage = record.message.trim();
+  } else {
+    const nested = record.error;
+    if (typeof nested === 'object' && nested !== null) {
+      const nestedMessage = (nested as Record<string, unknown>).message;
+      if (typeof nestedMessage === 'string' && nestedMessage.trim().length > 0) {
+        primaryMessage = nestedMessage.trim();
+      }
+    } else if (typeof record.error === 'string' && record.error.trim().length > 0) {
+      primaryMessage = record.error.trim();
+    }
   }
-  return undefined;
+
+  if (!primaryMessage) {
+    for (const key of ['detail', 'description', 'error_description', 'msg', 'title']) {
+      const val = record[key];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        primaryMessage = val.trim();
+        break;
+      }
+    }
+  }
+
+  if (validationDetails) {
+    if (
+      primaryMessage &&
+      !primaryMessage.toLowerCase().includes('the given data was invalid') &&
+      !primaryMessage.toLowerCase().includes('validation error')
+    ) {
+      return `${primaryMessage} (${validationDetails})`;
+    }
+    return validationDetails;
+  }
+
+  return primaryMessage;
 }
 
 /**
@@ -183,6 +240,10 @@ export function messageForUser(error: AppError): string {
     case 'cancelled':
       return 'Yêu cầu đã bị huỷ.';
     case 'auth':
+      if (error.code === 'AUTH_SESSION_REPLACED')
+        return 'Phiên này đã được thay thế bởi một lần đăng nhập khác. Vui lòng đăng nhập lại; dữ liệu chưa gửi được giữ nguyên.';
+      if (error.code === 'AUTH_SESSION_REQUIRED')
+        return 'Phiên này cần được xác thực lại. Vui lòng đăng nhập; dữ liệu chưa gửi được giữ nguyên.';
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     case 'blocked_by_gate':
       return error.message;
@@ -194,10 +255,22 @@ export function messageForUser(error: AppError): string {
         'quyết được — báo quản trị hệ thống kèm mã yêu cầu hiển thị bên dưới.'
       );
     case 'config':
+      if(error.code==='P08_STATUS_GROUP_NOT_APPLICABLE')
+        return 'Nhóm trạng thái không áp dụng cho loại nghiệp vụ hoặc nguồn đang chọn. Hãy chọn lại bộ lọc.';
+      if(error.code==='P08_STATUS_GROUP_UNAVAILABLE')
+        return 'Nhóm trạng thái chưa được nguồn đang chọn xác nhận. Hãy chọn Tất cả trạng thái hoặc tải lại dữ liệu.';
       return 'Ứng dụng chưa được cấu hình máy chủ. Liên hệ quản trị.';
     case 'parse':
       return 'Máy chủ trả về dữ liệu không đọc được.';
     case 'http':
+      // Compatibility diagnostic while the backend rollback is still pending.
+      if (
+        error.status === 409 &&
+        ['AUTH_SESSION_LIMIT_REACHED', 'AUTH_SESSION_ADMISSION_DRAINING'].includes(error.code ?? '')
+      )
+        return 'Máy chủ chưa chuyển về cơ chế phiên v1. Vui lòng liên hệ quản trị để hoàn tất cập nhật.';
+      if (error.status === 503 && error.code === 'AUTH_SESSION_POLICY_NOT_READY')
+        return 'Chính sách phiên đăng nhập trên máy chủ chưa sẵn sàng. Vui lòng liên hệ quản trị.';
       if (error.status === 409) {
         const detail = error.message.trim();
         return detail === ''
@@ -219,7 +292,10 @@ export function messageForUser(error: AppError): string {
           'giới hạn tải lên.'
         );
       }
-      if (error.status === 412 || error.status === 428) {
+      if (
+        error.status === 412 ||
+        (error.status === 428 && error.code !== 'POW_REQUIRED')
+      ) {
         // Optimistic locking. Bấm lại KHÔNG giải quyết — phải mở lại bản ghi
         // để lấy phiên bản mới.
         return (
@@ -227,10 +303,38 @@ export function messageForUser(error: AppError): string {
           'tiếp — bấm lại ngay sẽ bị từ chối tương tự.'
         );
       }
+      const rawMsg = error.message?.trim() ?? '';
+      const isGeneric =
+        rawMsg === '' ||
+        rawMsg === 'HTTP ' + String(error.status) ||
+        /^HTTP\s+\d+$/i.test(rawMsg) ||
+        rawMsg === 'Yêu cầu không hợp lệ.' ||
+        rawMsg === 'Lỗi không xác định.';
+
+      if (error.fieldErrors && Object.keys(error.fieldErrors).length > 0) {
+        const fieldList = Object.entries(error.fieldErrors)
+          .map(([k, v]) => `${k}: ${v.join(', ')}`)
+          .join('\n');
+        return isGeneric ? fieldList : `${rawMsg}\n${fieldList}`;
+      }
+
+      if (!isGeneric) {
+        const codeSuffix =
+          error.code && !rawMsg.includes(error.code) ? ` (${error.code})` : '';
+        return `${rawMsg}${codeSuffix}`;
+      }
+
       return error.status !== undefined && error.status >= 500
         ? 'Máy chủ đang gặp sự cố. Thử lại sau.'
         : 'Yêu cầu không hợp lệ.';
     default:
+      if (
+        error.message &&
+        error.message.trim() !== '' &&
+        error.message !== 'Lỗi không xác định.'
+      ) {
+        return error.message;
+      }
       return 'Đã xảy ra lỗi. Thử lại hoặc báo quản trị.';
   }
 }
@@ -268,6 +372,40 @@ export function serverAnswered(error: AppError): boolean {
  *
  * @param subject "mã" hoặc thứ đang được hỏi, để ghép vào câu.
  */
+export interface PowChallenge {
+  readonly challenge_id: string;
+  readonly nonce: string;
+  readonly difficulty: number;
+  readonly algorithm?: string;
+  readonly expires_in?: number;
+}
+
+export interface AuthErrorMeta {
+  readonly attemptsLeft?: number;
+  readonly powChallenge?: PowChallenge;
+  readonly retryAfter?: number;
+}
+
+const authErrorMetaMap = new WeakMap<object, AuthErrorMeta>();
+
+export function attachAuthErrorMeta(error: AppError, meta: AuthErrorMeta): void {
+  if (
+    meta.attemptsLeft === undefined &&
+    meta.powChallenge === undefined &&
+    meta.retryAfter === undefined
+  ) {
+    return;
+  }
+  authErrorMetaMap.set(error, meta);
+}
+
+export function readAuthErrorMeta(error: unknown): AuthErrorMeta | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+  return authErrorMetaMap.get(error);
+}
+
 export function resolveFailureReason(
   error: AppError,
   rawCode: string,

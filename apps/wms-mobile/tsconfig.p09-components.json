@@ -1,0 +1,17 @@
+{
+  "include": [
+    "src/types/assets.d.ts",
+    "src/features/warranty/WarrantyListScreen.tsx",
+    "src/features/warranty/WarrantyIntakeScreen.tsx",
+    "src/features/warranty/WarrantyCaseDetail.tsx",
+    "src/features/warranty/P09Presentation.tsx",
+    "src/services/wms/p09Warranty.ts"
+  ],
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "src/web/**",
+    "**/*.web.ts",
+    "**/*.web.tsx"
+  ]
+}

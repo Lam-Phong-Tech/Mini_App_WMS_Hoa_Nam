@@ -1,0 +1,24 @@
+{
+  "evidenceKind": "ISOLATED_NO_REAL_PROVIDER_NOT_LIVE_TEST",
+  "subject": {
+    "requires_subject_revalidation": true,
+    "web_url": null,
+    "web_url_status": "NOT_CONFIGURED",
+    "mapping_revision": "p13-notifications-r2",
+    "mapping_status": "MAPPED",
+    "business_type": "OUTBOUND",
+    "business_id": "89efb631-4171-4898-9433-c76c11cdec99",
+    "warehouse_id": "01a2275d-1c3e-7131-a010-c22cccd953fd",
+    "identity_source": "SIGNED_DEV_TEST_READBACK_OWNER",
+    "read_target": {
+      "method": "GET",
+      "path": "/api/v1/mini-app/outbound-documents/89efb631-4171-4898-9433-c76c11cdec99",
+      "query": {
+        "warehouse_id": "01a2275d-1c3e-7131-a010-c22cccd953fd"
+      }
+    },
+    "navigation_status": "OWNER_REVALIDATION_REQUIRED",
+    "test_context_contract": "notification-dev-readback-v1",
+    "business_event_claimed": false
+  }
+}

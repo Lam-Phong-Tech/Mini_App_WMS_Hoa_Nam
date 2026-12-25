@@ -31,7 +31,7 @@ export const USER_AGENT_PREFIX = 'WMSHoaNam-Android/';
  * lúc chạy thì không làm được, mà thêm một thư viện chỉ để lấy một chuỗi thì
  * không đáng.
  */
-export const APP_VERSION = '1.0';
+export const APP_VERSION = '1.0.104-test-20261201';
 
 /** Chuỗi `User-Agent` app gửi đi. */
 export const USER_AGENT = USER_AGENT_PREFIX + APP_VERSION;

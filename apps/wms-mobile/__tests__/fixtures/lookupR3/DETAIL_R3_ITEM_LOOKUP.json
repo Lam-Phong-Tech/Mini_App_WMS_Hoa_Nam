@@ -1,0 +1,755 @@
+{
+    "evidence_kind": "ISOLATED_TEST_FIXTURE_NOT_DEV_HTTP",
+    "http_status": 200,
+    "body": {
+        "success": true,
+        "data": {
+            "sessionId": "cab4c708-05d3-4f88-a2fe-e4f2d1de1bee",
+            "sessionType": "SCAN_BATCH",
+            "sourceTables": [
+                "scan_batches"
+            ],
+            "total": 1,
+            "accepted": 0,
+            "duplicate": 0,
+            "other": 1,
+            "statusTotals": {
+                "RESOLVED": 1
+            },
+            "quantity": null,
+            "quantityStatus": "NOT_RECORDED_IN_SCAN_EVIDENCE",
+            "acceptedStatusValues": [
+                "ACCEPTED"
+            ],
+            "duplicateStatusValues": [
+                "DUPLICATE"
+            ],
+            "events": [
+                {
+                    "activityId": "SCAN:e7a2b607-2087-4cbc-afb4-de6aeb4a7a44",
+                    "recordId": "SCAN:cab4c708-05d3-4f88-a2fe-e4f2d1de1bee",
+                    "eventId": "e7a2b607-2087-4cbc-afb4-de6aeb4a7a44",
+                    "source": "SCAN",
+                    "sourceTable": "scan_record_events",
+                    "business": "SCAN",
+                    "status": "RESOLVED",
+                    "action": "SCAN",
+                    "time": "2026-11-29T09:34:37.000000Z",
+                    "timeStatus": "SOURCE_TIMESTAMP",
+                    "label": null,
+                    "codeId": null,
+                    "quantity": null,
+                    "rawCode": null,
+                    "rawCodePolicy": "OMITTED_MAY_CONTAIN_PII_OR_SECRETS",
+                    "detail": {
+                        "canOpen": false,
+                        "url": null,
+                        "ownerPermissionRechecked": true
+                    },
+                    "attachments": {
+                        "canOpen": false,
+                        "url": null,
+                        "policy": "OWNER_ENDPOINT_REAUTHORIZATION_NO_STORAGE_URL"
+                    },
+                    "isConfirmationReceipt": false
+                }
+            ],
+            "p23": {
+                "contract": "mini-app-p23-read-v4",
+                "revision": "p23-session-evidence-r3",
+                "batch": {
+                    "sessionId": "cab4c708-05d3-4f88-a2fe-e4f2d1de1bee",
+                    "sessionType": "SCAN_BATCH",
+                    "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+                    "sourceTable": "scan_batches",
+                    "batchNo": "LS-20261129163437-CAB4C70805D34F88A2FEE4F2D1DE1BEE",
+                    "batchNoStatus": "SOURCE_VALUE",
+                    "sourceType": "LOOKUP",
+                    "status": "COMPLETED",
+                    "statusStatus": "SOURCE_VALUE",
+                    "createdAt": "2026-11-29T09:34:37.000000Z",
+                    "createdAtSource": "mini_app_lookup_scan_receipts.recorded_at",
+                    "startedAt": "2026-11-29T09:34:31.000000Z",
+                    "endedAt": "2026-11-29T09:34:36.000000Z",
+                    "timePolicy": "DEVICE_REPORTED_LOOKUP_WINDOW_SERVER_RECORDED_AT_SEPARATE",
+                    "session": {
+                        "start": {
+                            "value": "2026-11-29T09:34:31.000000Z",
+                            "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED"
+                        },
+                        "end": {
+                            "value": "2026-11-29T09:34:36.000000Z",
+                            "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED"
+                        },
+                        "status": {
+                            "value": "COMPLETED",
+                            "status": "SERVER_COMMITTED_LOOKUP_OBSERVATION_NOT_DOCUMENT_STATUS"
+                        },
+                        "source": "mini_app_lookup_scan_receipts"
+                    },
+                    "actor": {
+                        "userId": "01a226a8-0dc6-70a1-aa5d-ca4454c1b2a9",
+                        "displayName": null,
+                        "source": "scan_batches.created_by",
+                        "role": "BATCH_CREATOR_NOT_EVENT_ACTOR",
+                        "displayNameStatus": "NOT_PERSISTED_AS_HISTORY_SNAPSHOT"
+                    },
+                    "latestEvent": {
+                        "eventId": "e7a2b607-2087-4cbc-afb4-de6aeb4a7a44",
+                        "activityId": "SCAN:e7a2b607-2087-4cbc-afb4-de6aeb4a7a44",
+                        "sessionId": "cab4c708-05d3-4f88-a2fe-e4f2d1de1bee",
+                        "sourceTable": "scan_record_events",
+                        "status": "RESOLVED",
+                        "eventType": "LOOKUP_RECORDED",
+                        "acceptanceStatus": "RESOLVED_NOT_ACCEPTED",
+                        "createdAt": "2026-11-29T09:34:37.000000Z",
+                        "occurredAt": "2026-11-29T09:34:37.000000Z",
+                        "scannedAt": "2026-11-29T09:34:36.000000Z",
+                        "time": "2026-11-29T09:34:37.000000Z",
+                        "timePolicy": "SERVER_RECORDED_LOOKUP_OBSERVATION_NOT_ORIGINAL_PHYSICAL_SCAN_TIME",
+                        "displayCode": "HN1|SKU=LOOKUP-TEST-SKU|ITEM=LOOKUP-TEST-SERIAL|SER=LOOKUP-TEST-SERIAL",
+                        "rawCode": null,
+                        "rawCodePolicy": "NOT_EXPOSED_USE_AUTHORIZED_DISPLAY_CODE",
+                        "codeType": "QR",
+                        "quantity": null,
+                        "actor": {
+                            "userId": "01a226a8-0dc6-70a1-aa5d-ca4454c1b2a9",
+                            "displayName": "Lookup TEST operator",
+                            "source": "mini_app_lookup_scan_receipts.actor_id",
+                            "role": "EVENT_ACTOR_NOT_BATCH_CREATOR",
+                            "displayNameStatus": "PERSISTED_EVENT_SNAPSHOT",
+                            "identityProof": "AUTHENTICATED_LOOKUP_SUBMITTER_NOT_HARDWARE_ATTESTATION",
+                            "fieldSources": {
+                                "userId": {
+                                    "status": "RECORDED",
+                                    "source": "mini_app_lookup_scan_receipts.actor_id"
+                                },
+                                "displayName": {
+                                    "status": "PERSISTED_EVENT_SNAPSHOT",
+                                    "source": "mini_app_lookup_scan_receipts.actor_name_snapshot"
+                                }
+                            }
+                        },
+                        "actorId": "01a226a8-0dc6-70a1-aa5d-ca4454c1b2a9",
+                        "displayName": "Lookup TEST operator",
+                        "recorderReference": null,
+                        "resolvedReference": {
+                            "kind": "ITEM",
+                            "id": "415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                            "skuId": "01a226a8-0dfc-7256-a08a-667f1163ca79",
+                            "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+                            "readTarget": {
+                                "method": "GET",
+                                "url": "\/api\/v1\/mini-app\/catalog\/items\/415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                                "requiredQuery": {
+                                    "warehouse_id": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf"
+                                },
+                                "permissionRecheckedOnOpen": true
+                            },
+                            "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                        },
+                        "reason": null,
+                        "serial": "LOOKUP-TEST-SERIAL",
+                        "sku": {
+                            "id": "01a226a8-0dfc-7256-a08a-667f1163ca79",
+                            "code": "LOOKUP-TEST-SKU",
+                            "name": "Product outbound test",
+                            "unit": "cai"
+                        },
+                        "issuedQuantity": null,
+                        "relatedDocument": null,
+                        "fieldSources": {
+                            "displayCode": {
+                                "status": "SAFE_PERSISTED_IDENTIFIER",
+                                "source": "mini_app_lookup_scan_receipts.raw_code"
+                            },
+                            "codeType": {
+                                "status": "CLIENT_REPORTED_CODE_TYPE",
+                                "source": "mini_app_lookup_scan_receipts.code_type"
+                            },
+                            "createdAt": {
+                                "status": "RECORDED",
+                                "source": "mini_app_lookup_scan_receipts.recorded_at"
+                            },
+                            "occurredAt": {
+                                "status": "RECORDED",
+                                "source": "mini_app_lookup_scan_receipts.recorded_at",
+                                "semanticRole": "SERVER_RECORDED_LOOKUP_OBSERVATION"
+                            },
+                            "scannedAt": {
+                                "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED",
+                                "source": "mini_app_lookup_scan_receipts.device_decoded_at",
+                                "semanticRole": "DEVICE_DECODED_AT_NOT_SERVER_CLOCK"
+                            },
+                            "quantity": {
+                                "status": "NOT_APPLICABLE_LOOKUP_NO_STOCK",
+                                "source": null
+                            },
+                            "actor": {
+                                "status": "RECORDED",
+                                "source": "mini_app_lookup_scan_receipts.actor_id"
+                            },
+                            "status": {
+                                "status": "LOOKUP_RESOLVED_NOT_ACCEPTED",
+                                "source": "mini_app_lookup_scan_receipts.state"
+                            },
+                            "recorderReference": {
+                                "status": "NOT_ESTABLISHED",
+                                "source": null
+                            },
+                            "resolvedReference": {
+                                "status": "SERVER_RESOLVED_FROZEN_AT_LOOKUP",
+                                "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                            },
+                            "serial": {
+                                "status": "SERVER_RESOLVED_FROZEN_AT_LOOKUP",
+                                "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                            },
+                            "sku": {
+                                "status": "SERVER_RESOLVED_FROZEN_AT_LOOKUP",
+                                "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                            },
+                            "reason": {
+                                "status": "POLICY_WITHHELD_MAY_CONTAIN_PII",
+                                "source": null
+                            },
+                            "eventType": {
+                                "status": "WRITER_LOOKUP_OPERATION",
+                                "source": "mini_app_lookup_scan_receipts.state"
+                            },
+                            "relatedDocument": {
+                                "status": "NOT_ESTABLISHED",
+                                "source": "VERIFIED_EVENT_OWNER_LINE_DOCUMENT_FK"
+                            },
+                            "issuedQuantity": {
+                                "status": "NOT_APPLICABLE",
+                                "source": "POSTED_COMPONENT_ITEMS_AND_OWNER_LEDGER"
+                            }
+                        },
+                        "isConfirmationReceipt": false,
+                        "inputMethod": "CAMERA",
+                        "inputMethodStatus": "CLIENT_REPORTED_INPUT_METHOD",
+                        "deviceTiming": {
+                            "startedAt": "2026-11-29T09:34:31.000000Z",
+                            "decodedAt": "2026-11-29T09:34:36.000000Z",
+                            "endedAt": "2026-11-29T09:34:36.000000Z",
+                            "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED"
+                        },
+                        "targetSnapshot": {
+                            "kind": "ITEM",
+                            "id": "415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                            "skuId": "01a226a8-0dfc-7256-a08a-667f1163ca79",
+                            "skuCode": "LOOKUP-TEST-SKU",
+                            "skuName": "Product outbound test",
+                            "skuType": "PRODUCT",
+                            "skuStatus": "ACTIVE",
+                            "unit": "cai",
+                            "serial": "LOOKUP-TEST-SERIAL",
+                            "itemCode": "LOOKUP-TEST-SERIAL",
+                            "itemStatus": "IN_STOCK",
+                            "version": 1,
+                            "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+                            "source": "SERVER_CATALOG_RESOLUTION_FROZEN_AT_LOOKUP",
+                            "readTarget": {
+                                "method": "GET",
+                                "url": "\/api\/v1\/mini-app\/catalog\/items\/415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                                "requiredQuery": {
+                                    "warehouse_id": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf"
+                                },
+                                "permissionRecheckedOnOpen": true
+                            }
+                        },
+                        "targetSnapshotStatus": "SERVER_RESOLVED_FROZEN_AT_LOOKUP"
+                    },
+                    "latestEventStatus": "AVAILABLE_RETAINED_EVENTS",
+                    "businessLinks": [],
+                    "businessLinksStatus": "NOT_APPLICABLE_LOOKUP_NO_BUSINESS_DOCUMENT",
+                    "issuedQuantity": null,
+                    "issuedQuantityStatus": "NO_AUTHORITATIVE_BATCH_POSTING_QUANTITY",
+                    "isConfirmationReceipt": false,
+                    "detail": {
+                        "canOpen": true,
+                        "url": "\/api\/v1\/mini-app\/history\/scan-sessions\/cab4c708-05d3-4f88-a2fe-e4f2d1de1bee",
+                        "requiredQuery": {
+                            "warehouse_id": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf"
+                        },
+                        "ownerPermissionRechecked": true
+                    },
+                    "contract": "mini-app-p23-read-v4",
+                    "revision": "p23-session-evidence-r3",
+                    "warehouse": {
+                        "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+                        "code": "KHO-TONG-HN",
+                        "name": "Kho tổng Hoa Nam",
+                        "nameStatus": "CURRENT_DIRECTORY_NOT_HISTORICAL_SNAPSHOT",
+                        "source": "warehouses"
+                    },
+                    "counts": {
+                        "total": 1,
+                        "accepted": 0,
+                        "duplicate": 0,
+                        "other": 1,
+                        "statusTotals": {
+                            "RESOLVED": 1
+                        },
+                        "quantity": null,
+                        "quantityStatus": "NOT_RECORDED_IN_SCAN_EVIDENCE",
+                        "acceptedStatusValues": [
+                            "ACCEPTED"
+                        ],
+                        "duplicateStatusValues": [
+                            "DUPLICATE"
+                        ],
+                        "explicitRejected": 0,
+                        "rejected": null,
+                        "countStatus": "AVAILABLE_RETAINED_EVENTS",
+                        "statusMapping": {
+                            "RESOLVED": "RESOLVED_NOT_ACCEPTED",
+                            "REJECTED": "EXPLICIT_REJECTED_NOT_TOTAL_REJECTED",
+                            "OTHER": "OTHER_NOT_REJECTED"
+                        },
+                        "issuedQuantity": null,
+                        "issuedQuantityStatus": "NO_AUTHORITATIVE_BATCH_POSTING_QUANTITY",
+                        "rejectionMappingStatus": "RESOLVED_NOT_ACCEPTED_OTHER_NOT_REJECTED",
+                        "isConfirmationReceipt": false
+                    },
+                    "summary": {
+                        "verifiedValidCodes": {
+                            "value": null,
+                            "status": "NOT_APPLICABLE_LOOKUP_NOT_ADMISSION",
+                            "unit": "UNIQUE_CODE",
+                            "source": "LOOKUP_RESOLVED_NOT_ACCEPTED"
+                        },
+                        "explicitRejectedAttempts": {
+                            "value": 0,
+                            "status": "RECORDED_RESULTS",
+                            "unit": "ATTEMPT",
+                            "source": "EXACT_REJECTED_RESULT_ONLY"
+                        },
+                        "duplicateAttempts": {
+                            "value": 0,
+                            "status": "RECORDED_RESULTS",
+                            "unit": "ATTEMPT",
+                            "source": "EXACT_DUPLICATE_RESULT_ONLY"
+                        },
+                        "issuedComponentQuantity": {
+                            "value": null,
+                            "status": "NOT_APPLICABLE_LOOKUP_NO_STOCK",
+                            "unit": "COMPONENT_UNIT",
+                            "source": "POSTED_ITEMS_MATCH_NEGATIVE_OWNER_LEDGER"
+                        },
+                        "scope": "WHOLE_SESSION_AT_ASOF_NOT_PAGE_OR_EVENT_FILTER",
+                        "asOf": "2026-11-29T09:34:37.000000Z",
+                        "resolvedIsAccepted": false,
+                        "otherIsRejected": false,
+                        "resolvedLookupCodes": {
+                            "value": 1,
+                            "status": "VERIFIED_SERVER_LOOKUP_RESOLUTION",
+                            "unit": "LOOKUP_OBSERVATION",
+                            "source": "mini_app_lookup_scan_receipts.state"
+                        }
+                    },
+                    "relatedDocuments": [],
+                    "relatedDocumentsStatus": "NOT_APPLICABLE_LOOKUP_NO_BUSINESS_DOCUMENT",
+                    "primaryDocument": null,
+                    "primaryDocumentStatus": "NOT_APPLICABLE_LOOKUP_NO_BUSINESS_DOCUMENT",
+                    "scanners": [
+                        {
+                            "userId": "01a226a8-0dc6-70a1-aa5d-ca4454c1b2a9",
+                            "displayName": "Lookup TEST operator",
+                            "source": "mini_app_lookup_scan_receipts.actor_id",
+                            "role": "EVENT_ACTOR_NOT_BATCH_CREATOR",
+                            "displayNameStatus": "PERSISTED_EVENT_SNAPSHOT",
+                            "identityProof": "AUTHENTICATED_LOOKUP_SUBMITTER_NOT_HARDWARE_ATTESTATION",
+                            "fieldSources": {
+                                "userId": {
+                                    "status": "RECORDED",
+                                    "source": "mini_app_lookup_scan_receipts.actor_id"
+                                },
+                                "displayName": {
+                                    "status": "PERSISTED_EVENT_SNAPSHOT",
+                                    "source": "mini_app_lookup_scan_receipts.actor_name_snapshot"
+                                }
+                            }
+                        }
+                    ],
+                    "recorders": null,
+                    "recordersStatus": "NOT_RECORDED",
+                    "scannersStatus": "PERSISTED_EVENT_ACTORS",
+                    "scanActivity": {
+                        "eventCount": 1,
+                        "firstScannedAt": "2026-11-29T09:34:36.000000Z",
+                        "lastScannedAt": "2026-11-29T09:34:36.000000Z",
+                        "status": "RECORDED_SCAN_EVENTS",
+                        "timestampCoverage": "COMPLETE_RECORDED_SCANNED_AT",
+                        "physicalScanRangeStatus": "CLIENT_REPORTED_NOT_SERVER_ATTESTED",
+                        "recordedSourceTimestampRange": {
+                            "first": "2026-11-29T09:34:36.000000Z",
+                            "last": "2026-11-29T09:34:36.000000Z",
+                            "source": "mini_app_lookup_scan_receipts.device_decoded_at"
+                        },
+                        "policy": "CLIENT_REPORTED_LOOKUP_DECODE_TIME_NOT_HARDWARE_ATTESTATION"
+                    },
+                    "fieldSources": {
+                        "batchNo": {
+                            "status": "RECORDED",
+                            "source": "mini_app_lookup_scan_receipts.batch_no"
+                        },
+                        "createdAt": {
+                            "status": "RECORDED",
+                            "source": "mini_app_lookup_scan_receipts.recorded_at"
+                        },
+                        "startedAt": {
+                            "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED",
+                            "source": "mini_app_lookup_scan_receipts.device_started_at"
+                        },
+                        "endedAt": {
+                            "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED",
+                            "source": "mini_app_lookup_scan_receipts.device_ended_at"
+                        },
+                        "status": {
+                            "status": "SERVER_COMMITTED_LOOKUP_OBSERVATION_NOT_DOCUMENT_STATUS",
+                            "source": "mini_app_lookup_scan_receipts.state"
+                        },
+                        "scanners": {
+                            "status": "PERSISTED_EVENT_ACTORS",
+                            "source": "PERSISTED_EVENT_ACTOR_ID_ONLY_NO_RECORDER_OR_AUDIT_FALLBACK"
+                        },
+                        "recorders": {
+                            "status": "NOT_RECORDED",
+                            "source": "VERIFIED_OWNER_SCAN_EVIDENCE_RECORDER"
+                        },
+                        "scanActivity": {
+                            "status": "RECORDED_SCAN_EVENTS",
+                            "source": "SCOPED_RETAINED_EVENTS_AND_SCANNED_AT_ONLY"
+                        },
+                        "primaryDocument": {
+                            "status": "NOT_ESTABLISHED",
+                            "source": "EVENT_OWNER_FK_LINE_DOCUMENT_WAREHOUSE"
+                        }
+                    },
+                    "lookupObservation": {
+                        "recordedAt": "2026-11-29T09:34:37.000000Z",
+                        "inputMethod": "CAMERA",
+                        "source": "mini_app_lookup_scan_receipts",
+                        "version": 1,
+                        "actorProof": "AUTHENTICATED_LOOKUP_SUBMITTER_NOT_HARDWARE_ATTESTATION",
+                        "stockEffect": "NONE"
+                    }
+                },
+                "counts": {
+                    "total": 1,
+                    "accepted": 0,
+                    "duplicate": 0,
+                    "other": 1,
+                    "statusTotals": {
+                        "RESOLVED": 1
+                    },
+                    "quantity": null,
+                    "quantityStatus": "NOT_RECORDED_IN_SCAN_EVIDENCE",
+                    "acceptedStatusValues": [
+                        "ACCEPTED"
+                    ],
+                    "duplicateStatusValues": [
+                        "DUPLICATE"
+                    ],
+                    "explicitRejected": 0,
+                    "rejected": null,
+                    "countStatus": "AVAILABLE_RETAINED_EVENTS",
+                    "statusMapping": {
+                        "RESOLVED": "RESOLVED_NOT_ACCEPTED",
+                        "REJECTED": "EXPLICIT_REJECTED_NOT_TOTAL_REJECTED",
+                        "OTHER": "OTHER_NOT_REJECTED"
+                    },
+                    "issuedQuantity": null,
+                    "issuedQuantityStatus": "NO_AUTHORITATIVE_BATCH_POSTING_QUANTITY",
+                    "rejectionMappingStatus": "RESOLVED_NOT_ACCEPTED_OTHER_NOT_REJECTED",
+                    "isConfirmationReceipt": false
+                },
+                "summary": {
+                    "verifiedValidCodes": {
+                        "value": null,
+                        "status": "NOT_APPLICABLE_LOOKUP_NOT_ADMISSION",
+                        "unit": "UNIQUE_CODE",
+                        "source": "LOOKUP_RESOLVED_NOT_ACCEPTED"
+                    },
+                    "explicitRejectedAttempts": {
+                        "value": 0,
+                        "status": "RECORDED_RESULTS",
+                        "unit": "ATTEMPT",
+                        "source": "EXACT_REJECTED_RESULT_ONLY"
+                    },
+                    "duplicateAttempts": {
+                        "value": 0,
+                        "status": "RECORDED_RESULTS",
+                        "unit": "ATTEMPT",
+                        "source": "EXACT_DUPLICATE_RESULT_ONLY"
+                    },
+                    "issuedComponentQuantity": {
+                        "value": null,
+                        "status": "NOT_APPLICABLE_LOOKUP_NO_STOCK",
+                        "unit": "COMPONENT_UNIT",
+                        "source": "POSTED_ITEMS_MATCH_NEGATIVE_OWNER_LEDGER"
+                    },
+                    "scope": "WHOLE_SESSION_AT_ASOF_NOT_PAGE_OR_EVENT_FILTER",
+                    "asOf": "2026-11-29T09:34:37.000000Z",
+                    "resolvedIsAccepted": false,
+                    "otherIsRejected": false,
+                    "resolvedLookupCodes": {
+                        "value": 1,
+                        "status": "VERIFIED_SERVER_LOOKUP_RESOLUTION",
+                        "unit": "LOOKUP_OBSERVATION",
+                        "source": "mini_app_lookup_scan_receipts.state"
+                    }
+                },
+                "events": [
+                    {
+                        "eventId": "e7a2b607-2087-4cbc-afb4-de6aeb4a7a44",
+                        "activityId": "SCAN:e7a2b607-2087-4cbc-afb4-de6aeb4a7a44",
+                        "sessionId": "cab4c708-05d3-4f88-a2fe-e4f2d1de1bee",
+                        "sourceTable": "scan_record_events",
+                        "status": "RESOLVED",
+                        "eventType": "LOOKUP_RECORDED",
+                        "acceptanceStatus": "RESOLVED_NOT_ACCEPTED",
+                        "createdAt": "2026-11-29T09:34:37.000000Z",
+                        "occurredAt": "2026-11-29T09:34:37.000000Z",
+                        "scannedAt": "2026-11-29T09:34:36.000000Z",
+                        "time": "2026-11-29T09:34:37.000000Z",
+                        "timePolicy": "SERVER_RECORDED_LOOKUP_OBSERVATION_NOT_ORIGINAL_PHYSICAL_SCAN_TIME",
+                        "displayCode": "HN1|SKU=LOOKUP-TEST-SKU|ITEM=LOOKUP-TEST-SERIAL|SER=LOOKUP-TEST-SERIAL",
+                        "rawCode": null,
+                        "rawCodePolicy": "NOT_EXPOSED_USE_AUTHORIZED_DISPLAY_CODE",
+                        "codeType": "QR",
+                        "quantity": null,
+                        "actor": {
+                            "userId": "01a226a8-0dc6-70a1-aa5d-ca4454c1b2a9",
+                            "displayName": "Lookup TEST operator",
+                            "source": "mini_app_lookup_scan_receipts.actor_id",
+                            "role": "EVENT_ACTOR_NOT_BATCH_CREATOR",
+                            "displayNameStatus": "PERSISTED_EVENT_SNAPSHOT",
+                            "identityProof": "AUTHENTICATED_LOOKUP_SUBMITTER_NOT_HARDWARE_ATTESTATION",
+                            "fieldSources": {
+                                "userId": {
+                                    "status": "RECORDED",
+                                    "source": "mini_app_lookup_scan_receipts.actor_id"
+                                },
+                                "displayName": {
+                                    "status": "PERSISTED_EVENT_SNAPSHOT",
+                                    "source": "mini_app_lookup_scan_receipts.actor_name_snapshot"
+                                }
+                            }
+                        },
+                        "actorId": "01a226a8-0dc6-70a1-aa5d-ca4454c1b2a9",
+                        "displayName": "Lookup TEST operator",
+                        "recorderReference": null,
+                        "resolvedReference": {
+                            "kind": "ITEM",
+                            "id": "415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                            "skuId": "01a226a8-0dfc-7256-a08a-667f1163ca79",
+                            "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+                            "readTarget": {
+                                "method": "GET",
+                                "url": "\/api\/v1\/mini-app\/catalog\/items\/415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                                "requiredQuery": {
+                                    "warehouse_id": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf"
+                                },
+                                "permissionRecheckedOnOpen": true
+                            },
+                            "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                        },
+                        "reason": null,
+                        "serial": "LOOKUP-TEST-SERIAL",
+                        "sku": {
+                            "id": "01a226a8-0dfc-7256-a08a-667f1163ca79",
+                            "code": "LOOKUP-TEST-SKU",
+                            "name": "Product outbound test",
+                            "unit": "cai"
+                        },
+                        "issuedQuantity": null,
+                        "relatedDocument": null,
+                        "fieldSources": {
+                            "displayCode": {
+                                "status": "SAFE_PERSISTED_IDENTIFIER",
+                                "source": "mini_app_lookup_scan_receipts.raw_code"
+                            },
+                            "codeType": {
+                                "status": "CLIENT_REPORTED_CODE_TYPE",
+                                "source": "mini_app_lookup_scan_receipts.code_type"
+                            },
+                            "createdAt": {
+                                "status": "RECORDED",
+                                "source": "mini_app_lookup_scan_receipts.recorded_at"
+                            },
+                            "occurredAt": {
+                                "status": "RECORDED",
+                                "source": "mini_app_lookup_scan_receipts.recorded_at",
+                                "semanticRole": "SERVER_RECORDED_LOOKUP_OBSERVATION"
+                            },
+                            "scannedAt": {
+                                "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED",
+                                "source": "mini_app_lookup_scan_receipts.device_decoded_at",
+                                "semanticRole": "DEVICE_DECODED_AT_NOT_SERVER_CLOCK"
+                            },
+                            "quantity": {
+                                "status": "NOT_APPLICABLE_LOOKUP_NO_STOCK",
+                                "source": null
+                            },
+                            "actor": {
+                                "status": "RECORDED",
+                                "source": "mini_app_lookup_scan_receipts.actor_id"
+                            },
+                            "status": {
+                                "status": "LOOKUP_RESOLVED_NOT_ACCEPTED",
+                                "source": "mini_app_lookup_scan_receipts.state"
+                            },
+                            "recorderReference": {
+                                "status": "NOT_ESTABLISHED",
+                                "source": null
+                            },
+                            "resolvedReference": {
+                                "status": "SERVER_RESOLVED_FROZEN_AT_LOOKUP",
+                                "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                            },
+                            "serial": {
+                                "status": "SERVER_RESOLVED_FROZEN_AT_LOOKUP",
+                                "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                            },
+                            "sku": {
+                                "status": "SERVER_RESOLVED_FROZEN_AT_LOOKUP",
+                                "source": "mini_app_lookup_scan_receipts.target_snapshot"
+                            },
+                            "reason": {
+                                "status": "POLICY_WITHHELD_MAY_CONTAIN_PII",
+                                "source": null
+                            },
+                            "eventType": {
+                                "status": "WRITER_LOOKUP_OPERATION",
+                                "source": "mini_app_lookup_scan_receipts.state"
+                            },
+                            "relatedDocument": {
+                                "status": "NOT_ESTABLISHED",
+                                "source": "VERIFIED_EVENT_OWNER_LINE_DOCUMENT_FK"
+                            },
+                            "issuedQuantity": {
+                                "status": "NOT_APPLICABLE",
+                                "source": "POSTED_COMPONENT_ITEMS_AND_OWNER_LEDGER"
+                            }
+                        },
+                        "isConfirmationReceipt": false,
+                        "inputMethod": "CAMERA",
+                        "inputMethodStatus": "CLIENT_REPORTED_INPUT_METHOD",
+                        "deviceTiming": {
+                            "startedAt": "2026-11-29T09:34:31.000000Z",
+                            "decodedAt": "2026-11-29T09:34:36.000000Z",
+                            "endedAt": "2026-11-29T09:34:36.000000Z",
+                            "status": "CLIENT_REPORTED_NOT_SERVER_ATTESTED"
+                        },
+                        "targetSnapshot": {
+                            "kind": "ITEM",
+                            "id": "415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                            "skuId": "01a226a8-0dfc-7256-a08a-667f1163ca79",
+                            "skuCode": "LOOKUP-TEST-SKU",
+                            "skuName": "Product outbound test",
+                            "skuType": "PRODUCT",
+                            "skuStatus": "ACTIVE",
+                            "unit": "cai",
+                            "serial": "LOOKUP-TEST-SERIAL",
+                            "itemCode": "LOOKUP-TEST-SERIAL",
+                            "itemStatus": "IN_STOCK",
+                            "version": 1,
+                            "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+                            "source": "SERVER_CATALOG_RESOLUTION_FROZEN_AT_LOOKUP",
+                            "readTarget": {
+                                "method": "GET",
+                                "url": "\/api\/v1\/mini-app\/catalog\/items\/415fc6c4-73ec-4aa0-8472-db3d2c6e016e",
+                                "requiredQuery": {
+                                    "warehouse_id": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf"
+                                },
+                                "permissionRecheckedOnOpen": true
+                            }
+                        },
+                        "targetSnapshotStatus": "SERVER_RESOLVED_FROZEN_AT_LOOKUP"
+                    }
+                ],
+                "relatedDocuments": [],
+                "batchSources": {
+                    "scan_batch": {
+                        "status": "INCLUDED",
+                        "eventSource": "scan_events",
+                        "eventStatus": "INCLUDED",
+                        "fields": {
+                            "source_type": true,
+                            "source_id": true,
+                            "created_by": true,
+                            "created_at": true
+                        }
+                    },
+                    "scan_batches": {
+                        "status": "INCLUDED",
+                        "eventSource": "scan_record_events",
+                        "eventStatus": "INCLUDED",
+                        "fields": {
+                            "source_type": true,
+                            "source_id": true,
+                            "created_by": true,
+                            "created_at": true
+                        }
+                    }
+                },
+                "eventProjectionStatus": "PERSISTED_EVIDENCE_WITH_PRIVACY_V4",
+                "retentionStatus": "NOT_PUBLISHED",
+                "versionStatus": "NO_PERSISTED_BATCH_VERSION",
+                "isConfirmationReceipt": false
+            }
+        },
+        "meta": {
+            "contract": "mini-app-p08-v1",
+            "warehouseId": "01a226a8-0dc4-72e0-a0d4-46e7245cd4bf",
+            "timestamp_contract": "history-timestamps-v1",
+            "timestamp_storage_policy": "AWARE_PRESERVE_INSTANT_NAIVE_SOURCE_VIETNAM_WALL_CLOCK",
+            "organizationScope": [],
+            "tenantIsolation": "SINGLE_TENANT_DATABASE_REQUIRED",
+            "sources": {
+                "DOCUMENT": {
+                    "status": "FORBIDDEN"
+                },
+                "WARRANTY": {
+                    "status": "FORBIDDEN"
+                },
+                "NFC": {
+                    "status": "NOT_REQUESTED"
+                },
+                "SCAN": {
+                    "status": "INCLUDED",
+                    "adapters": {
+                        "scan_events": "INCLUDED",
+                        "scan_record_events": "INCLUDED"
+                    }
+                }
+            },
+            "countUnit": "ACTIVITY",
+            "dateMode": "ALL",
+            "timezone": "Asia\/Ho_Chi_Minh",
+            "asOf": "2026-11-29T09:34:37.000000Z",
+            "snapshot": {
+                "id": "15ddfb63-34e9-4b85-a6f3-38e51045e7e3",
+                "observed_at": "2026-11-29T09:34:37.000000Z",
+                "consistency": "ENCLOSING_TRANSACTION",
+                "cross_request_snapshot": false
+            },
+            "scopePolicy": "PERSISTED_OWNER_WAREHOUSE_BEFORE_DEDUP_AND_TOTAL",
+            "coveragePolicy": "ONLY_PERSISTED_SCOPED_EVENTS_NOT_ALL_BUSINESS_RECORDS",
+            "nfcLegacyPolicy": "EXCLUDED_WHEN_ASSIGNMENT_WAREHOUSE_NOT_RECORDED",
+            "paginationConsistency": "KEYSET_UPPER_BOUND_NOT_FROZEN_SNAPSHOT",
+            "historyExportAvailable": false,
+            "p23_contract": "mini-app-p23-read-v4",
+            "p23_revision": "p23-session-evidence-r3",
+            "total": 1,
+            "limit": 20,
+            "nextCursor": null,
+            "hasMore": false,
+            "request_id": "a07fbe94-ad61-4c96-9ee9-2f9f82765ad7",
+            "timestamp": "2026-11-29T16:34:37+07:00"
+        }
+    }
+}

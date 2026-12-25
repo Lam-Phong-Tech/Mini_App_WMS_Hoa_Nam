@@ -1,3 +1,15 @@
+@import '../theme/kitV3/hn-tokens.css';
+:root { color-scheme:light; }
+/* Package the same Inter faces as the APK; the old variable-font paths were absent. */
+@font-face {font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url('../../android/app/src/main/res/font/inter_regular.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url('../../android/app/src/main/res/font/inter_medium.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url('../../android/app/src/main/res/font/inter_semibold.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url('../../android/app/src/main/res/font/inter_bold.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:italic;font-weight:400;font-display:swap;src:url('../../android/app/src/main/res/font/inter_regular_italic.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:italic;font-weight:500;font-display:swap;src:url('../../android/app/src/main/res/font/inter_medium_italic.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:italic;font-weight:600;font-display:swap;src:url('../../android/app/src/main/res/font/inter_semibold_italic.ttf') format('truetype')}
+@font-face {font-family:Inter;font-style:italic;font-weight:700;font-display:swap;src:url('../../android/app/src/main/res/font/inter_bold_italic.ttf') format('truetype')}
+
 @font-face {
   font-family: 'Public Sans';
   font-style: normal;
@@ -33,6 +45,146 @@
 html,
 body,
 #root {
-  font-family: 'Public Sans', Arial, sans-serif;
-  background: #f3f8fb;
+  font-family: Arial, sans-serif;
+  font-optical-sizing: none;
+  background: var(--hn-bg-canvas);
+}
+
+html,
+body,
+#root,
+div,
+span,
+p,
+input,
+textarea,
+button,
+* {
+  -webkit-text-size-adjust: 100% !important;
+  -moz-text-size-adjust: 100% !important;
+  -ms-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+html[data-hn-frame='host'],
+body[data-hn-frame='host'] {
+  overflow: hidden;
+}
+
+body[data-hn-frame='host'] {
+  align-items: flex-start;
+  display: flex;
+  justify-content: center;
+}
+
+html[data-hn-frame='inner'],
+body[data-hn-frame='inner'],
+html[data-hn-frame='inner'] #root {
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* P01 focus must not add a browser outline/inner ring to the LOCKED field. */
+input:focus,
+textarea:focus,
+select:focus {
+  box-shadow: none;
+}
+
+textarea[data-hn-input] {
+  resize: none;
+  box-sizing: border-box;
+}
+
+/* Buttons keep an accessible keyboard ring without colliding with field helpers. */
+[role='button']:not([data-hn-select='field']):focus-visible,
+button:not([data-hn-select='field']):focus-visible {
+  outline: 2px solid var(--hn-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--hn-focus-offset);
+}
+
+[role='radio']:focus-visible,
+[role='checkbox']:focus-visible {
+  outline: 2px solid var(--hn-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Keep focus cues inside the rounded field boundary; never protrude 5px into helperText/labels. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--hn-focus-ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hn-focus-ring) 16%, transparent);
+}
+
+/* Text inputs with icons focus their existing frame, never the inner text box.
+   Direct-child matching avoids lighting a whole form, card, modal or page.
+   No wrapper nodes/listeners are added, preserving refs, selection and IME. */
+[data-hn-input='inner']:focus,
+[data-hn-input='inner']:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+:where(div):has(> [data-hn-input='inner']:not([data-hn-quiet='true'])[data-hn-disabled='false']):focus-within,
+[data-hn-input='self']:not([data-hn-quiet='true'])[data-hn-disabled='false']:focus,
+[data-hn-select='field'][data-hn-disabled='false']:focus-visible {
+  border-color: var(--hn-focus-ring) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hn-focus-ring) 16%, transparent) !important;
+}
+
+:where(div):has(> [data-hn-input='inner'][data-hn-quiet='true'][data-hn-disabled='false']):focus-within,
+[data-hn-input='self'][data-hn-quiet='true'][data-hn-disabled='false']:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* An eye/clear button belongs to the same field frame, not a second square. */
+:where(div):has(> [data-hn-input='inner'][data-hn-disabled='false']) [role='button']:focus-visible,
+:where(div):has(> [data-hn-input='inner'][data-hn-disabled='false']) button:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+:where(div):has(> [data-hn-input='inner'][data-hn-invalid='true'][data-hn-disabled='false']):focus-within,
+[data-hn-input='self'][data-hn-invalid='true'][data-hn-disabled='false']:focus,
+[data-hn-select='field'][data-hn-invalid='true'][data-hn-disabled='false']:focus-visible {
+  border-color: var(--hn-input-invalid-border) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hn-input-invalid-border) 16%, transparent) !important;
+}
+
+[data-hn-input='self'][data-hn-disabled='true']:focus,
+[data-hn-select='field'][data-hn-disabled='true']:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* The browser's autofill paint must not create a blue rectangle between icons.
+   Preserve the real input, password manager, ref, selection and IME. */
+[data-hn-input]:autofill,
+[data-hn-input]:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--hn-input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--hn-input-bg) inset !important;
+  -webkit-text-fill-color: var(--hn-text-primary) !important;
+  caret-color: var(--hn-focus-ring);
+}
+[data-hn-readonly='true']:autofill,
+[data-hn-readonly='true']:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--hn-input-readonly-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--hn-input-readonly-bg) inset !important;
+}
+[data-hn-disabled='true']:autofill,
+[data-hn-disabled='true']:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--hn-action-disabled-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--hn-action-disabled-bg) inset !important;
+  -webkit-text-fill-color: var(--hn-action-disabled-fg) !important;
+}
+[data-hn-input]::selection {
+  background: var(--hn-selection-bg);
+  color: var(--hn-selection-fg);
 }

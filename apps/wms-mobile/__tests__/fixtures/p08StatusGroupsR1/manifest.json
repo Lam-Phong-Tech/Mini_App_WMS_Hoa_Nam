@@ -1,0 +1,157 @@
+{
+  "scope": "ISOLATED HTTP fixtures; never business source or native delivery evidence",
+  "files": [
+    {
+      "file": "sqlite/ALL_PARTIAL_SOURCE_200.json",
+      "sha256": "1969913ea7b600919987232391214cadd289ae05523fea41000584c3ba705a13"
+    },
+    {
+      "file": "sqlite/DISCOVERY_200.json",
+      "sha256": "26b54f18a412941c60bbe23fbba3899abfb38af9298499192639974018f8d968"
+    },
+    {
+      "file": "sqlite/GROUP_INVALID_422.json",
+      "sha256": "cc806f2ccf132b8a7966cba236b394598e1cbf8ead50d442d2ceae9a56b472cd"
+    },
+    {
+      "file": "sqlite/GROUP_NOT_APPLICABLE_422.json",
+      "sha256": "9e5e2821cd42966959849082be634d80d2e4e22fea294e1c6cf3a56cfb7fd48e"
+    },
+    {
+      "file": "sqlite/GROUP_SOURCE_UNAVAILABLE_503.json",
+      "sha256": "9d241f51882d47352a022d0c922b68ca0c0b2192aa968e1a99db01a3d9cfebc1"
+    },
+    {
+      "file": "sqlite/LEGACY_RAW_STATUS_200.json",
+      "sha256": "2d21ded02f16fa76d3e11abcab3223004ffabae88decd0e1a0ffcdaf41478e86"
+    },
+    {
+      "file": "sqlite/LOOKUP_IDENTITY_MISMATCH_PARTIAL_200.json",
+      "sha256": "6e44b1804ed71bd2eb7c12e2c86cdf01d8eea7a140b9c49a3da086df2f59de3a"
+    },
+    {
+      "file": "sqlite/LOOKUP_OBSERVATION_RECORDED_200.json",
+      "sha256": "8cf1dcb04742c2a20661f9c0faf5dda74d10eb4ef892b5b01ac16d26c92fc0ef"
+    },
+    {
+      "file": "sqlite/MEMBERSHIP_STALE_422.json",
+      "sha256": "dac02e27a80436f22835d0dde87ec54522f70b0dc8b4ce06505629d6f01b320d"
+    },
+    {
+      "file": "sqlite/NFC_LINKED_200.json",
+      "sha256": "f75854f4aee8987531a2f3d39545ea9e99bc4357007f63e3bbf1a2dfd16061bb"
+    },
+    {
+      "file": "sqlite/POSTED_DOCUMENT_RECORDED_200.json",
+      "sha256": "f3343439c968efb44e81ebad6a591266e64d0f5dce29f148f9ad10cee3d2ae01"
+    },
+    {
+      "file": "sqlite/SCAN_ACCEPTANCE_200.json",
+      "sha256": "1479dce7702f54c2411870a892e586df6be10323a8a50414798ae1d1eb756c4e"
+    },
+    {
+      "file": "sqlite/STATUS_AND_EVENT_EVIDENCE_200.json",
+      "sha256": "a70c78bea3d1e90f0707be42c74623adba0e20120bd7518024c6180f22c9f1fc"
+    },
+    {
+      "file": "sqlite/WAITING_WEB_PAGE_1_200.json",
+      "sha256": "8f12d898db71a162636793f4894a099be54ecaa2cd11bd2e79e4786bfc5e7a84"
+    },
+    {
+      "file": "sqlite/WAITING_WEB_PARTIAL_NULL_TOTAL_200.json",
+      "sha256": "754a716adc394087554888174bac43511ea9d5b40181a8b8b4632e980f7c1e10"
+    },
+    {
+      "file": "sqlite/WAITING_WEB_PARTIAL_SUMMARY_200.json",
+      "sha256": "158c1a8bf78b586eebfe9a8c354ed090c32a7e95e5b54309e80e413f5f00d09e"
+    },
+    {
+      "file": "sqlite/WAITING_WEB_RECORDS_200.json",
+      "sha256": "3ddddd39a56057b5393657c62b062f7f70691e0fd04fb1fefa0796af3a08f5a4"
+    },
+    {
+      "file": "sqlite/WAITING_WEB_SUMMARY_200.json",
+      "sha256": "741f8d119a0101f492038c00d68c24516ccc3c02953b0808a4c85c2471f7cbd0"
+    },
+    {
+      "file": "sqlite/WARRANTY_PROCESSING_EVENT_200.json",
+      "sha256": "ab9b6bdd29ee54119054d4fb9a1d44b25c4210bb13d70a40bda38c81304153b3"
+    },
+    {
+      "file": "postgres/ALL_PARTIAL_SOURCE_200.json",
+      "sha256": "4cce98d45712bc674864254b65910b43135aed79b3b05e658212b7e6dc21062d"
+    },
+    {
+      "file": "postgres/DISCOVERY_200.json",
+      "sha256": "607c739187a08c05b424fa9e8bcbccde6ffb639c4b11715aa33383ac6f3b3342"
+    },
+    {
+      "file": "postgres/GROUP_INVALID_422.json",
+      "sha256": "b230a3239fffc3b541032e9e3a1325071686b3a79edcf637772a8688ffbe0a71"
+    },
+    {
+      "file": "postgres/GROUP_NOT_APPLICABLE_422.json",
+      "sha256": "59523172ffc465477ede04c9d5659ae306b3c5e74a2e06ef818460a16881107d"
+    },
+    {
+      "file": "postgres/GROUP_SOURCE_UNAVAILABLE_503.json",
+      "sha256": "eeb09fd56d8c460ca88abf7e1011e9c96f208384172a72ff4dee90fd9280b5d0"
+    },
+    {
+      "file": "postgres/LEGACY_RAW_STATUS_200.json",
+      "sha256": "bf58a8ae2ebbb3f3cd8cfc3017bcbd0b680f2b0bfb8a2c78ccc08d8c27a48745"
+    },
+    {
+      "file": "postgres/LOOKUP_IDENTITY_MISMATCH_PARTIAL_200.json",
+      "sha256": "4bfcd0df306f6fa3d36375714b171098ed417ba968805a01c7c0fe90b66cb3aa"
+    },
+    {
+      "file": "postgres/LOOKUP_OBSERVATION_RECORDED_200.json",
+      "sha256": "7f241bf6f8657acc5a908ae39bfedf496e8f3a92d222b55a041a1bb5af0731a2"
+    },
+    {
+      "file": "postgres/MEMBERSHIP_STALE_422.json",
+      "sha256": "d34baa065a1aa088a041bcd0859c17e60af13c48f31d04b0ee570284692e0e32"
+    },
+    {
+      "file": "postgres/NFC_LINKED_200.json",
+      "sha256": "eb3fd35bcf47dd87a661353d7c1df87bbfc501a41dc59635d50b84ddface8e90"
+    },
+    {
+      "file": "postgres/POSTED_DOCUMENT_RECORDED_200.json",
+      "sha256": "29a550a59385de7c30ae504763e9dff5dedfa398fcb45ac1b046a269ac58feb4"
+    },
+    {
+      "file": "postgres/SCAN_ACCEPTANCE_200.json",
+      "sha256": "66d6bb892e3f1857d27e9102efbc0aadbde0a459494c81a86f3953a7691f8519"
+    },
+    {
+      "file": "postgres/STATUS_AND_EVENT_EVIDENCE_200.json",
+      "sha256": "75c7affd49db728b4711e92e14dbb633887f8b1e7a672d5d6962841cddd61463"
+    },
+    {
+      "file": "postgres/WAITING_WEB_PAGE_1_200.json",
+      "sha256": "e01b14e1341f226ffd2fc061143cc111457b105b6c4bd2cca958638e8eef8da8"
+    },
+    {
+      "file": "postgres/WAITING_WEB_PARTIAL_NULL_TOTAL_200.json",
+      "sha256": "2a37775e5674f749b75989d5aecfbeedea77a7a9e782a6803d75826ca6b844a8"
+    },
+    {
+      "file": "postgres/WAITING_WEB_PARTIAL_SUMMARY_200.json",
+      "sha256": "ef7ffedefe9987267a120aac0480963719c455d8b9891857a3cffd4face5b66b"
+    },
+    {
+      "file": "postgres/WAITING_WEB_RECORDS_200.json",
+      "sha256": "06c945fe043bda67a6ecbb76f69e21960496f954f7a45ca47aea2a7eb5c8da28"
+    },
+    {
+      "file": "postgres/WAITING_WEB_SUMMARY_200.json",
+      "sha256": "27d578102227cbe8a134579beddd8dc6673857dd13d95580374e32af550af4da"
+    },
+    {
+      "file": "postgres/WARRANTY_PROCESSING_EVENT_200.json",
+      "sha256": "c6b372aeb2cc5f83bab890f148f49e868e487dfdb83ae1007e3121e2df8facb8"
+    }
+  ]
+}

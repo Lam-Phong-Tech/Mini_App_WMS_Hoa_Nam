@@ -1,0 +1,169 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 200,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "X-History-Evidence-Contract, X-History-Status-Contract, Origin, Authorization"
+        ],
+        "x-request-id": [
+            "f76e95c6-8e65-48dd-b8d6-79275b65ec84"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": true,
+        "data": [
+            {
+                "activityId": "NFC:01a23138-9c80-70a1-9319-59954537cbb9",
+                "recordId": "NFC:dfa46bc9-c1ae-4c15-872f-b7462380a916",
+                "eventId": "01a23138-9c80-70a1-9319-59954537cbb9",
+                "source": "NFC",
+                "sourceTable": "audit_log",
+                "business": "NFC",
+                "status": "SUCCESS",
+                "action": "ASSIGN_ITEM_NFC",
+                "time": "2026-12-01T11:00:00.000000Z",
+                "timeStatus": "SOURCE_TIMESTAMP",
+                "label": null,
+                "codeId": "dfa46bc9-c1ae-4c15-872f-b7462380a916",
+                "quantity": null,
+                "rawCode": null,
+                "rawCodePolicy": "OMITTED_MAY_CONTAIN_PII_OR_SECRETS",
+                "detail": {
+                    "canOpen": true,
+                    "url": "\/api\/v1\/mini-app\/nfc-tags\/dfa46bc9-c1ae-4c15-872f-b7462380a916",
+                    "ownerPermissionRechecked": true
+                },
+                "attachments": {
+                    "canOpen": false,
+                    "url": null,
+                    "policy": "OWNER_ENDPOINT_REAUTHORIZATION_NO_STORAGE_URL"
+                },
+                "isConfirmationReceipt": false,
+                "status_group_evidence": {
+                    "contract": "p08-status-groups-v1",
+                    "mapping_revision": "p08-status-groups-r1",
+                    "groups": [
+                        "LINKED"
+                    ],
+                    "classification_status": "VERIFIED",
+                    "kind": "NFC_ASSIGNMENT_EVENT",
+                    "basis": "HISTORICAL_SUCCESSFUL_ASSIGNMENT_EVENT_NOT_CURRENT_TAG_STATE",
+                    "source_fields": [
+                        "audit_log.action\/result\/object_id",
+                        "physical_codes.nfc_warehouse_id"
+                    ],
+                    "observed_at": "2026-12-01T12:00:00.000000Z",
+                    "current_owner_version": null,
+                    "latest_activity_id": null
+                }
+            }
+        ],
+        "meta": {
+            "contract": "mini-app-p08-v1",
+            "warehouseId": "01a23138-9b1b-7012-ab8d-1d1a52b5fffe",
+            "timestamp_contract": "history-timestamps-v1",
+            "timestamp_storage_policy": "AWARE_PRESERVE_INSTANT_NAIVE_SOURCE_VIETNAM_WALL_CLOCK",
+            "organizationScope": [],
+            "tenantIsolation": "SINGLE_TENANT_DATABASE_REQUIRED",
+            "sources": {
+                "DOCUMENT": {
+                    "status": "INCLUDED"
+                },
+                "WARRANTY": {
+                    "status": "INCLUDED"
+                },
+                "NFC": {
+                    "status": "INCLUDED"
+                },
+                "SCAN": {
+                    "status": "INCLUDED",
+                    "adapters": {
+                        "scan_events": "INCLUDED",
+                        "scan_record_events": "INCLUDED"
+                    }
+                }
+            },
+            "countUnit": "ACTIVITY",
+            "dateMode": "ALL",
+            "timezone": "Asia\/Ho_Chi_Minh",
+            "asOf": "2026-12-01T12:00:00.000000Z",
+            "snapshot": {
+                "id": "c9578713-fb7f-4416-913e-c01c14356860",
+                "observed_at": "2026-12-01T12:00:00.000000Z",
+                "consistency": "ENCLOSING_TRANSACTION",
+                "cross_request_snapshot": false
+            },
+            "scopePolicy": "PERSISTED_OWNER_WAREHOUSE_BEFORE_DEDUP_AND_TOTAL",
+            "coveragePolicy": "ONLY_PERSISTED_SCOPED_EVENTS_NOT_ALL_BUSINESS_RECORDS",
+            "nfcLegacyPolicy": "EXCLUDED_WHEN_ASSIGNMENT_WAREHOUSE_NOT_RECORDED",
+            "paginationConsistency": "KEYSET_UPPER_BOUND_NOT_FROZEN_SNAPSHOT",
+            "historyExportAvailable": false,
+            "status_filter_contract": "p08-status-groups-v1",
+            "status_filter_revision": "p08-status-groups-r1",
+            "status_group_selection": "LINKED",
+            "status_group_scope": {
+                "warehouse_id": "01a23138-9b1b-7012-ab8d-1d1a52b5fffe",
+                "source": "ALL",
+                "business": "NFC",
+                "raw_status": null,
+                "count_unit": "ACTIVITY"
+            },
+            "status_group_options": [
+                {
+                    "key": "WAITING_WEB",
+                    "label": "Chờ xử lý trên Web",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "PROCESSING",
+                    "label": "Đang xử lý",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "LINKED",
+                    "label": "Đã liên kết",
+                    "applicability": "APPLICABLE",
+                    "eligible_sources": [
+                        "NFC"
+                    ],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "RECORDED",
+                    "label": "Đã ghi nhận",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                }
+            ],
+            "status_group_coverage": {
+                "total_complete": true,
+                "classification_complete": true,
+                "unknown_activity_count": 0,
+                "total_semantics": "VERIFIED_GROUP_ACTIVITY_COUNT",
+                "source_failure_policy": "FAIL_CLOSED_FOR_REQUIRED_GROUP_SOURCE"
+            },
+            "status_group_membership_revision": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "total": 1,
+            "limit": 20,
+            "nextCursor": null,
+            "hasMore": false,
+            "availableTotal": 1,
+            "request_id": "f76e95c6-8e65-48dd-b8d6-79275b65ec84",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}

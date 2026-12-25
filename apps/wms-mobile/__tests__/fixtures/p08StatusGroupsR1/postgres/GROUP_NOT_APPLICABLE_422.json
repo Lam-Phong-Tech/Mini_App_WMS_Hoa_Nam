@@ -1,0 +1,35 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 422,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "Origin, Authorization"
+        ],
+        "x-request-id": [
+            "ce78a069-a3a8-4cff-9b5d-6b1b92699b11"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": false,
+        "message": "Nhóm không áp dụng cho nghiệp vụ\/nguồn đang chọn.",
+        "error_code": "HISTORY_STATUS_GROUP_NOT_APPLICABLE",
+        "errors": [],
+        "error": {
+            "code": "HISTORY_STATUS_GROUP_NOT_APPLICABLE",
+            "details": []
+        },
+        "meta": {
+            "request_id": "ce78a069-a3a8-4cff-9b5d-6b1b92699b11",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}

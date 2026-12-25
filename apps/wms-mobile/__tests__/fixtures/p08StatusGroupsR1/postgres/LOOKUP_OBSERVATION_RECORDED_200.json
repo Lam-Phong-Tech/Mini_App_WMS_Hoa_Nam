@@ -1,0 +1,170 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 200,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "X-History-Evidence-Contract, X-History-Status-Contract, Origin, Authorization"
+        ],
+        "x-request-id": [
+            "34e3d029-d308-4783-9872-319ee76ea61b"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": true,
+        "data": [
+            {
+                "activityId": "SCAN:f0c24176-b56c-4902-9ee7-0ccdc3f945bb",
+                "recordId": "SCAN:4ac27180-c296-4649-91c9-f7533801af6e",
+                "eventId": "f0c24176-b56c-4902-9ee7-0ccdc3f945bb",
+                "source": "SCAN",
+                "sourceTable": "scan_record_events",
+                "business": "SCAN",
+                "status": "RESOLVED",
+                "action": "SCAN",
+                "time": "2026-12-01T12:00:00.000000Z",
+                "timeStatus": "SOURCE_TIMESTAMP",
+                "label": null,
+                "codeId": null,
+                "quantity": null,
+                "rawCode": null,
+                "rawCodePolicy": "OMITTED_MAY_CONTAIN_PII_OR_SECRETS",
+                "detail": {
+                    "canOpen": false,
+                    "url": null,
+                    "ownerPermissionRechecked": true
+                },
+                "attachments": {
+                    "canOpen": false,
+                    "url": null,
+                    "policy": "OWNER_ENDPOINT_REAUTHORIZATION_NO_STORAGE_URL"
+                },
+                "isConfirmationReceipt": false,
+                "status_group_evidence": {
+                    "contract": "p08-status-groups-v1",
+                    "mapping_revision": "p08-status-groups-r1",
+                    "groups": [
+                        "RECORDED"
+                    ],
+                    "classification_status": "VERIFIED",
+                    "kind": "LOOKUP_OBSERVATION",
+                    "basis": "PERSISTED_AUTHENTICATED_LOOKUP_OBSERVATION_NOT_STOCK_ACCEPTANCE",
+                    "source_fields": [
+                        "mini_app_lookup_scan_receipts.state\/session_id\/event_id\/warehouse_id\/actor_id\/target_snapshot",
+                        "scan_record_events.scan_batch_id\/result_status",
+                        "scan_batches.source_type\/source_id\/created_by"
+                    ],
+                    "observed_at": "2026-12-01T12:00:00.000000Z",
+                    "current_owner_version": null,
+                    "latest_activity_id": null
+                }
+            }
+        ],
+        "meta": {
+            "contract": "mini-app-p08-v1",
+            "warehouseId": "01a23138-b4ee-72d2-9d09-1cc92965cf08",
+            "timestamp_contract": "history-timestamps-v1",
+            "timestamp_storage_policy": "AWARE_PRESERVE_INSTANT_NAIVE_SOURCE_VIETNAM_WALL_CLOCK",
+            "organizationScope": [],
+            "tenantIsolation": "SINGLE_TENANT_DATABASE_REQUIRED",
+            "sources": {
+                "DOCUMENT": {
+                    "status": "NOT_REQUESTED"
+                },
+                "WARRANTY": {
+                    "status": "NOT_REQUESTED"
+                },
+                "NFC": {
+                    "status": "NOT_REQUESTED"
+                },
+                "SCAN": {
+                    "status": "INCLUDED",
+                    "adapters": {
+                        "scan_events": "INCLUDED",
+                        "scan_record_events": "INCLUDED"
+                    }
+                }
+            },
+            "countUnit": "ACTIVITY",
+            "dateMode": "ALL",
+            "timezone": "Asia\/Ho_Chi_Minh",
+            "asOf": "2026-12-01T12:00:00.000000Z",
+            "snapshot": {
+                "id": "ee45ac18-11bc-4384-a35c-2cd9682f6ab1",
+                "observed_at": "2026-12-01T12:00:00.000000Z",
+                "consistency": "ENCLOSING_TRANSACTION",
+                "cross_request_snapshot": false
+            },
+            "scopePolicy": "PERSISTED_OWNER_WAREHOUSE_BEFORE_DEDUP_AND_TOTAL",
+            "coveragePolicy": "ONLY_PERSISTED_SCOPED_EVENTS_NOT_ALL_BUSINESS_RECORDS",
+            "nfcLegacyPolicy": "EXCLUDED_WHEN_ASSIGNMENT_WAREHOUSE_NOT_RECORDED",
+            "paginationConsistency": "KEYSET_UPPER_BOUND_NOT_FROZEN_SNAPSHOT",
+            "historyExportAvailable": false,
+            "status_filter_contract": "p08-status-groups-v1",
+            "status_filter_revision": "p08-status-groups-r1",
+            "status_group_selection": "RECORDED",
+            "status_group_scope": {
+                "warehouse_id": "01a23138-b4ee-72d2-9d09-1cc92965cf08",
+                "source": "SCAN",
+                "business": "ALL",
+                "raw_status": null,
+                "count_unit": "ACTIVITY"
+            },
+            "status_group_options": [
+                {
+                    "key": "WAITING_WEB",
+                    "label": "Chờ xử lý trên Web",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "PROCESSING",
+                    "label": "Đang xử lý",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "LINKED",
+                    "label": "Đã liên kết",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "RECORDED",
+                    "label": "Đã ghi nhận",
+                    "applicability": "APPLICABLE",
+                    "eligible_sources": [
+                        "SCAN"
+                    ],
+                    "unavailable_sources": []
+                }
+            ],
+            "status_group_coverage": {
+                "total_complete": true,
+                "classification_complete": true,
+                "unknown_activity_count": 0,
+                "total_semantics": "VERIFIED_GROUP_ACTIVITY_COUNT",
+                "source_failure_policy": "FAIL_CLOSED_FOR_REQUIRED_GROUP_SOURCE"
+            },
+            "status_group_membership_revision": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "total": 1,
+            "limit": 20,
+            "nextCursor": null,
+            "hasMore": false,
+            "availableTotal": 1,
+            "request_id": "34e3d029-d308-4783-9872-319ee76ea61b",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}

@@ -188,8 +188,12 @@ describe('F — post-issue: lệnh GIẢM TỒN KHO', () => {
 describe('🔴 endpoint xuất kho NGOÀI ba thao tác vẫn bị chặn', () => {
   it.each([
     '/api/v1/mini-app/outbound-documents',
-    '/api/v1/mini-app/outbound-documents/1/scan',
-    '/api/v1/mini-app/outbound-documents/1/unmatch',
+    // `scan`/`unmatch` duyệt 24/12/2026 (soạn thẳng vào phiếu Web), có bộ test
+    // riêng ở outboundPicking20261224. Các lệnh cạnh đó vẫn bị chặn.
+    '/api/v1/mini-app/outbound-documents/1/cancel',
+    '/api/v1/outbound-documents/1/scan',
+    '/api/v1/outbound-documents/1/unmatch',
+    '/api/v1/outbound-documents/1/post-issue',
     '/api/v1/mini-app/outbound-documents/1/packing-labels/2/print',
   ])('%s', path => {
     expect(approvedWriteFor('POST', path)).toBeUndefined();
@@ -552,7 +556,7 @@ describe('cổng ghi sau §2h — sáu thao tác, không hơn', () => {
     for (const path of [
       '/api/v1/roles/1',
       '/api/v1/mini-app/inbound-documents',
-      '/api/v1/mini-app/outbound-documents/1/unmatch',
+      '/api/v1/mini-app/outbound-documents/1/cancel',
       '/api/v1/mini-app/warranty-cases/1/close',
     ]) {
       expect(approvedWriteFor('POST', path)).toBeUndefined();

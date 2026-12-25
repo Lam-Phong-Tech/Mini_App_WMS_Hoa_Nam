@@ -1,0 +1,15 @@
+// Opt-in build scheduling only. No native source/ABI/security/lint changes.
+// CMake 3.22 Ninja job pools limit simultaneous compiler/linker memory use.
+// https://cmake.org/cmake/help/v3.22/variable/CMAKE_JOB_POOLS.html
+gradle.beforeProject { project ->
+    project.afterEvaluate {
+        if (project.plugins.hasPlugin('com.android.application') ||
+            project.plugins.hasPlugin('com.android.library')) {
+            project.android.defaultConfig.externalNativeBuild.cmake.arguments(
+                '-DCMAKE_JOB_POOLS=wms_compile=1;wms_link=1',
+                '-DCMAKE_JOB_POOL_COMPILE=wms_compile',
+                '-DCMAKE_JOB_POOL_LINK=wms_link'
+            )
+        }
+    }
+}

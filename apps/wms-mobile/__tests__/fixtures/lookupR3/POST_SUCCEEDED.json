@@ -1,0 +1,39 @@
+{
+    "evidence_kind": "ISOLATED_TEST_FIXTURE_NOT_DEV_HTTP",
+    "http_status": 201,
+    "body": {
+        "success": true,
+        "data": {
+            "receipt": {
+                "state": "SUCCEEDED",
+                "request_id": "01c9f1d0-2356-4595-938d-6f2562579fab",
+                "session_id": "83d90247-2385-4ba3-948e-597ec232cf13",
+                "event_id": "569eaf76-06ee-4a69-b0b1-2895a1e05151",
+                "warehouse_id": "01a226a7-f922-7248-8cb1-9d40d86e3dd3",
+                "version": 1,
+                "recorded_at": "2026-11-29T09:34:32.000000Z",
+                "error_code": null,
+                "retry_policy": "CHECK_ONLY",
+                "stock_effect": "NONE"
+            },
+            "target": {
+                "kind": "SKU",
+                "id": "01a226a7-fa39-7104-b609-815df6a2941d",
+                "sku_id": "01a226a7-fa39-7104-b609-815df6a2941d",
+                "read_target": {
+                    "method": "GET",
+                    "url": "\/api\/v1\/mini-app\/catalog\/skus\/01a226a7-fa39-7104-b609-815df6a2941d",
+                    "requiredQuery": {
+                        "warehouse_id": "01a226a7-f922-7248-8cb1-9d40d86e3dd3"
+                    }
+                }
+            }
+        },
+        "meta": {
+            "contract": "mini-app-lookup-scan-v1",
+            "revision": "lookup-scan-record-r1",
+            "request_id": "01c9f1d0-2356-4595-938d-6f2562579fab",
+            "timestamp": "2026-11-29T09:34:32.000000Z"
+        }
+    }
+}

@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","include":["src/types/assets.d.ts","src/features/warranty/p19/**/*.ts","src/features/warranty/p19/**/*.tsx","src/features/warranty/WarrantyCaseDetail.tsx"],"exclude":["node_modules","handoff","src/web/**","**/*.web.ts","**/*.web.tsx"]}

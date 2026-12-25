@@ -1,0 +1,156 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 200,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "X-History-Evidence-Contract, X-History-Status-Contract, Origin, Authorization"
+        ],
+        "x-request-id": [
+            "56f5779b-5595-4b63-a469-91c24643ca43"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": true,
+        "data": {
+            "grandTotal": null,
+            "availableTotal": 0,
+            "countUnit": "ACTIVITY",
+            "groups": [
+                {
+                    "business": "INBOUND",
+                    "availableTotal": 0
+                },
+                {
+                    "business": "OUTBOUND",
+                    "availableTotal": 0
+                },
+                {
+                    "business": "WARRANTY",
+                    "availableTotal": 0
+                },
+                {
+                    "business": "NFC",
+                    "availableTotal": 0
+                },
+                {
+                    "business": "SCAN",
+                    "availableTotal": 0
+                },
+                {
+                    "business": "OTHER",
+                    "availableTotal": 0
+                }
+            ],
+            "statusTotals": [],
+            "coverage": "PARTIAL",
+            "quantity": null,
+            "quantityStatus": "NOT_AN_ACTIVITY_COUNT"
+        },
+        "meta": {
+            "contract": "mini-app-p08-v1",
+            "warehouseId": "01a23136-e55e-7349-b7a6-57aa76f49226",
+            "timestamp_contract": "history-timestamps-v1",
+            "timestamp_storage_policy": "AWARE_PRESERVE_INSTANT_NAIVE_SOURCE_VIETNAM_WALL_CLOCK",
+            "organizationScope": [],
+            "tenantIsolation": "SINGLE_TENANT_DATABASE_REQUIRED",
+            "sources": {
+                "DOCUMENT": {
+                    "status": "INCLUDED"
+                },
+                "WARRANTY": {
+                    "status": "INCLUDED"
+                },
+                "NFC": {
+                    "status": "INCLUDED"
+                },
+                "SCAN": {
+                    "status": "INCLUDED",
+                    "adapters": {
+                        "scan_events": "INCLUDED",
+                        "scan_record_events": "INCLUDED"
+                    }
+                }
+            },
+            "countUnit": "ACTIVITY",
+            "dateMode": "ALL",
+            "timezone": "Asia\/Ho_Chi_Minh",
+            "asOf": "2026-12-01T12:00:00.000000Z",
+            "snapshot": {
+                "id": "1287dfc8-1efc-4599-a8ac-e8e1d5d7ca6d",
+                "observed_at": "2026-12-01T12:00:00.000000Z",
+                "consistency": "ENCLOSING_TRANSACTION",
+                "cross_request_snapshot": false
+            },
+            "scopePolicy": "PERSISTED_OWNER_WAREHOUSE_BEFORE_DEDUP_AND_TOTAL",
+            "coveragePolicy": "ONLY_PERSISTED_SCOPED_EVENTS_NOT_ALL_BUSINESS_RECORDS",
+            "nfcLegacyPolicy": "EXCLUDED_WHEN_ASSIGNMENT_WAREHOUSE_NOT_RECORDED",
+            "paginationConsistency": "KEYSET_UPPER_BOUND_NOT_FROZEN_SNAPSHOT",
+            "historyExportAvailable": false,
+            "status_filter_contract": "p08-status-groups-v1",
+            "status_filter_revision": "p08-status-groups-r1",
+            "status_group_selection": "WAITING_WEB",
+            "status_group_scope": {
+                "warehouse_id": "01a23136-e55e-7349-b7a6-57aa76f49226",
+                "source": "ALL",
+                "business": "INBOUND",
+                "raw_status": null,
+                "count_unit": "ACTIVITY"
+            },
+            "status_group_options": [
+                {
+                    "key": "WAITING_WEB",
+                    "label": "Chờ xử lý trên Web",
+                    "applicability": "APPLICABLE",
+                    "eligible_sources": [
+                        "DOCUMENT"
+                    ],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "PROCESSING",
+                    "label": "Đang xử lý",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "LINKED",
+                    "label": "Đã liên kết",
+                    "applicability": "NOT_APPLICABLE",
+                    "eligible_sources": [],
+                    "unavailable_sources": []
+                },
+                {
+                    "key": "RECORDED",
+                    "label": "Đã ghi nhận",
+                    "applicability": "APPLICABLE",
+                    "eligible_sources": [
+                        "DOCUMENT"
+                    ],
+                    "unavailable_sources": []
+                }
+            ],
+            "status_group_coverage": {
+                "total_complete": false,
+                "classification_complete": false,
+                "unknown_activity_count": 1,
+                "total_semantics": "VERIFIED_GROUP_ACTIVITY_COUNT",
+                "source_failure_policy": "FAIL_CLOSED_FOR_REQUIRED_GROUP_SOURCE"
+            },
+            "status_group_membership_revision": "fbe8c0cc52d9b769fc9295ba6e30a766f993149fb25c903b0330cb09f7868809",
+            "total": null,
+            "availableTotal": 0,
+            "request_id": "56f5779b-5595-4b63-a469-91c24643ca43",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}

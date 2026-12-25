@@ -41,8 +41,10 @@ class SecureSessionModule(private val context: ReactApplicationContext) :
     } catch (error: Exception) {
       // A ciphertext that cannot be read must never be retried as if the old
       // refresh token were valid. Remove it and require a new login instead.
-      preferences().edit().remove(REFRESH_TOKEN_KEY).commit()
-      promise.reject("SECURE_REFRESH_UNREADABLE", "Không đọc được phiên bảo mật. Đăng nhập lại.", error)
+      rejectUnreadableRefresh(error,
+        { preferences().edit().remove(REFRESH_TOKEN_KEY).commit() },
+        { original -> promise.reject("SECURE_REFRESH_UNREADABLE", "Không đọc được phiên bảo mật. Đăng nhập lại.", original) },
+      )
     }
   }
 

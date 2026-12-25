@@ -1,22 +1,154 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
     <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" href="/notification-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Quản lý kho Hoa Nam</title>
+    <script>
+      if (typeof global === 'undefined') {
+        window.global = window;
+      }
+      // Huỷ đăng ký Service Worker cũ tránh giữ cache bundle HTML/JS cũ
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(registrations) {
+          for (var i = 0; i < registrations.length; i++) {
+            registrations[i].unregister();
+          }
+        });
+      }
+      // Tự động kiểm tra bản phát hành mới nhất khi mở lại trang hoặc chuyển tab
+      function checkLatestRelease() {
+        try {
+          fetch('/release-uat.json?_t=' + Date.now(), { cache: 'no-store' })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+              if (data && data.release_id) {
+                var current = sessionStorage.getItem('wms_active_release');
+                if (!current) {
+                  sessionStorage.setItem('wms_active_release', data.release_id);
+                } else if (current !== data.release_id) {
+                  sessionStorage.setItem('wms_active_release', data.release_id);
+                  window.location.reload();
+                }
+              }
+            })
+            .catch(function() {});
+        } catch (e) {}
+      }
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+          checkLatestRelease();
+        }
+      });
+      checkLatestRelease();
+      window.addEventListener('vite:preloadError', function(event) {
+        var key = 'wms_chunk_reload_ts';
+        var last = parseInt(sessionStorage.getItem(key) || '0', 10);
+        var now = Date.now();
+        if (now - last > 8000) {
+          sessionStorage.setItem(key, String(now));
+          window.location.reload();
+        }
+      });
+    </script>
     <style>
-      html, body, #root { width: 100%; height: 100%; margin: 0; }
+      html,
+      body,
+      #root {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+      html,
+      body,
+      #root,
+      * {
+        -webkit-text-size-adjust: 100% !important;
+        -moz-text-size-adjust: 100% !important;
+        -ms-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+      }
       /* RN Web tự quản lý vùng cuộn bên trong app. Khóa body để thanh tab
          luôn bám đáy và không tạo thêm vùng cuộn thứ hai bên ngoài app. */
-      body { overflow: hidden; background: #f3f8fb; }
-      #root { display: flex; }
+      body {
+        overflow: hidden;
+        background: var(--hn-bg-canvas, #F5F8FA);
+      }
+      #root {
+        display: flex;
+      }
       /* Bản thiết kế không có thanh cuộn trình duyệt phủ lên nội dung app. */
-      * { scrollbar-width: none; }
-      *::-webkit-scrollbar { width: 0; height: 0; }
+      * {
+        scrollbar-width: none;
+      }
+      *::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+      }
+      /* Khóa cố định chế độ dọc: chặn xoay ngang trên thiết bị di động */
+      .hn-landscape-guard {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999999;
+        background-color: #08445E;
+        color: #FFFFFF;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      .hn-landscape-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        max-width: 360px;
+      }
+      .hn-landscape-content h3 {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 700;
+        color: #FFFFFF;
+      }
+      .hn-landscape-content p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 20px;
+        color: #D2E3EA;
+      }
+      @media screen and (orientation: landscape) and (max-height: 600px) {
+        .hn-landscape-guard {
+          display: flex !important;
+        }
+        #root {
+          display: none !important;
+        }
+      }
     </style>
   </head>
   <body>
+    <div id="hn-landscape-guard" class="hn-landscape-guard">
+      <div class="hn-landscape-content">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
+          <path d="M12 18h.01"/>
+          <path d="M19 12a7 7 0 0 0-7-7"/>
+          <path d="M16 5l-4-4-4 4"/>
+        </svg>
+        <h3>Vui lòng xoay dọc điện thoại</h3>
+        <p>Ứng dụng kho được cố định theo chiều dọc để đảm bảo độ chính xác khi quét mã và thao tác chứng từ.</p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/web/main.tsx"></script>
   </body>

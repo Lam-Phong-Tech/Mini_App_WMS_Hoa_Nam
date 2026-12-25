@@ -1,0 +1,23 @@
+[
+  {
+    "name": "warehouse",
+    "fields": {
+      "title": "Đã tạo phiếu nhập mới",
+      "body": "Phiếu nhập PN-20261124 vừa được tạo ở trạng thái Nháp."
+    }
+  },
+  {
+    "name": "security",
+    "fields": {
+      "title": "Thông báo bảo mật tài khoản",
+      "body": "Có cập nhật bảo mật tài khoản. Mở ứng dụng để xem chi tiết."
+    }
+  },
+  {
+    "name": "qa",
+    "fields": {
+      "title": "Hoa Nam · Kiểm tra FCM APK80",
+      "body": "Xác nhận nhận thông báo trên USB — QA-APK80-TEST002"
+    }
+  }
+]

@@ -2,8 +2,8 @@
  * Smoke test: cây provider + navigator dựng được và render màn đầu tiên.
  *
  * 🔧 **Cập nhật 2026-09-06 (Prompt 4 đợt 1).** Trước đây app khởi động vào màn
- * *Chẩn đoán nền móng* vì chưa có màn nghiệp vụ nào. Nay route gốc là `Shell`,
- * và khi **chưa có phiên** thì `Shell` hiện màn **Đăng nhập** — đúng hành vi
+ * *Chẩn đoán nền móng* vì chưa có màn nghiệp vụ nào. Nay route gốc là `App`,
+ * và khi **chưa có phiên** thì app hiện màn **Đăng nhập** — đúng hành vi
  * mong đợi của app thật.
  *
  * Màn Chẩn đoán vẫn còn trong navigator (hữu ích khi hỗ trợ từ xa), chỉ không

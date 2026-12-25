@@ -41,6 +41,10 @@ import {
   validateAttachment,
   type AttachmentCounts,
 } from './warrantyPolicy';
+import {
+  inferWarrantyAttachmentMimeFromName,
+  normalizeWarrantyAttachmentFileName,
+} from '../documents/p12/attachmentUploadPolicy';
 import type { AttachmentFile } from '../../services/wms/warrantyWrite';
 
 export interface PickedAttachment {
@@ -73,13 +77,23 @@ export function toPicked(asset: Asset): PickedAttachment | undefined {
   if (uri === undefined || uri === '') {
     return undefined;
   }
-  const type = asset.type ?? 'application/octet-stream';
+  const rawName = asset.fileName ?? 'attachment-' + String(Date.now());
+  const rawType = (asset.type ?? '').split(';')[0].trim().toLowerCase();
+  const inferred = inferWarrantyAttachmentMimeFromName(asset.fileName ?? uri);
+  const type =
+    rawType && rawType !== 'application/octet-stream'
+      ? rawType
+      : inferred || 'application/octet-stream';
+  const name =
+    asset.fileName && type !== 'application/octet-stream'
+      ? normalizeWarrantyAttachmentFileName(rawName, type)
+      : rawName;
   return {
     file: {
       uri,
       // Tên tệp thiếu thì tự đặt — máy chủ cần một tên để lưu, và `undefined`
       // sẽ thành chuỗi "undefined" trong multipart.
-      name: asset.fileName ?? 'attachment-' + String(Date.now()),
+      name,
       type,
     },
     bytes: asset.fileSize ?? 0,
@@ -176,12 +190,9 @@ export async function pickFromLibrary(
   deps: PickerDeps = {},
 ): Promise<PickOutcome> {
   const launch = deps.fromLibrary ?? launchImageLibrary;
-  const remaining = Math.max(
-    0,
-    ATTACHMENT_LIMITS.maxImages -
-      counts.images +
-      (ATTACHMENT_LIMITS.maxVideos - counts.videos),
-  );
+  const remaining =
+    Math.max(0, ATTACHMENT_LIMITS.maxImages - counts.images) +
+    Math.max(0, ATTACHMENT_LIMITS.maxVideos - counts.videos);
   if (remaining === 0) {
     return { kind: 'error', message: 'Hồ sơ đã đủ số ảnh và video cho phép.' };
   }

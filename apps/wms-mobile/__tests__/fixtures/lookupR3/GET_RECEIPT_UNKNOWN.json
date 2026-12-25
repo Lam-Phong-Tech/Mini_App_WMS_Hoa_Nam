@@ -1,0 +1,28 @@
+{
+    "evidence_kind": "ISOLATED_TEST_FIXTURE_NOT_DEV_HTTP",
+    "http_status": 200,
+    "body": {
+        "success": true,
+        "data": {
+            "receipt": {
+                "state": "UNKNOWN",
+                "request_id": "26f89c2a-e3f8-4cd8-b041-35b4cc927e02",
+                "session_id": null,
+                "event_id": null,
+                "warehouse_id": "01a226a8-0095-7107-b1c4-a97f8df90d39",
+                "version": null,
+                "recorded_at": null,
+                "error_code": null,
+                "retry_policy": "CHECK_ONLY",
+                "stock_effect": "NONE"
+            },
+            "target": null
+        },
+        "meta": {
+            "contract": "mini-app-lookup-scan-v1",
+            "revision": "lookup-scan-record-r1",
+            "request_id": "4db8b84a-ceee-4572-8974-071eabc98778",
+            "timestamp": "2026-11-29T09:34:34.000000Z"
+        }
+    }
+}

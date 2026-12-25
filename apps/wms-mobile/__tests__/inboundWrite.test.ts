@@ -514,7 +514,7 @@ describe('cổng ghi ở tầng nghiệp vụ', () => {
     for (const path of [
       '/api/v1/roles/1',
       '/api/v1/mini-app/inbound-documents',
-      '/api/v1/mini-app/outbound-documents/1/unmatch',
+      '/api/v1/mini-app/outbound-documents/1/cancel',
       '/api/v1/mini-app/warranty-cases/1/close',
     ]) {
       expect(() => assertApprovedWrite('POST', path)).toThrow(AppError);

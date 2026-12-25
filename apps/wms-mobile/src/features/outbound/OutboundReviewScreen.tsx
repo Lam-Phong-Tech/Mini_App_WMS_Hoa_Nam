@@ -1,3 +1,4 @@
+import {HN_UI} from '../../theme/uiKitV3';
 /**
  * Xuất kho — bước 3: kiểm tra trước khi ghi nhận. Mã màn **OUT-RECORD / OUT-04**.
  *
@@ -72,7 +73,7 @@ const styles = StyleSheet.create({
   metric: { flex: 1 },
   metricDivider: { borderLeftWidth: 1 },
   metricBox: { overflow: 'hidden' },
-  headerStep: { color: '#ffffff', fontWeight: '600' },
+  headerStep: { color: HN_UI.onBrand, fontWeight: '600' },
 });
 
 export interface OutboundReviewScreenProps {
@@ -95,8 +96,6 @@ export interface OutboundReviewScreenProps {
   onRecord: () => void;
   onBackToScan?: () => void;
   onNewSession?: () => void;
-  /** Gán thẻ cho chính mã QR/SKU vừa được WMS resolve trong phiên xuất. */
-  onAssignNfc?: (rawCode: string) => void;
 }
 
 export function OutboundReviewScreen({
@@ -108,7 +107,6 @@ export function OutboundReviewScreen({
   onRecord,
   onBackToScan,
   onNewSession,
-  onAssignNfc,
 }: OutboundReviewScreenProps): React.ReactElement {
   const theme = useTheme();
   const rejected = rejectedCodes(draft);
@@ -200,7 +198,7 @@ export function OutboundReviewScreen({
         <Banner
           tone="warning"
           icon={<AppIcon name="clock" color={theme.colors.warningText} />}
-          title="Phiếu xuất đang chờ duyệt"
+          title="Chờ xử lý trên Web"
           message="Hàng xuất đã được ghi nhận lên WMS và chờ Post Issue. Tồn kho chưa giảm cho đến khi duyệt/Post Issue thành công."
         />
       ) : (
@@ -260,11 +258,11 @@ export function OutboundReviewScreen({
               </Text>
               <Badge label={badge.label} tone={badge.tone} />
             </View>
-            <Text variant="body" tone="strong">
+            <Text variant="body" tone="strong" numberOfLines={2} ellipsizeMode="tail">
               {code.skuName ?? code.item ?? code.raw}
             </Text>
             {code.sku === undefined ? null : (
-              <Text variant="caption" tone="muted">
+              <Text variant="caption" tone="muted" numberOfLines={1} ellipsizeMode="tail">
                 {code.sku}
               </Text>
             )}
@@ -274,13 +272,6 @@ export function OutboundReviewScreen({
               <Text variant="caption" style={{ color: theme.colors.dangerText }}>
                 {code.reason}
               </Text>
-            )}
-            {posted || code.status === 'rejected' || onAssignNfc === undefined ? null : (
-              <Button
-                label="Gán NFC cho hiện vật này"
-                variant="secondary"
-                onPress={() => onAssignNfc(code.raw)}
-              />
             )}
           </Box>
         );
@@ -332,7 +323,7 @@ export function OutboundReviewScreen({
       ) : (
         <>
           <Button
-            label="Gửi duyệt"
+            label="Gửi phiếu"
             onPress={onRecord}
             loading={recording}
             disabled={!ready || recording}

@@ -35,7 +35,6 @@ import { Dialog } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { OutboundResultScreen } from './OutboundResultScreen';
 import { OutboundReviewScreen } from './OutboundReviewScreen';
-import { NfcAssignmentScreen } from '../nfc/NfcAssignmentScreen';
 import type { ScanSource } from '../../scanner/scanPayload';
 import {
   OUTBOUND_OUTBOX_KIND,
@@ -54,6 +53,7 @@ import {
 import {
   cancelDraft,
   getActiveDraft,
+  getDraftById,
   removeDraft,
   saveDraft,
 } from '../../sync/draftStore';
@@ -69,6 +69,8 @@ export interface OutboundFlowProps {
   dataLayer?: Pick<ReturnType<typeof getDataLayer>, 'outbox' | 'syncEngine'>;
   /** Tiêm để test không cần mạng. */
   resolveCode?: typeof resolveOutboundCode;
+  resumeDraftId?: string;
+  startNewDraft?: boolean;
 }
 
 interface RecordOutcome {
@@ -115,23 +117,35 @@ export function OutboundFlow({
   onViewDocument,
   dataLayer,
   resolveCode = resolveOutboundCode,
+  resumeDraftId,
+  startNewDraft,
 }: OutboundFlowProps): React.ReactElement {
-  const [resumeCandidate] = useState(() => getActiveDraft<OutboundDraft>('outbound'));
+  const [resumeCandidate] = useState(() => {
+    if (startNewDraft) return undefined;
+    if (resumeDraftId) {
+      return (
+        getDraftById<OutboundDraft>(resumeDraftId) ??
+        getActiveDraft<OutboundDraft>('outbound')
+      );
+    }
+    return getActiveDraft<OutboundDraft>('outbound');
+  });
   const draftIdRef = useRef(
-    resumeCandidate?.id ?? 'draft-outbound-' + String(Date.now()),
+    resumeCandidate?.id ??
+      (resumeDraftId || 'draft-outbound-' + String(Date.now())),
   );
   const [draft, setDraft] = useState<OutboundDraft>(
     () => resumeCandidate?.payload ?? initialOutboundDraft,
   );
-  const [resumeOpen, setResumeOpen] = useState(resumeCandidate !== undefined);
+  const [resumeOpen, setResumeOpen] = useState(
+    !startNewDraft && !resumeDraftId && resumeCandidate !== undefined,
+  );
   const [exitOpen, setExitOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   // Chặn ngay trong event loop; chỉ dùng state `recording` thì hai lần chạm
   // sát nhau vẫn có thể cùng tạo hai phiếu trước khi React kịp render lại.
   const recordingRef = useRef(false);
   const [result, setResult] = useState<RecordOutcome | undefined>();
-  // Rời màn kiểm tra sang gán NFC nhưng giữ nguyên phiếu nháp/mã đã quét.
-  const [nfcCode, setNfcCode] = useState<string | undefined>();
 
   const hasDraftContent =
     draft.form.name.trim() !== '' ||
@@ -347,15 +361,6 @@ export function OutboundFlow({
     );
   }
 
-  if (nfcCode !== undefined) {
-    return (
-      <NfcAssignmentScreen
-        initialCode={nfcCode}
-        onBack={() => setNfcCode(undefined)}
-      />
-    );
-  }
-
   switch (draft.step) {
     case 0:
       return (
@@ -412,7 +417,6 @@ export function OutboundFlow({
           recording={recording}
           onRecord={handleRecord}
           onBackToScan={() => setDraft(current => ({ ...current, step: 1 }))}
-          onAssignNfc={rawCode => setNfcCode(rawCode)}
         />
         {dialogs}
         </>

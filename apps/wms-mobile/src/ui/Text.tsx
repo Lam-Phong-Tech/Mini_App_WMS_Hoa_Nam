@@ -6,6 +6,8 @@
 import React from 'react';
 import {
   Text as RNText,
+  Platform,
+  StyleSheet,
   type StyleProp,
   type TextProps as RNTextProps,
   type TextStyle,
@@ -42,6 +44,14 @@ export function Text({
 }: TextProps): React.ReactElement {
   const theme = useTheme();
   const scale = theme.typography[variant];
+  // An undefined platform override means inherit the registered app family.
+  // Keep explicit board font families (including Web Arial) authoritative.
+  const requestedFamily = StyleSheet.flatten(style)?.fontFamily;
+  const fontFamily = !requestedFamily || (Platform.OS!=='web' && ['Arial','Arimo','Public Sans'].includes(requestedFamily))
+    ? theme.typography.fontFamily : requestedFamily;
+  const explicitWeight=StyleSheet.flatten(style)?.fontWeight;
+  const effectiveWeight=explicitWeight??scale.fontWeight;
+  const fontWeight=fontFamily==='Arimo'&&(effectiveWeight==='600'||effectiveWeight===600)?'700':undefined;
 
   const toneColor: Record<TextTone, string> = {
     default: theme.colors.text,
@@ -56,6 +66,8 @@ export function Text({
   return (
     <RNText
       {...rest}
+      allowFontScaling={false}
+      maxFontSizeMultiplier={1}
       style={[
         {
           fontFamily: theme.typography.fontFamily,
@@ -65,6 +77,8 @@ export function Text({
           color: toneColor[tone],
         },
         style,
+        fontFamily ? { fontFamily } : undefined,
+        fontWeight ? {fontWeight} : undefined,
       ]}
     />
   );

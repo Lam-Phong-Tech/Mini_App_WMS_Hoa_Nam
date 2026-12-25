@@ -1,0 +1,16 @@
+{
+  "name": "Quản lý kho Hoa Nam",
+  "short_name": "WMS Hoa Nam",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F8FA",
+  "theme_color": "#08445E",
+  "icons": [
+    {
+      "src": "/notification-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

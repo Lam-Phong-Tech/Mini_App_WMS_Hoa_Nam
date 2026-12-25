@@ -1,0 +1,35 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 422,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "Origin, Authorization"
+        ],
+        "x-request-id": [
+            "8f92f5d1-67ae-454f-aab1-d4e0ceb4f70d"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": false,
+        "message": "Nguồn owner\/handoff\/latest đã đổi; tải trang đầu, giữ bộ lọc.",
+        "error_code": "HISTORY_STATUS_MEMBERSHIP_STALE",
+        "errors": [],
+        "error": {
+            "code": "HISTORY_STATUS_MEMBERSHIP_STALE",
+            "details": []
+        },
+        "meta": {
+            "request_id": "8f92f5d1-67ae-454f-aab1-d4e0ceb4f70d",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}

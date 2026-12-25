@@ -1,0 +1,35 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 503,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "Origin, Authorization"
+        ],
+        "x-request-id": [
+            "537e2226-c4b6-43c5-8c0a-8c22362bb66e"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": false,
+        "message": "Nguồn chứng cứ nhóm chưa sẵn sàng; không trả rỗng giả.",
+        "error_code": "HISTORY_STATUS_GROUP_SOURCE_UNAVAILABLE",
+        "errors": [],
+        "error": {
+            "code": "HISTORY_STATUS_GROUP_SOURCE_UNAVAILABLE",
+            "details": []
+        },
+        "meta": {
+            "request_id": "537e2226-c4b6-43c5-8c0a-8c22362bb66e",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}

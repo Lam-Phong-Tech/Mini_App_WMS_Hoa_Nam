@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { loadCameraDecoder } from './loadCameraDecoder';
 
 export const CameraType = { Back: 'back', Front: 'front' } as const;
 
@@ -13,6 +14,8 @@ interface CameraProps {
     };
   }) => void;
   readonly onError?: (event: { nativeEvent: { errorMessage: string } }) => void;
+  readonly torchMode?: 'on' | 'off' | string;
+  readonly scanThrottleDelay?: number;
   readonly [prop: string]: unknown;
 }
 
@@ -41,10 +44,38 @@ export function Camera({
   onReadCode,
   onError,
   scanThrottleDelay,
+  torchMode,
 }: CameraProps): React.ReactElement {
   const video = useRef<HTMLVideoElement | null>(null);
+  const activeTrackRef = useRef<MediaStreamTrack | undefined>(undefined);
   const onReadCodeRef = useRef(onReadCode);
   const onErrorRef = useRef(onError);
+
+  const applyTorch = async (
+    track: MediaStreamTrack | undefined,
+    on: boolean,
+  ): Promise<void> => {
+    if (!track || typeof track.applyConstraints !== 'function') return;
+    try {
+      const getCapabilities = (track as unknown as {
+        getCapabilities?: () => { torch?: boolean };
+      }).getCapabilities;
+      const capabilities =
+        typeof getCapabilities === 'function' ? getCapabilities.call(track) : undefined;
+      if (!capabilities || Boolean(capabilities.torch)) {
+        await track.applyConstraints({
+          advanced: [{ torch: on } as unknown as MediaTrackConstraintSet],
+        });
+      }
+    } catch {
+      // Ignore if device or browser does not support torch constraint
+    }
+  };
+
+  useEffect(() => {
+    const track = activeTrackRef.current;
+    void applyTorch(track, torchMode === 'on');
+  }, [torchMode]);
   // Đừng dùng 0 như một tín hiệu "one-shot" trên web. `scanThrottleDelay` là
   // khoảng lấy frame, còn chống callback trùng là trách nhiệm của
   // `createScanGuard` tại BusinessScanScreen.
@@ -69,6 +100,7 @@ export function Camera({
     let stopFallbackReader: (() => void) | undefined;
     let disposed = false;
     let reading = false;
+    let decoderMode: 'none' | 'native' | 'fallback' = 'none';
 
     const stopTrack = (): void => {
       stream?.getTracks().forEach(track => track.stop());
@@ -105,10 +137,17 @@ export function Camera({
     const startNativeDetector = (
       Detector: BarcodeDetectorConstructor,
     ): void => {
-      const detector = new Detector();
+      let detector: BarcodeDetectorLike;
+      try {
+        detector = new Detector();
+        decoderMode = 'native';
+      } catch {
+        void startFallbackDecoder();
+        return;
+      }
 
       const schedule = (): void => {
-        if (!disposed) {
+        if (!disposed && decoderMode === 'native') {
           detectorTimer = window.setTimeout(() => {
             inspect().catch(() => undefined);
           }, scanIntervalRef.current);
@@ -116,6 +155,7 @@ export function Camera({
       };
 
       const inspect = async (): Promise<void> => {
+        if (disposed || decoderMode !== 'native') return;
         if (
           disposed ||
           reading ||
@@ -131,8 +171,11 @@ export function Camera({
           if (code?.rawValue !== undefined) {
             deliverCode(code.rawValue, code.format ?? 'unknown');
           }
-        } catch (error) {
-          reportCameraError(error, 'Không đọc được mã từ camera.');
+        } catch {
+          // Some Android builds expose BarcodeDetector but cannot run it.
+          // Change decoder once, on the same real stream; do not keep a
+          // functioning preview with no decoder, or reopen getUserMedia.
+          void startFallbackDecoder();
         } finally {
           reading = false;
           // Luôn hẹn frame kế tiếp, kể cả vừa đọc được mã. Trước đây nhánh
@@ -153,7 +196,7 @@ export function Camera({
       }
       // Dynamic import để Chrome/Android không gánh bộ giải mã JavaScript. Nó
       // chỉ tải ở Safari/iOS hoặc trình duyệt chưa có BarcodeDetector.
-      const { BrowserMultiFormatReader } = await import('@zxing/browser');
+      const { BrowserMultiFormatReader } = await loadCameraDecoder();
       if (disposed) {
         return;
       }
@@ -177,6 +220,17 @@ export function Camera({
       stopFallbackReader = controls.stop;
       if (disposed) {
         controls.stop();
+      }
+    };
+    const startFallbackDecoder = async (): Promise<void> => {
+      if (disposed || decoderMode === 'fallback') return;
+      decoderMode = 'fallback';
+      if (detectorTimer !== undefined) window.clearTimeout(detectorTimer);
+      try {
+        await startSafariFallback();
+      } catch (error) {
+        if (!disposed)
+          reportCameraError(error, 'Không khởi động được bộ đọc QR/Barcode.');
       }
     };
 
@@ -205,13 +259,22 @@ export function Camera({
           return;
         }
 
+        const track =
+          (typeof stream.getVideoTracks === 'function'
+            ? stream.getVideoTracks()[0]
+            : undefined) ?? stream.getTracks?.()[0];
+        activeTrackRef.current = track;
+        if (torchMode === 'on') {
+          void applyTorch(track, true);
+        }
+
         const Detector = (
           globalThis as unknown as {
             BarcodeDetector?: BarcodeDetectorConstructor;
           }
         ).BarcodeDetector;
         if (Detector === undefined) {
-          await startSafariFallback();
+          await startFallbackDecoder();
         } else {
           startNativeDetector(Detector);
         }
@@ -223,6 +286,7 @@ export function Camera({
     start().catch(() => undefined);
     return () => {
       disposed = true;
+      activeTrackRef.current = undefined;
       stopScanner();
       stopTrack();
     };

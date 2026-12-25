@@ -1,0 +1,35 @@
+{
+    "evidence_kind": "ISOLATED_HTTP_TEST_NOT_LIVE_NATIVE_SMOKE",
+    "http_status": 422,
+    "headers": {
+        "cache-control": [
+            "no-store, private"
+        ],
+        "content-type": [
+            "application\/json"
+        ],
+        "vary": [
+            "Origin, Authorization"
+        ],
+        "x-request-id": [
+            "3c3e6d5a-bef3-438c-80a1-b34a17f054e7"
+        ],
+        "x-content-type-options": [
+            "nosniff"
+        ]
+    },
+    "body": {
+        "success": false,
+        "message": "Nhóm trạng thái không thuộc R1.",
+        "error_code": "HISTORY_STATUS_GROUP_INVALID",
+        "errors": [],
+        "error": {
+            "code": "HISTORY_STATUS_GROUP_INVALID",
+            "details": []
+        },
+        "meta": {
+            "request_id": "3c3e6d5a-bef3-438c-80a1-b34a17f054e7",
+            "timestamp": "2026-12-01T19:00:00+07:00"
+        }
+    }
+}
