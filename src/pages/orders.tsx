@@ -356,6 +356,8 @@ export const OrderDetailPage = () => {
         <dl className="order-success__meta">
           <div><dt>Mã đơn</dt><dd><b>{receipt.order.code}</b></dd></div>
           <div><dt>Tổng tiền</dt><dd>{receipt.order.has_unpriced_items && !receipt.order.subtotal ? "Chờ báo giá" : <>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</>}</dd></div>
+          <div><dt>Nhận hàng</dt><dd>{formatReceiveDate(receipt.order.requested_date)}{receipt.recipient.slotLabel ? `, ${formatTimeRange(receipt.recipient.slotLabel)}` : ""}
+            <small>{receipt.order.fulfillment_method === "DELIVERY" ? "Giao tới " : ""}{keepNames(receipt.recipient.place)}</small></dd></div>
           <div><dt>Thanh toán</dt><dd>{receipt.order.fulfillment_method === "DELIVERY" ? "Khi nhận hàng" : "Tại cửa hàng khi nhận"}</dd></div>
         </dl>
         <button type="button" className="order-button" onClick={() => { navigate(`/orders/${encodeURIComponent(code)}`, { animate: false, replace: true }); smoothScrollTo(0); }}>Xem lại đơn hàng</button>

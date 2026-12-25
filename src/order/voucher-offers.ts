@@ -17,6 +17,13 @@ export interface VoucherOffer {
 /** Số tiền khách bớt được, gồm cả phí giao được miễn. */
 export const getVoucherSaving = (quote: Pick<VoucherQuoteDto, "discount" | "shipping_discount">): number => quote.discount + quote.shipping_discount;
 
+/**
+ * Mã chỉ miễn phí giao hàng. Đơn vốn không mất phí giao thì mã này không áp dụng được mà khách cũng không thiệt gì,
+ * nên không bắt bỏ mã mới cho đặt. Chưa từng tính thử được mã thì dựa vào lý do máy chủ trả về.
+ */
+export const isShippingVoucher = (quote: Pick<VoucherQuoteDto, "discount" | "shipping_discount"> | null, reason = ""): boolean =>
+  quote ? quote.discount === 0 && quote.shipping_discount > 0 : /giao hàng|phí giao|phí ship|freeship/iu.test(reason);
+
 /** Chữ trên cuống vé: dấu trừ viết cùng kiểu với nhãn giảm giá trên thẻ sản phẩm, "Freeship" viết bằng tiếng Việt như mọi nơi khác. */
 export const getOfferBadge = (badge: string | null | undefined, fallback: string): string =>
   badge?.trim().replace(/^-(?=\d)/, "−").replace(/^free\s*ship(ping)?$/i, "Miễn phí ship") || fallback;

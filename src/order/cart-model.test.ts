@@ -68,6 +68,7 @@ describe("cart model", () => {
       missing_ids: ["P3"],
     });
     expect(result.priceChanged).toEqual(["p1"]);
+    expect(result.priceBefore).toEqual({ p1: 100000 });
     expect(result.lines.map((line) => [line.unitPrice, Boolean(line.unavailable)])).toEqual([[120000, false], [100000, true], [100000, true]]);
   });
 });

@@ -173,12 +173,13 @@ export const OrderPriceTiers = ({ basePrice, tiers, unit, packSize, quantity, on
 };
 
 /** Cart line: what the tier saves now, or how far the next one is. */
-export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, onChange }: {
+export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, max = MAX_CART_QUANTITY, onChange }: {
   basePrice: number | null;
   unitPrice: number | null;
   tiers?: PriceTierDto[];
   unit: string;
   quantity: number;
+  max?: number;
   onChange: (quantity: number) => void;
 }) => {
   if (basePrice === null || !tiers?.length) return null;
@@ -187,15 +188,16 @@ export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, on
   const applied = unitPrice !== null && unitPrice < basePrice;
   return <>
     {applied ? <p className="buy-hint buy-hint--done"><UiIcon name="checkCircle" size={16} /><span>Đã áp dụng giá sỉ, tiết kiệm {formatOrderMoney((basePrice - (unitPrice ?? basePrice)) * quantity)}</span></p> : null}
-    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="buy-hint"><span>Thêm {formatQuantity(next.missing)} {piece} để <i>được {formatOrderMoney(next.tier.unit_price)}/{piece}</i></span>
-      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {formatQuantity(next.missing)}</button></p> : null}
+    {next && next.tier.min_quantity <= max ? <p className="buy-hint"><span>Từ {formatQuantity(next.tier.min_quantity)}{"\u00a0"}{piece} còn <i>{formatOrderMoney(next.tier.unit_price)}/{piece}</i></span>
+      <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {formatQuantity(next.missing)} {piece}</button></p> : null}
   </>;
 };
 
-export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number; onChange: (quantity: number) => void; label: string }) => {
+/** `max`: mức cửa hàng cho đặt mỗi sản phẩm, thường là mức của app. */
+export const OrderQuantity = ({ quantity, onChange, label, max = MAX_CART_QUANTITY }: { quantity: number; onChange: (quantity: number) => void; label: string; max?: number }) => {
   const [text, setText] = useState(String(quantity));
   const [overMax, setOverMax] = useState(false);
-  useEffect(() => { setText(String(quantity)); if (quantity !== MAX_CART_QUANTITY) setOverMax(false); }, [quantity]);
+  useEffect(() => { setText(String(quantity)); if (quantity !== max) setOverMax(false); }, [max, quantity]);
   useEffect(() => {
     if (!overMax) return undefined;
     const timer = window.setTimeout(() => setOverMax(false), OVER_MAX_MS);
@@ -204,7 +206,7 @@ export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number;
   const type = (raw: string) => {
     const value = typeQuantity(raw);
     // Gõ quá mức tối đa: về ngay mức tối đa và nói rõ, để số trong ô luôn khớp số tiền bên cạnh.
-    if (Number(value) > MAX_CART_QUANTITY) { setOverMax(true); setText(String(MAX_CART_QUANTITY)); onChange(MAX_CART_QUANTITY); return; }
+    if (Number(value) > max) { setOverMax(true); setText(String(max)); onChange(max); return; }
     setText(value);
     setOverMax(false);
     if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value));
@@ -212,20 +214,21 @@ export const OrderQuantity = ({ quantity, onChange, label }: { quantity: number;
   return <><div className="order-quantity" role="group" aria-label={`Số lượng ${label}`}>
     <button type="button" aria-label={`Giảm số lượng ${label}`} disabled={quantity <= 1} onClick={() => onChange(quantity - 1)}><UiIcon name="minus" size={18} /></button>
     <input className="order-quantity__input" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={8} aria-label={`Số lượng ${label}`} value={text} onChange={(event) => type(event.target.value)} onFocus={(event) => event.target.select()} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={() => setText(String(quantity))} />
-    <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= MAX_CART_QUANTITY} onClick={() => onChange(quantity + 1)}><UiIcon name="plus" size={18} /></button>
-  </div>{overMax ? <small className="order-quantity__max" role="status">Tối đa {MAX_CART_QUANTITY.toLocaleString("vi-VN")} mỗi sản phẩm</small> : null}</>;
+    <button type="button" aria-label={`Tăng số lượng ${label}`} disabled={quantity >= max} onClick={() => onChange(quantity + 1)}><UiIcon name="plus" size={18} /></button>
+  </div>{overMax ? <small className="order-quantity__max" role="status">Tối đa {formatQuantity(max)} mỗi sản phẩm</small> : null}</>;
 };
 
 /**
  * Quy đổi thùng dưới ô số lượng (đơn vẫn tính theo chiếc). Chưa đủ một thùng thì nút lấy đúng một thùng,
  * đủ rồi mới cộng thêm. `tiers`: bậc giá kế tiếp trùng đúng số đó thì chỉ để một nút, ở dòng giá sỉ.
  */
-export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, onChange }: {
+export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, max = MAX_CART_QUANTITY, onChange }: {
   quantity: number;
   packSize?: number | null;
   unit: string;
   tiers?: PriceTierDto[];
   basePrice?: number | null;
+  max?: number;
   onChange?: (quantity: number) => void;
 }) => {
   const conversion = getPackConversion(quantity, packSize);
@@ -235,8 +238,8 @@ export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, onCh
   const next = packs ? quantity + packSize : packSize;
   const sameAsTier = getNextTier(basePrice ?? null, tiers, quantity)?.tier.min_quantity === next;
   return <p className="buy-hint"><span>{packs
-    ? `${formatQuantity(quantity)} ${piece} = ${formatQuantity(packs)} thùng${loose ? ` và ${formatQuantity(loose)} ${piece} lẻ` : ""}` : `1 thùng có ${formatQuantity(packSize)} ${piece}`}</span>
-    {onChange && !sameAsTier && next <= MAX_CART_QUANTITY ? <button type="button" onClick={() => onChange(next)}>{packs ? "Thêm 1 thùng" : "Lấy 1 thùng"}</button> : null}</p>;
+    ? `${formatQuantity(quantity)}\u00a0${piece} = ${formatQuantity(packs)}\u00a0thùng${loose ? ` và\u00a0${formatQuantity(loose)}\u00a0${piece}\u00a0lẻ` : ""}` : `1\u00a0thùng có ${formatQuantity(packSize)}\u00a0${piece}`}</span>
+    {onChange && !sameAsTier && next <= max ? <button type="button" onClick={() => onChange(next)}>{packs ? "Thêm 1 thùng" : "Lấy 1 thùng"}</button> : null}</p>;
 };
 
 /** "Mua lại": adds what can still be ordered, then opens the cart. */
@@ -351,7 +354,7 @@ export const FreeShippingBar = ({ subtotal, freeShippingFrom, compact = false }:
   return <div className={`order-freeship${done ? " is-done" : ""}${compact ? " is-compact" : ""}`} role="status">
     <p><UiIcon name={done ? "checkCircle" : "truck"} size={17} />{done
       ? <span>Đơn của bạn được <b>miễn phí giao hàng</b></span>
-      : <span>Mua thêm <b>{formatOrderMoney(progress.remaining)}</b> để được miễn phí giao hàng</span>}</p>
+      : <span>Mua thêm <b>{formatOrderMoney(progress.remaining)}</b> để được miễn{"\u00a0"}phí giao{"\u00a0"}hàng</span>}</p>
     <span className="order-freeship__track" aria-hidden="true"><i style={{ width: `${Math.round(progress.ratio * 100)}%` }} /></span>
   </div>;
 };

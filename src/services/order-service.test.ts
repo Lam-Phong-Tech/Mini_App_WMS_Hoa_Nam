@@ -9,6 +9,7 @@ import {
   generateOrderIdempotencyKey,
   getOrderUnit,
   getPurchaseMode,
+  getTimeSlots,
   isPickupOpenOn,
   ORDER_IDEMPOTENCY_KEY,
   OrderDraft,
@@ -106,6 +107,24 @@ describe("order draft validation", () => {
     ]);
   });
 
+  it("offers pickup only while the store is open, delivery at every slot", () => {
+    const late = { ...options, time_slots: [...options.time_slots, { code: "18-20", label: "18:00 - 20:00" }, { code: "ANY", label: "Cả ngày" }] };
+    expect(getTimeSlots(late, "DELIVERY", pickup.id).map((slot) => slot.code)).toEqual(["08-12", "13-17", "18-20", "ANY"]);
+    expect(getTimeSlots(late, "PICKUP", pickup.id).map((slot) => slot.code)).toEqual(["08-12", "13-17", "ANY"]);
+    // Cửa hàng chưa khai giờ mở cửa, hoặc không còn khung nào khớp: để nguyên danh sách, không khóa khách.
+    expect(getTimeSlots({ ...late, pickup_points: [{ ...pickup, open_time: null }] }, "PICKUP", pickup.id)).toHaveLength(4);
+    expect(getTimeSlots({ ...options, pickup_points: [{ ...pickup, open_time: "20:00", close_time: "22:00" }] }, "PICKUP", pickup.id)).toHaveLength(2);
+    const closed = validateOrderDraft(draft({ fulfillment_method: "PICKUP", pickup_point_id: pickup.id, time_slot: "18-20" }), late).errors;
+    expect(closed).toEqual({ time_slot: ["Cửa hàng không mở cửa vào giờ này."] });
+  });
+
+  it("says how many lines or pieces are over the limit of the store", () => {
+    const limits = { maxItems: 1, maxQuantity: 500 };
+    const twoLines = [{ product_id: SKU, quantity: 1, unit_price: 1 }, { product_id: UNPRICED_SKU, quantity: 1, unit_price: null }];
+    expect(validateOrderDraft(draft({ lines: twoLines }), options, limits).errors.items).toEqual(["Mỗi đơn có tối đa 1 sản phẩm. Vui lòng bỏ bớt 1 sản phẩm."]);
+    expect(validateOrderDraft(draft({ lines: [{ product_id: SKU, quantity: 600, unit_price: 1 }] }), options, limits).errors).toEqual({ "items.0.quantity": ["Số lượng tối đa là 500."] });
+  });
+
   it("composes a structured delivery address and sends the ward separately", () => {
     const structured = { structured_address: true, address: "25 Lý Thường Kiệt", ward_name: "Phường Hoàn Kiếm" };
     const value = validateOrderDraft(draft(structured), options).value!;
@@ -113,11 +132,11 @@ describe("order draft validation", () => {
     expect(value.ward_name).toBe("Phường Hoàn Kiếm");
     const errors = validateOrderDraft(draft({ ...structured, province_code: "", province_name: "", ward_name: "" }), options).errors;
     // Chưa chọn tỉnh thì ô phường còn khóa: chỉ báo lỗi ở ô tỉnh, không báo ở ô khách chưa thể bấm.
-    expect(errors.province_code).toEqual(["Vui lòng chọn tỉnh/thành phố."]);
+    expect(errors.province_code).toEqual(["Vui lòng chọn tỉnh, thành phố."]);
     expect(errors.ward_name).toBeUndefined();
     const wardMissing = validateOrderDraft(draft({ ...structured, ward_name: "" }), options).errors;
     expect(wardMissing.province_code).toBeUndefined();
-    expect(wardMissing.ward_name).toEqual(["Vui lòng chọn phường/xã."]);
+    expect(wardMissing.ward_name).toEqual(["Vui lòng chọn phường, xã."]);
   });
 
   it("words required-field errors as a request, with an example for the phone number", () => {
@@ -266,9 +285,9 @@ describe("order failure classification", () => {
   });
 
   it("states one waiting time, never two that disagree", () => {
-    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 40 })).message).toBe("Bạn thao tác quá nhanh. Vui lòng thử lại sau khoảng 40 giây.");
-    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 90 })).message).toBe("Bạn thao tác quá nhanh. Vui lòng thử lại sau khoảng 2 phút.");
-    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED")).message).toBe("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 40 })).message).toBe("Bạn thao tác hơi nhanh. Vui lòng thử lại sau khoảng 40 giây.");
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 90 })).message).toBe("Bạn thao tác hơi nhanh. Vui lòng thử lại sau khoảng 2 phút.");
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED")).message).toBe("Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.");
   });
 
   it("points at the goods when a line can no longer be sold, at the red fields otherwise", () => {

@@ -144,6 +144,8 @@ export interface CartRefreshResult {
   lines: CartLine[];
   /** Keys whose price changed, so the customer can be told before ordering. */
   priceChanged: string[];
+  /** Giá mỗi chiếc trước khi đổi (null: trước đó chờ báo giá), ghi ngay tại dòng. */
+  priceBefore: Record<string, number | null>;
 }
 
 /**
@@ -157,6 +159,7 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto):
   const byId = new Map(lookup.items.map((item) => [item.product_id.toLowerCase(), item]));
   const missing = new Set(lookup.missing_ids.map((id) => id.toLowerCase()));
   const priceChanged: string[] = [];
+  const priceBefore: CartRefreshResult["priceBefore"] = {};
   const next = lines.map((line) => {
     const id = line.product.product_id.toLowerCase();
     if (missing.has(id)) return { ...line, unavailable: true };
@@ -166,9 +169,11 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto):
     if (line.variantId) return { ...line, product: { ...line.product, ...fresh }, unavailable: undefined };
     const sellable = getSellable(fresh);
     if (sellable.unitPrice !== getLineBasePrice(line)) priceChanged.push(line.key);
-    return priceCartLine({ ...line, product: fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });
+    const updated = priceCartLine({ ...line, product: fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });
+    if (updated.unitPrice !== null && updated.unitPrice !== line.unitPrice) priceBefore[line.key] = line.unitPrice;
+    return updated;
   });
-  return { lines: next, priceChanged };
+  return { lines: next, priceChanged, priceBefore };
 };
 
 /* Persistence: public catalogue data and quantities only, never PII. -------- */

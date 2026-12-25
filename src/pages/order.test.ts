@@ -47,7 +47,8 @@ describe("order screens", () => {
     expect(html).toContain("4.980.000");
     expect(html).toContain('aria-label="Số lượng DCZC02-26"');
     expect(html).toContain("Chưa gồm sản phẩm chờ báo giá. Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn.");
-    expect(html).toContain("<span>Đặt hàng</span>");
+    // Chưa có tên và số điện thoại thì nút nói thẳng việc cần làm và bấm được ngay, không chờ tải xong cách nhận hàng.
+    expect(html).toMatch(/order-place" aria-disabled="false" aria-busy="false"><span>Điền thông tin nhận hàng<\/span>/);
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
 
@@ -89,8 +90,9 @@ describe("order screens", () => {
   it("waits for fulfillment options before showing the form", () => {
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("Đang tải cách nhận hàng");
-    expect(html).toMatch(/order-place" aria-disabled="true"/);
     expect(html).not.toContain('name="phone"');
+    cart.mockReturnValue(cartValue({ draft: { ...EMPTY_CHECKOUT_DRAFT, full_name: "Nguyễn Văn An", phone: "0901234567" } }));
+    expect(renderToStaticMarkup(createElement(OrderCartPage))).toMatch(/order-place" aria-disabled="true" aria-busy="false"><span>Đặt hàng/);
   });
 });
 
@@ -112,5 +114,17 @@ describe("checkout helpers", () => {
     expect(draft.pickup_point_id).toBe(options.pickup_points[0].id);
     const disabled = { ...options, methods: options.methods.map((method) => ({ ...method, enabled: method.code === "PICKUP" })) };
     expect(reconcileDraft(EMPTY_CHECKOUT_DRAFT, disabled).fulfillment_method).toBe("PICKUP");
+  });
+  it("moves a closed day to the next open one and gives the chosen day back when delivery is chosen again", () => {
+    const sunday = "2026-12-20", evening = "18-20";
+    const late = { ...options, time_slots: [...options.time_slots, { code: evening, label: "18:00 - 20:00" }] };
+    const chosen = { ...EMPTY_CHECKOUT_DRAFT, requested_date: sunday, time_slot: evening };
+    const wanted = { date: sunday, slot: evening };
+    const pickup = reconcileDraft({ ...chosen, fulfillment_method: "PICKUP" }, late, wanted);
+    expect([pickup.requested_date, pickup.time_slot]).toEqual(["2026-12-21", options.time_slots[0].code]);
+    const delivery = reconcileDraft({ ...pickup, fulfillment_method: "DELIVERY" }, late, wanted);
+    expect([delivery.requested_date, delivery.time_slot]).toEqual([sunday, evening]);
+    // Ngày đã qua (để app mở qua đêm) thì lấy ngày gần nhất còn nhận được.
+    expect(reconcileDraft({ ...chosen, requested_date: "2026-12-01" }, options).requested_date).toBe(options.date_from);
   });
 });

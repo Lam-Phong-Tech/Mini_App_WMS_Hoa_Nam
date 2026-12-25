@@ -69,8 +69,8 @@ interface OrderCartContextValue {
   remove: (key: string) => void;
   /** "Hoàn tác": puts a removed line back at its place. */
   restore: (line: CartLine, index: number) => void;
-  /** Re-reads public prices/availability. Returns keys whose price changed. */
-  refresh: () => Promise<string[]>;
+  /** Re-reads public prices/availability. Returns the old price of every line whose price changed, by line key. */
+  refresh: () => Promise<Record<string, number | null>>;
   draft: CheckoutDraft;
   setDraft: Dispatch<SetStateAction<CheckoutDraft>>;
   /** Same object until an order is accepted (see CheckoutSession). */
@@ -207,13 +207,13 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const restore = useCallback((line: CartLine, index: number) => setLines((current) => restoreCartLine(current, line, index)), []);
   const refresh = useCallback(async () => {
     const ids = Array.from(new Set(linesRef.current.map((line) => line.product.product_id)));
-    if (!ids.length) return [];
+    if (!ids.length) return {};
     const response = await api.getProductsByIds(ids);
-    if (!isApiSuccess(response)) return [];
+    if (!isApiSuccess(response)) return {};
     const result = refreshCartLines(linesRef.current, response.data);
     linesRef.current = result.lines;
     setLines(result.lines);
-    return result.priceChanged;
+    return result.priceBefore;
   }, [api]);
   const checkoutSession = useRef<CheckoutSession>(createCheckoutSession());
   const getCheckoutSession = useCallback(() => checkoutSession.current, []);

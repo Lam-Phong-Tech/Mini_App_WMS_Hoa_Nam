@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVoucherOffers, getOfferBadge, getVoucherSaving, isShortBadge, type VoucherCheck } from "@/order/voucher-offers";
+import { buildVoucherOffers, getOfferBadge, getVoucherSaving, isShippingVoucher, isShortBadge, type VoucherCheck } from "@/order/voucher-offers";
 import type { PromotionDto, VoucherQuoteDto } from "@/types/public-api";
 
 const promotion = (code: string, badge: string): PromotionDto => ({ id: code, title: `Mã ${code}`, subtitle: null, badge, starts_at: null, ends_at: null, voucher_code: code, link: null, tone: "primary" });
@@ -24,6 +24,11 @@ describe("voucher offers", () => {
     ]));
     expect([usable.length, blocked.map((offer) => offer.code), failed]).toEqual([0, ["LON"], true]);
     expect(buildVoucherOffers([], new Map()).failed).toBe(false);
+  });
+  it("nhận ra mã chỉ miễn phí giao: đơn đã miễn phí giao thì không cần mã, không chặn đặt hàng", () => {
+    expect([quote("SHIP", 0, 30_000), quote("NAM", 64_000), quote("CA_HAI", 10_000, 30_000)].map((item) => isShippingVoucher(item))).toEqual([true, false, false]);
+    // Chọn mã ở trang chủ, chưa tính thử lần nào: dựa vào lý do máy chủ trả về.
+    expect(["Đơn của bạn đã được miễn phí giao hàng.", "Mã này chỉ áp dụng khi giao hàng tận nơi.", "Mua thêm 100.000 ₫ để dùng mã này."].map((reason) => isShippingVoucher(null, reason))).toEqual([true, true, false]);
   });
   it("counts waived shipping and still lists a typed code that is not a public promotion", () => {
     expect(getVoucherSaving(quote("A", 10_000, 30_000))).toBe(40_000);

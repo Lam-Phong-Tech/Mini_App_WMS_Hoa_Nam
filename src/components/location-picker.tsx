@@ -1,4 +1,4 @@
-import { INPUT_LIMITS, limitTyping } from "@/validation/text-input";
+import { INPUT_LIMITS, keepNames, limitTyping } from "@/validation/text-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
@@ -35,6 +35,15 @@ export const filterLocations = (items: LocationDto[], query: string) => {
   };
   return items.map((item) => ({ item, order: rank(item) })).filter((entry) => entry.order < 4)
     .sort((first, second) => first.order - second.order).map((entry) => entry.item);
+};
+
+/** Tìm lại mục theo tên đã lưu từ lần trước: khớp nguyên văn, không thì khớp không dấu và bỏ chữ "Phường", "Xã". */
+export const matchLocation = (items: LocationDto[], name: string): LocationDto | null => {
+  const exact = items.find((item) => item.name === name);
+  if (exact) return exact;
+  const needle = foldVietnamese(shortName(name));
+  const same = needle ? items.filter((item) => foldVietnamese(shortName(item.name)) === needle) : [];
+  return same.length === 1 ? same[0] : null;
 };
 
 /**
@@ -85,7 +94,7 @@ export const LocationPicker = ({ id, label, placeholder, items, value, disabled,
       <span>{value || placeholder}</span><UiIcon name="chevronDown" size={18} />
     </button>
     {shown ? <BottomSheet tall className="location-sheet" title={label} closing={closing} onClose={() => setOpen(false)} head={<>
-        {context ? <p className="location-sheet__context"><span>Thuộc <b>{context.name}</b></span><button type="button" className="stage-link" onClick={() => { setOpen(false); window.setTimeout(context.onChange, 0); }}>Đổi tỉnh</button></p> : null}
+        {context ? <p className="location-sheet__context"><span>Thuộc <b>{keepNames(context.name)}</b></span><button type="button" className="stage-link" onClick={() => { setOpen(false); window.setTimeout(context.onChange, 0); }}>Đổi tỉnh</button></p> : null}
         <label className="sheet-search">
           <UiIcon name="search" size={20} />
           <input ref={searchRef} type="search" enterKeyHint="search" value={query} placeholder={`Tìm ${total ?? "nhanh"}`} aria-label={`Tìm ${label.toLocaleLowerCase("vi")}`} maxLength={INPUT_LIMITS.search} autoComplete="off" onChange={(event) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))} />

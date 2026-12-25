@@ -11,6 +11,7 @@ import {
   PublicAvailability,
   PublicOrderAcceptedDto,
   PublicOrderInput,
+  TimeSlotDto,
   VoucherQuoteDto,
 } from "@/types/public-api";
 
@@ -144,6 +145,26 @@ export const isPickupOpenOn = (point: PickupPointDto, isoDate: string): boolean 
   return point.open_days[mondayFirstIndex] === "1";
 };
 
+/** "08:00 - 12:00" đổi ra phút trong ngày; không phải một khoảng giờ thì trả null. */
+const toClockRange = (text: string): [number, number] | null => {
+  const found = /(\d{1,2})[:h](\d{2})\D+(\d{1,2})[:h](\d{2})/.exec(text);
+  if (!found) return null;
+  const [from, to] = [Number(found[1]) * 60 + Number(found[2]), Number(found[3]) * 60 + Number(found[4])];
+  return from < to ? [from, to] : null;
+};
+
+/** Khung giờ khách chọn được. Nhận tại cửa hàng thì bỏ khung nằm trọn ngoài giờ mở cửa: đã chọn được là tới nơi có người. */
+export const getTimeSlots = (options: FulfillmentOptionsDto, method: FulfillmentMethodCode, pickupPointId: string | null | undefined): TimeSlotDto[] => {
+  const point = method === "PICKUP" ? options.pickup_points.find((item) => item.id === pickupPointId) : null;
+  const open = point ? toClockRange(`${point.open_time?.slice(0, 5)} - ${point.close_time?.slice(0, 5)}`) : null;
+  if (!open) return options.time_slots;
+  const usable = options.time_slots.filter((slot) => {
+    const range = toClockRange(slot.label);
+    return !range || (range[0] < open[1] && range[1] > open[0]);
+  });
+  return usable.length ? usable : options.time_slots;
+};
+
 const isIsoDate = (value: string): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -159,14 +180,15 @@ export const validateOrderDraft = (
   const add = (field: string, message: string) => { errors[field] = [message]; };
 
   const lines = draft.lines.map((line) => ({ ...line, product_id: line.product_id.trim() }));
-  if (!lines.length || lines.length > limits.maxItems) add("items", `Chọn từ 1 đến ${limits.maxItems} sản phẩm.`);
+  if (!lines.length) add("items", "Chọn ít nhất một sản phẩm.");
+  else if (lines.length > limits.maxItems) add("items", `Mỗi đơn có tối đa ${limits.maxItems} sản phẩm. Vui lòng bỏ bớt ${lines.length - limits.maxItems} sản phẩm.`);
   const seen = new Set<string>();
   lines.forEach((line, index) => {
     if (!line.product_id) add(`items.${index}.product_id`, "Thiếu sản phẩm.");
     else if (seen.has(line.product_id)) add("items", "Mỗi sản phẩm chỉ xuất hiện một lần trong đơn.");
     seen.add(line.product_id);
     if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > limits.maxQuantity) {
-      add(`items.${index}.quantity`, `Số lượng là số nguyên từ 1 đến ${limits.maxQuantity.toLocaleString("vi-VN")}.`);
+      add(`items.${index}.quantity`, line.quantity > limits.maxQuantity ? `Số lượng tối đa là ${limits.maxQuantity.toLocaleString("vi-VN")}.` : "Số lượng phải từ 1 trở lên.");
     }
   });
 
@@ -191,17 +213,17 @@ export const validateOrderDraft = (
     : null;
   if (draft.fulfillment_method === "DELIVERY" && draft.structured_address) {
     const hasProvince = Boolean(optionalText(draft.province_code) && provinceName);
-    if (!hasProvince) add("province_code", "Vui lòng chọn tỉnh/thành phố.");
-    // Ô phường/xã còn khóa cho tới khi chọn tỉnh: chỉ báo lỗi khi khách đã sửa được nó.
-    else if (!wardName || getAddressError(wardName, 2, INPUT_LIMITS.ward)) add("ward_name", "Vui lòng chọn phường/xã.");
+    if (!hasProvince) add("province_code", "Vui lòng chọn tỉnh, thành phố.");
+    // Ô phường, xã còn khóa cho tới khi chọn tỉnh: chỉ báo lỗi khi khách đã sửa được nó.
+    else if (!wardName || getAddressError(wardName, 2, INPUT_LIMITS.ward)) add("ward_name", "Vui lòng chọn phường, xã.");
     const streetError = street ? getAddressError(street, 5, INPUT_LIMITS.street) : "Vui lòng nhập số nhà, tên đường.";
     if (streetError) add("address", streetError);
   } else if (draft.fulfillment_method === "DELIVERY") {
     const addressError = address && address.length >= 10
       ? getAddressError(address, 10, INPUT_LIMITS.freeAddress)
-      : "Nhập địa chỉ đầy đủ, ít nhất 10 ký tự (số nhà, đường, phường/xã, tỉnh/thành).";
+      : "Vui lòng nhập đủ số nhà, tên đường, phường xã và tỉnh thành.";
     if (addressError) add("address", addressError);
-    if (optionalText(draft.province_code) && !optionalText(draft.province_name)) add("province_name", "Chọn tỉnh/thành phố.");
+    if (optionalText(draft.province_code) && !optionalText(draft.province_name)) add("province_name", "Vui lòng chọn tỉnh, thành phố.");
   } else if (draft.fulfillment_method === "PICKUP" && !pickupPoint) {
     add("pickup_point_id", "Chọn điểm nhận hàng.");
   }
@@ -214,8 +236,9 @@ export const validateOrderDraft = (
   }
 
   const timeSlot = optionalText(draft.time_slot);
-  if (options.time_slots.length && !options.time_slots.some((slot) => slot.code === timeSlot)) {
-    add("time_slot", "Chọn khung giờ nhận hàng.");
+  const slots = getTimeSlots(options, draft.fulfillment_method, draft.pickup_point_id);
+  if (slots.length && !slots.some((slot) => slot.code === timeSlot)) {
+    add("time_slot", options.time_slots.some((slot) => slot.code === timeSlot) ? "Cửa hàng không mở cửa vào giờ này." : "Chọn khung giờ nhận hàng.");
   }
 
   const note = cleanParagraph(draft.note) || null;
@@ -385,7 +408,7 @@ export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction =>
       const soldOut = failure.error_code.startsWith("PRODUCT") || Object.keys(fieldErrors).some((field) => /^items\.\d+\.product_id$/.test(field));
       return { ...base, kind: "fields", fieldErrors, message: soldOut
         ? "Có sản phẩm vừa hết hàng hoặc ngừng bán. Vui lòng xem lại giỏ."
-        : "Có thông tin chưa đúng. Vui lòng xem lại các chỗ báo đỏ." };
+        : "Có thông tin chưa đúng. Vui lòng xem lại các ô báo đỏ." };
     }
     case "VOUCHER_INVALID":
     case "VOUCHER_NOT_APPLICABLE":
@@ -403,7 +426,7 @@ export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction =>
     case "RATE_LIMITED":
     case "RATE_LIMIT_EXCEEDED": {
       const seconds = failure.meta.retry_after_seconds ?? null;
-      return { ...base, kind: "rate-limited", retryAfterSeconds: seconds, message: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${seconds ? `khoảng ${formatRetryWait(seconds)}` : "ít phút"}.` };
+      return { ...base, kind: "rate-limited", retryAfterSeconds: seconds, message: `Bạn thao tác hơi nhanh. Vui lòng thử lại sau ${seconds ? `khoảng ${formatRetryWait(seconds)}` : "ít phút"}.` };
     }
     case "UPSTREAM_UNAVAILABLE":
     case "SERVICE_UNAVAILABLE":

@@ -1,10 +1,11 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { INPUT_LIMITS, typeVoucher } from "@/validation/text-input";
+import { keepUnits } from "@/catalogue/catalogue-utils";
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { UiIcon } from "@/components/ui-icon";
 import { formatOrderMoney } from "@/order/cart-model";
-import { buildVoucherOffers, getVoucherSaving, isShortBadge, VoucherCheck, VoucherOffer } from "@/order/voucher-offers";
+import { buildVoucherOffers, getVoucherSaving, isShippingVoucher, isShortBadge, VoucherCheck, VoucherOffer } from "@/order/voucher-offers";
 import { useAppContext } from "@/state/app-context";
 import { FulfillmentMethodCode, isApiSuccess, PromotionDto, VoucherQuoteDto } from "@/types/public-api";
 
@@ -16,7 +17,8 @@ export type VoucherState =
   | { phase: "idle" }
   | { phase: "checking"; code: string }
   | { phase: "applied"; quote: VoucherQuoteDto }
-  | { phase: "error"; code: string; message: string; failed?: boolean };
+  /** `failed`: chưa hỏi được máy chủ. `shipping`: mã chỉ miễn phí giao hàng (xem `isShippingVoucher`). */
+  | { phase: "error"; code: string; message: string; failed?: boolean; shipping?: boolean };
 
 const VOUCHER_MESSAGES: Record<string, string> = {
   VOUCHER_INVALID: "Mã giảm giá không đúng hoặc đã hết hạn.",
@@ -33,7 +35,7 @@ const useVoucherCheck = () => {
       const response = await api.quoteVoucher({ code, items, fulfillment_method: method });
       if (isApiSuccess(response)) return { quote: response.data };
       const reason = response.errors?.code?.[0] ?? VOUCHER_MESSAGES[response.error_code ?? ""];
-      return reason ? { reason } : { reason: CHECK_FAILED, failed: true };
+      return reason ? { reason: keepUnits(reason) } : { reason: CHECK_FAILED, failed: true };
     } catch { return { reason: CHECK_FAILED, failed: true }; }
   }, [api]);
 };
@@ -43,6 +45,7 @@ export const useVoucher = (code: string, items: VoucherItems, method: Fulfillmen
   const check = useVoucherCheck();
   const [state, setState] = useState<VoucherState>({ phase: "idle" });
   const [nonce, setNonce] = useState(0);
+  const known = useRef<VoucherQuoteDto | null>(null);
   const itemsKey = JSON.stringify(items);
   useEffect(() => {
     if (!code || itemsKey === "[]") { setState({ phase: "idle" }); return undefined; }
@@ -50,7 +53,9 @@ export const useVoucher = (code: string, items: VoucherItems, method: Fulfillmen
     // Đổi số lượng: giữ số cũ tới khi có kết quả mới, tránh tổng tiền nhảy lên rồi nhảy xuống.
     setState((current) => current.phase === "applied" && current.quote.code === code ? current : { phase: "checking", code });
     void check(code, JSON.parse(itemsKey) as VoucherItems, method).then((result) => {
-      if (active) setState("quote" in result ? { phase: "applied", quote: result.quote } : { phase: "error", code, message: result.reason, failed: result.failed });
+      if (!active) return;
+      if ("quote" in result) { known.current = result.quote; setState({ phase: "applied", quote: result.quote }); return; }
+      setState({ phase: "error", code, message: result.reason, failed: result.failed, shipping: !result.failed && isShippingVoucher(known.current?.code === code ? known.current : null, result.reason) });
     });
     return () => { active = false; };
   }, [check, code, itemsKey, method, nonce]);
@@ -142,8 +147,11 @@ const VoucherSheet = ({ code, items, method, closing, onClose, onApply }: {
 };
 
 /** Dòng "Mã giảm giá" ở giỏ và màn kiểm tra đơn; bấm mở tấm chọn mã. */
-export const VoucherRow = ({ state, items, method, code, disabled, onChange, onRetry }: {
-  state: VoucherState; items: VoucherItems; method: FulfillmentMethodCode; code: string; disabled?: boolean; onChange: (code: string) => void; onRetry: () => void;
+export const VoucherRow = ({ state, items, method, code, disabled, needless, onChange, onRetry }: {
+  state: VoucherState; items: VoucherItems; method: FulfillmentMethodCode; code: string; disabled?: boolean;
+  /** Mã đang chọn không cần dùng tới nữa: ghi câu này màu thường, không báo đỏ. */
+  needless?: string | null;
+  onChange: (code: string) => void; onRetry: () => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [shown, closing] = useLingering(open || null);
@@ -156,7 +164,7 @@ export const VoucherRow = ({ state, items, method, code, disabled, onChange, onR
         : <b>Mã giảm giá</b>}</span>
       <span className="voucher-row__action">{applied ? "Đổi" : state.phase === "checking" ? "Đang kiểm tra…" : "Chọn"}</span>
     </button>
-    {state.phase === "error" ? <p className="order-field-error" role="alert">{state.failed
+    {state.phase === "error" ? needless ? <p className="order-muted-note" role="status">{needless}</p> : <p className="order-field-error" role="alert">{state.failed
       ? <>Chưa kiểm tra được mã {state.code}. <button type="button" className="stage-link" onClick={onRetry}>Thử lại</button> hoặc </>
       : <>Chưa dùng được mã {state.code}. {state.message} </>}<button type="button" className="stage-link" onClick={() => onChange("")}>{state.failed ? "bỏ mã" : "Bỏ mã"}</button></p> : null}
     {shown ? <VoucherSheet code={code} items={items} method={method} closing={closing} onClose={() => setOpen(false)} onApply={onChange} /> : null}
