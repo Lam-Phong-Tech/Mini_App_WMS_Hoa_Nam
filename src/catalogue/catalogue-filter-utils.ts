@@ -81,6 +81,6 @@ export const getCatalogueCountCopy = (
     result: exactTotal === null ? `Đang hiện ${renderedCount} sản phẩm` : `${exactTotal} sản phẩm`,
     progress: exactTotal === null
       ? `Đang hiện ${renderedCount} sản phẩm, còn nữa`
-      : `Đã hiển thị ${renderedCount}/${exactTotal} sản phẩm`,
+      : `Đã hiển thị ${renderedCount} / ${exactTotal} sản phẩm`,
   };
 };

@@ -24,7 +24,7 @@ const lastCategory = new Map<DomainCode, string>();
 const listPath = (category: CategoryDto) => `/products${serializeProductQuery({ domain: category.domain, category: category.code })}`;
 
 /** Vài sản phẩm của danh mục đang chọn, hiện ngay dưới sân khấu máy. */
-const CategoryPicks = ({ category, onCover }: { category: CategoryDto; onCover: (code: string, media: MediaDto) => void }) => {
+const CategoryPicks = ({ category, swap, onCover }: { category: CategoryDto; swap: boolean; onCover: (code: string, media: MediaDto) => void }) => {
   const navigate = useNavigate();
   const { api, phase, catalogueGeneration } = useAppContext();
   const [limit] = useState(getPicks);
@@ -38,7 +38,7 @@ const CategoryPicks = ({ category, onCover }: { category: CategoryDto; onCover: 
   const loading = !vacant && !results.failure && (results.kind === "idle" || results.kind === "loading");
   // Đã hiện hết thì không mời "Xem cả 3 sản phẩm" để rồi mở ra đúng 3 sản phẩm đó.
   const more = results.failure || !category.product_count || category.product_count > products.length;
-  return <section className="category-picks" aria-label={`Sản phẩm: ${name}`} aria-busy={loading}>
+  return <section className={`category-picks${swap ? " category-picks--swap" : ""}`} aria-label={`Sản phẩm: ${name}`} aria-busy={loading}>
     {loading && !products.length ? <CatalogueSkeleton cards={limit / 2} /> : null}
     {products.length ? <ProductGrid products={products} returnPath={`/categories?domain=${category.domain}`} label={`Sản phẩm: ${name}`} loadedCount={products.length} /> : null}
     {!loading && !products.length ? <div className="category-picks__empty">
@@ -67,8 +67,12 @@ export const CategoryBrowser = ({ domain, categories: source }: { domain: Domain
   const [active, setActive] = useState(initial);
   const goTo = useRef<((index: number) => void) | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
+  // Khách đổi danh mục thì sản phẩm trượt nhẹ vào; mở tab thì hiện ngay, không diễn lại.
+  const [first] = useState(categories[initial]?.code);
+  const swapped = useRef(false);
   const current = categories[active] ?? categories[0];
   const settled = useDebouncedValue(current, SETTLE_MS).value;
+  if (settled && settled.code !== first) swapped.current = true;
   const onActiveChange = useCallback((index: number) => {
     setActive(index);
     if (categories[index]) lastCategory.set(domain, categories[index].code);
@@ -105,6 +109,6 @@ export const CategoryBrowser = ({ domain, categories: source }: { domain: Domain
         </button>;
       })}
     </div> : null}
-    {settled ? <CategoryPicks key={settled.code} category={settled} onCover={onCover} /> : null}
+    {settled ? <CategoryPicks key={settled.code} category={settled} swap={swapped.current} onCover={onCover} /> : null}
   </>;
 };

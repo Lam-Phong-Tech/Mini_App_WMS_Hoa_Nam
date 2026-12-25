@@ -130,7 +130,7 @@ export const OrderPrice = ({ product, variant, brief = false }: { product: Produ
   const sellable = getSellable(product, variant);
   const percent = getDiscountPercent(sellable.unitPrice, sellable.listPrice);
   return <span className="order-preview-price">
-    <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)} <span className="order-preview-price__unit"><i>/ </i>{sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
+    <strong>{sellable.unitPrice === null ? formatUnitPrice(null, sellable.unit) : <>{formatOrderMoney(sellable.unitPrice)}<wbr /><span className="order-preview-price__unit">/{sellable.unit.toLocaleLowerCase("vi")}</span></>}</strong>
     {percent && sellable.listPrice ? <span className="order-preview-price__list"><s aria-label={`Giá niêm yết ${formatOrderMoney(sellable.listPrice)}`}>{formatOrderMoney(sellable.listPrice)}</s><em>−{percent}%</em></span> : null}
     {brief ? null : <OrderTierLabel product={product} variant={variant} />}
     {sellable.unitPrice === null && !brief ? <small>{canOrderSellable(sellable) ? "Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn" : "Hoa\u00a0Nam báo giá khi có hàng"}</small> : null}

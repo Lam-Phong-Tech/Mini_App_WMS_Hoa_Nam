@@ -89,7 +89,8 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
         ? shell.querySelector<HTMLElement>(".app-bar__row")
         : topbar;
       const usableTop = Math.max(viewportTop, obstruction?.getBoundingClientRect().bottom ?? viewportTop);
-      const field = focused.getBoundingClientRect();
+      // Viền là của khung bao quanh ô nhập: đo cả khung, không thì viền chạm thanh nút.
+      const field = (focused.closest(".st-field") ?? focused).getBoundingClientRect();
       const bars = Array.from(shell.querySelectorAll<HTMLElement>(KEYBOARD_BARS)).filter((bar) => !bar.contains(focused) && bar.offsetHeight > 0);
       const usableBottom = getClearBottom(usableTop, viewportBottom, bars.map((bar) => bar.getBoundingClientRect().top));
       const delta = getFocusedFieldScrollDelta(field.top, field.bottom, usableTop, usableBottom);

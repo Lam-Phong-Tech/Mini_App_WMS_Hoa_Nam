@@ -65,8 +65,8 @@ export const SupportHead = (props: SupportProps) => {
   const sides = [zalo, channel("hotline"), request].filter((action): action is SupportAction => Boolean(action) && action?.id !== main?.id);
   const labels: Record<string, string> = { zalo: "Chat Zalo", hotline: "Gọi hotline", request: "Gửi yêu cầu" };
   const situations: { key: string; title: string; text: string; cta: string; image: MachineImageCode; onClick: () => void }[] = [
-    { key: "choose", title: "Chưa biết chọn máy nào?", text: "Kể việc cần làm, nhân viên Hoa\u00a0Nam chọn máy cùng bạn.", cta: "Nhờ tư vấn", image: "DCPB968", onClick: () => void open(main) },
-    { key: "bulk", title: "Cần mua số lượng lớn?", text: "Gửi danh sách máy và số lượng để nhận báo giá.", cta: "Nhận báo giá", image: "DCZC02-26", onClick: () => navigate("/quote?source=contact&topic=bulk", { animate: false }) },
+    { key: "choose", title: "Chưa\u00a0biết chọn máy\u00a0nào?", text: "Kể việc cần làm, nhân\u00a0viên Hoa\u00a0Nam chọn máy cùng bạn.", cta: "Nhờ tư vấn", image: "DCPB968", onClick: () => void open(main) },
+    { key: "bulk", title: "Cần mua số\u00a0lượng lớn?", text: "Gửi danh sách máy và số\u00a0lượng để nhận báo giá.", cta: "Nhận báo giá", image: "DCZC02-26", onClick: () => navigate("/quote?source=contact&topic=bulk", { animate: false }) },
     ordering
       ? { key: "order", title: "Đơn của bạn tới đâu rồi?", text: "Xem từng bước, từ lúc nhận đơn tới lúc giao.", cta: "Xem đơn hàng", image: "D211508", onClick: () => navigate("/orders", { animate: false }) }
       : { key: "sent", title: "Đã gửi yêu cầu rồi?", text: "Xem lại sản phẩm và nội dung bạn đã gửi.", cta: "Xem yêu cầu", image: "D211508", onClick: () => navigate("/requests", { animate: false }) },
@@ -105,7 +105,7 @@ export const SupportBody = (props: SupportProps) => {
   const rows: { id: string; icon: UiIconName; title: string; text: string; badge?: number; path: string }[] = [
     ...(cart ? [{ id: "orders", icon: "package" as const, title: "Đơn hàng của tôi", text: "Theo dõi, mua lại, hủy đơn", badge: running.length, path: "/orders" }] : []),
     { id: "requests", icon: "send", title: "Yêu cầu đã gửi", text: "Báo giá, đặt trước, tư vấn", path: "/requests" },
-    { id: "help", icon: "bookOpen", title: cart ? "Hướng dẫn đặt hàng" : "Hướng dẫn", text: "Ba bước, kèm mọi câu hỏi", path: "/help" },
+    { id: "help", icon: "bookOpen", title: cart ? "Hướng dẫn đặt hàng" : "Hướng dẫn", text: cart ? "Ba bước đặt hàng và câu hỏi hay\u00a0gặp" : "Ba bước gửi yêu cầu và câu hỏi hay\u00a0gặp", path: "/help" },
   ];
   return <section className="support-hub" aria-labelledby="support-hub-title">
     {running.length ? <OrderPeek brief order={running[0]} onOpen={() => navigate(`/orders/${encodeURIComponent(running[0].code)}`, { animate: false })} /> : null}
@@ -128,6 +128,6 @@ export const SupportBody = (props: SupportProps) => {
       <span><small>Gọi hotline</small><b className="support-call__number">{hotline.display}</b></span>
       <i aria-hidden="true"><UiIcon name="phoneCall" size={22} /></i>
     </button>
-    {hours.length ? <SupportHours intervals={hours} now={clock} /> : null}
+    {hours.length ? <SupportHours intervals={hours} now={clock} note={props.config?.support_hours?.note} /> : null}
   </section>;
 };

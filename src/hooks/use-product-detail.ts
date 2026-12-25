@@ -45,6 +45,8 @@ interface RelatedState {
 export const useRelatedProducts = (
   api: PublicApiAdapter,
   slug: string | undefined,
+  /** Máy chủ trả tới 20 sản phẩm: hàng ngang chỉ cần vài thẻ, nhiều hơn thì hàng chấm tràn khỏi màn. */
+  limit?: number,
 ): RelatedState => {
   const [state, setState] = useState<RelatedState>({ phase: "loading", products: [], failure: null });
 
@@ -55,13 +57,13 @@ export const useRelatedProducts = (
       return () => { active = false; };
     }
     setState({ phase: "loading", products: [], failure: null });
-    void api.getRelatedProducts(slug).then((response) => {
+    void api.getRelatedProducts(slug, undefined, limit).then((response) => {
       if (!active) return;
-      if (isApiSuccess(response)) setState({ phase: "ready", products: response.data, failure: null });
+      if (isApiSuccess(response)) setState({ phase: "ready", products: limit ? response.data.slice(0, limit) : response.data, failure: null });
       else setState({ phase: "error", products: [], failure: response });
     });
     return () => { active = false; };
-  }, [api, slug]);
+  }, [api, limit, slug]);
 
   return state;
 };

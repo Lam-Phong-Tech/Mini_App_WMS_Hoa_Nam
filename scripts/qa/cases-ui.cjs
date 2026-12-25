@@ -1434,7 +1434,7 @@ module.exports = [
       const late = await t.open({ width: 384, height: 785, timezone: "Asia/Ho_Chi_Minh", initScript: CLOCK(26, 6) });
       await late.go("/contact", 700);
       const closed = await read(late.page);
-      expect(closed.state === "Hết giờ hôm nay, mở lại 08:00 Thứ Hai", `Chiều thứ Bảy: "${closed.state}"`);
+      expect(closed.state === "Mở lại 08:00 Thứ Hai", `Chiều thứ Bảy: "${closed.state}"`);
       await late.close();
       return `${today.name.split(",")[0]} ${today.leaf}: ${today.time}; Chủ Nhật nghỉ; chiều thứ Bảy: ${closed.state}`;
     },

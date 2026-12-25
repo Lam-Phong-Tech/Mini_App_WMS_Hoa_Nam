@@ -10,7 +10,7 @@ import { CatalogueSkeleton, ResultSkeleton } from "@/components/catalogue/catalo
 import { ModelPicker, ModelSearchField, PICK_SEARCH_FROM, useCategoryModels } from "@/components/catalogue/model-picker";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { SearchResultRow } from "@/components/catalogue/search-result-list";
-import { formatSpecText } from "@/components/catalogue/spec-value";
+import { breakable, formatSpecText } from "@/components/catalogue/spec-value";
 import { ChipChoice } from "@/components/chip-choice";
 import { OrderAddButton, OrderPrice } from "@/components/order-controls";
 import { SystemStatePanel } from "@/components/system-state-panel";
@@ -230,7 +230,7 @@ const ComparePage = () => {
             </> : <p className="versus__note">Chưa có model để so sánh trong danh mục này.</p>}
       </section> : null}
 
-      {items.length ? <section className="versus" aria-labelledby="compare-heading" style={{ "--cols": Math.max(2, items.length) } as CSSProperties}>
+      {items.length ? <section className={`versus${items.length === 3 ? " versus--three" : ""}`} aria-labelledby="compare-heading" style={{ "--cols": Math.max(2, items.length) } as CSSProperties}>
         <div className="library-head">
           <output aria-live="polite">Đã chọn {items.length}/3 model</output>
           <button type="button" className="stage-link" onClick={removeAll}>Xóa lựa chọn</button>
@@ -265,15 +265,15 @@ const ComparePage = () => {
             <section aria-labelledby="compare-spec-heading">
               <h2 id="compare-spec-heading">Thông số kỹ thuật</h2>
               {/* Dính dưới đầu trang: cuộn xa vẫn biết cột nào là máy nào. */}
-              {comparisonSpecGroups.length ? <div className="versus__names" aria-hidden="true">{products.map((product) => <b key={product.product_id}>{getProductModelLabel(product)}</b>)}</div> : null}
+              {comparisonSpecGroups.length ? <div className="versus__names" aria-hidden="true">{products.map((product) => <b key={product.product_id}>{breakable(getProductModelLabel(product))}</b>)}</div> : null}
               {comparisonSpecGroups.length ? comparisonSpecGroups.map((group) => <div className="versus__group" key={group.key} role="group" aria-label={group.label}>
                 {comparisonSpecGroups.length > 1 ? <h3>{group.label}</h3> : null}
                 {group.rows.map((row) => <dl className="versus__row" key={row.key}>
                   <dt>{row.label}</dt>
-                  {products.map((product) => <dd key={product.product_id}><span className="sr-only">{getProductModelLabel(product)}: </span>{row.values.get(product.product_id) ?? <i>Chưa có số liệu</i>}</dd>)}
+                  {products.map((product) => <dd key={product.product_id}><span className="sr-only">{getProductModelLabel(product)}: </span>{row.values.has(product.product_id) ? breakable(row.values.get(product.product_id)!) : <i>Chưa có số liệu</i>}</dd>)}
                 </dl>)}
               </div>) : <>
-                <p className="versus__note">Chưa có thông số để đối chiếu giữa các model này.</p>
+                <p className="versus__note">Chưa có thông số để so sánh các model này.</p>
                 <button type="button" className="stage-link" onClick={() => requestConsultation(products)}>Nhờ Hoa&nbsp;Nam tư vấn<UiIcon name="chevronRight" size={16} /></button>
               </>}
             </section>

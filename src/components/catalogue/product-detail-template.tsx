@@ -155,7 +155,7 @@ export const ProductDetailTemplate = ({
         <div className="pd-top">
           <div className="pd-top__facts">
             {codeLabel ? <p>{codeLabel}</p> : null}
-            <p className="pd-top__status"><UiIcon name={isPreorder ? "clock" : isUnconfirmed ? "message" : "checkCircle"} size={17} />{isPreorder ? "Hàng đặt trước" : availabilityLabel}</p>
+            <p className="pd-top__status"><UiIcon name={isPreorder ? "clock" : isUnconfirmed ? "message" : "checkCircle"} size={17} />{availabilityLabel}</p>
           </div>
           <div className="detail-template__identity-actions">
             <button type="button" className={`pd-tool${isSaved ? " is-on" : ""}`} aria-label={isSaved ? "Bỏ lưu sản phẩm" : "Lưu sản phẩm"} aria-pressed={isSaved} onClick={onToggleSaved}>
@@ -216,7 +216,7 @@ export const ProductDetailTemplate = ({
           <dl className="pd-facts">{group.items.map((item) => <div key={item.code}><dt>{item.label}</dt><dd>{formatSpecText(`${item.value}${item.unit ? ` ${item.unit}` : ""}`)}</dd></div>)}</dl>
         </div>)}
         <p className="pd-text">Liên hệ để được tư vấn thông số phù hợp với công việc của bạn.</p>
-        <button type="button" className="stage-link" onClick={onRequestSpecification}>Tư vấn thông số<UiIcon name="arrowRight" size={18} /></button>
+        <button type="button" className="stage-link" onClick={onRequestSpecification}>Tư vấn thông số<UiIcon name="chevronRight" size={18} /></button>
       </section>
       </div>
 

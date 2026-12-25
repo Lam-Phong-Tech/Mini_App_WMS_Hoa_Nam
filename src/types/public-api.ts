@@ -271,6 +271,8 @@ export interface SupportHoursDto {
     opens_at: string;
     closes_at: string;
   }>;
+  /** Lời dặn thêm của cửa hàng, ví dụ ngày lễ nghỉ. */
+  note?: string | null;
 }
 
 export interface PublicConfigDto {

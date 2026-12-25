@@ -51,15 +51,15 @@ describe("catalogue filter labels and exact public counts", () => {
   });
 
   it("does not claim the first 20 cards are the whole 59-product catalogue", () => {
-    expect(getCatalogueCountCopy(20, 59, true)).toEqual({ result: "59 sản phẩm", progress: "Đã hiển thị 20/59 sản phẩm" });
-    expect(getCatalogueCountCopy(40, 59, true).progress).toBe("Đã hiển thị 40/59 sản phẩm");
-    expect(getCatalogueCountCopy(59, 59, false).progress).toBe("Đã hiển thị 59/59 sản phẩm");
+    expect(getCatalogueCountCopy(20, 59, true)).toEqual({ result: "59 sản phẩm", progress: "Đã hiển thị 20 / 59 sản phẩm" });
+    expect(getCatalogueCountCopy(40, 59, true).progress).toBe("Đã hiển thị 40 / 59 sản phẩm");
+    expect(getCatalogueCountCopy(59, 59, false).progress).toBe("Đã hiển thị 59 / 59 sản phẩm");
   });
 
   it("keeps cursor-backed unknown totals honest, including a stale too-small API count", () => {
     expect(getCatalogueCountCopy(20, null, true)).toEqual({ result: "Đang hiện 20 sản phẩm", progress: "Đang hiện 20 sản phẩm, còn nữa" });
-    expect(getCatalogueCountCopy(20, 20, true).progress).not.toBe("Đã hiển thị 20/20 sản phẩm");
-    expect(getCatalogueCountCopy(7, null, false).progress).toBe("Đã hiển thị 7/7 sản phẩm");
+    expect(getCatalogueCountCopy(20, 20, true).progress).not.toBe("Đã hiển thị 20 / 20 sản phẩm");
+    expect(getCatalogueCountCopy(7, null, false).progress).toBe("Đã hiển thị 7 / 7 sản phẩm");
   });
 });
 

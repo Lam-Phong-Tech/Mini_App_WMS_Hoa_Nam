@@ -49,7 +49,7 @@ const describeSendFailure = (failure: ApiFailure): string => {
   switch (failure.error_code) {
     case "RATE_LIMITED":
     case "RATE_LIMIT_EXCEEDED":
-      return `Bạn gửi hơi nhanh. Vui lòng gửi lại sau ${Number.isFinite(seconds) && seconds > 0 ? formatRetryWait(seconds) : "ít phút"}.`;
+      return `Bạn thao tác hơi nhanh. Vui lòng thử lại sau ${Number.isFinite(seconds) && seconds > 0 ? formatRetryWait(seconds) : "ít phút"}.`;
     case "VALIDATION_ERROR":
     case "VALIDATION_FAILED":
       return "Thông tin chưa hợp lệ. Vui lòng xem lại các ô báo đỏ.";

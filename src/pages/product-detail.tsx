@@ -38,7 +38,7 @@ const ProductDetailPage = () => {
   const { items: compared, toggle: toggleCompare } = useCompare();
   const { setSelectedItems, rememberSelectedProducts } = useQuoteWorkflow();
   const detail = useProductDetail(api, slug);
-  const related = useRelatedProducts(api, detail.product?.slug);
+  const related = useRelatedProducts(api, detail.product?.slug, 8);
   const [galleryVariantId, setGalleryVariantId] = useState<string | null>(null);
   const [photo, setPhoto] = useState(0);
   const replaceSearch = useReplaceSearch();

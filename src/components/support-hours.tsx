@@ -20,14 +20,14 @@ const describeToday = (intervals: Intervals, now: Date, minutes: number): { open
   const status = getSupportStatus(intervals, now);
   if (!status) return null;
   if (status.open) return { open: true, text: `Đang làm việc, còn ${formatTimeLeft(minutesOf(status.until) - minutes)}` };
-  return { open: false, text: status.day ? `Hết giờ hôm nay, mở lại ${status.reopensAt} ${status.day}` : `Mở cửa lúc ${status.reopensAt}` };
+  return { open: false, text: status.day ? `Mở lại ${status.reopensAt} ${status.day}` : `Mở cửa lúc ${status.reopensAt}` };
 };
 
 /**
  * Giờ hỗ trợ: tờ lịch của ngày đang xem, thanh giờ trong ngày kèm vạch "bây giờ", và bảy ngày tới để chạm xem.
  * Mọi ngày giờ tính theo giờ Việt Nam.
  */
-export const SupportHours = ({ intervals, now }: { intervals: Intervals; now: Date }) => {
+export const SupportHours = ({ intervals, now, note }: { intervals: Intervals; now: Date; note?: string | null }) => {
   const days = getSupportDays(intervals, now);
   const [picked, setPicked] = useState(days[0].date);
   // Qua nửa đêm thì ngày đã chọn có thể không còn trong danh sách.
@@ -69,5 +69,6 @@ export const SupportHours = ({ intervals, now }: { intervals: Intervals; now: Da
         <small>{item.short}</small><b>{item.dayOfMonth}</b><i />
       </button>
     </li>)}</ol>
+    {note ? <p className="support-hours__note">{note}</p> : null}
   </section>;
 };

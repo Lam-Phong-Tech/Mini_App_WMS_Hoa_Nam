@@ -93,8 +93,8 @@ const describeCancelFailure = (response: ApiFailure): LookupFailure => {
 
 /* Lookup form ---------------------------------------------------------------- */
 
-/** `knownCode`: mở lại một đơn đã biết mã, chỉ cần hỏi số điện thoại. `quiet`: đứng dưới danh sách đơn nên nút không tô đặc. */
-const LookupForm = ({ knownCode, initialPhone = "", quiet = false, onFound }: { knownCode?: string; initialPhone?: string; quiet?: boolean; onFound: (detail: PublicOrderDetailDto, phone: string) => void }) => {
+/** `knownCode`: mở lại một đơn đã biết mã, chỉ cần hỏi số điện thoại. Đứng dưới danh sách đơn, nơi đã có nút chính, thì nút không tô đặc. */
+const LookupForm = ({ knownCode, initialPhone = "", onFound }: { knownCode?: string; initialPhone?: string; onFound: (detail: PublicOrderDetailDto, phone: string) => void }) => {
   const { api } = useAppContext();
   const [code, setCode] = useState(knownCode ?? "");
   const [phone, setPhone] = useState(initialPhone);
@@ -138,7 +138,7 @@ const LookupForm = ({ knownCode, initialPhone = "", quiet = false, onFound }: { 
       <input id="lookup-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} placeholder={PHONE_EXAMPLE} maxLength={INPUT_LIMITS.phone} aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "lookup-phone-error" : undefined} onChange={(event) => { setPhone(typePhone(event.target.value)); clear("phone"); }} /></div>
     {errors.phone ? <p id="lookup-phone-error" className="order-field-error" role="alert">{errors.phone}</p> : null}
     {failure?.message ? <p className="order-field-error" role="alert">{failure.message}</p> : null}
-    <button type="submit" className={`order-button${quiet ? " order-button--secondary" : ""}`} disabled={pending} aria-busy={pending}>{pending ? "Đang tra cứu…" : knownCode ? "Xem đơn hàng" : "Tra cứu"}</button>
+    <button type="submit" className={`order-button${knownCode ? "" : " order-button--secondary"}`} disabled={pending} aria-busy={pending}>{pending ? "Đang tra cứu…" : knownCode ? "Xem đơn hàng" : "Tra cứu"}</button>
   </form>;
 };
 
@@ -170,11 +170,11 @@ export const OrdersPage = () => {
         <div id="orders-panel" role="tabpanel" aria-labelledby={`orders-tab-${tab}`}>
           {shown.length ? <ul className="orders__list">{shown.map((entry) => <li key={entry.code}><OrderPeek order={entry} onOpen={() => open(entry.code)}
             onReorder={entry.lines?.length ? () => void reorder(entry.code, entry.lines!) : undefined} reordering={pending === entry.code} /></li>)}</ul>
-            : <div className="hn-empty"><span className="hn-empty__icon"><UiIcon name="packageOpen" size={30} /></span><p>{tab === "open" ? "Không có đơn nào đang xử lý." : "Chưa có đơn đã hoàn tất hoặc đã hủy."}</p><button type="button" className="hn-empty__link" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button></div>}
+            : <div className="hn-empty"><span className="hn-empty__icon"><UiIcon name="packageOpen" size={30} /></span><h2>{tab === "open" ? "Chưa có đơn đang xử lý" : "Chưa có đơn đã xong"}</h2><p>{tab === "open" ? "Đơn bạn đặt sẽ hiện ở đây, kèm từng bước tới lúc nhận hàng." : "Đơn đã hoàn tất hoặc đã hủy sẽ nằm ở\u00a0đây."}</p><button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>Khám phá sản phẩm</button></div>}
         </div>
         {shown.length ? <p className="order-muted-note">Đơn chỉ lưu trên điện thoại này. Đổi điện thoại thì tra cứu bằng mã đơn và số điện thoại.</p> : null}
       </section>
-      <LookupForm quiet={cart.history.length > 0} onFound={(detail, phone) => { cart.rememberLookup(detail, phone); open(detail.code); }} />
+      <LookupForm onFound={(detail, phone) => { cart.rememberLookup(detail, phone); open(detail.code); }} />
     </div>
   </AppShell>;
 };
@@ -448,7 +448,7 @@ export const OrderDetailPage = () => {
               <CopyCode label="Mã đơn" code={detail.code} />
               <dl className="order-shipping-details">
                 <div><dt>Hình thức</dt><dd>{detail.fulfillment_method === "DELIVERY" ? "Giao tận nơi" : "Nhận tại cửa hàng"}</dd></div>
-                <div><dt>Thời gian</dt><dd>{formatReceiveDate(detail.requested_date)}/{detail.requested_date.slice(0, 4)}{detail.time_slot_label ? <><br />{formatTimeRange(detail.time_slot_label)}</> : null}</dd></div>
+                <div><dt>Thời gian</dt><dd>{formatReceiveDate(detail.requested_date).replace(/\u00a0(?=\d)/u, " ")}/{detail.requested_date.slice(0, 4)}{detail.time_slot_label ? <><br />{formatTimeRange(detail.time_slot_label)}</> : null}</dd></div>
                 <div><dt>Người nhận</dt><dd>{detail.recipient_name}<br />{formatLocalPhone(detail.recipient_phone)}</dd></div>
                 {detail.note ? <div><dt>Ghi chú</dt><dd>{detail.note}</dd></div> : null}
                 {detail.fulfillment_method === "DELIVERY"
@@ -465,7 +465,7 @@ export const OrderDetailPage = () => {
               {detail.fulfillment_method === "DELIVERY" ? <div><dt>Phí giao hàng</dt><dd>{detail.shipping_fee ? formatOrderMoney(detail.shipping_fee) : "Miễn phí"}</dd></div> : null}
               <div className="order-totals__total"><dt>Tổng tiền</dt><dd>{formatOrderMoney(detail.total)}{detail.has_unpriced_items ? " + báo giá" : ""}</dd></div>
             </>}</dl>
-              {detail.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa&nbsp;Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
+              {detail.has_unpriced_items ? <p>Chưa gồm sản phẩm chờ báo giá. Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn.</p> : null}
               <p>{detail.payment_method === "COD" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng."}<br />Đặt lúc {formatOrderDateTime(detail.created_at)}</p>
             </div>
             {reorderLines ? <button type="button" className={`order-button${isOrderOpen(detail.status) ? " order-button--secondary" : ""}`} disabled={Boolean(reordering)} aria-busy={Boolean(reordering)} onClick={() => void reorder(code, reorderLines)}>Mua lại đơn này</button> : null}

@@ -77,7 +77,7 @@ export const FilterSheet = ({ visible, api, query, availability, domains, produc
       <button type="button" className="order-button order-button--secondary filter-sheet__clear" onClick={clear}>Xóa bộ lọc</button>
       <button type="button" className="order-button filter-sheet__apply" onClick={() => onApply(draft, draftAvailability)}>{count === null ? "Áp dụng" : `Xem ${count} sản phẩm`}</button>
     </>}>
-    <ChipChoice<AvailabilityFilterValue> wrap name="filter-availability" legend="Trạng thái hàng" value={draftAvailability} options={AVAILABILITY_OPTIONS} onChange={setDraftAvailability} />
+    <ChipChoice<AvailabilityFilterValue> wrap name="filter-availability" legend="Tình trạng hàng" value={draftAvailability} options={AVAILABILITY_OPTIONS} onChange={setDraftAvailability} />
     {domainOptions.length > 1 ? <ChipChoice<DomainCode | ""> wrap name="filter-domain" legend="Nhóm sản phẩm" value={draft.domain ?? ""}
       options={[{ value: "", label: "Tất cả" }, ...domainOptions.map((domain) => ({ value: domain.code, label: DOMAIN_PRESENTATION[domain.code]?.tabLabel ?? visibleText(domain.display_name) ?? domain.code }))]}
       onChange={(domain) => change({ domain: domain || undefined, category: undefined })} /> : null}

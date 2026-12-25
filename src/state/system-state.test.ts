@@ -39,7 +39,7 @@ describe("safe system states", () => {
     expect(getSystemStateForFailure(failure("PRODUCT_NOT_AVAILABLE")).kind).toBe("unavailable");
     expect(getSystemStateForFailure(failure("UPSTREAM_UNAVAILABLE")).kind).toBe("no-network");
     expect(getSystemStateForFailure(failure("IDEMPOTENCY_CONFLICT")).message).toContain("không khớp");
-    expect(getSystemStateForFailure(failure("VALIDATION_ERROR")).message).toContain("trường");
+    expect(getSystemStateForFailure(failure("VALIDATION_ERROR")).message).toContain("ô báo đỏ");
   });
 
   it("gives maintenance and required updates precedence over normal content", () => {

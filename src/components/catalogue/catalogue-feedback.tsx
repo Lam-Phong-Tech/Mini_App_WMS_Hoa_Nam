@@ -49,6 +49,7 @@ export const DetailSkeleton = ({ slug }: { slug?: string }) => {
   return <Wait className="wait--detail" label="Đang tải sản phẩm">
     <div className="wait__stage">{preview?.src ? <img src={preview.src} alt="" /> : null}</div>
     <div className="stage-sheet"><i />{preview ? <strong>{preview.name}</strong> : <i />}<i /><i /><b /></div>
+    <div className="wait__bar"><b /><b /></div>
   </Wait>;
 };
 

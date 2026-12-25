@@ -46,7 +46,7 @@ describe("Máy tính bảng", () => {
 
   it("dùng cột thay vì kéo giãn bố cục điện thoại", () => {
     expect(tablet).toMatch(/\.detail-template__layout \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-    expect(tablet).toMatch(/\.pd-stage \{ position: sticky; top: calc\(var\(--hn-header-h, 53px\) \+ 16px\)/);
+    expect(tablet).toMatch(/\.pd-stage \{ position: sticky; top: calc\(var\(--hn-header-h, 53px\) \+ 8px\)/);
     expect(tablet).toMatch(/\.order-timeline \{[^}]*grid-auto-flow: column/);
     expect(tablet).toMatch(/\.result-list:not\(\.result-list--virtual\)[^{]*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   });

@@ -232,9 +232,9 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
 const MONEY_FORMAT = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
 export const formatOrderMoney = (amount: number) => MONEY_FORMAT.format(amount);
 
-/** Dấu cách không ngắt quanh "/": giá và đơn vị luôn cùng một dòng, không để "/ chiếc" đứng đầu dòng dưới. */
+/** "190.000 ₫/chiếc", viết liền: một kiểu cho mọi nơi. */
 export const formatUnitPrice = (price: number | null, unit: string): string =>
-  price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)}\u00a0/\u00a0${unit.toLocaleLowerCase("vi")}`;
+  price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)}/${unit.toLocaleLowerCase("vi")}`;
 
 /* Carton conversion: customers order pieces, the warehouse ships cartons. -- */
 

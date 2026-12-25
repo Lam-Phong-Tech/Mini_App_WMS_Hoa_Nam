@@ -4,6 +4,7 @@ import {
   clearProductListCache,
   getCatalogueGeneration,
   getProductListCache,
+  type ProductListCacheEntry,
   getProductViewCount,
   setProductListCache,
   setProductViewCount,
@@ -143,6 +144,12 @@ export const refreshResults = (shown: ProductResultsState, fresh: ProductCardDto
     }, shown.renderedCount)
     : createSuccessState(fresh, pageInfo, shown.renderedCount);
 
+const fromCache = (cached: ProductListCacheEntry, renderedCount: number): ProductResultsState => createSuccessState(cached.products, {
+  next_cursor: cached.nextCursor,
+  has_more: cached.hasMore,
+  ...(typeof cached.totalCount === "number" ? { total: cached.totalCount } : {}),
+}, renderedCount);
+
 const toCacheEntry = (state: ProductResultsState) => ({
   products: state.loadedProducts,
   nextCursor: state.nextCursor,
@@ -170,7 +177,11 @@ export const useProductResults = (
   const observedCatalogueGeneration = useRef(catalogueGeneration);
   const activeData = useRef<{ key: string; generation: number } | null>(null);
   const loadingMore = useRef(false);
-  const [state, setState] = useState<ProductResultsState>(idleState);
+  // Danh sách đã có trong bộ nhớ thì vẽ ngay từ khung hình đầu: mở lại tab không chớp khung chờ.
+  const [state, setState] = useState<ProductResultsState>(() => {
+    const cached = enabled ? getProductListCache(cacheKey, catalogueGeneration) : null;
+    return cached ? fromCache(cached, getProductViewCount(cacheKey, viewScope, initialRenderedCount, catalogueGeneration)) : idleState;
+  });
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -198,11 +209,7 @@ export const useProductResults = (
       if (cached) {
         if (requestGeneration.current === requestId) {
           const renderedCount = getProductViewCount(cacheKey, viewScope, initialRenderedCount, catalogueGeneration);
-          const nextState = createSuccessState(cached.products, {
-            next_cursor: cached.nextCursor,
-            has_more: cached.hasMore,
-            ...(typeof cached.totalCount === "number" ? { total: cached.totalCount } : {}),
-          }, renderedCount);
+          const nextState = fromCache(cached, renderedCount);
           setProductViewCount(cacheKey, viewScope, nextState.renderedCount, catalogueGeneration);
           activeData.current = { key: cacheKey, generation: catalogueGeneration };
           setState(nextState);

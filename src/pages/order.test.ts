@@ -42,7 +42,7 @@ describe("order screens", () => {
 
   it("lists unit prices, quantity controls and an estimate that flags unpriced items", () => {
     const html = renderToStaticMarkup(createElement(OrderCartPage));
-    expect(html).toContain("/\u00a0chiếc");
+    expect(html).toContain("₫/chiếc");
     expect(html).toContain("<strong>Chờ báo giá</strong>");
     expect(html).toContain("4.980.000");
     expect(html).toContain('aria-label="Số lượng DCZC02-26"');

@@ -107,7 +107,7 @@ export const getSystemStateForFailure = (
       return {
         kind: "api-error",
         title: "Thông tin chưa hợp lệ",
-        message: "Vui lòng xem lại các trường báo đỏ rồi thử lại.",
+        message: "Vui lòng xem lại các ô báo đỏ rồi thử lại.",
       };
     default:
       return {

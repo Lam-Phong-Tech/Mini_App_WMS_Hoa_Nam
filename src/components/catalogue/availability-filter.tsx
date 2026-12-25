@@ -31,8 +31,8 @@ export const AvailabilityFilter = ({ value, onChange }: AvailabilityFilterProps)
     rail.scrollTo({ left: left - (rail.clientWidth - active.offsetWidth) / 2, behavior: "smooth" });
   }, [value]);
   return (
-  <section className="availability-filter" aria-label="Trạng thái hàng">
-    <span className="availability-filter__label">Trạng thái hàng</span>
+  <section className="availability-filter" aria-label="Tình trạng hàng">
+    <span className="availability-filter__label">Tình trạng hàng</span>
     <div className="availability-filter__options" ref={railRef}>
       {OPTIONS.map((option) => {
         const active = option.value === value;

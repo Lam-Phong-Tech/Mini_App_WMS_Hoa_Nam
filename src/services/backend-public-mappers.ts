@@ -450,7 +450,7 @@ export const mapBackendConfig = (value: unknown): PublicConfigDto => {
     fanpage: fanpageUrl ? { id: fanpageId, url: fanpageUrl } : null,
     hotline: hotlineDisplay && hotlineTel ? { display: hotlineDisplay, tel: hotlineTel } : null,
     zalo_oa: oaUrl ? { id: oaId, chat_url: oaUrl } : null,
-    support_hours: intervals.length ? { timezone: "Asia/Ho_Chi_Minh", intervals } : null,
+    support_hours: intervals.length ? { timezone: "Asia/Ho_Chi_Minh", intervals, note: toText(supportHours.note) } : null,
     privacy_policy_url: toText(config.privacy_policy_url) ?? toText(privacy.url),
     privacy_version: toText(config.privacy_version) ?? toText(privacy.version),
     quote_request: {

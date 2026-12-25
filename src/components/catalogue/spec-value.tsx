@@ -13,6 +13,9 @@ const NUMBER_RANGE = /(^|[\s(])(\d[\d.,]*)\s*-\s*(\d[\d.,]*)(?=$|[\s)/])/g;
 export const formatSpecText = (value: string): string =>
   value.replace(NUMBER_WITH_UNIT, "$1$2 $3").replace(NUMBER_RANGE, "$1$2–$3");
 
+/** Bảng so sánh nhiều cột: cho xuống dòng sau "/" và "-" để không bẻ giữa một con số hay một mã máy. */
+export const breakable = (value: string): string => value.replace(/([/-])(?=\S)/g, "$1\u200b");
+
 export const SpecValue = ({ value }: { value: string }) => {
   const [number, unit] = splitSpecValue(formatSpecText(value));
   return <>{number}{unit ? <small>{"\u00a0"}{unit}</small> : null}</>;

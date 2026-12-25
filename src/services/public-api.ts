@@ -76,10 +76,10 @@ const devPreviewCategory = (code: string, display_name: string, domain: DomainCo
 });
 
 const devPreviewCategories: CategoryDto[] = [
-  devPreviewCategory("DEV_DRILL_FASTEN", "Khoan và siết/vặn", "POWER_TOOLS", 1),
-  devPreviewCategory("DEV_CONCRETE", "Bê tông và xây dựng", "POWER_TOOLS", 2),
-  devPreviewCategory("DEV_GRINDING", "Mài & đánh bóng", "POWER_TOOLS", 3),
-  devPreviewCategory("DEV_CUTTING", "Cưa & cắt", "POWER_TOOLS", 4),
+  devPreviewCategory("DEV_DRILL_FASTEN", "Máy khoan & vặn vít", "POWER_TOOLS", 1),
+  devPreviewCategory("DEV_CONCRETE", "Dụng cụ bê tông & xây nề", "POWER_TOOLS", 2),
+  devPreviewCategory("DEV_GRINDING", "Máy mài & đánh bóng", "POWER_TOOLS", 3),
+  devPreviewCategory("DEV_CUTTING", "Máy cưa & cắt", "POWER_TOOLS", 4),
   devPreviewCategory("DEV_MEASURING", "Đo lường & chiếu sáng", "POWER_TOOLS", 5),
   devPreviewCategory("DEV_GARDEN", "Làm vườn", "POWER_TOOLS", 6),
   devPreviewCategory("DEV_CLAMPING", "Dụng cụ kẹp giữ", "HAND_TOOLS", 1),
@@ -203,7 +203,7 @@ const devPreviewFixture: DevFixture = {
     support_hours: { timezone: "Asia/Ho_Chi_Minh", intervals: [
       { days: ["MON", "TUE", "WED", "THU", "FRI"], opens_at: "08:00", closes_at: "17:30" },
       { days: ["SAT"], opens_at: "08:00", closes_at: "12:00" },
-    ] },
+    ], note: "Chủ nhật và ngày lễ nghỉ." },
     // DEV placeholders so quote/preorder requests can be submitted to the mock.
     privacy_policy_url: "https://hoanam.example/chinh-sach-du-lieu-dev",
     privacy_version: "DEV-1",

@@ -109,7 +109,7 @@ const EstimateRows = ({ subtotal, discount = 0, shippingFee, total, hasUnpricedI
     {tierSaving > 0 ? <div className="order-totals__saving"><dt>Đã gồm giá sỉ</dt><dd>tiết kiệm {formatOrderMoney(tierSaving)}</dd></div> : null}
     {discount > 0 ? <div className="order-totals__discount"><dt>Mã giảm giá{voucherCode ? ` (${voucherCode})` : ""}</dt><dd>−{formatOrderMoney(discount)}</dd></div> : null}
     {delivery ? <div><dt>Phí giao hàng{!shippingNote && shippingDiscount > 0 && voucherCode ? ` (${voucherCode})` : ""}</dt><dd>{shippingNote ?? (shippingFee ? formatOrderMoney(shippingFee) : "Miễn phí")}</dd></div> : null}
-    <div className="order-totals__total"><dt>Tổng tiền</dt><dd><AnimatedNumber value={total} format={formatOrderMoney} /></dd></div>
+    <div className="order-totals__total"><dt>Tổng tiền</dt><dd><AnimatedNumber value={total} format={formatOrderMoney} />{hasUnpricedItems ? " + báo\u00a0giá" : ""}</dd></div>
     </dl>
     {hasUnpricedItems ? <p>Chưa gồm sản phẩm chờ báo giá. Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn.</p> : null}
   </div>;
