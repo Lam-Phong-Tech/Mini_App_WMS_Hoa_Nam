@@ -69,8 +69,10 @@ const dropUnusedClasses = () => {
     postcssPlugin: "hn-drop-unused-classes",
     OnceExit(root) {
       root.walkRules((rule) => {
+        // Trên Windows, Vite đưa đường dẫn dấu "/" còn path.join trả dấu "\": so bằng path.relative để cả hai kiểu đều nhận ra tệp trong src/css.
         const file = rule.source?.input.file ?? "";
-        if (!file.startsWith(path.join(SOURCE, "css")) || file.endsWith("tailwind.scss") || /keyframes$/.test(rule.parent.name ?? "")) return;
+        const inside = file ? path.relative(path.join(SOURCE, "css"), file) : "..";
+        if (inside.startsWith("..") || path.isAbsolute(inside) || file.endsWith("tailwind.scss") || /keyframes$/.test(rule.parent.name ?? "")) return;
         const kept = rule.selectors.filter((selector) => !neverMatches(selector));
         if (!kept.length) rule.remove();
         else if (kept.length < rule.selectors.length) rule.selectors = kept;
