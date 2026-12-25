@@ -41,7 +41,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Lỗi đặt hàng: `getLineErrors` đưa lỗi máy chủ về đúng dòng hàng, `classifyOrderFailure` chọn câu và nút. `formatRetryWait` cho lỗi 429.
 - Thông báo ngắn: `useAppSnackbar` (tự đứng trên thanh đáy đang hiện), `type: "default", icon: false`.
 
-## Vòng 39: những thứ mới, đọc trước khi sửa (bản thử Zalo 83)
+## Vòng 39: những thứ mới, đọc trước khi sửa (mã đã xong, chưa lên Zalo: phiên đăng nhập zmp-cli hết hạn 2026-12-25, cần quét QR lại; bản trên Zalo vẫn là 82)
 Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được rà lại bằng ảnh chụp, bộ dò và chạy thử từng luồng trên năm cỡ máy, sửa tận gốc. Danh sách lỗi: `docs/qa/BAO_CAO_KIEM_THU.md` mục 4 (từ lỗi 32); ca hồi quy: `scripts/qa/cases-flow.cjs`.
 - **Chừa đáy trang** chỉ bằng `--content-end` trên `.hn-content`, không đặt `padding-bottom`.
 - **Không trắng màn**: màn và khối tải sau đi qua `lazyPart` / `PartBoundary` (`components/lazy-part.tsx`), tải hỏng thì có nút Thử lại. `/home` hỏng chỉ trang chủ báo lỗi; `/config` hỏng thì dùng bản đã lưu (`state/stored-config.ts`, `getShownBootstrap`). Màn chạy được khi mất mạng đặt `worksOffline` cho `AppShell`. Giỏ và đơn khi chưa có đặt hàng: `OrderingUnavailable`.
