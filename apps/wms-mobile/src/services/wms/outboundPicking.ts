@@ -1,8 +1,7 @@
 /**
  * Soạn hàng theo phiếu xuất lập từ Web: mỗi mã hợp lệ được ghi thẳng vào phiếu.
  *
- * Tệp này cố ý không có `post-issue`: ghi sổ xuất kho do Web xử lý, nên không
- * lệnh nào ở đây làm giảm tồn.
+ * Chỉ `post` (`post-issue`) làm giảm tồn; các lệnh quét và gỡ thì không.
  */
 import {
   apiClient,
@@ -95,6 +94,10 @@ export interface PickingUnmatchBody {
 export interface PickingCartonBody {
   readonly code: string;
   readonly scan_source: Exclude<PickingSource, 'SCANNER'>;
+}
+export interface PickingPostBody {
+  /** Bắt buộc khi xuất thiếu; BE chỉ cho phiếu từ chứng từ bán hàng. */
+  readonly shortage_reason?: string;
 }
 export interface PickingWriteResult {
   readonly version: number;
@@ -323,7 +326,11 @@ export function createPickingService(
   async function write(
     documentId: string,
     path: string,
-    payload: PickingScanBody | PickingUnmatchBody | PickingCartonBody,
+    payload:
+      | PickingScanBody
+      | PickingUnmatchBody
+      | PickingCartonBody
+      | PickingPostBody,
     headers: Record<string, string>,
     version: number,
     scope: P03Scope,
@@ -365,6 +372,33 @@ export function createPickingService(
     };
   }
   return {
+    /** Bước làm giảm tồn. BE khóa phiếu, chỉ nhận SCANNING đúng phiên bản. */
+    async post(
+      scope: P03Scope,
+      id: string,
+      payload: PickingPostBody,
+      key: string,
+      requestId: string,
+      version: number,
+      options: Options = {},
+    ): Promise<{ readonly version: number; readonly labelFailed: boolean }> {
+      [id, key, requestId].forEach(requireP03Uuid);
+      const path = `${PICKING_BASE}/${id}/post-issue`,
+        data = await write(
+          id,
+          path,
+          payload,
+          { 'Idempotency-Key': key, 'X-Request-ID': requestId },
+          version,
+          scope,
+          { timeoutMs: 30000, ...options },
+        );
+      if (data.status !== 'POSTED') invalid(path);
+      return {
+        version: count(data.version, 1)!,
+        labelFailed: !!text(data.packing_label_warning),
+      };
+    },
     async list(
       scope: P03Scope,
       status: PickingStatus,

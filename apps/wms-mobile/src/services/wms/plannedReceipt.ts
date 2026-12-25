@@ -1,8 +1,7 @@
 /**
  * Nhận hàng theo phiếu nhập lập sẵn từ Web (`line_mode = PLANNED`).
  *
- * Chỉ đọc phiếu, quét và gỡ mã. Tệp này cố ý không có `post-receipt`: ghi nhận
- * nhập kho và lý do nhận thiếu do Web xử lý.
+ * Đọc phiếu, quét, gỡ mã và ghi nhận nhập kho (`post-receipt`, tăng tồn thật).
  *
  * BE trả nguyên cột của dòng phiếu, gồm cả đơn giá và tài khoản hạch toán. Bộ
  * đọc bên dưới chỉ lấy các trường kho cần dùng, nên giá không đi vào state,
@@ -85,6 +84,10 @@ export interface PlannedScanBody {
 export interface PlannedUnscanBody {
   readonly inbound_scan_entry_id: string;
 }
+export interface PlannedPostBody {
+  /** Bắt buộc khi nhận thiếu so với chứng từ. */
+  readonly shortage_reason?: string;
+}
 export interface PlannedWriteResult {
   readonly lineId: string;
   readonly lineScannedQty: number;
@@ -137,29 +140,31 @@ export function parsePlannedReceipt(
   const planned = doc.line_mode === 'PLANNED';
   if (planned && !Array.isArray(doc.lines)) invalid(path);
   // Phiếu nhập tự do bị lọc khỏi luồng này, nên không đọc dòng của nó.
-  const lines = (planned ? (doc.lines as unknown[]) : []).map((raw: unknown): PlannedReceiptLine => {
-    const line = row(raw),
-      lineId = text(line?.id),
-      documentQty = amount(line?.qty_document ?? line?.qty_planned),
-      scannedQty = amount(line?.scanned_qty ?? 0);
-    if (
-      !line ||
-      !lineId ||
-      scannedQty === undefined ||
-      documentQty === undefined
-    )
-      invalid(path);
-    return {
-      id: lineId,
-      lineNo: integer(line.line_no, 0) ?? null,
-      skuId: text(line.product_id),
-      skuCode: text(line.product_code),
-      skuName: text(line.product_name),
-      unit: text(line.product_unit),
-      documentQty,
-      scannedQty,
-    };
-  });
+  const lines = (planned ? (doc.lines as unknown[]) : []).map(
+    (raw: unknown): PlannedReceiptLine => {
+      const line = row(raw),
+        lineId = text(line?.id),
+        documentQty = amount(line?.qty_document ?? line?.qty_planned),
+        scannedQty = amount(line?.scanned_qty ?? 0);
+      if (
+        !line ||
+        !lineId ||
+        scannedQty === undefined ||
+        documentQty === undefined
+      )
+        invalid(path);
+      return {
+        id: lineId,
+        lineNo: integer(line.line_no, 0) ?? null,
+        skuId: text(line.product_id),
+        skuCode: text(line.product_code),
+        skuName: text(line.product_name),
+        unit: text(line.product_unit),
+        documentQty,
+        scannedQty,
+      };
+    },
+  );
   const draft = row(doc.draft);
   return {
     id,
@@ -170,7 +175,8 @@ export function parsePlannedReceipt(
     planned,
     warehouseId,
     warehouseName:
-      text(row(doc.warehouse)?.name) ?? text(row(doc.warehouse)?.warehouse_name),
+      text(row(doc.warehouse)?.name) ??
+      text(row(doc.warehouse)?.warehouse_name),
     note: text(doc.note),
     createdAt: text(doc.created_at),
     expired: draft?.is_expired === true,
@@ -325,6 +331,48 @@ export function createPlannedReceiptService(
     };
   }
   return {
+    /** Bước làm tăng tồn. BE khóa phiếu, chỉ nhận SCANNING đúng phiên bản. */
+    async post(
+      scope: P03Scope,
+      id: string,
+      payload: PlannedPostBody,
+      key: string,
+      requestId: string,
+      version: number,
+      options: Options = {},
+    ): Promise<{ readonly version: number }> {
+      [id, key, requestId].forEach(requireP03Uuid);
+      if (!Number.isSafeInteger(version) || version < 1)
+        throw new AppError({
+          kind: 'config',
+          code: 'INVALID_VERSION',
+          message: 'Thiếu phiên bản phiếu đã xác minh.',
+        });
+      const path = `${PLANNED_RECEIPT_BASE}/${id}/post-receipt`;
+      guard(scope);
+      const response = await client.request<unknown>({
+        path,
+        method: 'POST',
+        body: payload,
+        headers: {
+          'Idempotency-Key': key,
+          'X-Request-ID': requestId,
+          'If-Match': `"${version}"`,
+        },
+        timeoutMs: 30000,
+        ...options,
+      });
+      guard(scope);
+      const data = row(body(response, path).data),
+        next = integer(data?.version, 1);
+      if (
+        data?.document_id !== id ||
+        data.status !== 'POSTED' ||
+        next !== version + 1
+      )
+        invalid(path);
+      return { version: next };
+    },
     async list(
       scope: P03Scope,
       status: PlannedReceiptStatus,

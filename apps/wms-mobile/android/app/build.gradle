@@ -96,8 +96,8 @@ android {
         applicationId "vn.info.lptech.wmshoanam"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 142
-        versionName "1.0.142-transport-tile"
+        versionCode 143
+        versionName "1.0.143-post-stock"
         buildConfigField "boolean", "HN_NOTIFICATION_DEV_TEST", (project.findProperty('hnNotificationDevTest') == 'true' ? 'true' : 'false')
     }
     signingConfigs {

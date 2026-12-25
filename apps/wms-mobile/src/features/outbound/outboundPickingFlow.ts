@@ -1,10 +1,10 @@
 /**
  * Soạn hàng theo phiếu xuất Web: chọn phiếu → quét → kiểm đủ/thiếu.
- * Dừng ở bước soạn xong; Web in nhãn và ghi sổ xuất kho.
+ * → xác nhận xuất kho (trừ tồn). In nhãn đóng gói vẫn làm trên Web.
  *
  * Chống ghi trùng, giống luồng nhận hàng theo phiếu: mỗi lệnh được lưu nguyên
  * vẹn trước khi gửi. Mất kết quả thì lệnh quét mã chỉ được gửi lại y hệt; lệnh
- * gỡ mã và lệnh theo thùng chỉ được đối chiếu bằng GET.
+ * gỡ mã, lệnh theo thùng và lệnh xác nhận xuất chỉ được đối chiếu bằng GET.
  */
 import { getActiveSession, type Session } from '../../auth/session';
 import { AppError, toAppError } from '../../errors/AppError';
@@ -16,6 +16,7 @@ import {
   type PickingEntry,
   type PickingEntryPage,
   type PickingPage,
+  type PickingPostBody,
   type PickingScanBody,
   type PickingService,
   type PickingSource,
@@ -30,6 +31,7 @@ import {
   uncertainP03,
   type P03Scope,
 } from '../../services/wms/p03Drafts';
+import { requireTierForWrite } from '../../services/wms/tierCheck';
 import {
   verifyP04Admission,
   type P04Admission,
@@ -59,6 +61,12 @@ export type PickingPending =
   | (PendingBase & {
       readonly command: 'CARTON';
       readonly body: PickingCartonBody;
+    })
+  | (PendingBase & {
+      readonly command: 'POST';
+      readonly key: string;
+      readonly body: PickingPostBody;
+      readonly label: string;
     });
 export interface PickingJournal {
   readonly id: string;
@@ -75,7 +83,13 @@ export interface PickingAttempt {
   readonly quantity: number;
   readonly sku?: string;
 }
-export type PickingStep = 'list' | 'detail' | 'scan' | 'check' | 'entries';
+export type PickingStep =
+  | 'list'
+  | 'detail'
+  | 'scan'
+  | 'check'
+  | 'entries'
+  | 'done';
 export interface PickingState {
   readonly step: PickingStep;
   readonly status: PickingStatus;
@@ -222,12 +236,46 @@ export function closedReason(document: PickingDocument): string {
     : 'Phiếu không còn nhận quét. Kiểm tra trạng thái phiếu và kho trên Web.';
 }
 
+const POST_MESSAGES: Record<string, string> = {
+  SHORTAGE_REASON_REQUIRED: 'Phiếu còn thiếu hàng. Nhập lý do xuất thiếu.',
+  NOTHING_SCANNED: 'Phiếu chưa có mã nào nên chưa xác nhận được.',
+  FULL_POST_REQUIRED:
+    'Phiếu này phải soạn đủ mọi dòng hàng mới xác nhận xuất được.',
+  INSUFFICIENT_STOCK:
+    'Tồn kho không đủ để xuất phiếu này. Kiểm tra tồn trên Web.',
+  STATE_CONFLICT:
+    'Phiếu không còn ở trạng thái đang soạn nên chưa xác nhận được.',
+};
+function postErrorMessage(error: AppError): string {
+  const known = POST_MESSAGES[error.code ?? ''];
+  if (known) return known;
+  if (error.status === 403 && error.code !== 'DATA_SCOPE_DENIED')
+    return 'Tài khoản chưa có quyền xác nhận xuất kho. Mã đã soạn vẫn được giữ; nhờ người phụ trách xác nhận.';
+  return pickingErrorMessage(error);
+}
+/** Chỉ phiếu từ chứng từ bán hàng được xuất thiếu. */
+export const canPostShort = ({ origin }: PickingDocument): boolean =>
+  !!origin?.salesInvoiceNo;
+/** Vì sao chưa xác nhận được; `undefined` là được phép gửi. */
+function postBlocked(
+  document: PickingDocument,
+  reason: string,
+): string | undefined {
+  const totals = pickingTotals(document);
+  if (!totals.scanned) return POST_MESSAGES.NOTHING_SCANNED;
+  if (totals.complete) return undefined;
+  if (!canPostShort(document)) return POST_MESSAGES.FULL_POST_REQUIRED;
+  if (!reason) return POST_MESSAGES.SHORTAGE_REASON_REQUIRED;
+  return reason.length > 500 ? 'Lý do dài quá 500 ký tự.' : undefined;
+}
+
 export function createPickingFlow({
   onChange,
   service = createPickingService(),
   storage = getAppStorage(),
   getSession = getActiveSession,
   admission = verifyP04Admission,
+  ensureTier = requireTierForWrite,
   createId = createP03RequestId,
   now = Date.now,
 }: {
@@ -236,6 +284,7 @@ export function createPickingFlow({
   storage?: KeyValueStorage;
   getSession?: () => Session | undefined;
   admission?: P04Admission;
+  ensureTier?: () => Promise<unknown>;
   createId?: () => string;
   now?: () => number;
 }) {
@@ -390,6 +439,12 @@ export function createPickingFlow({
   const dispatch = ({ scope, documentId, pending }: PickingJournal) => {
     const { requestId, version } = pending;
     switch (pending.command) {
+      case 'POST':
+        throw new AppError({
+          kind: 'config',
+          code: 'POST_NOT_REPLAYABLE',
+          message: 'Lệnh xác nhận xuất chỉ được đối chiếu, không gửi lại.',
+        });
       case 'SCAN':
         return service.scan(
           scope,
@@ -418,10 +473,11 @@ export function createPickingFlow({
     }
   };
   /** Gửi lần đầu. Trả lỗi đã chắc chắn, hoặc giữ nhật ký khi chưa rõ kết quả. */
-  async function send(
+  async function send<T>(
     build: (binding: PendingBase) => PickingPending,
+    deliver: (journal: PickingJournal) => Promise<T>,
   ): Promise<
-    | { kind: 'ok'; result: PickingWriteResult }
+    | { kind: 'ok'; result: T }
     | { kind: 'rejected'; error: AppError }
     | { kind: 'unknown' }
   > {
@@ -458,9 +514,8 @@ export function createPickingFlow({
       return { kind: 'rejected', error: toAppError(error) };
     }
     try {
-      const result = await dispatch(journal);
+      const result = await deliver(journal);
       clear(journal);
-      applied(result);
       return { kind: 'ok', result };
     } catch (caught) {
       const error = toAppError(caught);
@@ -538,8 +593,129 @@ export function createPickingFlow({
     return { accepted: false, requiresInput: true };
   }
 
+  const deliverLine = async (journal: PickingJournal) => {
+    const result = await dispatch(journal);
+    applied(result);
+    return result;
+  };
+  /** Trả `true` khi đã trừ tồn nhưng BE chưa chuẩn bị được nhãn đóng gói. */
+  const deliverPost = async ({
+    scope,
+    documentId,
+    pending,
+  }: PickingJournal) => {
+    if (pending.command !== 'POST') return false;
+    const { version, labelFailed } = await service.post(
+      scope,
+      documentId,
+      pending.body,
+      pending.key,
+      pending.requestId,
+      pending.version,
+    );
+    if (state.document)
+      set({
+        document: {
+          ...state.document,
+          status: 'POSTED',
+          version,
+          canContinue: false,
+        },
+      });
+    return labelFailed;
+  };
+  /**
+   * Ghi nhận phiếu: làm đổi tồn kho nên không bao giờ được gửi lại tự động.
+   * Mất phản hồi thì giữ nhật ký và chỉ đọc trạng thái phiếu (`resolvePost`).
+   */
+  async function post(reason = ''): Promise<boolean> {
+    return exclusive(async () => {
+      const why = reason.trim(),
+        stop = blocked() ?? postBlocked(state.document!, why);
+      if (stop) {
+        set({ notice: stop });
+        return false;
+      }
+      try {
+        await ensureTier();
+      } catch (error) {
+        set({ notice: toAppError(error).message });
+        return false;
+      }
+      const short = !pickingTotals(state.document!).complete;
+      const outcome = await send(
+        binding => ({
+          ...binding,
+          command: 'POST',
+          key: createId(),
+          label: 'xác nhận xuất kho',
+          body: short ? { shortage_reason: why } : {},
+        }),
+        deliverPost,
+      );
+      if (outcome.kind === 'unknown') return false;
+      if (outcome.kind === 'rejected') {
+        const code = outcome.error.code ?? '',
+          loaded =
+            ['STALE_VERSION', 'STATE_CONFLICT'].includes(code) &&
+            (await reload());
+        if (loaded && state.document?.status === 'POSTED') {
+          set({
+            step: 'done',
+            notice: 'Phiếu đã được xác nhận xuất kho trước đó.',
+          });
+          return true;
+        }
+        set({
+          notice:
+            code === 'STALE_VERSION'
+              ? 'Phiếu vừa thay đổi ở nơi khác nên chưa được xác nhận xuất. Xem lại số lượng rồi thử lại.'
+              : postErrorMessage(outcome.error),
+        });
+        return false;
+      }
+      set({
+        step: 'done',
+        notice: outcome.result
+          ? 'Hàng đã trừ tồn kho, nhưng máy chủ chưa chuẩn bị được nhãn đóng gói. In lại nhãn trên Web; không cần xác nhận lại.'
+          : undefined,
+      });
+      await reload();
+      return true;
+    }, false);
+  }
+  async function resolvePost(journal: PickingJournal): Promise<boolean> {
+    return exclusive(async () => {
+      try {
+        const document = await service.detail(scopeNow(), journal.documentId);
+        clear(journal);
+        const done = document.status === 'POSTED';
+        // Lệnh gốc có tới muộn cũng không ghi hai lần: BE chỉ nhận phiếu còn
+        // SCANNING và đúng phiên bản.
+        set({
+          document,
+          entries: undefined,
+          readError: undefined,
+          step: done ? 'done' : document.canContinue ? 'check' : 'detail',
+          notice: done
+            ? undefined
+            : 'Phiếu chưa được xác nhận xuất kho. Số liệu đã tải lại; có thể xác nhận lại.',
+        });
+        return true;
+      } catch (error) {
+        set({
+          notice: `Chưa đọc được trạng thái phiếu. ${
+            toAppError(error).message
+          }`,
+        });
+        return false;
+      }
+    }, false);
+  }
+
   return {
     snapshot: () => state,
+    post,
     openList,
     loadMore,
     inspect,
@@ -570,12 +746,15 @@ export function createPickingFlow({
           if (reason) return { accepted: false, message: reason };
           if (!code || code.length > 512)
             return { accepted: false, message: 'Mã không hợp lệ.' };
-          const outcome = await send(binding => ({
-            ...binding,
-            command: 'SCAN',
-            key: createId(),
-            body: { code_value: code, quantity: 1, scan_source: source },
-          }));
+          const outcome = await send(
+            binding => ({
+              ...binding,
+              command: 'SCAN',
+              key: createId(),
+              body: { code_value: code, quantity: 1, scan_source: source },
+            }),
+            deliverLine,
+          );
           if (outcome.kind === 'unknown')
             return { accepted: false, requiresInput: true };
           if (outcome.kind === 'ok') {
@@ -617,15 +796,18 @@ export function createPickingFlow({
           set({ carton: undefined, notice: reason });
           return false;
         }
-        const outcome = await send(binding => ({
-          ...binding,
-          command: 'CARTON',
-          body: {
-            code: carton.code,
-            scan_source:
-              carton.source === 'SCANNER' ? 'HARDWARE' : carton.source,
-          },
-        }));
+        const outcome = await send(
+          binding => ({
+            ...binding,
+            command: 'CARTON',
+            body: {
+              code: carton.code,
+              scan_source:
+                carton.source === 'SCANNER' ? 'HARDWARE' : carton.source,
+            },
+          }),
+          deliverLine,
+        );
         set({ carton: undefined });
         if (outcome.kind === 'unknown') return false;
         if (outcome.kind === 'rejected') {
@@ -658,12 +840,15 @@ export function createPickingFlow({
           set({ notice: reason });
           return false;
         }
-        const outcome = await send(binding => ({
-          ...binding,
-          command: 'UNMATCH',
-          label: entry.code ?? entry.skuCode ?? 'mã đã quét',
-          body: { outbound_item_match_id: entry.id },
-        }));
+        const outcome = await send(
+          binding => ({
+            ...binding,
+            command: 'UNMATCH',
+            label: entry.code ?? entry.skuCode ?? 'mã đã quét',
+            body: { outbound_item_match_id: entry.id },
+          }),
+          deliverLine,
+        );
         if (outcome.kind === 'rejected')
           set({
             notice:
@@ -683,6 +868,7 @@ export function createPickingFlow({
     /** Quét mã: gửi lại y hệt. Gỡ mã và thùng: chỉ đọc trạng thái trên phiếu. */
     async resolvePending(): Promise<boolean> {
       const journal = state.journal;
+      if (journal?.pending.command === 'POST') return resolvePost(journal);
       if (!journal || state.journalForeign) return false;
       const { pending, documentId } = journal,
         label = pendingCode(journal);
@@ -737,7 +923,7 @@ export function createPickingFlow({
             );
           }
           await admission(scope, 'RECORD', pending.version, pending.shiftId);
-          await dispatch(journal);
+          await deliverLine(journal);
           return settle(`Mã ${label} đã được ghi nhận.`);
         } catch (caught) {
           const error = toAppError(caught),

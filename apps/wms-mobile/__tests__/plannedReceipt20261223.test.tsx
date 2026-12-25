@@ -89,6 +89,7 @@ function backend() {
       status: string;
     }[],
     applied: new Set<string>(),
+    posts: 0,
     requests: [] as Request[],
     /** Mất phản hồi: trước khi BE xử lý, hoặc sau khi BE đã ghi. */
     lose: undefined as 'before' | 'after' | undefined,
@@ -105,7 +106,7 @@ function backend() {
     dst_warehouse_id: id(3),
     warehouse: { name: 'Kho kiểm thử' },
     created_at: '2026-12-23T03:00:00Z',
-    can_continue: true,
+    can_continue: ['DRAFT', 'SCANNING'].includes(server.status),
     draft: { is_expired: false },
     lines: server.lines.map((line, index) => ({
       id: line.id,
@@ -169,6 +170,30 @@ function backend() {
         throw http(409, 'OWNER_RECONCILE_REQUIRED');
       if (headers['If-Match'] !== `"${server.version}"`)
         throw http(412, 'STALE_VERSION');
+      if (/\/post-(receipt|issue)$/.test(path)) {
+        const short = server.lines.some(line => line.scanned < line.planned);
+        if (server.status !== 'SCANNING') throw http(409, 'STATE_CONFLICT');
+        if (server.lines.every(line => !line.scanned))
+          throw http(422, 'NOTHING_SCANNED');
+        if (short && !body.shortage_reason)
+          throw http(422, 'SHORTAGE_REASON_REQUIRED');
+        server.version += 1;
+        server.status = 'POSTED';
+        server.posts += 1;
+        if (lose === 'after')
+          throw new AppError({ kind: 'timeout', message: 'timeout' });
+        return {
+          status: 200,
+          data: {
+            success: true,
+            data: {
+              document_id: DOC,
+              status: 'POSTED',
+              version: server.version,
+            },
+          },
+        };
+      }
       let line = server.lines[0]!;
       if (path.endsWith('/unscan')) {
         const entry = server.entries.find(
@@ -237,6 +262,7 @@ function setup(
     },
   );
   const getSession = () => current.session;
+  const tier = jest.fn(async () => undefined);
   const make = (onChange: (state: PlannedReceiptState) => void = () => {}) =>
     createPlannedReceiptFlow({
       onChange,
@@ -244,10 +270,11 @@ function setup(
       storage,
       getSession,
       admission,
+      ensureTier: tier,
       createId: () => id((next += 1)),
       now: () => 0,
     });
-  return { ...be, storage, admission, make, shift, current };
+  return { ...be, tier, storage, admission, make, shift, current };
 }
 async function scanning(f: ReturnType<typeof setup>) {
   const flow = f.make();
@@ -323,7 +350,11 @@ describe('danh sách lẫn phiếu nhập tự do', () => {
             ...free(page),
             ...(plannedOn.includes(page) ? [found.data[0]] : []),
           ],
-          meta: { current_page: page, last_page: lastPage, total: 50 * lastPage },
+          meta: {
+            current_page: page,
+            last_page: lastPage,
+            total: 50 * lastPage,
+          },
         },
       } as never;
     };
@@ -421,7 +452,9 @@ describe('quét theo phiếu', () => {
       message: 'Mã hàng này không có trong danh mục.',
     });
     expect(flow.snapshot().notice).toBeUndefined();
-    expect(flow.snapshot().attempts.map(item => item.kind)).toEqual(['invalid']);
+    expect(flow.snapshot().attempts.map(item => item.kind)).toEqual([
+      'invalid',
+    ]);
   });
 
   test.each([
@@ -431,10 +464,15 @@ describe('quét theo phiếu', () => {
     ['2026-12-23T16:44:04Z', '2026-12-23T16:44:04.000Z'],
   ])('giờ quét %s đọc đúng thời điểm', (raw, iso) => {
     const parsed = parseDocumentTimestamp(entryTimestamp(raw));
-    expect(parsed).toMatchObject({ status: 'RECORDED', epochMs: Date.parse(iso) });
+    expect(parsed).toMatchObject({
+      status: 'RECORDED',
+      epochMs: Date.parse(iso),
+    });
   });
   test('giờ quét lạ hoặc trống không được đoán', () => {
-    expect(parseDocumentTimestamp(entryTimestamp('hôm qua')).status).toBe('INVALID');
+    expect(parseDocumentTimestamp(entryTimestamp('hôm qua')).status).toBe(
+      'INVALID',
+    );
     expect(entryTimestamp(null)).toBeNull();
   });
 
@@ -606,6 +644,128 @@ describe('gỡ mã', () => {
   );
 });
 
+describe('ghi nhận nhập kho', () => {
+  const posts = (f: ReturnType<typeof setup>) =>
+    f.writes().filter(item => item.path.endsWith('/post-receipt'));
+  async function full(f: ReturnType<typeof setup>) {
+    f.server.lines = [f.server.lines[0]!];
+    const flow = await scanning(f);
+    await flow.scan('SKU-A-1', 'CAMERA');
+    await flow.scan('SKU-A-2', 'CAMERA');
+    flow.check();
+    return flow;
+  }
+
+  test('đủ: gửi đúng một lệnh, đúng phiên bản, body rỗng', async () => {
+    const f = setup(),
+      flow = await full(f);
+    expect(await flow.post()).toBe(true);
+    expect(posts(f)).toHaveLength(1);
+    const [sent] = posts(f);
+    expect(sent!.path).toBe(`${BASE}/${DOC}/post-receipt`);
+    expect(sent!.body).toEqual({});
+    expect(sent!.headers!['If-Match']).toBe('"6"');
+    expect(sent!.headers!['Idempotency-Key']).not.toBe(
+      sent!.headers!['X-Request-ID'],
+    );
+    const state = flow.snapshot();
+    expect(state.step).toBe('done');
+    expect(state.document).toMatchObject({ status: 'POSTED', version: 7 });
+    expect(state.journal).toBeUndefined();
+    expect(await flow.post()).toBe(false);
+    expect(posts(f)).toHaveLength(1);
+  });
+
+  test('thiếu: phải có lý do, và lý do được gửi đi', async () => {
+    const f = setup();
+    const flow = await scanning(f);
+    expect(await flow.post('x')).toBe(false);
+    expect(flow.snapshot().notice).toContain('chưa có mã nào');
+    await flow.scan('SKU-A-1', 'CAMERA');
+    expect(await flow.post('  ')).toBe(false);
+    expect(posts(f)).toHaveLength(0);
+    expect(await flow.post(' Hết hàng ')).toBe(true);
+    expect(posts(f)[0]!.body).toEqual({ shortage_reason: 'Hết hàng' });
+  });
+
+  test('bấm hai lần liền chỉ gửi một lệnh', async () => {
+    const f = setup(),
+      flow = await full(f);
+    const both = await Promise.all([flow.post(), flow.post()]);
+    expect(both).toEqual([true, false]);
+    expect(posts(f)).toHaveLength(1);
+  });
+
+  test.each([
+    ['after', 'done', 1],
+    ['before', 'check', 0],
+  ] as const)(
+    'mất phản hồi (%s): mở lại app vẫn chỉ đọc phiếu, không gửi lại',
+    async (lose, step, count) => {
+      const f = setup(),
+        flow = await full(f);
+      f.server.lose = lose;
+      expect(await flow.post()).toBe(false);
+      expect(flow.snapshot().journal?.pending.command).toBe('POST');
+      expect(await flow.post()).toBe(false);
+      f.shift.id = id(6);
+      const again = f.make();
+      await again.inspect(DOC);
+      expect(again.snapshot().journal?.pending.outcome).toBe('UNKNOWN');
+      expect(await again.resolvePending()).toBe(true);
+      expect(posts(f)).toHaveLength(1);
+      expect(f.server.posts).toBe(count);
+      expect(again.snapshot().step).toBe(step);
+      expect(again.snapshot().journal).toBeUndefined();
+    },
+  );
+
+  test('sai phiên bản: tải lại, không ghi; ghi lại dùng phiên bản mới', async () => {
+    const f = setup(),
+      flow = await full(f);
+    f.server.version += 1;
+    expect(await flow.post()).toBe(false);
+    expect(f.server.posts).toBe(0);
+    expect(flow.snapshot().notice).toContain('vừa thay đổi');
+    expect(await flow.post()).toBe(true);
+    expect(f.server.posts).toBe(1);
+  });
+
+  test('người khác đã ghi trước: báo đã xong, không ghi lần hai', async () => {
+    const f = setup(),
+      flow = await full(f);
+    f.server.status = 'POSTED';
+    f.server.version += 1;
+    expect(await flow.post()).toBe(true);
+    expect(flow.snapshot().step).toBe('done');
+    expect(flow.snapshot().notice).toContain('trước đó');
+    expect(f.server.posts).toBe(0);
+  });
+
+  test('thiếu quyền hoặc sai môi trường: giữ nguyên phiếu', async () => {
+    const f = setup(),
+      flow = await full(f);
+    f.server.fail = http403();
+    expect(await flow.post()).toBe(false);
+    expect(flow.snapshot().notice).toContain('chưa có quyền');
+    expect(flow.snapshot().journal).toBeUndefined();
+    f.tier.mockRejectedValueOnce(
+      new AppError({ kind: 'wrong_environment', message: 'Sai môi trường' }),
+    );
+    const sent = posts(f).length;
+    expect(await flow.post()).toBe(false);
+    expect(flow.snapshot().notice).toContain('Sai môi trường');
+    expect(posts(f)).toHaveLength(sent);
+  });
+});
+const http403 = () =>
+  new AppError({
+    kind: 'http',
+    status: 403,
+    code: 'PERMISSION_DENIED',
+    message: 'x',
+  });
+
 describe('màn hình', () => {
   const press = async (tree: Renderer.ReactTestRenderer, label: string) => {
     const target = tree.root.findAll(
@@ -652,7 +812,7 @@ describe('màn hình', () => {
     }
   });
 
-  test('danh sách → phiếu → quét → kiểm tra, không có nút ghi nhận nhập kho', async () => {
+  test('danh sách → phiếu → quét thiếu → ghi nhận kèm lý do', async () => {
     const f = setup();
     const tree = await mount(
       <PlannedReceiptNativeFlow onExit={jest.fn()} createFlow={f.make} />,
@@ -675,8 +835,30 @@ describe('màn hình', () => {
     expect(text).not.toMatch(/987654|1561/);
     expect(
       tree.root.findAllByType(P04Action).map(node => node.props.label),
-    ).toEqual(expect.arrayContaining(['Kết thúc quét', 'Xem mã đã quét']));
+    ).toEqual(
+      expect.arrayContaining([
+        'Ghi nhận nhập kho',
+        'Kết thúc quét',
+        'Xem mã đã quét',
+      ]),
+    );
     expect(f.writes().every(item => item.path.endsWith('/scan'))).toBe(true);
+    await press(tree, 'Ghi nhận nhập kho');
+    expect(JSON.stringify(tree.toJSON())).toContain('Tồn kho sẽ tăng ngay');
+    expect(f.server.posts).toBe(0);
+    const reason = tree.root.findAll(
+      node =>
+        node.props.label === 'Lý do nhận thiếu' &&
+        typeof node.props.onChangeText === 'function',
+    )[0]!;
+    await act(async () => reason.props.onChangeText('Nhà cung cấp giao thiếu'));
+    const confirm = tree.root
+      .findAllByType(P04Action)
+      .filter(node => node.props.label === 'Ghi nhận nhập kho')
+      .pop()!;
+    await act(async () => confirm.props.onPress());
+    expect(f.server.posts).toBe(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('Đã ghi nhận nhập kho');
     await act(async () => tree.unmount());
   });
 

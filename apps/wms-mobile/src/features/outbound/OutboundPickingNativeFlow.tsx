@@ -15,6 +15,7 @@ import { getAppStorage } from '../../storage/storage';
 import { OPERATION_PALETTE } from '../../theme/operationPalette';
 import { HN_UI } from '../../theme/uiKitV3';
 import { Dialog } from '../../ui/Dialog';
+import { PostStockDialog } from '../../ui/PostStockDialog';
 import { Input } from '../../ui/Input';
 import { ScannerNativeText as Text } from '../../ui/ScannerNativeText';
 import { P04Action, P04Frame, P04Info } from '../inbound/P04Frame';
@@ -23,6 +24,7 @@ import type { P04ViewState } from '../inbound/p04View';
 import { BusinessScanScreen } from '../scan/BusinessScanScreen';
 import {
   closedReason,
+  canPostShort,
   createPickingFlow,
   pendingCode,
   pickingTotals,
@@ -95,8 +97,8 @@ function shortRule({ origin }: PickingDocument): string {
   if (!origin)
     return 'Chưa đọc được nguồn của phiếu; hỏi người phụ trách trên Web trước khi giao thiếu.';
   return origin.salesInvoiceNo
-    ? 'Nếu không còn hàng để soạn, người phụ trách có thể ghi sổ xuất thiếu trên Web và phải nhập lý do.'
-    : 'Web chỉ ghi sổ được khi mọi dòng hàng đã đủ.';
+    ? 'Nếu không còn hàng để soạn, có thể xác nhận xuất thiếu kèm lý do.'
+    : 'Phiếu này chỉ xác nhận xuất được khi mọi dòng hàng đã đủ.';
 }
 function shortage(line: PickingLine): string {
   const missing = line.planned - line.scanned;
@@ -233,6 +235,7 @@ export function OutboundPickingNativeFlow({
     state = flow.snapshot();
   const [query, setQuery] = useState('');
   const [removing, setRemoving] = useState<PickingEntry>();
+  const [posting, setPosting] = useState(false);
   const [view, setView] = useState<P04ViewState>({});
   const [hasOldDraft] = useState(() => {
     const drafts = getAppStorage().getObject<unknown>('workflow.drafts.v1');
@@ -256,9 +259,11 @@ export function OutboundPickingNativeFlow({
     if (state.writing) return;
     if (carton) return flow.dismissCarton();
     if (removing) return setRemoving(undefined);
+    if (posting) return setPosting(false);
     if (state.notice) return flow.dismissNotice();
     if (state.step === 'list') return onExit();
-    if (state.step === 'detail') return run(flow.openList());
+    if (state.step === 'detail' || state.step === 'done')
+      return run(flow.openList());
     if (state.step === 'check' && !journal && document?.canContinue)
       return flow.startScan();
     flow.backToDetail();
@@ -282,7 +287,7 @@ export function OutboundPickingNativeFlow({
     <P04Info
       title="Chưa rõ kết quả lần gửi trước"
       actions={
-        state.journalForeign ? (
+        state.journalForeign && journal.pending.command !== 'POST' ? (
           <P04Action
             label="Xem mã trên phiếu"
             compact
@@ -299,7 +304,9 @@ export function OutboundPickingNativeFlow({
         )
       }
     >
-      {state.journalForeign
+      {journal.pending.command === 'POST'
+        ? `Lệnh ${journal.pending.label} chưa có phản hồi. Bấm Kiểm tra lại để đọc trạng thái phiếu; app không gửi lại lệnh này.`
+        : state.journalForeign
         ? `Lệnh ${pendingLabel} được gửi ở phiên hoặc ca trước nên không gửi lại. Hãy đối chiếu bằng danh sách mã trên phiếu.`
         : `Lệnh ${pendingLabel} chưa có phản hồi. Phiếu tạm dừng nhận mã mới để không cộng trùng.`}
     </P04Info>
@@ -315,6 +322,26 @@ export function OutboundPickingNativeFlow({
       >
         <P04Action label="Đã hiểu" onPress={flow.dismissNotice} />
       </Dialog>
+      {posting && document && (
+        <PostStockDialog
+          title="Xác nhận xuất kho?"
+          message={`${numberLabel(document.documentNo)}: xuất ${
+            pickingTotals(document).scanned
+          }/${pickingTotals(document).required} sản phẩm khỏi ${
+            document.warehouseName ?? 'kho của phiếu'
+          }. Tồn kho sẽ giảm ngay và không sửa lại được trên app.`}
+          confirmLabel="Xác nhận xuất kho"
+          reasonLabel={
+            pickingTotals(document).complete ? undefined : 'Lý do xuất thiếu'
+          }
+          maxLength={500}
+          writing={state.writing}
+          onClose={() => setPosting(false)}
+          onConfirm={reason =>
+            run(flow.post(reason).finally(() => setPosting(false)))
+          }
+        />
+      )}
       <Dialog
         visible={!!carton}
         title="Đưa cả thùng vào phiếu?"
@@ -666,20 +693,44 @@ export function OutboundPickingNativeFlow({
     );
   } else {
     const checking = state.step === 'check',
+      done = state.step === 'done',
       totals = document && pickingTotals(document),
       canScan =
         !!document?.canContinue &&
         !journal &&
         !state.reading &&
-        !totals?.complete;
-    title = checking ? 'Kiểm tra phiếu xuất' : 'Chi tiết phiếu xuất';
+        !totals?.complete,
+      canPost =
+        !!document?.canContinue &&
+        !journal &&
+        !state.reading &&
+        !state.writing &&
+        !!totals?.scanned &&
+        (totals.complete || canPostShort(document));
+    title = done
+      ? 'Đã xuất kho'
+      : checking
+      ? 'Kiểm tra phiếu xuất'
+      : 'Chi tiết phiếu xuất';
     footer = (
       <View style={styles.footer}>
-        {checking ? (
+        {state.step === 'done' ? (
           <P04Action
-            label="Kết thúc soạn"
-            disabled={!document || !!journal || state.writing}
+            label="Về danh sách phiếu"
+            disabled={state.writing}
             onPress={() => run(flow.openList({ status: 'SCANNING' }))}
+          />
+        ) : checking ? (
+          <P04Action
+            label="Xác nhận xuất kho"
+            disabled={!canPost}
+            onPress={() => setPosting(true)}
+          />
+        ) : totals?.complete && document?.canContinue ? (
+          <P04Action
+            label="Kiểm tra phiếu"
+            disabled={!!journal || state.reading}
+            onPress={flow.check}
           />
         ) : (
           <P04Action
@@ -689,7 +740,7 @@ export function OutboundPickingNativeFlow({
           />
         )}
         <View style={styles.row}>
-          {checking && (
+          {checking && !totals?.complete && (
             <P04Action
               label="Soạn tiếp"
               compact
@@ -708,6 +759,15 @@ export function OutboundPickingNativeFlow({
             onPress={() => run(flow.loadEntries())}
           />
         </View>
+        {checking && (
+          <P04Action
+            label="Kết thúc soạn"
+            compact
+            secondary
+            disabled={!document || !!journal || state.writing}
+            onPress={() => run(flow.openList({ status: 'SCANNING' }))}
+          />
+        )}
       </View>
     );
     content = (
@@ -717,6 +777,15 @@ export function OutboundPickingNativeFlow({
         {pendingNotice}
         {document && (
           <>
+            {done && (
+              <P04Info title="Đã xác nhận xuất kho">
+                {`${totals!.scanned} sản phẩm đã trừ khỏi tồn kho.${
+                  document.shortageReason
+                    ? ` Lý do xuất thiếu: ${document.shortageReason}`
+                    : ''
+                }`}
+              </P04Info>
+            )}
             <Summary document={document} />
             {checking && document.canContinue && (
               <P04Info
@@ -727,13 +796,13 @@ export function OutboundPickingNativeFlow({
                 }
               >
                 {totals!.complete
-                  ? 'Hàng chưa trừ tồn kho. Người phụ trách in nhãn đóng gói và ghi sổ xuất kho trên Web.'
+                  ? 'Hàng chưa trừ tồn kho. Bấm Xác nhận xuất kho để trừ tồn; nhãn đóng gói in trên Web.'
                   : `Mã đã quét được giữ trên phiếu, có thể soạn tiếp sau ở mục Đang soạn. ${shortRule(
                       document,
                     )}`}
               </P04Info>
             )}
-            {!document.canContinue && (
+            {!document.canContinue && !done && (
               <P04Info title="Phiếu không còn nhận quét">
                 {closedReason(document)}
               </P04Info>

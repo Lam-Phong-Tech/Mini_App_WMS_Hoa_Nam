@@ -1,9 +1,10 @@
 /**
  * Luồng nhận hàng theo phiếu Web: chọn phiếu → quét theo dòng → kiểm đủ/thiếu.
- * Dừng ở bước quét xong; không có lệnh ghi nhận nhập kho.
+ * → ghi nhận nhập kho (tăng tồn).
  *
  * Chống ghi trùng: mỗi lệnh được lưu nguyên vẹn trước khi gửi. Khi mất kết quả,
- * lệnh quét chỉ được gửi lại y hệt; lệnh gỡ mã chỉ được đối chiếu bằng GET.
+ * lệnh quét chỉ được gửi lại y hệt; lệnh gỡ mã và lệnh ghi nhận chỉ được đối
+ * chiếu bằng GET.
  * Trong lúc còn lệnh chưa rõ kết quả, phiếu đó không nhận lệnh mới.
  */
 import { getActiveSession, type Session } from '../../auth/session';
@@ -18,6 +19,7 @@ import {
 import {
   createPlannedReceiptService,
   type PlannedEntryPage,
+  type PlannedPostBody,
   type PlannedReceipt,
   type PlannedReceiptPage,
   type PlannedReceiptService,
@@ -28,7 +30,11 @@ import {
   type PlannedUnscanBody,
   type PlannedWriteResult,
 } from '../../services/wms/plannedReceipt';
-import { verifyP04Admission, type P04Admission } from '../../shift/p04Admission';
+import { requireTierForWrite } from '../../services/wms/tierCheck';
+import {
+  verifyP04Admission,
+  type P04Admission,
+} from '../../shift/p04Admission';
 import { createRepository } from '../../storage/repository';
 import { getAppStorage, type KeyValueStorage } from '../../storage/storage';
 import { parseComponentBoxCode } from './inboundDraft';
@@ -57,6 +63,12 @@ export type PlannedPending =
       readonly command: 'UNSCAN';
       readonly body: PlannedUnscanBody;
       readonly label: string;
+    })
+  | (PendingBase & {
+      readonly command: 'POST';
+      readonly key: string;
+      readonly body: PlannedPostBody;
+      readonly label: string;
     });
 export interface PlannedJournal {
   readonly id: string;
@@ -73,7 +85,13 @@ export interface PlannedAttempt {
   readonly quantity: number;
   readonly sku?: string;
 }
-export type PlannedStep = 'list' | 'detail' | 'scan' | 'check' | 'entries';
+export type PlannedStep =
+  | 'list'
+  | 'detail'
+  | 'scan'
+  | 'check'
+  | 'entries'
+  | 'done';
 export interface PlannedReceiptState {
   readonly step: PlannedStep;
   readonly status: PlannedReceiptStatus;
@@ -109,7 +127,8 @@ const MESSAGES: Record<string, string> = {
   INBOUND_MISA_NOT_SENT:
     'Phiếu chưa được gửi sang MISA nên chưa quét được. Nhờ người lập phiếu gửi MISA trên Web.',
   LOT_NO_MISMATCH: 'Số lô không khớp với phiếu.',
-  DRAFT_EXPIRED: 'Phiếu nháp đã quá hạn. Nhờ người lập phiếu kiểm tra trên Web.',
+  DRAFT_EXPIRED:
+    'Phiếu nháp đã quá hạn. Nhờ người lập phiếu kiểm tra trên Web.',
   STATE_CONFLICT: 'Phiếu không còn nhận quét. Tải lại phiếu để xem trạng thái.',
   ITEM_REQUIRED:
     'Hàng này cần quét mã riêng của từng sản phẩm, không dùng mã chung.',
@@ -139,6 +158,21 @@ export function plannedErrorMessage(error: AppError): string {
   if (error.status === 403) return 'Tài khoản chưa có quyền quét nhập kho.';
   return error.message;
 }
+const POST_MESSAGES: Record<string, string> = {
+  SHORTAGE_REASON_REQUIRED: 'Phiếu nhận thiếu. Nhập lý do nhận thiếu.',
+  NOTHING_SCANNED: 'Phiếu chưa có mã nào nên chưa ghi nhận được.',
+  INBOUND_SKU_INFO_INCOMPLETE:
+    'Có mã hàng mới chưa đủ tên hoặc đơn vị tính. Bổ sung trên Web rồi ghi nhận lại.',
+  STATE_CONFLICT:
+    'Phiếu không còn ở trạng thái đang quét nên chưa ghi nhận được.',
+};
+function postErrorMessage(error: AppError): string {
+  const known = POST_MESSAGES[error.code ?? ''];
+  if (known) return known;
+  if (error.status === 403 && error.code !== 'DATA_SCOPE_DENIED')
+    return 'Tài khoản chưa có quyền ghi nhận nhập kho. Mã đã quét vẫn được giữ; nhờ người phụ trách ghi nhận.';
+  return plannedErrorMessage(error);
+}
 const isUncertain = (error: AppError) =>
   uncertainP03(error) || error.code === 'CONCURRENCY_CONFLICT';
 
@@ -161,12 +195,25 @@ export function plannedTotals(document: PlannedReceipt) {
   };
 }
 
+/** Vì sao chưa ghi nhận được; `undefined` là được phép gửi. */
+function postBlocked(
+  document: PlannedReceipt,
+  reason: string,
+): string | undefined {
+  const totals = plannedTotals(document);
+  if (!totals.scanned) return POST_MESSAGES.NOTHING_SCANNED;
+  if (totals.complete) return undefined;
+  if (!reason) return POST_MESSAGES.SHORTAGE_REASON_REQUIRED;
+  return reason.length > 1000 ? 'Lý do dài quá 1000 ký tự.' : undefined;
+}
+
 export function createPlannedReceiptFlow({
   onChange,
   service = createPlannedReceiptService(),
   storage = getAppStorage(),
   getSession = getActiveSession,
   admission = verifyP04Admission,
+  ensureTier = requireTierForWrite,
   createId = createP03RequestId,
   now = Date.now,
 }: {
@@ -175,6 +222,7 @@ export function createPlannedReceiptFlow({
   storage?: KeyValueStorage;
   getSession?: () => Session | undefined;
   admission?: P04Admission;
+  ensureTier?: () => Promise<unknown>;
   createId?: () => string;
   now?: () => number;
 }) {
@@ -262,7 +310,10 @@ export function createPlannedReceiptFlow({
       lastPage = from?.lastPage ?? 1;
     for (
       let turn = 0;
-      turn < LIST_MAX_PAGES && page < lastPage && items.length < target && live();
+      turn < LIST_MAX_PAGES &&
+      page < lastPage &&
+      items.length < target &&
+      live();
       turn += 1
     ) {
       const next = await service.list(scope, status, page + 1, keyword);
@@ -375,8 +426,14 @@ export function createPlannedReceiptFlow({
     journals.remove(journal.id);
     set({ journal: undefined, journalForeign: false });
   };
-  const dispatch = (journal: PlannedJournal) =>
-    journal.pending.command === 'SCAN'
+  const dispatch = (journal: PlannedJournal) => {
+    if (journal.pending.command === 'POST')
+      throw new AppError({
+        kind: 'config',
+        code: 'POST_NOT_REPLAYABLE',
+        message: 'Lệnh ghi nhận chỉ được đối chiếu, không gửi lại.',
+      });
+    return journal.pending.command === 'SCAN'
       ? service.scan(
           journal.scope,
           journal.documentId,
@@ -392,16 +449,47 @@ export function createPlannedReceiptFlow({
           journal.pending.requestId,
           journal.pending.version,
         );
+  };
+  const deliverLine = async (journal: PlannedJournal) => {
+    const result = await dispatch(journal);
+    applied(result);
+    return result;
+  };
+  const deliverPost = async ({
+    scope,
+    documentId,
+    pending,
+  }: PlannedJournal) => {
+    if (pending.command !== 'POST') return;
+    const { version } = await service.post(
+      scope,
+      documentId,
+      pending.body,
+      pending.key,
+      pending.requestId,
+      pending.version,
+    );
+    if (state.document)
+      set({
+        document: {
+          ...state.document,
+          status: 'POSTED',
+          version,
+          canContinue: false,
+        },
+      });
+  };
   /** Gửi lần đầu. Trả lỗi đã chắc chắn, hoặc giữ nhật ký khi chưa rõ kết quả. */
-  async function send(
+  async function send<T>(
     build: (binding: {
       requestId: string;
       shiftId: string;
       version: number;
       outcome: 'IN_FLIGHT';
     }) => PlannedPending,
+    deliver: (journal: PlannedJournal) => Promise<T>,
   ): Promise<
-    | { kind: 'ok'; result: PlannedWriteResult }
+    | { kind: 'ok'; result: T }
     | { kind: 'rejected'; error: AppError }
     | { kind: 'unknown' }
   > {
@@ -427,9 +515,8 @@ export function createPlannedReceiptFlow({
       return { kind: 'rejected', error: toAppError(error) };
     }
     try {
-      const result = await dispatch(journal);
+      const result = await deliver(journal);
       clear(journal);
-      applied(result);
       return { kind: 'ok', result };
     } catch (caught) {
       const error = toAppError(caught);
@@ -466,8 +553,93 @@ export function createPlannedReceiptFlow({
       ? 'Phiếu không còn nhận quét.'
       : undefined;
 
+  /**
+   * Ghi nhận phiếu: làm đổi tồn kho nên không bao giờ được gửi lại tự động.
+   * Mất phản hồi thì giữ nhật ký và chỉ đọc trạng thái phiếu (`resolvePost`).
+   */
+  async function post(reason = ''): Promise<boolean> {
+    return exclusive(async () => {
+      const why = reason.trim(),
+        stop = blocked() ?? postBlocked(state.document!, why);
+      if (stop) {
+        set({ notice: stop });
+        return false;
+      }
+      try {
+        await ensureTier();
+      } catch (error) {
+        set({ notice: toAppError(error).message });
+        return false;
+      }
+      const short = !plannedTotals(state.document!).complete;
+      const outcome = await send(
+        binding => ({
+          ...binding,
+          command: 'POST',
+          key: createId(),
+          label: 'ghi nhận nhập kho',
+          body: short ? { shortage_reason: why } : {},
+        }),
+        deliverPost,
+      );
+      if (outcome.kind === 'unknown') return false;
+      if (outcome.kind === 'rejected') {
+        const code = outcome.error.code ?? '',
+          loaded =
+            ['STALE_VERSION', 'STATE_CONFLICT'].includes(code) &&
+            (await reload());
+        if (loaded && state.document?.status === 'POSTED') {
+          set({
+            step: 'done',
+            notice: 'Phiếu đã được ghi nhận nhập kho trước đó.',
+          });
+          return true;
+        }
+        set({
+          notice:
+            code === 'STALE_VERSION'
+              ? 'Phiếu vừa thay đổi ở nơi khác nên chưa được ghi nhận. Xem lại số lượng rồi thử lại.'
+              : postErrorMessage(outcome.error),
+        });
+        return false;
+      }
+      set({ step: 'done' });
+      await reload();
+      return true;
+    }, false);
+  }
+  async function resolvePost(journal: PlannedJournal): Promise<boolean> {
+    return exclusive(async () => {
+      try {
+        const document = await service.detail(scopeNow(), journal.documentId);
+        clear(journal);
+        const done = document.status === 'POSTED';
+        // Lệnh gốc có tới muộn cũng không ghi hai lần: BE chỉ nhận phiếu còn
+        // SCANNING và đúng phiên bản.
+        set({
+          document,
+          entries: undefined,
+          readError: undefined,
+          step: done ? 'done' : document.canContinue ? 'check' : 'detail',
+          notice: done
+            ? undefined
+            : 'Phiếu chưa được ghi nhận nhập kho. Số liệu đã tải lại; có thể ghi nhận lại.',
+        });
+        return true;
+      } catch (error) {
+        set({
+          notice: `Chưa đọc được trạng thái phiếu. ${
+            toAppError(error).message
+          }`,
+        });
+        return false;
+      }
+    }, false);
+  }
+
   return {
     snapshot: () => state,
+    post,
     openList,
     loadMore,
     inspect,
@@ -505,12 +677,15 @@ export function createPlannedReceiptFlow({
               accepted: false,
               message: 'Số lượng phải là số nguyên từ 1 đến 100000.',
             };
-          const outcome = await send(binding => ({
-            ...binding,
-            command: 'SCAN',
-            key: createId(),
-            body: { code_value: code, quantity: count, scan_source: source },
-          }));
+          const outcome = await send(
+            binding => ({
+              ...binding,
+              command: 'SCAN',
+              key: createId(),
+              body: { code_value: code, quantity: count, scan_source: source },
+            }),
+            deliverLine,
+          );
           if (outcome.kind === 'ok') {
             const sku = outcome.result.skuCode ?? undefined;
             attempt({ raw: code, kind: 'valid', quantity: count, sku });
@@ -556,12 +731,15 @@ export function createPlannedReceiptFlow({
           set({ notice: reason });
           return false;
         }
-        const outcome = await send(binding => ({
-          ...binding,
-          command: 'UNSCAN',
-          label: entry.code ?? entry.skuCode ?? 'mã đã quét',
-          body: { inbound_scan_entry_id: entry.id },
-        }));
+        const outcome = await send(
+          binding => ({
+            ...binding,
+            command: 'UNSCAN',
+            label: entry.code ?? entry.skuCode ?? 'mã đã quét',
+            body: { inbound_scan_entry_id: entry.id },
+          }),
+          deliverLine,
+        );
         if (outcome.kind === 'rejected')
           set({
             notice:
@@ -574,9 +752,10 @@ export function createPlannedReceiptFlow({
       if (done) await loadEntries();
       return done;
     },
-    /** Quét: gửi lại y hệt. Gỡ mã: chỉ đọc trạng thái mã trên phiếu. */
+    /** Quét: gửi lại y hệt. Gỡ mã, ghi nhận: chỉ đọc trạng thái trên phiếu. */
     async resolvePending(): Promise<boolean> {
       const journal = state.journal;
+      if (journal?.pending.command === 'POST') return resolvePost(journal);
       if (!journal || state.journalForeign) return false;
       const resolved = await exclusive(async () => {
         const { pending } = journal;
@@ -611,8 +790,9 @@ export function createPlannedReceiptFlow({
             set({ notice: 'Chưa tìm thấy mã trên phiếu để đối chiếu.' });
             return false;
           }
+          if (pending.command !== 'SCAN') return false;
           await admission(scope, 'RECORD', pending.version, pending.shiftId);
-          await dispatch(journal);
+          await deliverLine(journal);
           clear(journal);
           set({ notice: `Mã ${pending.body.code_value} đã được ghi nhận.` });
           return true;

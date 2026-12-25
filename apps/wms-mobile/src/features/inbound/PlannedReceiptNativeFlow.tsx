@@ -14,6 +14,7 @@ import type {
 import { OPERATION_PALETTE } from '../../theme/operationPalette';
 import { HN_UI } from '../../theme/uiKitV3';
 import { Dialog } from '../../ui/Dialog';
+import { PostStockDialog } from '../../ui/PostStockDialog';
 import { Input } from '../../ui/Input';
 import { ScannerNativeText as Text } from '../../ui/ScannerNativeText';
 import { Sheet } from '../../ui/Sheet';
@@ -123,9 +124,7 @@ function Summary({ document }: { document: PlannedReceipt }) {
         <Text style={styles.text}>Ghi chú: {document.note}</Text>
       )}
       <Text style={styles.muted}>Lập lúc {time(document.createdAt)}</Text>
-      <Text
-        style={[styles.text, totals.complete ? styles.done : styles.short]}
-      >
+      <Text style={[styles.text, totals.complete ? styles.done : styles.short]}>
         {`Đã quét ${totals.scanned}/${totals.required}${
           totals.complete ? ' · Đã đủ' : ` · Còn thiếu ${totals.remaining}`
         }`}
@@ -159,6 +158,7 @@ export function PlannedReceiptNativeFlow({
   const [quantity, setQuantity] = useState('');
   const [quantityError, setQuantityError] = useState<string>();
   const [removing, setRemoving] = useState<PlannedScanEntry>();
+  const [posting, setPosting] = useState(false);
   const [view, setView] = useState<P04ViewState>({});
   useEffect(() => {
     flow.openList().catch(() => undefined);
@@ -173,9 +173,11 @@ export function PlannedReceiptNativeFlow({
     if (state.writing) return;
     if (box) return setBox(undefined);
     if (removing) return setRemoving(undefined);
+    if (posting) return setPosting(false);
     if (state.notice) return flow.dismissNotice();
     if (state.step === 'list') return onExit();
-    if (state.step === 'detail') return run(flow.openList());
+    if (state.step === 'detail' || state.step === 'done')
+      return run(flow.openList());
     if (state.step === 'check' && !journal && document?.canContinue)
       return flow.startScan();
     flow.backToDetail();
@@ -220,7 +222,7 @@ export function PlannedReceiptNativeFlow({
     <P04Info
       title="Chưa rõ kết quả lần gửi trước"
       actions={
-        state.journalForeign ? (
+        state.journalForeign && journal.pending.command !== 'POST' ? (
           <P04Action
             label="Xem mã trên phiếu"
             compact
@@ -237,7 +239,9 @@ export function PlannedReceiptNativeFlow({
         )
       }
     >
-      {state.journalForeign
+      {journal.pending.command === 'POST'
+        ? `Lệnh ${journal.pending.label} chưa có phản hồi. Bấm Kiểm tra lại để đọc trạng thái phiếu; app không gửi lại lệnh này.`
+        : state.journalForeign
         ? `Lệnh ${pendingLabel} được gửi ở phiên hoặc ca trước nên không gửi lại. Hãy đối chiếu bằng danh sách mã trên phiếu.`
         : `Lệnh ${pendingLabel} chưa có phản hồi. Phiếu tạm dừng nhận mã mới để không cộng trùng.`}
     </P04Info>
@@ -253,12 +257,36 @@ export function PlannedReceiptNativeFlow({
       >
         <P04Action label="Đã hiểu" onPress={flow.dismissNotice} />
       </Dialog>
+      {posting && document && (
+        <PostStockDialog
+          title="Ghi nhận nhập kho?"
+          message={`${p04DocumentNoLabel(document.documentNo)}: ${
+            plannedTotals(document).scanned
+          }/${plannedTotals(document).required} sản phẩm vào ${
+            document.warehouseName ?? 'kho của phiếu'
+          }. Tồn kho sẽ tăng ngay và không sửa lại được trên app.`}
+          confirmLabel="Ghi nhận nhập kho"
+          reasonLabel={
+            plannedTotals(document).complete ? undefined : 'Lý do nhận thiếu'
+          }
+          maxLength={1000}
+          writing={state.writing}
+          onClose={() => setPosting(false)}
+          onConfirm={reason =>
+            run(flow.post(reason).finally(() => setPosting(false)))
+          }
+        />
+      )}
       <Dialog
         visible={!!removing}
         title="Gỡ mã này khỏi phiếu?"
         message={
           removing
-            ? `${removing.code ?? removing.skuCode ?? 'Mã đã quét'} · số lượng ${removing.quantity}. Số đã quét của dòng hàng sẽ giảm tương ứng.`
+            ? `${
+                removing.code ?? removing.skuCode ?? 'Mã đã quét'
+              } · số lượng ${
+                removing.quantity
+              }. Số đã quét của dòng hàng sẽ giảm tương ứng.`
             : undefined
         }
         dismissible={!state.writing}
@@ -582,32 +610,50 @@ export function PlannedReceiptNativeFlow({
     );
   } else {
     const checking = state.step === 'check',
+      done = state.step === 'done',
       totals = document && plannedTotals(document),
-      canScan = !!document?.canContinue && !journal && !state.reading;
-    title = checking ? 'Kiểm tra phiếu nhận' : 'Chi tiết phiếu nhập';
+      canScan = !!document?.canContinue && !journal && !state.reading,
+      canPost = canScan && !!totals?.scanned && !state.writing;
+    title = done
+      ? 'Đã nhập kho'
+      : checking
+      ? 'Kiểm tra phiếu nhận'
+      : 'Chi tiết phiếu nhập';
     footer = (
       <View style={styles.footer}>
-        {checking ? (
+        {state.step === 'done' ? (
           <P04Action
-            label="Kết thúc quét"
-            disabled={!document || !!journal || state.writing}
+            label="Về danh sách phiếu"
+            disabled={state.writing}
             onPress={() => run(flow.openList({ status: 'SCANNING' }))}
+          />
+        ) : checking ? (
+          <P04Action
+            label="Ghi nhận nhập kho"
+            disabled={!canPost}
+            onPress={() => setPosting(true)}
+          />
+        ) : totals?.complete && document?.canContinue ? (
+          <P04Action
+            label="Kiểm tra phiếu"
+            disabled={!!journal || state.reading}
+            onPress={flow.check}
           />
         ) : (
           <P04Action
             label={totals?.scanned ? 'Quét tiếp' : 'Bắt đầu quét'}
-            disabled={!canScan || !!totals?.complete}
+            disabled={!canScan}
             onPress={flow.startScan}
           />
         )}
         <View style={styles.row}>
-          {checking && (
+          {checking && !totals?.complete && (
             <P04Action
               label="Quét tiếp"
               compact
               secondary
               style={styles.grow}
-              disabled={!canScan || !!totals?.complete}
+              disabled={!canScan}
               onPress={flow.startScan}
             />
           )}
@@ -620,6 +666,15 @@ export function PlannedReceiptNativeFlow({
             onPress={() => run(flow.loadEntries())}
           />
         </View>
+        {checking && (
+          <P04Action
+            label="Kết thúc quét"
+            compact
+            secondary
+            disabled={!document || !!journal || state.writing}
+            onPress={() => run(flow.openList({ status: 'SCANNING' }))}
+          />
+        )}
       </View>
     );
     content = (
@@ -629,6 +684,11 @@ export function PlannedReceiptNativeFlow({
         {pendingNotice}
         {document && (
           <>
+            {done && (
+              <P04Info title="Đã ghi nhận nhập kho">
+                {`${totals!.scanned} sản phẩm đã vào tồn kho.`}
+              </P04Info>
+            )}
             <Summary document={document} />
             {checking && (
               <P04Info
@@ -639,13 +699,15 @@ export function PlannedReceiptNativeFlow({
                 }
               >
                 {totals!.complete
-                  ? 'Hàng chưa vào tồn kho. Người phụ trách ghi nhận nhập kho trên Web.'
-                  : 'Có thể quét tiếp, hoặc kết thúc tại đây. Lý do nhận thiếu được nhập trên Web khi ghi nhận nhập kho.'}
+                  ? 'Hàng chưa vào tồn kho. Bấm Ghi nhận nhập kho để tăng tồn.'
+                  : 'Có thể quét tiếp, kết thúc để làm sau, hoặc ghi nhận nhập thiếu kèm lý do.'}
               </P04Info>
             )}
-            {!document.canContinue && (
+            {!document.canContinue && !done && (
               <P04Info title="Phiếu không còn nhận quét">
-                {document.expired
+                {document.status === 'POSTED'
+                  ? 'Phiếu đã được ghi nhận nhập kho.'
+                  : document.expired
                   ? 'Phiếu nháp đã quá hạn. Nhờ người lập phiếu kiểm tra trên Web.'
                   : 'Kiểm tra trạng thái phiếu và kho trên Web.'}
               </P04Info>

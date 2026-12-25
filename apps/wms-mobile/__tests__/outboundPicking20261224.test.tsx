@@ -63,6 +63,8 @@ function backend() {
     matches: [] as { id: string; line: string; code: string; status: string }[],
     carton: { code: 'CTN-000123', sku: 'SKU-B', items: ['B1', 'B2'] },
     applied: new Set<string>(),
+    posts: 0,
+    labelWarning: false,
     requests: [] as Request[],
     lose: undefined as 'before' | 'after' | undefined,
     fail: undefined as AppError | undefined,
@@ -205,6 +207,32 @@ function backend() {
         throw http(409, 'OWNER_RECONCILE_REQUIRED');
       if (headers['If-Match'] !== `"${server.version}"`)
         throw http(412, 'STALE_VERSION');
+      if (/\/post-(receipt|issue)$/.test(path)) {
+        const short = server.lines.some(line => line.scanned < line.planned);
+        if (server.status !== 'SCANNING') throw http(409, 'STATE_CONFLICT');
+        if (server.lines.every(line => !line.scanned))
+          throw http(422, 'NOTHING_SCANNED');
+        if (short && !server.sales) throw http(422, 'FULL_POST_REQUIRED');
+        if (short && !body.shortage_reason)
+          throw http(422, 'SHORTAGE_REASON_REQUIRED');
+        server.version += 1;
+        server.status = 'POSTED';
+        server.posts += 1;
+        if (lose === 'after')
+          throw new AppError({ kind: 'timeout', message: 'timeout' });
+        return {
+          status: 200,
+          data: {
+            success: true,
+            data: {
+              document_id: DOC,
+              status: 'POSTED',
+              version: server.version,
+              ...(server.labelWarning ? { packing_label_warning: 'x' } : {}),
+            },
+          },
+        };
+      }
       let data: Record<string, unknown>;
       if (path === `${WEB}/${DOC}/cartons`) {
         const { left, line } = planCarton(String(body.code));
@@ -260,6 +288,7 @@ function setup() {
     shift = { id: id(5) },
     current = { session };
   let next = 100;
+  const tier = jest.fn(async () => undefined);
   const admission: P04Admission = async (
     _scope,
     _command,
@@ -281,12 +310,13 @@ function setup() {
       storage,
       getSession: () => current.session,
       admission,
+      ensureTier: tier,
       createId: () => id((next += 1)),
       now: () => 0,
     });
   const stored = () =>
     storage.keys().filter(key => key.startsWith(PICKING_JOURNAL));
-  return { ...be, storage, stored, make, shift, current };
+  return { ...be, tier, storage, stored, make, shift, current };
 }
 async function picking(f: ReturnType<typeof setup>) {
   const flow = f.make();
@@ -296,7 +326,7 @@ async function picking(f: ReturnType<typeof setup>) {
 }
 
 describe('quyền ghi và đọc', () => {
-  test('chỉ mở đúng ba lệnh, kèm đúng header; không mở ghi sổ', () => {
+  test('chỉ mở đúng lệnh cần dùng, kèm đúng header; không mở nhóm đường dẫn Web', () => {
     const scan = `${BASE}/${DOC}/scan`,
       unmatch = `${BASE}/${DOC}/unmatch`,
       carton = `${WEB}/${DOC}/cartons`;
@@ -379,15 +409,18 @@ describe('quyền ghi và đọc', () => {
     ['từ chứng từ bán hàng', 'BH-0001', 'DRAFT', 30 * 24 * 3600, false],
     ['đã có mã', null, 'SCANNING', 30 * 24 * 3600, false],
     ['chưa rõ nguồn', undefined, 'DRAFT', 30 * 24 * 3600, false],
-  ])('hạn 7 ngày ở danh sách: %s', async (_name, sales, status, age, expired) => {
-    const f = setup(),
-      flow = f.make();
-    f.server.sales = sales;
-    f.server.status = status;
-    f.server.createdAt = new Date(Date.now() - age * 1000).toISOString();
-    await flow.openList();
-    expect(flow.snapshot().list!.items[0]!.expired).toBe(expired);
-  });
+  ])(
+    'hạn 7 ngày ở danh sách: %s',
+    async (_name, sales, status, age, expired) => {
+      const f = setup(),
+        flow = f.make();
+      f.server.sales = sales;
+      f.server.status = status;
+      f.server.createdAt = new Date(Date.now() - age * 1000).toISOString();
+      await flow.openList();
+      expect(flow.snapshot().list!.items[0]!.expired).toBe(expired);
+    },
+  );
 
   test.each([
     [
@@ -792,6 +825,149 @@ describe('phiếu từ chứng từ bán hàng và phiếu bị đóng khi đang
   });
 });
 
+describe('xác nhận xuất kho', () => {
+  const posts = (f: ReturnType<typeof setup>) =>
+    f.writes().filter(item => item.path.endsWith('/post-issue'));
+  async function full(f: ReturnType<typeof setup>) {
+    f.server.lines = [f.server.lines[0]!];
+    f.server.sales = 'BH-0001';
+    const flow = await picking(f);
+    await flow.scan(A, 'CAMERA');
+    await flow.scan(A2, 'CAMERA');
+    flow.check();
+    return flow;
+  }
+
+  test('đủ: gửi đúng một lệnh, đúng phiên bản, body rỗng', async () => {
+    const f = setup(),
+      flow = await full(f);
+    expect(await flow.post()).toBe(true);
+    expect(posts(f)).toHaveLength(1);
+    const [sent] = posts(f);
+    expect(sent!.path).toBe(`${BASE}/${DOC}/post-issue`);
+    expect(sent!.body).toEqual({});
+    expect(sent!.headers!['If-Match']).toBe('"6"');
+    expect(sent!.headers!['Idempotency-Key']).not.toBe(
+      sent!.headers!['X-Request-ID'],
+    );
+    const state = flow.snapshot();
+    expect(state.step).toBe('done');
+    expect(state.document).toMatchObject({ status: 'POSTED', version: 7 });
+    expect(state.journal).toBeUndefined();
+    expect(await flow.post()).toBe(false);
+    expect(posts(f)).toHaveLength(1);
+  });
+
+  test('thiếu: phải có lý do, và lý do được gửi đi', async () => {
+    const f = setup();
+    f.server.sales = 'BH-0001';
+    const flow = await picking(f);
+    expect(await flow.post('x')).toBe(false);
+    expect(flow.snapshot().notice).toContain('chưa có mã nào');
+    await flow.scan(A, 'CAMERA');
+    expect(await flow.post('  ')).toBe(false);
+    expect(posts(f)).toHaveLength(0);
+    expect(await flow.post(' Hết hàng ')).toBe(true);
+    expect(posts(f)[0]!.body).toEqual({ shortage_reason: 'Hết hàng' });
+  });
+
+  test('bấm hai lần liền chỉ gửi một lệnh', async () => {
+    const f = setup(),
+      flow = await full(f);
+    const both = await Promise.all([flow.post(), flow.post()]);
+    expect(both).toEqual([true, false]);
+    expect(posts(f)).toHaveLength(1);
+  });
+
+  test.each([
+    ['after', 'done', 1],
+    ['before', 'check', 0],
+  ] as const)(
+    'mất phản hồi (%s): mở lại app vẫn chỉ đọc phiếu, không gửi lại',
+    async (lose, step, count) => {
+      const f = setup(),
+        flow = await full(f);
+      f.server.lose = lose;
+      expect(await flow.post()).toBe(false);
+      expect(flow.snapshot().journal?.pending.command).toBe('POST');
+      expect(await flow.post()).toBe(false);
+      f.shift.id = id(6);
+      const again = f.make();
+      await again.inspect(DOC);
+      expect(again.snapshot().journal?.pending.outcome).toBe('UNKNOWN');
+      expect(await again.resolvePending()).toBe(true);
+      expect(posts(f)).toHaveLength(1);
+      expect(f.server.posts).toBe(count);
+      expect(again.snapshot().step).toBe(step);
+      expect(again.snapshot().journal).toBeUndefined();
+    },
+  );
+
+  test('sai phiên bản: tải lại, không ghi; ghi lại dùng phiên bản mới', async () => {
+    const f = setup(),
+      flow = await full(f);
+    f.server.version += 1;
+    expect(await flow.post()).toBe(false);
+    expect(f.server.posts).toBe(0);
+    expect(flow.snapshot().notice).toContain('vừa thay đổi');
+    expect(await flow.post()).toBe(true);
+    expect(f.server.posts).toBe(1);
+  });
+
+  test('người khác đã ghi trước: báo đã xong, không ghi lần hai', async () => {
+    const f = setup(),
+      flow = await full(f);
+    f.server.status = 'POSTED';
+    f.server.version += 1;
+    expect(await flow.post()).toBe(true);
+    expect(flow.snapshot().step).toBe('done');
+    expect(flow.snapshot().notice).toContain('trước đó');
+    expect(f.server.posts).toBe(0);
+  });
+
+  test('thiếu quyền hoặc sai môi trường: giữ nguyên phiếu', async () => {
+    const f = setup(),
+      flow = await full(f);
+    f.server.fail = http403();
+    expect(await flow.post()).toBe(false);
+    expect(flow.snapshot().notice).toContain('chưa có quyền');
+    expect(flow.snapshot().journal).toBeUndefined();
+    f.tier.mockRejectedValueOnce(
+      new AppError({ kind: 'wrong_environment', message: 'Sai môi trường' }),
+    );
+    const sent = posts(f).length;
+    expect(await flow.post()).toBe(false);
+    expect(flow.snapshot().notice).toContain('Sai môi trường');
+    expect(posts(f)).toHaveLength(sent);
+  });
+
+  test('phiếu không từ bán hàng: thiếu thì không gửi, dù có lý do', async () => {
+    const f = setup();
+    f.server.sales = null;
+    const flow = await picking(f);
+    await flow.scan(A, 'CAMERA');
+    expect(await flow.post('Hết hàng')).toBe(false);
+    expect(posts(f)).toHaveLength(0);
+    expect(flow.snapshot().notice).toContain('soạn đủ mọi dòng');
+  });
+
+  test('nhãn lỗi: vẫn là đã xuất, không bảo gửi lại', async () => {
+    const f = setup();
+    f.server.labelWarning = true;
+    const flow = await full(f);
+    expect(await flow.post()).toBe(true);
+    expect(flow.snapshot().step).toBe('done');
+    expect(flow.snapshot().notice).toContain('không cần xác nhận lại');
+  });
+});
+const http403 = () =>
+  new AppError({
+    kind: 'http',
+    status: 403,
+    code: 'PERMISSION_DENIED',
+    message: 'x',
+  });
+
 describe('màn hình (dùng màn quét thật)', () => {
   const press = async (tree: Renderer.ReactTestRenderer, label: string) => {
     const target = tree.root.findAll(
@@ -827,7 +1003,7 @@ describe('màn hình (dùng màn quét thật)', () => {
     });
 
   test.each([
-    ['BH-0001', 'ghi sổ xuất thiếu trên Web'],
+    ['BH-0001', 'xác nhận xuất thiếu kèm lý do'],
     [undefined, 'Chưa đọc được nguồn của phiếu'],
   ])('nguồn %s: nói đúng luật xuất thiếu', async (sales, rule) => {
     const f = setup();
@@ -846,7 +1022,7 @@ describe('màn hình (dùng màn quét thật)', () => {
     await act(async () => tree.unmount());
   });
 
-  test('danh sách → phiếu → quét theo dòng → kiểm tra; không có nút ghi sổ', async () => {
+  test('danh sách → phiếu → quét theo dòng → kiểm tra; thiếu thì khóa nút xác nhận xuất', async () => {
     const f = setup();
     f.server.sales = null;
     const tree = await mount(f);
@@ -862,10 +1038,43 @@ describe('màn hình (dùng màn quét thật)', () => {
     expect(text(tree)).toContain('được lưu ngay vào phiếu; còn 4 sản phẩm');
     expect(text(tree)).not.toContain('để gửi');
     await press(tree, 'Kiểm tra phiếu');
-    expect(text(tree)).toContain('Web chỉ ghi sổ được khi mọi dòng hàng đã đủ');
+    expect(text(tree)).toContain(
+      'chỉ xác nhận xuất được khi mọi dòng hàng đã đủ',
+    );
     expect(text(tree)).not.toContain('987654');
+    await expect(press(tree, 'Xác nhận xuất kho')).rejects.toThrow(
+      'Không có nút',
+    );
     await press(tree, 'Kết thúc soạn');
     expect(f.writes().map(item => item.path)).toEqual([`${BASE}/${DOC}/scan`]);
+    await act(async () => tree.unmount());
+  });
+
+  test('soạn đủ → hỏi lại → xác nhận xuất → màn đã xuất kho', async () => {
+    const f = setup();
+    f.server.lines = [f.server.lines[0]!];
+    const tree = await mount(f);
+    await press(tree, 'Xem phiếu PX-20261224-0001');
+    await press(tree, 'Bắt đầu soạn');
+    await scan(tree, A);
+    await scan(tree, A2);
+    await press(tree, 'Kiểm tra phiếu');
+    await press(tree, 'Xác nhận xuất kho');
+    expect(text(tree)).toContain('Tồn kho sẽ giảm ngay');
+    await press(tree, 'Chưa');
+    expect(f.server.posts).toBe(0);
+    await press(tree, 'Xác nhận xuất kho');
+    const confirm = tree.root
+      .findAll(
+        node =>
+          node.props.label === 'Xác nhận xuất kho' &&
+          typeof node.props.onPress === 'function',
+      )
+      .pop()!;
+    await act(async () => confirm.props.onPress());
+    expect(f.server.posts).toBe(1);
+    expect(text(tree)).toContain('2 sản phẩm đã trừ khỏi tồn kho');
+    await press(tree, 'Về danh sách phiếu');
     await act(async () => tree.unmount());
   });
 
