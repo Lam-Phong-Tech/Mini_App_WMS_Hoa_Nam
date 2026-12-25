@@ -58,10 +58,10 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
             {getAvailabilityLabel(product.availability)}
           </span>
         </div>
-        <strong className="product-card__name">{getProductDisplayName(product)}</strong>
-        {primaryCode || model ? (
-          <span className="product-card__identity">{primaryCode ?? model}</span>
-        ) : null}
+        <span className="product-card__title">
+          <strong className="product-card__name">{getProductDisplayName(product)}</strong>
+          {primaryCode || model ? <span className="product-card__identity">{primaryCode ?? model}</span> : null}
+        </span>
         <OrderPrice product={product} />
         <span className="product-card__cta">Xem chi tiết <UiIcon name="arrowRight" size={17} /></span>
       </button>

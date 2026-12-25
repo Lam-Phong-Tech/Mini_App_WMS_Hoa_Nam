@@ -25,3 +25,19 @@ export const isOrderingBuildEnabled = orderingBuildAllowed(
  */
 export const isOrderingLive = (config: PublicConfigDto | null | undefined, buildEnabled = isOrderingBuildEnabled): boolean =>
   buildEnabled && config?.feature_flags?.orders === true;
+
+const ORDERING_HINT_KEY = "hn-ordering-live-v1";
+
+/** Nhớ lần trước máy chủ bật hay tắt đặt hàng, chỉ để vẽ khung app. */
+export const rememberOrdering = (live: boolean): void => {
+  try { window.localStorage.setItem(ORDERING_HINT_KEY, live ? "1" : "0"); } catch { /* không nhớ được thì lần sau theo bản build */ }
+};
+
+/**
+ * Cấu hình chưa về thì thanh menu vẽ theo lần trước (chưa biết thì theo bản build), để khách không thấy
+ * ba tab đổi thành bốn tab mỗi lần mở app. Không mở khóa đặt hàng: việc đó vẫn chờ `isOrderingLive`.
+ */
+export const expectsOrdering = (buildEnabled = isOrderingBuildEnabled): boolean => {
+  if (!buildEnabled) return false;
+  try { return window.localStorage.getItem(ORDERING_HINT_KEY) !== "0"; } catch { return true; }
+};

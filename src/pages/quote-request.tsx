@@ -8,7 +8,7 @@ import { useBack, useNavigate } from "@/motion/nav";
 import { getProductDisplayName, getVisibleVariants, isEligiblePublicProduct, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { PREORDER_PROMISE } from "@/catalogue/preorder-promise";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
-import { CatalogueSkeleton } from "@/components/catalogue/catalogue-feedback";
+import { CatalogueSkeleton, RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { AppShell } from "@/components/app-shell";
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
@@ -23,7 +23,7 @@ import { createQuoteIdempotencyKeyTracker, createQuoteSubmissionGuard, getShortR
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
 import { QuoteRamDraft, useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
+import { getSystemStateForFailure } from "@/state/system-state";
 import { formatUnitPrice } from "@/order/cart-model";
 import { ApiFailure, QuoteRequestInput, VariantDto, isApiSuccess } from "@/types/public-api";
 
@@ -255,7 +255,7 @@ const QuoteRequestPage = () => {
   };
 
   const stage = { route, title: preorderFlow ? "Đặt trước" : bulkQuote ? "Nhận báo giá" : submitLabel, titleId: "quote-screen-title", onBack: goBack };
-  if (phase === "loading") return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+  if (phase === "loading") return <AppShell {...stage}><RowSkeleton rows={4} /></AppShell>;
   if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
   if (slug && detail.phase === "loading") return <AppShell {...stage}><CatalogueSkeleton cards={1} /></AppShell>;
   if (slug && (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product))) {

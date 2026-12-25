@@ -11,7 +11,6 @@ import { PublicApiAdapter } from "@/services/public-api";
 import { useOrderCart } from "@/state/order-context";
 import { DomainCode, DomainDto, ProductQuery, ProductSort } from "@/types/public-api";
 
-import { CatalogueFailure } from "./catalogue-feedback";
 
 interface FilterSheetProps {
   visible: boolean;
@@ -78,7 +77,7 @@ export const FilterSheet = ({ visible, api, query, availability, domains, produc
     {domains.length > 1 ? <ChipChoice<DomainCode | ""> wrap name="filter-domain" legend="Nhóm sản phẩm" value={draft.domain ?? ""}
       options={[{ value: "", label: "Tất cả" }, ...domains.map((domain) => ({ value: domain.code, label: DOMAIN_PRESENTATION[domain.code]?.tabLabel ?? visibleText(domain.display_name) ?? domain.code }))]}
       onChange={(domain) => change({ domain: domain || undefined, category: undefined })} /> : null}
-    {categories.failure ? <CatalogueFailure failure={categories.failure} onRetry={categories.reload} />
+    {categories.failure ? <div className="chip-choice chip-choice--failed" role="alert"><b>Danh mục</b><p>Chưa tải được danh mục.<button type="button" className="stage-link" onClick={categories.reload}>Thử lại</button></p></div>
       : categories.kind === "loading" ? <div className="chip-choice chip-choice--loading" role="status" aria-label="Đang tải danh mục"><b>Danh mục</b><div aria-hidden="true"><i /><i /><i /><i /></div></div>
         : categoryOptions.length ? <ChipChoice wrap name="filter-category" legend="Danh mục" value={draft.category ?? ""}
           options={[{ value: "", label: "Tất cả" }, ...categoryOptions.map((category) => ({ value: category.code, label: visibleText(category.display_name) ?? category.code }))]}

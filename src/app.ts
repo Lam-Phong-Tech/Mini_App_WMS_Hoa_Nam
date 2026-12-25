@@ -54,6 +54,7 @@ import { createRoot } from "react-dom/client";
 
 // Mount the app
 import Layout from "@/components/layout";
+import { watchTextScale } from "@/config/text-scale";
 import { isZaloNativeHost, loadNativeZaloSdk } from "@/services/zalo-runtime";
 
 // Expose app configuration
@@ -96,5 +97,6 @@ if (isZaloHost) {
   });
 }
 
+watchTextScale();
 const root = createRoot(document.getElementById("app")!);
 root.render(React.createElement(Layout));

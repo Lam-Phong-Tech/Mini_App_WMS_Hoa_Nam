@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   classifyOrderFailure,
+  getLineErrors,
   createOrderIdempotencyKeyTracker,
   createOrderSubmission,
   estimateOrderTotals,
@@ -262,5 +263,23 @@ describe("order failure classification", () => {
     expect(classifyOrderFailure(createSafeFailure("VALIDATION_FAILED", {}, { "items.0.product_id": ["Hết hàng"] })).fieldErrors)
       .toEqual({ "items.0.product_id": ["Hết hàng"] });
     expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 30 })).retryAfterSeconds).toBe(30);
+  });
+
+  it("states one waiting time, never two that disagree", () => {
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 40 })).message).toBe("Bạn thao tác quá nhanh. Vui lòng thử lại sau khoảng 40 giây.");
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: 90 })).message).toBe("Bạn thao tác quá nhanh. Vui lòng thử lại sau khoảng 2 phút.");
+    expect(classifyOrderFailure(createSafeFailure("RATE_LIMITED")).message).toBe("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
+  });
+
+  it("points at the goods when a line can no longer be sold, at the red fields otherwise", () => {
+    expect(classifyOrderFailure(createSafeFailure("PRODUCT_NOT_AVAILABLE")).message).toContain("xem lại giỏ");
+    expect(classifyOrderFailure(createSafeFailure("VALIDATION_FAILED", {}, { "items.1.product_id": ["Hết hàng"] })).message).toContain("xem lại giỏ");
+    expect(classifyOrderFailure(createSafeFailure("VALIDATION_FAILED", {}, { "items.1.quantity": ["Tối đa 100."] })).message).toContain("báo đỏ");
+    expect(classifyOrderFailure(createSafeFailure("VALIDATION_FAILED", {}, { phone: ["Sai số"] })).message).toContain("báo đỏ");
+  });
+
+  it("moves server errors from line numbers to the lines themselves", () => {
+    expect(getLineErrors({ "items.1.product_id": ["Hết hàng"], "items.1.quantity": ["Quá nhiều"], "items.9.quantity": ["Lạc dòng"], items: ["Trống"], phone: ["Sai"] }, ["a", "b"]))
+      .toEqual({ b: "Hết hàng" });
   });
 });

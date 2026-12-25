@@ -2,27 +2,14 @@
 "use strict";
 
 const { expect, flows, sleep } = require("./lib.cjs");
+const { textZoom } = require("./text-zoom.cjs");
 
-/** Phóng chữ như WebView Android: nhân mọi font-size tuyệt đối, giữ nguyên kích thước khung. */
-const zoomScript = ({ factor, font }) => {
-  const seen = new WeakSet();
-  const walk = (rules) => {
-    for (const rule of rules) {
-      if (rule.cssRules) walk(rule.cssRules);
-      const size = rule.style?.fontSize;
-      if (!size || seen.has(rule)) continue;
-      seen.add(rule);
-      if (/^(inherit|unset|initial|0(px)?)$/.test(size) || /^[\d.]+(em|%)$/.test(size)) continue;
-      rule.style.setProperty("font-size", `calc((${size}) * ${factor})`, rule.style.getPropertyPriority("font-size"));
-    }
-  };
-  setInterval(() => { for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* kiểu dáng ngoài */ } } }, 100);
-  if (font) document.addEventListener("DOMContentLoaded", () => {
-    const style = document.createElement("style");
-    style.textContent = `*{font-family:"${font}",sans-serif!important}`;
-    document.head.append(style);
-  });
-};
+/** Đổi phông của cả trang như điện thoại Samsung cho phép (khách chọn phông trong Cài đặt). */
+const phoneFont = (font) => document.addEventListener("DOMContentLoaded", () => {
+  const style = document.createElement("style");
+  style.textContent = `*{font-family:"${font}",sans-serif!important}`;
+  document.head.append(style);
+});
 
 /** Dò lỗi bố cục trong trang: tràn ngang, chữ ra khỏi màn, chữ tràn nút, chữ bị cắt cụt, chữ đè nhau. */
 const auditLayout = () => {
@@ -94,7 +81,8 @@ const LONG_NOTE = "GiaoHàngKhôngCóDấuCách".repeat(80);
 /** Đi qua các màn có dữ liệu khách nhập với giá trị dài hết mức, trả về lỗi bố cục của từng màn. */
 const runLongData = async (t, { width, height, factor = 1, font }) => {
   const session = await t.open({ width, height, reducedMotion: "reduce" });
-  await session.context.addInitScript(zoomScript, { factor, font });
+  if (factor !== 1) await session.context.addInitScript(textZoom, factor);
+  if (font) await session.context.addInitScript(phoneFont, font);
   const { page } = session;
   const problems = [];
   const look = async (screen) => { await sleep(450); (await page.evaluate(auditLayout)).forEach((item) => problems.push(`${screen}: ${item}`)); };
@@ -318,7 +306,7 @@ module.exports = [
       const got = [];
       for (const factor of [1, 1.5]) {
         const session = await t.open({ width: 360, height: 716, reducedMotion: "reduce" });
-        await session.context.addInitScript(zoomScript, { factor });
+        if (factor !== 1) await session.context.addInitScript(textZoom, factor);
         await flows.addFirstInStock(session);
         let base = null;
         for (const [quantity, text] of [[1, "1"], [9, "9"], [99, "99"], [100, "99+"], [9999, "99+"]]) {

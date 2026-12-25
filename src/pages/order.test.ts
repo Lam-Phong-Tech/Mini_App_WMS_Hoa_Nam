@@ -43,7 +43,7 @@ describe("order screens", () => {
   it("lists unit prices, quantity controls and an estimate that flags unpriced items", () => {
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("/\u00a0chiếc");
-    expect(html).toContain("Liên hệ báo giá");
+    expect(html).toContain("<strong>Chờ báo giá</strong>");
     expect(html).toContain("4.980.000");
     expect(html).toContain('aria-label="Số lượng DCZC02-26"');
     expect(html).toContain("Chưa gồm sản phẩm chờ báo giá. Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn.");
@@ -54,8 +54,10 @@ describe("order screens", () => {
   it("blocks checkout while a line is no longer sellable", () => {
     cart.mockReturnValue(cartValue({ lines: [{ ...lines[0], unavailable: true }], mockMode: true }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
-    expect(html).toContain("Sản phẩm không còn bán.");
-    expect(html).toContain("Bỏ sản phẩm hết hàng khỏi giỏ để đặt hàng.");
+    expect(html).toContain("Sản phẩm này đã ngừng bán.");
+    expect(html).toContain("Bỏ sản phẩm ngừng bán khỏi giỏ để đặt hàng.");
+    // Không còn dòng nào bán được thì không bày tổng tiền chỉ có phí giao hàng.
+    expect(html).not.toContain("Tổng tiền");
     expect(html).toMatch(/class="order-button order-place" aria-disabled="true"/);
     expect(html).not.toContain("DỮ LIỆU MẪU DEV");
   });
@@ -64,7 +66,17 @@ describe("order screens", () => {
     cart.mockReturnValue(cartValue({ lines: [{ ...lines[0], unavailable: true, product: { ...product, availability: "PREORDER" } }] }));
     const html = renderToStaticMarkup(createElement(OrderCartPage));
     expect(html).toContain("Sản phẩm vừa hết hàng.");
+    expect(html).toContain("Bỏ sản phẩm hết hàng khỏi giỏ để đặt hàng.");
     expect(html).toContain(">Đặt trước</button>");
+  });
+
+  it("waits for a quote instead of adding up zeros when nothing has a price yet", () => {
+    cart.mockReturnValue(cartValue({ lines: lines.filter((line) => line.unitPrice === null) }));
+    const html = renderToStaticMarkup(createElement(OrderCartPage));
+    expect(html).toContain("<dt>Tổng tiền</dt><dd>Chờ báo giá</dd>");
+    expect(html).toContain("Hoa\u00a0Nam sẽ báo giá");
+    expect(html).not.toMatch(/>0\s*₫</);
+    expect(html).not.toContain("Tiền hàng");
   });
 
   it("renders an empty cart without a checkout action", () => {

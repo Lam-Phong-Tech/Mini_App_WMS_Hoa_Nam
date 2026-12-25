@@ -1,3 +1,4 @@
+import { RailSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { useReorder } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
@@ -26,7 +27,9 @@ export const HomeResume = () => {
 
   const lines = cart?.lines ?? [];
   const lastOrder = !lines.length ? cart?.history.find((entry) => entry.lines?.length) : undefined;
-  if (!lastOrder && !recent.products.length) return null;
+  // Có sản phẩm đã xem thì giữ sẵn chỗ trong lúc tải, để hàng bên dưới không bị đẩy xuống.
+  const waiting = recentIds.length > 0 && recent.phase === "loading" && !recent.products.length;
+  if (!lastOrder && !recent.products.length && !waiting) return null;
 
   return <section className="home-resume" aria-label="Tiếp tục của bạn">
     {lastOrder ? <div className="home-resume__card">
@@ -39,6 +42,10 @@ export const HomeResume = () => {
         onClick={() => void reorder(lastOrder.code, lastOrder.lines ?? [])}>Mua lại</button>
     </div> : null}
 
+    {waiting ? <div className="home-resume__recent" aria-busy="true" aria-label="Đang tải sản phẩm đã xem">
+      <div className="order-section-heading"><h2>Xem tiếp</h2></div>
+      <RailSkeleton />
+    </div> : null}
     {recent.products.length ? <div className="home-resume__recent">
       <div className="order-section-heading">
         <h2>Xem tiếp</h2>

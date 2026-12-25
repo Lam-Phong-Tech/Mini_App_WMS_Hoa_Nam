@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate as useZmpNavigate } from "zmp-ui";
 
@@ -120,6 +120,19 @@ export const useReplaceSearch = (): ((path: string) => void) => {
     searchReplaced = true;
     navigate(path, { replace: true, animate: false });
   }), [navigate]);
+};
+
+let quietEntry = true;
+/**
+ * Màn đầu tiên của app, và màn mở ra sau khi đổi địa chỉ ngầm, phải hiện ngay: mờ dần từ nền trắng
+ * trên banner tối trông như app chớp một cái lúc mở.
+ */
+export const takeQuietEntry = (): boolean => { const value = quietEntry; quietEntry = false; return value; };
+
+/** Chuyển địa chỉ ngay khi màn mở ra: không chuyển cảnh, không thêm bước lịch sử. */
+export const useRedirect = (path: string): void => {
+  const navigate = useZmpNavigate();
+  useEffect(() => { quietEntry = true; navigate(path, { replace: true, animate: false }); }, [navigate, path]);
 };
 
 let searchReplaced = false;

@@ -13,8 +13,9 @@ import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { CountBadge } from "@/components/count-badge";
 import { BrandLogo } from "@/components/brand-logo";
 import { SheetHostContext } from "@/components/sheet-portal";
-import { isNavTransitionActive, setNavPath, useNavigate, useOpenSearch } from "@/motion/nav";
+import { isNavTransitionActive, takeQuietEntry, setNavPath, useNavigate, useOpenSearch } from "@/motion/nav";
 
+import { expectsOrdering } from "@/config/ordering";
 import { BOTTOM_NAVIGATION, FoundationRoute, getActiveNavigationKey, getBottomNavigation, ORDER_BOTTOM_NAVIGATION } from "@/routes";
 import { ShortcutMenuButton } from "@/components/zalo-engage";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
@@ -122,10 +123,11 @@ export const AppShell = ({
   const navigate = useNavigate();
   const openSearch = useOpenSearch();
   const orderCart = useOrderCart();
-  const ordering = orderCart !== null;
   const { recentIds, savedIds } = useProductLibrary();
   const { notice: compareNotice, dismissNotice, items: comparisonItems } = useCompare();
-  const { systemState, offline, refresh } = useAppContext();
+  const { phase, config, systemState, offline, refresh } = useAppContext();
+  // Chưa có cấu hình (đang mở app, mở lúc mất mạng) thì khung app vẽ theo lần trước.
+  const ordering = orderCart !== null || (!config && (phase === "loading" || Boolean(systemState)) && expectsOrdering());
   const offlineState = systemState?.kind === "no-network" ? systemState : null;
   const ownTab = getActiveNavigationKey(location.pathname, ordering, route.key);
   const isTabRoot = TAB_ROOTS.has(location.pathname);
@@ -134,7 +136,7 @@ export const AppShell = ({
   const bottomNavigation = getBottomNavigation(ordering);
   const [menuOpen, setMenuOpen] = useState(false);
   // Trang mới mờ dần vào, trừ khi trình duyệt đang tự chạy hiệu ứng chuyển trang (View Transitions).
-  const [fadeIn] = useState(() => !isNavTransitionActive());
+  const [fadeIn] = useState(() => !takeQuietEntry() && !isNavTransitionActive());
   const shellRef = useRef<HTMLDivElement | null>(null);
   const keyboardOpen = useNativeKeyboard(shellRef);
   useScrollRestoration(shellRef, location.key);

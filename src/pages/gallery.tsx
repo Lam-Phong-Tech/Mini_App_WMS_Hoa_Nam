@@ -9,7 +9,7 @@ import { SystemStatePanel } from "@/components/system-state-panel";
 import { useProductDetail } from "@/hooks/use-product-detail";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
+import { getSystemStateForFailure } from "@/state/system-state";
 
 const galleryRoute = getFoundationRoute("gallery");
 
@@ -21,7 +21,7 @@ const GalleryPage = () => {
 
   const goBack = useBack(getSafeReturnPath(location.search) ?? (slug ? `/products/${slug}` : "/products"));
 
-  if (phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+  if (phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><CatalogueSkeleton cards={1} /></AppShell>;
   if (systemState) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
   if (detail.phase === "loading") return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><CatalogueSkeleton cards={1} /></AppShell>;
   if (!detail.product || detail.failure || !isEligiblePublicProduct(detail.product)) return <AppShell route={galleryRoute} title="Hình ảnh" onBack={goBack}><SystemStatePanel state={detail.failure ? getSystemStateForFailure(detail.failure) : { kind: "unavailable", title: "Sản phẩm này đã ngừng bán", message: "Bạn có thể xem sản phẩm khác hoặc gọi Hoa\u00a0Nam để được tư vấn." }} onRetry={() => void detail.reload()} /></AppShell>;

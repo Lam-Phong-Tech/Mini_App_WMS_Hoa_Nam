@@ -1,4 +1,4 @@
-import { createSafeFailure } from "@/services/api-client";
+import { createSafeFailure, formatRetryWait } from "@/services/api-client";
 import { PublicApiAdapter } from "@/services/public-api";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
 import { cleanLine, cleanParagraph, getAddressError, getNameError, getNoteError, INPUT_LIMITS, PHONE_ERROR } from "@/validation/text-input";
@@ -366,14 +366,27 @@ export interface OrderFailureAction {
   retryAfterSeconds: number | null;
 }
 
+/** Lỗi máy chủ báo cho từng dòng (`items.0.product_id`): đổi số thứ tự thành khóa của dòng để hiện đúng chỗ. */
+export const getLineErrors = (errors: OrderFieldErrors, lineKeys: readonly string[]): Record<string, string> =>
+  Object.entries(errors).reduce<Record<string, string>>((found, [field, messages]) => {
+    const key = lineKeys[Number(/^items\.(\d+)\./.exec(field)?.[1] ?? -1)];
+    if (key && messages[0] && !found[key]) found[key] = messages[0];
+    return found;
+  }, {});
+
 export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction => {
   const base = { fieldErrors: {}, retryAfterSeconds: null };
   switch (failure.error_code) {
     case "VALIDATION_FAILED":
     case "VALIDATION_ERROR":
     case "PRODUCT_NOT_AVAILABLE":
-    case "PRODUCT_NOT_FOUND":
-      return { ...base, kind: "fields", fieldErrors: failure.errors ?? {}, message: "Có thông tin chưa đúng hoặc sản phẩm vừa hết hàng. Vui lòng xem lại các chỗ báo đỏ." };
+    case "PRODUCT_NOT_FOUND": {
+      const fieldErrors = failure.errors ?? {};
+      const soldOut = failure.error_code.startsWith("PRODUCT") || Object.keys(fieldErrors).some((field) => /^items\.\d+\.product_id$/.test(field));
+      return { ...base, kind: "fields", fieldErrors, message: soldOut
+        ? "Có sản phẩm vừa hết hàng hoặc ngừng bán. Vui lòng xem lại giỏ."
+        : "Có thông tin chưa đúng. Vui lòng xem lại các chỗ báo đỏ." };
+    }
     case "VOUCHER_INVALID":
     case "VOUCHER_NOT_APPLICABLE":
       return { ...base, kind: "fields", fieldErrors: { voucher_code: failure.errors?.voucher_code ?? ["Mã giảm giá không còn áp dụng."] }, message: "Mã giảm giá không còn áp dụng cho đơn này. Hãy bỏ mã hoặc chọn mã khác rồi đặt lại." };
@@ -388,8 +401,10 @@ export const classifyOrderFailure = (failure: ApiFailure): OrderFailureAction =>
     case "MAINTENANCE":
       return { ...base, kind: "disabled", message: "Đặt hàng trực tuyến đang tạm dừng. Bạn có thể gửi yêu cầu tư vấn với các sản phẩm đã chọn." };
     case "RATE_LIMITED":
-    case "RATE_LIMIT_EXCEEDED":
-      return { ...base, kind: "rate-limited", retryAfterSeconds: failure.meta.retry_after_seconds ?? null, message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút." };
+    case "RATE_LIMIT_EXCEEDED": {
+      const seconds = failure.meta.retry_after_seconds ?? null;
+      return { ...base, kind: "rate-limited", retryAfterSeconds: seconds, message: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${seconds ? `khoảng ${formatRetryWait(seconds)}` : "ít phút"}.` };
+    }
     case "UPSTREAM_UNAVAILABLE":
     case "SERVICE_UNAVAILABLE":
       return { ...base, kind: "network", message: "Chưa gửi được đơn. Kiểm tra mạng rồi bấm “Thử lại”, đơn sẽ không bị tạo trùng." };

@@ -14,7 +14,7 @@ import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useQuoteWorkflow } from "@/state/quote-workflow-context";
-import { createLoadingState, getSystemStateForFailure } from "@/state/system-state";
+import { getSystemStateForFailure } from "@/state/system-state";
 import { useLibraryProducts } from "@/hooks/use-library-products";
 import { createSafeFailure } from "@/services/api-client";
 import { ApiFailure, ProductCardDto, isApiSuccess } from "@/types/public-api";
@@ -124,7 +124,7 @@ const ProductSelectionPage = () => {
       {query ? <button type="button" aria-label="Xóa chữ đã gõ" onPointerDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); inputRef.current?.focus(); }}><UiIcon name="x" size={18} /></button> : null}
     </div>,
   };
-  if (bootstrapPhase === "loading") return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+  if (bootstrapPhase === "loading") return <AppShell {...stage}><ResultSkeleton rows={5} /></AppShell>;
   if (systemState) return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
 
   const full = selectedItems.length >= maxItems;

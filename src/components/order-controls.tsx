@@ -177,7 +177,7 @@ export const OrderTierNudge = ({ basePrice, unitPrice, tiers, unit, quantity, on
   const applied = unitPrice !== null && unitPrice < basePrice;
   return <>
     {applied ? <p className="buy-hint buy-hint--done"><UiIcon name="checkCircle" size={16} /><span>Đã áp dụng giá sỉ, tiết kiệm {formatOrderMoney((basePrice - (unitPrice ?? basePrice)) * quantity)}</span></p> : null}
-    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="buy-hint"><span>Thêm {formatQuantity(next.missing)} {piece} để được <i>{formatOrderMoney(next.tier.unit_price)}/{piece}</i></span>
+    {next && next.missing <= MAX_CART_QUANTITY - quantity ? <p className="buy-hint"><span>Thêm {formatQuantity(next.missing)} {piece} để <i>được {formatOrderMoney(next.tier.unit_price)}/{piece}</i></span>
       <button type="button" onClick={() => onChange(next.tier.min_quantity)}>Thêm {formatQuantity(next.missing)}</button></p> : null}
   </>;
 };

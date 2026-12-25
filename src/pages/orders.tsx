@@ -355,7 +355,7 @@ export const OrderDetailPage = () => {
       <section className="order-screen order-screen--success" aria-labelledby="order-success-title">
         <dl className="order-success__meta">
           <div><dt>Mã đơn</dt><dd><b>{receipt.order.code}</b></dd></div>
-          <div><dt>Tổng tiền</dt><dd>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</dd></div>
+          <div><dt>Tổng tiền</dt><dd>{receipt.order.has_unpriced_items && !receipt.order.subtotal ? "Chờ báo giá" : <>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</>}</dd></div>
           <div><dt>Thanh toán</dt><dd>{receipt.order.fulfillment_method === "DELIVERY" ? "Khi nhận hàng" : "Tại cửa hàng khi nhận"}</dd></div>
         </dl>
         <button type="button" className="order-button" onClick={() => { navigate(`/orders/${encodeURIComponent(code)}`, { animate: false, replace: true }); smoothScrollTo(0); }}>Xem lại đơn hàng</button>
@@ -427,12 +427,12 @@ export const OrderDetailPage = () => {
             </section>
           </div>
           <aside className="order-card order-summary"><h2>Thanh toán</h2>
-            <div className="order-totals"><dl>
+            <div className="order-totals"><dl>{detail.has_unpriced_items && !detail.subtotal ? <div className="order-totals__total"><dt>Tổng tiền</dt><dd>Chờ báo giá</dd></div> : <>
               <div><dt>Tiền hàng</dt><dd>{formatOrderMoney(detail.subtotal)}</dd></div>
               {detail.discount ? <div className="order-totals__discount"><dt>Mã giảm giá{detail.voucher_code ? ` (${detail.voucher_code})` : ""}</dt><dd>−{formatOrderMoney(detail.discount)}</dd></div> : null}
               {detail.fulfillment_method === "DELIVERY" ? <div><dt>Phí giao hàng</dt><dd>{detail.shipping_fee ? formatOrderMoney(detail.shipping_fee) : "Miễn phí"}</dd></div> : null}
               <div className="order-totals__total"><dt>Tổng tiền</dt><dd>{formatOrderMoney(detail.total)}</dd></div>
-            </dl>
+            </>}</dl>
               {detail.has_unpriced_items ? <p>Đơn có sản phẩm chưa công bố giá. Hoa&nbsp;Nam sẽ báo giá phần này khi gọi xác nhận.</p> : null}
               <p>{detail.payment_method === "COD" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng."}<br />Đặt lúc {formatOrderDateTime(detail.created_at)}</p>
             </div>

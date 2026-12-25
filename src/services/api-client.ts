@@ -44,6 +44,10 @@ export const createSafeFailure = (
   errors,
 });
 
+/** "40 giây", "2 phút": thời gian chờ máy chủ báo, đọc được trong một câu. */
+export const formatRetryWait = (seconds: number): string =>
+  seconds < 60 ? `${Math.max(1, Math.ceil(seconds))} giây` : `${Math.ceil(seconds / 60)} phút`;
+
 const errorCodeForStatus = (status: number): ApiErrorCode => {
   if (status === 429) return "RATE_LIMITED";
   if (status === 404) return "PRODUCT_NOT_FOUND";

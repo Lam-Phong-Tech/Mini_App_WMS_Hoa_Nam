@@ -197,6 +197,13 @@ describe("catalogue contract presentation", () => {
     expect(named("Bộ combo 2 máy - khoan và vặn vít", "DCKIT02")).toBe("Bộ combo 2 máy - khoan và vặn vít");
   });
 
+  it("keeps a number and its unit on the same line", () => {
+    const named = (name: string) => getProductDisplayName(product("title", { name, primary_code: null, model: null }));
+    expect(named("Bộ cờ lê kết hợp 8 chi tiết")).toBe("Bộ cờ lê kết hợp 8\u00a0chi\u00a0tiết");
+    expect(named("Mũi khoan thép 13 mm")).toBe("Mũi khoan thép 13\u00a0mm");
+    expect(named("Bộ combo 2 máy")).toBe("Bộ combo 2 máy");
+  });
+
   it("maps a stale deep link to the safe Product Unavailable state", () => {
     const failure: ApiFailure = { success: false, message: "", data: null, meta: {}, error_code: "PRODUCT_NOT_FOUND", errors: null };
     expect(getSystemStateForFailure(failure).kind).toBe("unavailable");

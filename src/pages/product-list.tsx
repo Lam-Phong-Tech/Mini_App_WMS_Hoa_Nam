@@ -32,10 +32,12 @@ import { useProductResults } from "@/hooks/use-product-results";
 import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { createLoadingState } from "@/state/system-state";
 import type { ProductQuery } from "@/types/public-api";
 
 const productsRoute = getFoundationRoute("products");
+const getGroupTitle = (query: ProductQuery): string => query.domain
+  ? DOMAIN_PRESENTATION[query.domain].tabLabel
+  : query.sort === "best_selling" ? "Sản phẩm bán chạy" : "Tất cả sản phẩm";
 
 export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }) => {
   const location = useLocation();
@@ -96,11 +98,13 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
   }, [openFilter]);
 
   const stage = { route: productsRoute, titleId: "catalogue-screen-title", onBack: goBack };
+  // Chưa biết tên danh mục thì tạm ghi "Sản phẩm"; các nhóm khác có tên ngay từ đường dẫn.
+  const earlyTitle = getHomeCategoryTitle(query) ?? (query.category ? "Sản phẩm" : getGroupTitle(query));
   if (phase === "loading") {
-    return <AppShell {...stage} title="Sản phẩm"><SystemStatePanel state={createLoadingState()} /></AppShell>;
+    return <AppShell {...stage} title={earlyTitle}><CatalogueSkeleton /></AppShell>;
   }
   if (systemState) {
-    return <AppShell {...stage} title="Sản phẩm"><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
+    return <AppShell {...stage} title={earlyTitle}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
   }
 
   const hasProducts = collectionProducts.length > 0;
@@ -127,13 +131,10 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
   const categoryTitle = query.category
     ? getCategoryFilterLabel(query.category, categoryState.categories, results.loadedProducts)
     : null;
-  const title = getHomeCategoryTitle(query) ?? (categoryTitle
-    ? categoryTitle
-    : query.domain
-      ? DOMAIN_PRESENTATION[query.domain].tabLabel
-      : query.sort === "best_selling" ? "Sản phẩm bán chạy" : "Tất cả sản phẩm");
+  const title = getHomeCategoryTitle(query) ?? categoryTitle ?? getGroupTitle(query);
   // Danh mục có thật nhưng chưa có hàng: không phải lỗi gõ sai, mời khách nhờ tìm thay vì bảo đổi từ khóa.
   const emptyCategory = Boolean(query.category) && !visibleText(query.q);
+  const nothingFound = !hasProducts && !hasMore && (results.kind === "success-empty" || results.kind === "success-data");
 
   return (
     <AppShell {...stage} title={title}>
@@ -143,15 +144,15 @@ export const ProductListPage = ({ openFilter = false }: { openFilter?: boolean }
           <FilterButton count={activeFilterCount} onClick={() => setFilterVisible(true)} />
         </div>
         {/* Tiêu đề đã nói đang xem nhóm nào, nên ở đây chỉ cần số lượng và lối bỏ lọc. */}
-        <div className="catalogue-status">
+        {!hasProducts && (results.failure || nothingFound) ? null : <div className="catalogue-status">
           <output className="catalogue-count" aria-live="polite">{results.kind === "loading" ? "Đang tải…" : countCopy.result}{visibleText(query.q) ? ` cho “${visibleText(query.q)}”` : ""}</output>
           {activeFilterCount ? <button type="button" className="catalogue-active-filters__clear" onClick={clearAppliedFilters}>Xóa bộ lọc</button> : null}
-        </div>
+        </div>}
       </section>
 
       {results.kind === "loading" ? <CatalogueSkeleton /> : null}
       {!hasProducts && results.failure ? <CatalogueFailure failure={results.failure} onRetry={() => void results.reload()} /> : null}
-      {!hasProducts && !hasMore && (results.kind === "success-empty" || results.kind === "success-data") ? <section className="catalogue-empty-category hn-empty" aria-label="Danh mục chưa có sản phẩm">
+      {nothingFound ? <section className="catalogue-empty-category hn-empty" aria-label="Danh mục chưa có sản phẩm">
         <span className="hn-empty__icon"><UiIcon name="searchX" size={28} /></span>
         {emptyCategory ? <>
           <h2>Danh mục này chưa có hàng trên app</h2>

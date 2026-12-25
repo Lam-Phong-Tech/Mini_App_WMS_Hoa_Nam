@@ -25,7 +25,8 @@ export const useProductDetail = (
     setState(initialState);
     const response = await api.getProduct(slug);
     if (isApiSuccess(response)) setState({ phase: "ready", product: response.data, failure: null });
-    else setState({ phase: "error", product: null, failure: response });
+    // Máy chủ báo "không có sản phẩm" hay báo chung "không có tài nguyên": với trang sản phẩm đều là đã ngừng bán.
+    else setState({ phase: "error", product: null, failure: response.error_code === "RESOURCE_NOT_FOUND" ? { ...response, error_code: "PRODUCT_NOT_FOUND" } : response });
   }, [api, slug]);
 
   useEffect(() => {

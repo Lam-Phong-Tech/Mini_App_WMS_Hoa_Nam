@@ -16,7 +16,6 @@ import { UiIcon } from "@/components/ui-icon";
 import { useCatalogueCategories } from "@/hooks/use-catalogue-categories";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { createLoadingState } from "@/state/system-state";
 import { SEARCH_PLACEHOLDER } from "@/validation/text-input";
 
 const categoryRoute = getFoundationRoute("categories");
@@ -42,7 +41,7 @@ const CategoryPage = () => {
     </button>,
   };
   if (phase === "loading") {
-    return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+    return <AppShell {...stage}><div className="category-stage-skeleton" aria-busy="true" aria-label="Đang tải danh mục" /></AppShell>;
   }
   if (systemState) {
     return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;

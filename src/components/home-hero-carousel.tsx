@@ -58,7 +58,7 @@ const ProductSlide = ({ product, ordering, first, active, near }: { product: Pro
 };
 
 /** Khung chờ banner, cao đúng bằng banner thật: sản phẩm về thì thay tại chỗ, nội dung bên dưới không tụt. */
-export const HeroSkeleton = () => <section className="home-stage is-loading" aria-busy="true" aria-label="Đang tải banner"><div className="home-stage__skeleton" /></section>;
+export const HeroSkeleton = () => <section className="home-stage is-loading" aria-busy="true" aria-label="Đang tải banner"><div className="home-stage__skeleton"><i /><i /><i /><i /><i /></div></section>;
 
 /** Không có sản phẩm nào để giới thiệu (lỗi, hết hàng) thì còn một trang chung. */
 const BrandSlide = ({ ordering }: { ordering: boolean }) => {

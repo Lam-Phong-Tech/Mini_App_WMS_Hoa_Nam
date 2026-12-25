@@ -5,7 +5,6 @@ import {
 } from "@/types/public-api";
 
 export type SystemStateKind =
-  | "loading"
   | "empty"
   | "no-network"
   | "api-error"
@@ -131,12 +130,6 @@ export const getBootstrapSystemState = (
 
   return failure ? getSystemStateForFailure(failure) : null;
 };
-
-export const createLoadingState = (): SafeSystemState => ({
-  kind: "loading",
-  title: "Đang tải thông tin sản phẩm",
-  message: "Vui lòng chờ trong giây lát.",
-});
 
 export const createEmptyState = (): SafeSystemState => ({
   kind: "empty",

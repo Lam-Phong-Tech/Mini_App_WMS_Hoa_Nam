@@ -1,16 +1,16 @@
-import { createElement, ReactNode } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SystemStatePanel } from "@/components/system-state-panel";
-import { createNoNetworkState } from "@/state/system-state";
+import { createSafeFailure } from "@/services/api-client";
+import { createNoNetworkState, getSystemStateForFailure } from "@/state/system-state";
 import { PublicConfigDto } from "@/types/public-api";
 
 const { mockUseAppContext } = vi.hoisted(() => ({ mockUseAppContext: vi.fn() }));
 vi.mock("@/state/app-context", () => ({ useAppContext: mockUseAppContext }));
 vi.mock("zmp-ui", () => ({
-  Button: ({ children }: { children: ReactNode }) => createElement("button", { type: "button" }, children),
-  Spinner: () => createElement("span", { className: "test-spinner" }),
+  useNavigate: () => vi.fn(),
 }));
 
 const config: PublicConfigDto = {
@@ -54,5 +54,23 @@ describe("offline system-state controls", () => {
     expect(html).toContain("Thử lại");
     expect(html).not.toContain("Gọi hotline");
     expect(html).not.toContain("tel:");
+  });
+
+  it("gives every dead-end state something to press", () => {
+    const maintenance = renderToStaticMarkup(createElement(SystemStatePanel, { state: getSystemStateForFailure(createSafeFailure("MAINTENANCE")), onRetry: vi.fn() }));
+    expect(maintenance).toContain("gọi hotline");
+    expect(maintenance).toContain('href="tel:0901234567"');
+    expect(maintenance).toContain("Thử lại");
+
+    const gone = renderToStaticMarkup(createElement(SystemStatePanel, { state: getSystemStateForFailure(createSafeFailure("PRODUCT_NOT_FOUND")), onRetry: vi.fn() }));
+    expect(gone).toContain("Xem sản phẩm khác");
+    expect(gone).toContain('href="tel:0901234567"');
+    expect(gone).not.toContain("Thử lại");
+  });
+
+  it("says how long to wait in minutes once it passes a minute", () => {
+    const limited = (seconds: number) => renderToStaticMarkup(createElement(SystemStatePanel, { state: getSystemStateForFailure(createSafeFailure("RATE_LIMITED", { retry_after_seconds: seconds })) }));
+    expect(limited(40)).toContain("sau khoảng 40 giây");
+    expect(limited(95)).toContain("sau khoảng 2 phút");
   });
 });

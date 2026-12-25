@@ -2,22 +2,7 @@
 "use strict";
 
 const { expect, flows, measure, Blocked } = require("./lib.cjs");
-
-/** Phóng chữ như WebView Android: nhân mọi font-size tuyệt đối, giữ nguyên kích thước khung. Chạy trong trang. */
-const textZoom = (factor) => {
-  const seen = new WeakSet();
-  const walk = (rules) => {
-    for (const rule of rules) {
-      if (rule.cssRules) walk(rule.cssRules);
-      const size = rule.style?.fontSize;
-      if (!size || seen.has(rule)) continue;
-      seen.add(rule);
-      if (/^(inherit|unset|initial|0(px)?)$/.test(size) || /^[\d.]+(em|%)$/.test(size)) continue;
-      rule.style.setProperty("font-size", `calc((${size}) * ${factor})`, rule.style.getPropertyPriority("font-size"));
-    }
-  };
-  setInterval(() => { for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* kiểu dáng ngoài */ } } }, 100);
-};
+const { textZoom } = require("./text-zoom.cjs");
 
 const L = "UI";
 const DETAIL = "/products/dev-preview-dczc02-26";

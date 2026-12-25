@@ -276,8 +276,10 @@ const ComparePage = () => {
             return <article className="product-card" key={product.product_id}>
               <button type="button" className="product-card__link" onClick={() => navigate(`/products/${encodeURIComponent(product.slug)}`, { animate: false })} aria-label={`Xem chi tiết ${modelLabel}`}>
                 <div className="product-card__media"><PublicImage media={product.cover_media} alt={product.name} className="product-card__image" /></div>
-                <strong className="product-card__name">{getProductDisplayName(product) ?? product.name}</strong>
-                <span className="product-card__identity">{modelLabel}</span>
+                <span className="product-card__title">
+                  <strong className="product-card__name">{getProductDisplayName(product) ?? product.name}</strong>
+                  <span className="product-card__identity">{modelLabel}</span>
+                </span>
                 <OrderPrice product={product} />
               </button>
               <footer className="product-card__actions">

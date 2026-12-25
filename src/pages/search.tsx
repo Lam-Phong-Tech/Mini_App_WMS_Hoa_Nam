@@ -35,7 +35,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useProductResults } from "@/hooks/use-product-results";
 import { getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { createLoadingState } from "@/state/system-state";
 
 const searchRoute = getFoundationRoute("search");
 
@@ -181,7 +180,7 @@ const SearchPage = () => {
   };
 
   if (phase === "loading") {
-    return <AppShell {...stage}><SystemStatePanel state={createLoadingState()} /></AppShell>;
+    return <AppShell {...stage}><ResultSkeleton /></AppShell>;
   }
   if (systemState) {
     return <AppShell {...stage}><SystemStatePanel state={systemState} onRetry={() => void refresh()} /></AppShell>;
@@ -229,7 +228,7 @@ const SearchPage = () => {
           <AvailabilityFilter value={availability} onChange={setAvailability} />
           <FilterButton count={activeFilterCount} onClick={() => setFilterVisible(true)} />
         </div>
-        {nothingFound ? null : <output className="catalogue-count" aria-live="polite">{searching || queryPending || isComposing ? "Đang tìm…" : hasSearch ? `${displayedTotal} sản phẩm phù hợp` : `${displayedTotal} sản phẩm`}</output>}
+        {nothingFound || (results.failure && !hasProducts) ? null : <output className="catalogue-count" aria-live="polite">{searching || queryPending || isComposing ? "Đang tìm…" : hasSearch ? `${displayedTotal} sản phẩm phù hợp` : `${displayedTotal} sản phẩm`}</output>}
       </div>}
 
       {searching && !held ? <ResultSkeleton /> : null}

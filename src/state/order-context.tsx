@@ -1,6 +1,6 @@
 import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { isOrderingLive } from "@/config/ordering";
+import { isOrderingLive, rememberOrdering } from "@/config/ordering";
 import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getSellable, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, PublicOrderInput, VariantDto } from "@/types/public-api";
@@ -153,6 +153,7 @@ const writeCartChoices = (choices: CartChoices | null) => {
 export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const { api, config, usingDevMock } = useAppContext();
   const live = isOrderingLive(config);
+  useEffect(() => { if (config) rememberOrdering(live); }, [config, live]);
   const [lines, setLines] = useState<CartLine[]>(readStoredCart);
   const [savedRecipient, setSavedRecipient] = useState<SavedRecipient | null>(readSavedRecipient);
   const [rememberRecipient, setRememberRecipient] = useState(() => savedRecipient !== null);

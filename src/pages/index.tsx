@@ -26,6 +26,7 @@ import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { HomeResume } from "@/components/home-resume";
 import { HomeSearch } from "@/components/home-search";
+import { HomeWaiting, JobsSkeleton } from "@/components/home-waiting";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ProductResultsState, useProductResults } from "@/hooks/use-product-results";
 import { getFoundationRoute } from "@/routes";
@@ -64,7 +65,8 @@ const HomePage = () => {
   const ordering = useOrderCart() !== null;
   const { api, phase, home, systemState, refresh, catalogueGeneration } = useAppContext();
   const pullToRefresh = usePullToRefresh(refresh);
-  const [apiCategories, setApiCategories] = useState<CategoryDto[]>([]);
+  /** `null` = danh mục chưa về: giữ sẵn chỗ, không để phần bên dưới bị đẩy xuống lúc về. */
+  const [apiCategories, setApiCategories] = useState<CategoryDto[] | null>(null);
   // Ghi trên đường dẫn như ở danh sách: xem một sản phẩm rồi quay lại thì bộ lọc còn nguyên.
   const catalogueAvailability = parseAvailability(location.search);
   const [catalogueScanBudget, setCatalogueScanBudget] = useState(HOME_CATALOGUE_SCAN_PAGE_BUDGET);
@@ -111,14 +113,12 @@ const HomePage = () => {
   useEffect(() => {
     let isActive = true;
     if (phase !== "ready" || systemState) {
-      setApiCategories([]);
+      setApiCategories(null);
       return () => { isActive = false; };
     }
 
     void api.getCategories().then((response) => {
-      if (isActive && isApiSuccess(response)) {
-        setApiCategories(getVisibleCategories(response.data));
-      }
+      if (isActive) setApiCategories((current) => isApiSuccess(response) ? getVisibleCategories(response.data) : current ?? []);
     });
 
     return () => { isActive = false; };
@@ -163,12 +163,7 @@ const HomePage = () => {
   ]);
 
   if (phase === "loading") {
-    return (
-      <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-        <HeroSkeleton />
-        <div className="stage-sheet"><CatalogueSkeleton /></div>
-      </AppShell>
-    );
+    return <HomeWaiting />;
   }
 
   if (systemState) {
@@ -179,7 +174,7 @@ const HomePage = () => {
     );
   }
 
-  const homeJobs = getVisibleHomeJobs([...apiCategories, ...homeCategoryHighlights]);
+  const homeJobs = getVisibleHomeJobs([...(apiCategories ?? []), ...homeCategoryHighlights]);
   const libraryLinks = HOME_LIBRARY_LINKS.filter((link) => ordering || !link.ordering);
   const featuredProducts = selectHomeCatalogue(powerToolResults.loadedProducts, handToolResults.loadedProducts);
   const visibleFeaturedProducts = featuredProducts.filter((product) =>
@@ -252,7 +247,7 @@ const HomePage = () => {
             ))}
           </div>
         </section>
-      ) : null}
+      ) : apiCategories ? null : <JobsSkeleton />}
 
       <HomeResume />
 
@@ -293,7 +288,7 @@ const HomePage = () => {
         </div>
       </section>
 
-      {!homeJobs.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
+      {apiCategories && !homeJobs.length && !featuredProducts.length && !catalogueLoading && !catalogueFailure && !cataloguePending ? <EmptyCatalogue onRetry={() => void refresh()} /> : null}
       <footer className="home-brand-foot">
         <BrandLogo decorative />
         <p>Dụng cụ cho mọi công việc</p>

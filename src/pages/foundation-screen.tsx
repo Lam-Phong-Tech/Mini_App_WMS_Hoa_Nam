@@ -1,11 +1,11 @@
 import { useNavigate } from "@/motion/nav";
 
 import { AppShell } from "@/components/app-shell";
+import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { SupportBody, SupportHead } from "@/components/support-hub";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { FoundationRouteKey, getFoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
-import { createLoadingState } from "@/state/system-state";
 import { UiIcon } from "@/components/ui-icon";
 import { useOrderCart } from "@/state/order-context";
 
@@ -23,7 +23,7 @@ export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   if (phase === "loading") {
     return (
       <AppShell route={route} title={stageTitle}>
-        <SystemStatePanel state={createLoadingState()} />
+        <RowSkeleton rows={4} />
       </AppShell>
     );
   }

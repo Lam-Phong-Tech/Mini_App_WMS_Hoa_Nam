@@ -77,6 +77,11 @@ export const getAvailabilityLabel = (availability: PublicAvailability): "Sẵn h
  * title into three lines and diverges from the approved product cards.
  * Dữ liệu thật dùng cả gạch nối "-" lẫn gạch ngang dài "–" / "—" trước mã
  * (khoảng một phần ba số sản phẩm), nên nhận mọi loại gạch. */
+/** "8 chi tiết", "13 mm", "2 pin": số không đứng cuối dòng một mình, tách khỏi đơn vị của nó. */
+const keepUnits = (name: string): string => name
+  .replace(/(\d) (?=(?:mm|cm|m|kg|g|V|W|Ah|inch|chi tiết|pin|món)(?![\p{L}\d]))/gu, "$1\u00a0")
+  .replace(/chi tiết/gu, "chi\u00a0tiết");
+
 export const getProductDisplayName = (
   product: Pick<ProductCardDto, "name" | "model" | "primary_code">,
 ): string | null => {
@@ -86,9 +91,9 @@ export const getProductDisplayName = (
   if (!name) return null;
 
   const suffix = primaryCode ?? model;
-  if (!suffix) return name;
+  if (!suffix) return keepUnits(name);
   const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return name.replace(new RegExp(`\\s*[-\u2010-\u2015\u2212]\\s*${escapedSuffix}(?:\\s*\\([^)]*\\))?\\s*$`, "iu"), "").trim() || name;
+  return keepUnits(name.replace(new RegExp(`\\s*[-\u2010-\u2015\u2212]\\s*${escapedSuffix}(?:\\s*\\([^)]*\\))?\\s*$`, "iu"), "").trim() || name);
 };
 
 export const getPublicProducts = (
