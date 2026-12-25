@@ -1232,6 +1232,8 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage { .voucher-sheet__form { flex-
   .hn-shell.hn-theme.hn-stage .detail-template__layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 32px; margin: 0; padding-top: 8px; }
   .hn-shell.hn-theme.hn-stage .pd-stage { position: sticky; top: calc(var(--hn-header-h, 53px) + 8px); padding: 20px; overflow: hidden; border-radius: 28px; }
   .hn-shell.hn-theme.hn-stage .pd-photo.pd-photo--none { height: var(--photo-h); }
+  /* Khung ảnh trắng gần vuông, chừa hàng dưới cho nút chuyển ảnh và nút phóng to. */
+  .hn-shell.hn-theme.hn-stage .pd-photo > .public-image:not(.public-image--cutout, .public-image--fallback) { height: calc(100% - 96px); }
   .hn-shell.hn-theme.hn-stage .pd-zoom { right: 16px; bottom: 16px; }
   .hn-shell.hn-theme.hn-stage .pd-photo-nav { bottom: 16px; left: 16px; }
   .hn-shell.hn-theme.hn-stage .detail-template__summary { margin: 0; padding: 0; border-radius: 0; }
