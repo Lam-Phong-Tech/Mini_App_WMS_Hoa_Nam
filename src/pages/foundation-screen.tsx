@@ -1,6 +1,7 @@
 import { useNavigate } from "@/motion/nav";
 
 import { AppShell } from "@/components/app-shell";
+import { expectsOrdering } from "@/config/ordering";
 import { RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { SupportBody, SupportHead } from "@/components/support-hub";
 import { SystemStatePanel } from "@/components/system-state-panel";
@@ -15,9 +16,10 @@ interface FoundationScreenProps {
 
 export const FoundationScreen = ({ routeKey }: FoundationScreenProps) => {
   const navigate = useNavigate();
-  const ordering = useOrderCart() !== null;
   const route = getFoundationRoute(routeKey);
   const { phase, config, systemState, refresh } = useAppContext();
+  // Cấu hình chưa về: lấy theo lần mở trước, để tiêu đề không đổi từ "Liên hệ" sang "Hỗ trợ" trước mắt khách.
+  const ordering = useOrderCart() !== null || (!config && expectsOrdering());
   const contact = routeKey === "contact";
 
   const stageTitle = !contact ? "Trạng thái hệ thống" : ordering ? "Hỗ trợ" : "Liên hệ";

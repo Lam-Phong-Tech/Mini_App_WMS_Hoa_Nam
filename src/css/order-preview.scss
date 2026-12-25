@@ -681,7 +681,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
     > small { padding-right: 38px; color: var(--st-muted); font-size: 14px; line-height: 1.4; } }
   /* Tăng số lượng thì tiền dài ra và có thêm đơn giá, nhưng bộ − số + phải đứng yên dưới ngón tay: cột tiền giữ sẵn chỗ cho số có 9 chữ số và đủ hai dòng. */
   .cart-line__buy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
-  .cart-line__sum { display: grid; flex: 1 1 #{em(6.2)}; align-content: center; min-height: #{em(2.5)}; white-space: nowrap; > strong { color: var(--st-ink); font-weight: 700; line-height: 1.35; letter-spacing: -.02em; } > small { color: var(--st-muted); font-size: 13px; line-height: 1.35; } }
+  .cart-line__sum { display: grid; flex: 1 1 #{em(6.7)}; align-content: center; min-height: #{em(2.5)}; white-space: nowrap; > strong { color: var(--st-ink); font-weight: 700; line-height: 1.35; letter-spacing: -.02em; } > small { color: var(--st-muted); font-size: 13px; line-height: 1.35; } }
   .cart-line__hints { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; &:empty { display: none; } }
   .cart-line__was { margin: 0; color: var(--st-ink); font-size: 14px; font-weight: 600; line-height: 1.4; }
   .cart-line__stop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: 6px 0 0; color: #b3261e; font-size: 14px; font-weight: 500; line-height: 1.4; }
@@ -1160,7 +1160,7 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage { .voucher-sheet__form { flex-
 .hn-shell.hn-theme.hn-stage .pd-lead { margin: 16px 0 0; color: var(--st-muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; overflow-wrap: break-word; }
 /* Ba thông số lớn: cột tự chia theo độ dài, chữ phóng to thì xuống hàng; vạch ngăn ở đầu mỗi hàng nằm ngoài khung nên không thấy. */
 .hn-shell.hn-theme.hn-stage .pd-specs { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 20px 0 0 -13px; padding: 16px 0; border-block: 1px solid var(--st-line); clip-path: inset(0 0 0 13px);
-  > div { display: flex; flex: 1 1 calc(#{em(4.6)} + 25px); flex-direction: column-reverse; justify-content: flex-end; gap: 3px; min-width: min-content; padding: 0 12px; border-left: 1px solid var(--st-line); }
+  > div { display: flex; flex: 1 1 #{em(4.4)}; flex-direction: column-reverse; justify-content: flex-end; gap: 3px; min-width: min-content; padding: 0 12px; border-left: 1px solid var(--st-line); }
   dt { color: var(--st-muted); font-size: 13px; font-weight: 400; line-height: 1.35; text-wrap: balance; }
   dd { margin: 0; color: var(--st-ink); font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; > small { font-size: 14px; font-weight: 500; letter-spacing: 0; } }
 }
@@ -1174,11 +1174,11 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage { .voucher-sheet__form { flex-
 .hn-shell.hn-theme.hn-stage .order-tiers { min-width: 0; margin: 0; padding: 14px 16px 8px; border: 0; border-radius: 18px; background: var(--st-tile);
   > h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--st-ink); font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; > svg { flex: none; color: var(--st-navy); } }
   > ul { display: grid; gap: 2px; margin: 0 -10px; padding: 0; list-style: none; }
-  /* Chữ phóng to thì giá xuống dòng dưới, không ép tên bậc giá thành một cột hẹp. */
+  /* Giá thẳng một cột ngay sau tên bậc. Chữ phóng to thì giá xuống dòng dưới, thẳng lề với tên bậc. */
   li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: 46px; margin: 0; padding: 7px 10px; color: var(--st-ink); font-size: 15px; line-height: 1.35; border: 0; border-radius: 12px; background: none; &.is-active { background: #fff; }
-    > span:first-child { flex: 1 1 #{em(6.5)}; min-width: 0; > small { display: block; color: var(--st-muted); font-size: 13px; } }
+    > span:first-child { flex: 0 1 #{em(6.5)}; min-width: 0; > small { display: block; color: var(--st-muted); font-size: 13px; } }
   }
-  .order-tiers__price { display: flex; flex: none; justify-content: flex-end; gap: 12px; margin-left: auto; font-weight: 700; white-space: nowrap; small { color: var(--st-muted); font-size: 13px; font-weight: 400; }
+  .order-tiers__price { display: flex; flex: 1 0 auto; justify-content: space-between; gap: 12px; font-weight: 700; white-space: nowrap; small { color: var(--st-muted); font-size: 13px; font-weight: 400; }
     > em { width: #{em(2.8)}; color: var(--st-sale); font-style: normal; text-align: right; }
   }
   .buy-hint > button { background: #fff; }
