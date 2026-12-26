@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell";
 import { RailSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { HeroSkeleton } from "@/components/home-hero-carousel";
+import { HomeResume } from "@/components/home-resume";
 import { HomeSearch } from "@/components/home-search";
 import { getFoundationRoute } from "@/routes";
 
@@ -16,6 +17,7 @@ export const HomeWaiting = () => <AppShell route={getFoundationRoute("home")}>
   <div className="stage-sheet">
     <HomeSearch />
     <JobsSkeleton />
+    <HomeResume booting />
     <section className="home-best-section">
       <div className="order-section-heading"><h2>Sản phẩm bán chạy</h2></div>
       <RailSkeleton />

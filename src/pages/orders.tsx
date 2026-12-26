@@ -11,7 +11,7 @@ import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { ProductRail } from "@/components/catalogue/product-rail";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { CopyCode } from "@/components/copy-code";
-import { useReorder } from "@/components/order-controls";
+import { useReorder, useStillHere } from "@/components/order-controls";
 import { OrderPeek } from "@/components/order-peek";
 import { OrderingUnavailable } from "@/components/ordering-unavailable";
 import { useOrderThumbs } from "@/components/order-thumbs";
@@ -153,6 +153,7 @@ export const OrdersPage = () => {
   const { search } = useLocation();
   const replaceSearch = useReplaceSearch();
   const { reorder, pending } = useReorder();
+  const here = useStillHere();
   useFreshOrders();
   if (!cart) return <OrderingUnavailable route={route} title="Đơn hàng của tôi" icon="package" />;
   const openCount = cart.history.filter((entry) => isOrderOpen(entry.last_status)).length;
@@ -174,7 +175,7 @@ export const OrdersPage = () => {
         </div>
         {shown.length ? <p className="order-muted-note">Đơn chỉ lưu trên điện thoại này. Đổi điện thoại thì tra cứu bằng mã đơn và số điện thoại.</p> : null}
       </section>
-      <LookupForm onFound={(detail, phone) => { cart.rememberLookup(detail, phone); open(detail.code); }} />
+      <LookupForm onFound={(detail, phone) => { cart.rememberLookup(detail, phone); if (here.current) open(detail.code); }} />
     </div>
   </AppShell>;
 };
@@ -326,8 +327,7 @@ export const OrderDetailPage = () => {
   const receipt = cart?.receipts.find((item) => item.order.code === code) ?? null;
   // RAM phone from this session first; otherwise the phone the customer chose
   // to remember at checkout, so reopening an order does not ask again.
-  const savedPhone = cart?.savedRecipient?.phone ?? null;
-  const phone = cart?.phoneFor(code) ?? savedPhone;
+  const phone = cart?.phoneFor(code) ?? cart?.guessPhone(code) ?? null;
   const justPlaced = Boolean(receipt) && new URLSearchParams(location.search).get("placed") === "1";
   const rememberLookup = cart?.rememberLookup;
   const { reorder, pending: reordering } = useReorder();
@@ -344,6 +344,10 @@ export const OrderDetailPage = () => {
       setState({ phase: "ready", detail: response.data, fromReceipt: false });
     } else if (receipt) {
       setState({ phase: "ready", detail: receiptToDetail(receipt), fromReceipt: true });
+    } else if (response.error_code === "ORDER_NOT_FOUND" && cart && !cart.phoneFor(code)) {
+      // Đơn này đặt bằng số khác số đã lưu: hỏi số, không báo lỗi khách chưa hề gây ra.
+      cart.rejectGuess(code);
+      setState({ phase: "need-phone" });
     } else {
       setState({ phase: "error", failure: describeFailure(response, code) });
     }
@@ -404,7 +408,7 @@ export const OrderDetailPage = () => {
     : undefined;
   return <AppShell route={route} title={`Đơn ${code}`} titleId="order-detail-title" subtitle={summary} onBack={goBack}><section className="order-screen order-screen--detail" aria-labelledby="order-detail-title">
     {state.phase === "loading" ? <RowSkeleton rows={3} label="Đang tải đơn hàng" /> : null}
-    {state.phase === "need-phone" ? <LookupForm knownCode={code} initialPhone={savedPhone ?? ""} onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
+    {state.phase === "need-phone" ? <LookupForm knownCode={code} initialPhone={cart.phoneFor(code) ?? cart.guessPhone(code) ?? ""} onFound={(detail, lookupPhone) => { cart.rememberLookup(detail, lookupPhone); setState({ phase: "ready", detail, fromReceipt: false }); }} /> : null}
     {state.phase === "error" ? <section className="hn-empty" role="alert">
       <span className="hn-empty__icon"><UiIcon name={state.failure.offline ? "wifiOff" : "packageOpen"} size={30} /></span>
       <h2>Chưa xem được đơn&nbsp;hàng</h2><p>{state.failure.message}</p>

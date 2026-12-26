@@ -1617,24 +1617,31 @@ module.exports = [
     pre: "Khách từng mở app (đặt hàng đang bật). Mỗi lần gọi máy chủ trễ 700 ms trở lên.", steps: "1. Mở \"/\" và /home<br>2. Ghi mọi lần bố cục bị xô từ lúc trống tới lúc đủ dữ liệu<br>3. Đếm mục của thanh menu ở khung đầu tiên",
     expected: "Tổng độ xô bố cục dưới 0,02; thanh menu có 4 mục ngay từ đầu, không đổi từ 3 sang 4.",
     run: async (t) => {
+      const seen = [];
+      for (const size of [{ width: 384, height: 785 }, { width: 820, height: 1180 }]) {
       const session = await t.open({
-        fakeApi: true, width: 384, height: 785,
+        fakeApi: true, ...size,
         initScript: `window.__shift = 0; window.__tabs = []; new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__shift += entry.value; }).observe({ type: "layout-shift", buffered: true });
           new MutationObserver(() => { for (const bar of document.querySelectorAll(".tab-bar__items")) if (window.__tabs.at(-1) !== bar.children.length) window.__tabs.push(bar.children.length); }).observe(document, { childList: true, subtree: true });`,
       });
       const { page, api } = session;
+      await flows.addFirstInStock(session);
+      await page.locator("[data-card] .public-image").first().click(); // hàng "Sản phẩm đã xem" cũng phải đứng yên
+      await page.waitForSelector(".pd", { timeout: 8000 });
       await session.go("/home", 1200); // lần mở đầu tiên: máy nhớ cửa hàng đang bật đặt hàng
       let order = 0;
       api.on(() => true, async (call, defaults) => { order += 1; await new Promise((done) => { setTimeout(done, 700 + (order % 4) * 150); }); return defaults(call); });
-      const seen = [];
-      for (const route of ["/", "/home"]) {
+      for (const route of size.width < 600 ? ["/", "/home"] : ["/home"]) {
         await session.go(route, 0);
         await page.waitForSelector(".hero-slide, .home-hero img", { timeout: 15_000 });
         await page.waitForTimeout(2500);
         const result = await page.evaluate(() => ({ shift: Number(window.__shift.toFixed(3)), tabs: window.__tabs }));
         expect(result.shift < 0.02, `${route}: bố cục bị xô ${result.shift}`);
         expect(result.tabs.join() === "4", `${route}: thanh menu đổi số mục ${result.tabs.join(" → ")}`);
-        seen.push(`${route} ${result.shift}`);
+        expect(await page.locator(".home-resume__recent li").count() > 0, `${route}: thiếu hàng Sản phẩm đã xem`);
+        seen.push(`${size.width}px ${route} ${result.shift}`);
+      }
+      await session.close();
       }
       return `độ xô bố cục: ${seen.join(", ")}; thanh menu 4 mục từ khung đầu`;
     },

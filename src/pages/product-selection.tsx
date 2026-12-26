@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "zmp-ui";
-import { INPUT_LIMITS, limitTyping, SEARCH_PLACEHOLDER } from "@/validation/text-input";
+import { INPUT_LIMITS, limitTyping, SEARCH_FIELD_PROPS, SEARCH_PLACEHOLDER } from "@/validation/text-input";
 import { useBack, useNavigate } from "@/motion/nav";
 
 import { InfiniteLoadTrigger, ResultSkeleton } from "@/components/catalogue/catalogue-feedback";
@@ -104,7 +104,7 @@ const ProductSelectionPage = () => {
       <UiIcon name="search" size={20} />
       <input ref={inputRef} type="search" aria-label="Tìm sản phẩm để thêm vào yêu cầu" value={query} onChange={(event) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur(); }}
-        maxLength={INPUT_LIMITS.search} autoComplete="off" enterKeyHint="search" placeholder={SEARCH_PLACEHOLDER} />
+        maxLength={INPUT_LIMITS.search} {...SEARCH_FIELD_PROPS} enterKeyHint="search" placeholder={SEARCH_PLACEHOLDER} />
       {query ? <button type="button" aria-label="Xóa chữ đã gõ" onPointerDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); inputRef.current?.focus(); }}><UiIcon name="x" size={18} /></button> : null}
     </div>,
   };

@@ -63,6 +63,12 @@ export const useCartActions = () => {
       notify(`Giỏ đã đủ ${formatQuantity(MAX_CART_QUANTITY)} ${unit.toLocaleLowerCase("vi")} cho sản phẩm này.`, false);
       return false;
     }
+    const inCart = getCartQuantity(cart.lines, skuId);
+    if (inCart + quantity > MAX_CART_QUANTITY) {
+      const piece = unit.toLocaleLowerCase("vi");
+      notify(`Giỏ đang có ${formatQuantity(inCart)} ${piece}, chỉ thêm được tối đa ${formatQuantity(MAX_CART_QUANTITY - inCart)} ${piece} nữa.`, false);
+      return false;
+    }
     if (!cart.add(product, quantity, variant)) {
       notify(isCartFull(cart.lines, skuId) ? `Giỏ tối đa ${MAX_CART_LINES} dòng sản phẩm.` : "Không thể thêm sản phẩm này vào giỏ.", false);
       return false;
@@ -246,7 +252,7 @@ export const OrderPackHint = ({ quantity, packSize, unit, tiers, basePrice, max 
 };
 
 /** Thành phần còn trên màn hay không: mạng chậm, lúc có kết quả khách có thể đã sang chỗ khác. */
-const useStillHere = () => {
+export const useStillHere = () => {
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   return here;

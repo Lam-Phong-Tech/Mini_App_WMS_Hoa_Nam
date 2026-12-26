@@ -5,7 +5,7 @@ import {
   addCartLine, formatPackConversion, getPackConversion, CartLine, getCartCount, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY,
   parseStoredCart, refreshCartLines, restoreCartLine, serializeCart, toOrderLines, updateCartQuantity,
 } from "@/order/cart-model";
-import { ProductCardDto, PublicConfigDto, VariantDto } from "@/types/public-api";
+import { ProductCardDto, ProductDetailDto, PublicConfigDto, VariantDto } from "@/types/public-api";
 
 const product = (id: string, extra: Partial<ProductCardDto> = {}): ProductCardDto => ({
   product_id: id, slug: id, name: `Sản phẩm ${id}`, primary_code: id.toUpperCase(), brand: { code: "T", display_name: "T" },
@@ -70,6 +70,25 @@ describe("cart model", () => {
     expect(result.priceChanged).toEqual(["p1"]);
     expect(result.priceBefore).toEqual({ p1: 100000 });
     expect(result.lines.map((line) => [line.unitPrice, Boolean(line.unavailable)])).toEqual([[120000, false], [100000, true], [100000, true]]);
+  });
+});
+
+describe("cart lines with a variant", () => {
+  const line = addCartLine([], product("p1"), 2, variant("v1", { price: 100000 }));
+  const lookup = { items: [product("p1")], missing_ids: [] };
+  const detail = (variants: VariantDto[]) => [{ ...product("p1"), variants } as unknown as ProductDetailDto];
+
+  it("takes the new price and stock of its own variant", () => {
+    const dearer = refreshCartLines(line, lookup, detail([variant("v1", { price: 130000 })]));
+    expect(dearer.lines[0]).toMatchObject({ unitPrice: 130000, unavailable: false });
+    expect(dearer.priceBefore).toEqual({ v1: 100000 });
+    const out = refreshCartLines(line, lookup, detail([variant("v1", { price: 100000, availability: "PREORDER" })])).lines[0];
+    expect([out.unavailable, out.product.availability]).toEqual([true, "PREORDER"]);
+  });
+  it("stops a variant that is gone, and keeps the line when the detail could not be read", () => {
+    expect(refreshCartLines(line, lookup, detail([variant("v2")])).lines[0].unavailable).toBe(true);
+    expect(refreshCartLines(line, lookup).lines[0]).toMatchObject({ unitPrice: 100000, unavailable: undefined });
+    expect(refreshCartLines(line, { items: [product("p1", { availability: "PREORDER" })], missing_ids: [] }).lines[0].unavailable).toBe(true);
   });
 });
 

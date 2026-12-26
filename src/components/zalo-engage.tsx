@@ -23,10 +23,15 @@ export const FollowOaCard = () => {
   const [pending, setPending] = useState(false);
   const oaId = config?.zalo_oa?.id ?? null;
   const native = canUseZaloFeatures() && Boolean(oaId);
-  if (!cart || followed || (!native && !usingDevMock)) return null;
+  // Trong Zalo mà chưa khai báo OA thì không mời: bấm vào không có gì để mở.
+  if (!cart || followed || (!native && (!usingDevMock || canUseZaloFeatures()))) return null;
   const follow = async () => {
+    if (!native || !oaId) {
+      openSnackbar({ text: "Chỉ quan tâm được khi mở app trong Zalo.", type: "default", icon: false, duration: 3500 });
+      return;
+    }
     setPending(true);
-    const ok = native && oaId ? await followZaloOa(oaId) : usingDevMock;
+    const ok = await followZaloOa(oaId);
     setPending(false);
     if (ok) { writeFollowed(); setFollowed(true); }
     openSnackbar({ text: ok ? `Đã quan tâm Hoa\u00a0Nam. Bạn sẽ nhận cập nhật đơn qua Zalo.` : "Chưa quan tâm được. Vui lòng thử lại.", type: "default", icon: false, duration: 3500 });

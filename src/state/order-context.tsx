@@ -3,8 +3,9 @@ import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useCon
 import { isOrderingLive, rememberOrdering } from "@/config/ordering";
 import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getSellable, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
-import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto, PublicOrderInput, VariantDto } from "@/types/public-api";
+import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, ProductDetailDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
 import { CART_CHOICES_STORAGE_KEY, CartChoices, parseCartChoices, serializeCartChoices } from "@/order/cart-choices";
+import { hashOrder, readOpenOrder, writeOpenOrder } from "@/order/open-order";
 import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, serializeSavedRecipient } from "@/order/saved-recipient";
 import { useAppContext } from "@/state/app-context";
 import { createOrderIdempotencyKeyTracker, createOrderSubmission } from "@/services/order-service";
@@ -13,21 +14,22 @@ import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { getProductModelLabel } from "@/catalogue/product-identity";
 
 /**
- * Duplicate-order guard for the whole app session (RAM only). It outlives the
+ * Duplicate-order guard for the whole app session. It outlives the
  * checkout screen: a customer who leaves after a timeout and comes back with
  * the same order resends it under the SAME Idempotency-Key, so the server can
  * return the order it may already have created instead of making a second.
+ * An order still unanswered when the app closes is recalled through `open-order`.
  */
 export interface CheckoutSession {
   submission: ReturnType<typeof createOrderSubmission>;
   keys: ReturnType<typeof createOrderIdempotencyKeyTracker>;
-  /** Last payload + key sent without a definite answer, for "Thử lại". */
-  lastAttempt: { payload: PublicOrderInput; key: string } | null;
 }
 export const createCheckoutSession = (): CheckoutSession => ({
   submission: createOrderSubmission(),
-  keys: createOrderIdempotencyKeyTracker(),
-  lastAttempt: null,
+  keys: createOrderIdempotencyKeyTracker(undefined, (fingerprint) => {
+    const open = readOpenOrder();
+    return open?.hash === hashOrder(fingerprint) ? open : null;
+  }),
 });
 
 /** Recipient fields typed on the checkout screen. Kept in RAM; stored only
@@ -94,6 +96,9 @@ interface OrderCartContextValue {
   history: OrderHistoryEntry[];
   /** Phone used for an order this session (RAM only), to look it up again. */
   phoneFor: (code: string) => string | null;
+  /** Số đã lưu để thử cho một đơn chưa biết số; `null` khi máy chủ đã nói số này không phải của đơn đó. */
+  guessPhone: (code: string) => string | null;
+  rejectGuess: (code: string) => void;
   /** Remembers a successful lookup: phone in RAM, code/status on the device. */
   rememberLookup: (detail: PublicOrderDetailDto, phone: string) => void;
   forgetOrder: (code: string) => void;
@@ -227,9 +232,12 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const refresh = useCallback(async () => {
     const ids = Array.from(new Set(linesRef.current.map((line) => line.product.product_id)));
     if (!ids.length) return {};
-    const response = await api.getProductsByIds(ids);
+    // Tra theo ID không trả phiên bản: dòng có phiên bản phải đọc thêm trang chi tiết mới biết giá và tình trạng.
+    const slugs = Array.from(new Set(linesRef.current.filter((line) => line.variantId).map((line) => line.product.slug)));
+    const [response, ...found] = await Promise.all([api.getProductsByIds(ids), ...slugs.map((slug) => api.getProduct(slug).catch(() => null))]);
     if (!isApiSuccess(response)) return {};
-    const result = refreshCartLines(linesRef.current, response.data);
+    const details = found.reduce<ProductDetailDto[]>((all, item) => item && isApiSuccess(item) ? [...all, item.data] : all, []);
+    const result = refreshCartLines(linesRef.current, response.data, details);
     linesRef.current = result.lines;
     setLines(result.lines);
     return result.priceBefore;
@@ -237,6 +245,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const checkoutSession = useRef<CheckoutSession>(createCheckoutSession());
   const getCheckoutSession = useCallback(() => checkoutSession.current, []);
   const complete = useCallback((receipt: OrderReceipt) => {
+    writeOpenOrder(null);
     checkoutSession.current = createCheckoutSession();
     setReceipts((current) => [receipt, ...current.filter((item) => item.order.code !== receipt.order.code)]);
     phones.current.set(receipt.order.code, receipt.recipient.phone);
@@ -244,6 +253,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
       code: receipt.order.code,
       created_at: receipt.order.created_at || new Date().toISOString(),
       total: receipt.order.total,
+      subtotal: receipt.order.subtotal,
       has_unpriced_items: receipt.order.has_unpriced_items,
       item_count: receipt.lines.length,
       ...describeFirst(receipt.lines[0]?.product ?? null),
@@ -289,12 +299,20 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const phoneFor = useCallback((code: string) => phones.current.get(code) ?? null, []);
+  // Nhớ theo cặp mã đơn và số: khách đổi số đã lưu thì được thử lại. Mỗi đơn tốn nhiều nhất một lượt tra sai.
+  const wrongGuesses = useRef(new Set<string>());
+  const guessPhone = useCallback((code: string) => {
+    const phone = savedRef.current?.phone;
+    return phone && !wrongGuesses.current.has(`${code} ${phone}`) ? phone : null;
+  }, []);
+  const rejectGuess = useCallback((code: string) => { wrongGuesses.current.add(`${code} ${savedRef.current?.phone}`); }, []);
   const rememberLookup = useCallback((detail: PublicOrderDetailDto, phone: string) => {
     phones.current.set(detail.code, phone);
     setHistory((current) => upsertOrderHistory(current, {
       code: detail.code,
       created_at: detail.created_at,
       total: detail.total,
+      subtotal: detail.subtotal,
       has_unpriced_items: detail.has_unpriced_items,
       item_count: detail.items.length,
       ...describeFirst(detail.items[0] ? { name: detail.items[0].name, primary_code: detail.items[0].code ?? undefined, model: undefined } : null),
@@ -344,9 +362,9 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo<OrderCartContextValue>(() => ({
     lines, count: getCartCount(lines), mockMode: usingDevMock,
     add, updateQuantity, remove, restore, refresh, draft, setDraft, getCheckoutSession, receipts, complete,
-    history, phoneFor, rememberLookup, forgetOrder, reorder,
+    history, phoneFor, guessPhone, rejectGuess, rememberLookup, forgetOrder, reorder,
     savedRecipient, rememberRecipient, setRememberRecipient: changeRemember, forgetRecipient,
-  }), [lines, usingDevMock, add, updateQuantity, remove, restore, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, changeRemember, forgetRecipient]);
+  }), [lines, usingDevMock, add, updateQuantity, remove, restore, refresh, draft, getCheckoutSession, receipts, complete, history, phoneFor, guessPhone, rejectGuess, rememberLookup, forgetOrder, reorder, savedRecipient, rememberRecipient, changeRemember, forgetRecipient]);
 
   return <OrderCartContext.Provider value={live ? value : null}>{children}</OrderCartContext.Provider>;
 };

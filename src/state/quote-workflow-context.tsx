@@ -1,7 +1,7 @@
 import { ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { QuoteRequestItemInput } from "@/types/public-api";
-import { getQuoteLimits } from "@/services/quote-service";
+import { createQuoteIdempotencyKeyTracker, getQuoteLimits } from "@/services/quote-service";
 import { useAppContext } from "@/state/app-context";
 
 export interface QuoteRamDraft {
@@ -50,6 +50,8 @@ interface QuoteWorkflowContextValue {
   setDraft: (draft: QuoteRamDraft) => void;
   addReceipt: (receipt: QuoteReceipt) => void;
   removeReceipt: (requestId: string) => void;
+  /** Khóa chống trùng sống suốt lần mở app: thoát form rồi vào gửi lại cùng nội dung vẫn là một yêu cầu. */
+  idempotencyKeys: ReturnType<typeof createQuoteIdempotencyKeyTracker>;
 }
 
 const EMPTY_DRAFT: QuoteRamDraft = { full_name: "", phone: "", note: "", consent: false };
@@ -93,6 +95,7 @@ export const QuoteWorkflowProvider = ({ children }: { children: ReactNode }) => 
   const [selectedProductSnapshots, setSelectedProductSnapshots] = useState<QuoteProductSnapshot[]>([]);
   const [draft, setDraft] = useState<QuoteRamDraft>(EMPTY_DRAFT);
   const [receipts, setReceipts] = useState<QuoteReceipt[]>([]);
+  const [idempotencyKeys] = useState(() => createQuoteIdempotencyKeyTracker());
 
   const setSelectedItems = useCallback((items: QuoteRequestItemInput[]) => {
     const normalized = normalizeItems(items, maxItems);
@@ -144,7 +147,8 @@ export const QuoteWorkflowProvider = ({ children }: { children: ReactNode }) => 
     setDraft,
     addReceipt,
     removeReceipt,
-  }), [addReceipt, addSelectedItem, draft, maxItems, maxQuantity, receipts, rememberSelectedProducts, removeReceipt, removeSelectedItem, selectedItems, selectedProductSnapshots, setSelectedItems]);
+    idempotencyKeys,
+  }), [addReceipt, addSelectedItem, draft, idempotencyKeys, maxItems, maxQuantity, receipts, rememberSelectedProducts, removeReceipt, removeSelectedItem, selectedItems, selectedProductSnapshots, setSelectedItems]);
 
   return <QuoteWorkflowContext.Provider value={value}>{children}</QuoteWorkflowContext.Provider>;
 };

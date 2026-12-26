@@ -23,6 +23,8 @@ export const INPUT_LIMITS = {
 
 /** Câu gợi ý trong mọi ô tìm sản phẩm. */
 export const SEARCH_PLACEHOLDER = "Tìm máy hoặc model";
+/** Mọi ô tìm: iPhone không tự đổi model, tên hãng, tên phường thành một từ khác khi bấm Tìm. */
+export const SEARCH_FIELD_PROPS = { autoComplete: "off", autoCorrect: "off", autoCapitalize: "none", spellCheck: false } as const;
 
 /** Số mẫu trong ô nhập và trong câu báo lỗi là một, khách khỏi phân vân giữa hai cách viết. */
 export const PHONE_EXAMPLE = "Ví dụ 0912\u00a0345\u00a0678";

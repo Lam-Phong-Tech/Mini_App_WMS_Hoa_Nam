@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { hashOrder, parseOpenOrder } from "@/order/open-order";
 import {
   classifyOrderFailure,
   getLineErrors,
+  getOrderFingerprint,
   createOrderIdempotencyKeyTracker,
   createOrderSubmission,
   estimateOrderTotals,
@@ -55,11 +57,30 @@ describe("order idempotency key", () => {
     const tracker = createOrderIdempotencyKeyTracker(() => `key-${String(++sequence).padStart(16, "0")}`);
     const payload = validateOrderDraft(draft(), options).value!;
     const reordered = { ...payload, items: [...payload.items].reverse() };
-    expect(tracker.getKey(payload)).toBe(tracker.getKey(reordered));
-    expect(tracker.getKey({ ...payload, note: "khác" })).not.toBe(tracker.getKey(payload));
-    const before = tracker.getKey(payload);
+    const first = tracker.getAttempt(payload);
+    // Cùng khóa thì phải cùng nội dung: xếp lại hàng trong giỏ vẫn gửi đúng bản đã gửi.
+    expect(tracker.getAttempt(reordered)).toEqual(first);
+    expect(tracker.getAttempt({ ...payload, note: "khác" }).key).not.toBe(first.key);
     tracker.forget(payload);
-    expect(tracker.getKey(payload)).not.toBe(before);
+    expect(tracker.getAttempt(payload).key).not.toBe(first.key);
+  });
+
+  it("resends an order left open by a closed app under its old key and item order", () => {
+    const payload = validateOrderDraft(draft(), options).value!;
+    const sent = { ...payload, items: [{ product_id: "b", quantity: 1 }, { product_id: "a", quantity: 2 }] };
+    const stored = { key: generateOrderIdempotencyKey(), hash: hashOrder(getOrderFingerprint(sent)), items: ["b", "a"], sent_at: 1_000 };
+    const recall = (fingerprint: string) => {
+      const open = parseOpenOrder(JSON.stringify(stored), 2_000);
+      return open?.hash === hashOrder(fingerprint) ? open : null;
+    };
+    const again = createOrderIdempotencyKeyTracker(undefined, recall).getAttempt({ ...sent, items: [...sent.items].reverse() });
+    expect(again).toEqual({ key: stored.key, payload: sent });
+    expect(createOrderIdempotencyKeyTracker(undefined, recall).getAttempt({ ...sent, note: "khác" }).key).not.toBe(stored.key);
+    expect(JSON.stringify(stored)).not.toContain(payload.phone);
+    // Quá 24 giờ hoặc hỏng thì bỏ.
+    expect(parseOpenOrder(JSON.stringify(stored), 1_000 + 25 * 3_600_000)).toBeNull();
+    expect(parseOpenOrder("{hỏng")).toBeNull();
+    expect(parseOpenOrder(JSON.stringify({ ...stored, key: "ngắn" }), 2_000)).toBeNull();
   });
 });
 

@@ -8,6 +8,8 @@ export interface OrderHistoryEntry {
   code: string;
   created_at: string;
   total: number;
+  /** Tiền hàng chưa gồm phí giao; bằng 0 khi cả đơn chờ báo giá. Bản lưu cũ không có. */
+  subtotal?: number;
   has_unpriced_items: boolean;
   item_count: number;
   /** Tên hiển thị của món đầu (không kèm mã), và mã của nó. */
@@ -80,7 +82,7 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
     const seen = new Set<string>();
     return parsed.entries.reduce<OrderHistoryEntry[]>((entries, candidate) => {
       if (!isRecord(candidate)) return entries;
-      const { code, created_at, total, has_unpriced_items, item_count, first_item, first_code, fulfillment_method, last_status, seen_at, lines } = candidate;
+      const { code, created_at, total, subtotal, has_unpriced_items, item_count, first_item, first_code, fulfillment_method, last_status, seen_at, lines } = candidate;
       if (typeof code !== "string" || !/^[A-Za-z0-9-]{4,32}$/.test(code) || seen.has(code)) return entries;
       if (typeof created_at !== "string" || Number.isNaN(Date.parse(created_at))) return entries;
       if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) return entries;
@@ -91,6 +93,7 @@ export const parseOrderHistory = (raw: string | null): OrderHistoryEntry[] => {
         code,
         created_at,
         total,
+        ...(typeof subtotal === "number" && Number.isSafeInteger(subtotal) && subtotal >= 0 ? { subtotal } : {}),
         has_unpriced_items: has_unpriced_items === true,
         item_count,
         ...(typeof first_code === "string" && first_code

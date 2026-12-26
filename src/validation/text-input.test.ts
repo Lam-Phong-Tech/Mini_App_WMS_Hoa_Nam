@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { cleanLine, cleanParagraph, formatLocalPhone, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, normalizeOrderCode, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
+import { cleanLine, cleanParagraph, formatLocalPhone, getAddressError, getNameError, getNoteError, INPUT_LIMITS, isOrderCode, keepNames, limitTyping, normalizeOrderCode, SEARCH_FIELD_PROPS, toAllowedName, toSearchTerm, typeName, typeOrderCode, typePhone, typeQuantity, typeVoucher, isSafePathSegment } from "@/validation/text-input";
 
 describe("làm sạch", () => {
   it("bỏ ký tự ẩn, ký tự đảo chiều và gộp khoảng trắng", () => {
@@ -88,5 +91,17 @@ describe("mã đơn khách chép lại", () => {
     ["PV-000123", "pv000123", " pv 000123 ", "000123", "PV–000123", "PV—000123", "PV--000123"].forEach((raw) => expect(normalizeOrderCode(raw)).toBe("PV-000123"));
     expect(normalizeOrderCode("")).toBe("");
     expect(isOrderCode(normalizeOrderCode("abc"))).toBe(false);
+  });
+});
+
+describe("ô tìm trên iPhone", () => {
+  it("không ô tìm nào để iOS tự đổi model thành từ khác", () => {
+    const root = path.resolve(process.cwd(), "src");
+    const fields = (readdirSync(root, { recursive: true }) as string[])
+      .filter((file) => file.endsWith(".tsx"))
+      .flatMap((file) => readFileSync(path.join(root, file), "utf8").split("<input").slice(1).filter((tag) => /type="search"/.test(tag.slice(0, 400))));
+    expect(fields.length).toBeGreaterThanOrEqual(4);
+    expect(fields.every((tag) => tag.slice(0, 900).includes("{...SEARCH_FIELD_PROPS}"))).toBe(true);
+    expect(SEARCH_FIELD_PROPS).toEqual({ autoComplete: "off", autoCorrect: "off", autoCapitalize: "none", spellCheck: false });
   });
 });

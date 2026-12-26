@@ -133,6 +133,7 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
     };
     const wanted = measureCopies();
     if (wanted !== copies) { setCopies(wanted); return undefined; }
+    const builtWidth = view.clientWidth;
     let disposed = false;
     let resumeTimer = 0;
     let touching = false;
@@ -185,8 +186,9 @@ export const AutoCarousel = ({ label, slides, className = "", interval = 5200, g
           setTranslate: paint,
           setTransition: (_swiper, duration) => root.style.setProperty("--slide-ms", `${duration}ms`),
           realIndexChange: (swiper) => { const index = swiper.realIndex % count; rememberPlace(placeKey, index); setActive(index); onActiveRef.current?.(index); },
-          // Xoay máy bảng: khung rộng hơn có thể cần thêm một lượt trang.
-          resize: () => { const next = measureCopies(); if (next > copies) setCopies(next); },
+          // Xoay máy bảng: khung rộng hơn có thể cần thêm một lượt trang, hoặc đã vừa mọi thẻ thì bỏ lượt lặp để không hiện một
+          // thẻ hai lần. Chỉ bớt khi khung đổi bề rộng thật: Swiper cũng gọi resize lúc vừa dựng, bớt lúc đó là dựng lại mãi.
+          resize: () => { const next = measureCopies(); if (next > copies || (next === 1 && copies > 1 && view.clientWidth !== builtWidth)) setCopies(next); },
           sliderMove: () => { draggedAt.current = Date.now(); hold(RESUME_AFTER_TOUCH_MS); },
           lock: () => setLocked(true),
           unlock: () => setLocked(false),

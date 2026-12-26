@@ -40,7 +40,7 @@ export const OrderPeek = ({ order, brief = false, reordering = false, onOpen, on
     </button>
     {/* Tổng tiền và "Mua lại" chung một hàng, thẳng chân chữ; phần còn lại của khối vẫn mở chi tiết (nút trên phủ cả khối). */}
     {brief ? null : <div className="order-peek__foot">
-      <strong>{order.has_unpriced_items && !order.total ? "Chờ báo giá" : `${formatOrderMoney(order.total)}${order.has_unpriced_items ? " + báo giá" : ""}`}</strong>
+      <strong>{order.has_unpriced_items && !(order.subtotal ?? order.total) ? "Chờ báo giá" : `${formatOrderMoney(order.total)}${order.has_unpriced_items ? " + báo giá" : ""}`}</strong>
       {onReorder ? <button type="button" className="stage-link order-peek__again" disabled={reordering} aria-busy={reordering} aria-label={`Mua lại đơn ${order.code}`} onClick={onReorder}>{reordering ? "Đang thêm…" : "Mua lại"}</button> : null}
     </div>}
   </article>;

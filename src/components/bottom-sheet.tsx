@@ -46,8 +46,11 @@ const useKeyboardLift = (layerRef: RefObject<HTMLDivElement>, bodyRef: RefObject
     body.scrollTop += getFocusedFieldScrollDelta(field.top, field.bottom, box.top, box.bottom, 16);
   };
   const update = () => {
-    const hidden = viewport && Math.abs(viewport.scale - 1) < 0.05 ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
-    layer.style.setProperty("--sheet-keyboard", hidden > KEYBOARD_MIN_PX ? `${Math.round(hidden)}px` : "0px");
+    // iPhone không co trang lại mà đẩy cả khung nhìn xuống (offsetTop): phần che chia thành hai đầu, tấm phải nằm gọn ở giữa.
+    const covered = viewport && Math.abs(viewport.scale - 1) < 0.05 ? window.innerHeight - viewport.height : 0;
+    const above = viewport && covered > KEYBOARD_MIN_PX ? Math.max(0, Math.round(viewport.offsetTop)) : 0;
+    layer.style.setProperty("--sheet-top", `${above}px`);
+    layer.style.setProperty("--sheet-keyboard", covered > KEYBOARD_MIN_PX ? `${Math.max(0, Math.round(covered - above))}px` : "0px");
     window.cancelAnimationFrame(frame);
     frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(reveal); });
   };

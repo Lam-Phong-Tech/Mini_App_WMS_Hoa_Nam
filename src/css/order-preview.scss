@@ -368,7 +368,7 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage :is(.category-slide__machine, 
   > :is(h1, h2) { grid-column: 1 / -1; max-width: 100%; margin: 0; color: #fff; font-size: clamp(25px, 7.6vw, 30px); font-weight: 700; line-height: 1.16; letter-spacing: -.028em; text-wrap: balance; }
   > :is(h1, h2, .hero-slide__copy) { position: relative; z-index: 1; transform: translate3d(calc(var(--p, 0) * -22px), 0, 0); opacity: calc(1 - var(--q, 0) * .85); transition: transform var(--slide-ms, 0ms) var(--st-glide), opacity var(--slide-ms, 0ms) linear; }
   .hero-slide__copy { display: flex; grid-row: 2; grid-column: 1; flex-direction: column; align-items: flex-start; min-width: 0; padding-top: 12px; }
-  .hero-slide__media { position: relative; grid-row: 2; grid-column: 2; min-height: 190px; margin: 2px -6px 6px 0; pointer-events: none; transform: translate3d(calc(var(--p, 0) * -16%), 0, 0) scale(calc(1 - var(--q, 0) * .12)); transition: transform var(--slide-ms, 0ms) var(--st-glide);
+  .hero-slide__media { position: relative; grid-row: 2; grid-column: 2; min-height: var(--photo-min, 190px); margin: 2px -6px 6px 0; pointer-events: none; transform: translate3d(calc(var(--p, 0) * -16%), 0, 0) scale(calc(1 - var(--q, 0) * .12)); transition: transform var(--slide-ms, 0ms) var(--st-glide);
     &::after { position: absolute; z-index: -1; right: 6%; bottom: -8px; left: 6%; height: 22px; content: ""; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 8, 12, .7), rgba(0, 8, 12, 0)); }
     > img, .public-image, .public-image > img { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-width: none; max-height: none !important; min-height: 0; margin: 0; padding: 0; object-fit: contain; object-position: center bottom; overflow: visible !important; border: 0; border-radius: 0; background: none !important; box-shadow: none; }
     > img, .public-image--cutout > img { filter: drop-shadow(0 5px 7px rgba(0, 20, 30, .42)); }
@@ -394,17 +394,17 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage :is(.category-slide__machine, 
     > span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 14px; font-size: 14px; font-weight: 700; line-height: 1.3; white-space: nowrap; border-radius: 18px; background: #fff; }
     svg { flex: none; } &:active > span { background: #dcebf1; } &:focus-visible { outline: 0; > span { outline: 2px solid #fff; outline-offset: 2px; } } }
 }
-/* Màn thấp: bỏ hai thông số (có đủ ở trang chi tiết) để ô tìm ló ra ngay màn đầu. */
-@media (max-height: 640px) and (max-width: 700px) {
-  .hn-shell.hn-theme.hn-stage .home-stage { --hero-min: #{em(15.4)}; }
-  .hn-shell.hn-theme.hn-stage .hero-slide { .hero-slide__specs { display: none; } .hero-slide__media { min-height: 150px; } }
+/* Màn thấp (điện thoại nhỏ, máy gập xoay ngang): bỏ hai thông số (có đủ ở trang chi tiết) để nút xem máy và ô tìm nằm trong màn đầu. */
+@media (max-height: 640px) {
+  .hn-shell.hn-theme.hn-stage .home-stage { --hero-min: #{em(15.4)}; --photo-min: 150px; }
+  .hn-shell.hn-theme.hn-stage .hero-slide { .hero-slide__specs { display: none; } }
 }
 @media (min-width: 700px) {
   .hn-shell.hn-theme.hn-stage .home-stage { --hero-h: 456px; padding-top: 12px; }
   .hn-shell.hn-theme.hn-stage .hero-slide { column-gap: 24px;
     > :is(h1, h2) { font-size: clamp(40px, 5.6vw, 54px); }
     .hero-slide__copy { padding-top: 20px; }
-    .hero-slide__media { min-height: 280px; margin: -80px 0 10px; &[data-wide] { margin: -10px 0 10px; } }
+    .hero-slide__media { min-height: var(--photo-min, 280px); margin: -80px 0 10px; &[data-wide] { margin: -10px 0 10px; } &:has(.public-image:not(.public-image--cutout)) { margin-top: 0; } }
     .hero-slide__specs { gap: 8px; margin-bottom: 20px; dt { font-size: 15px; } dd { font-size: 20px; small { font-size: 15px; } } }
     .hero-slide__code { font-size: 16px; } .hero-slide__price strong { font-size: 28px; } .hero-slide__text { font-size: 18px; }
     .hero-slide__cta { margin-top: 12px; > span { min-height: 42px; padding: 6px 20px; font-size: 16px; border-radius: 21px; } }
@@ -472,10 +472,10 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage :is(.category-slide__machine, 
 .hn-shell.hn-theme.hn-stage .hn-sheet { position: fixed; z-index: 1000; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--sheet-keyboard, 0px); background: rgba(4, 22, 31, .62); overscroll-behavior: contain; animation: sheet-dim .22s ease both;
   &.is-closing { animation: sheet-dim-out .22s ease both; .hn-sheet__panel { animation: sheet-out .22s cubic-bezier(.4, 0, .8, .4) both; } }
 }
-.hn-shell.hn-theme.hn-stage .hn-sheet__panel { position: relative; display: flex; flex-direction: column; width: 100%; max-height: calc(100vh - 48px - var(--sheet-keyboard, 0px)); max-height: calc(100dvh - 48px - var(--sheet-keyboard, 0px)); overflow: hidden; color: var(--st-ink); letter-spacing: normal; border-radius: 28px 28px 0 0; background: #fff; outline: none; animation: sheet-in .3s cubic-bezier(.2, .9, .3, 1) both;
+.hn-shell.hn-theme.hn-stage .hn-sheet__panel { position: relative; display: flex; flex-direction: column; width: 100%; max-height: calc(100vh - 48px - var(--sheet-keyboard, 0px) - var(--sheet-top, 0px)); max-height: calc(100dvh - 48px - var(--sheet-keyboard, 0px) - var(--sheet-top, 0px)); overflow: hidden; color: var(--st-ink); letter-spacing: normal; border-radius: 28px 28px 0 0; background: #fff; outline: none; animation: sheet-in .3s cubic-bezier(.2, .9, .3, 1) both;
   &::before { position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; content: ""; border-radius: 2px; background: #c8d3d8; }
 }
-.hn-shell.hn-theme.hn-stage .hn-sheet__panel--tall { height: calc(100vh - 48px - var(--sheet-keyboard, 0px)); height: calc(100dvh - 48px - var(--sheet-keyboard, 0px)); }
+.hn-shell.hn-theme.hn-stage .hn-sheet__panel--tall { height: calc(100vh - 48px - var(--sheet-keyboard, 0px) - var(--sheet-top, 0px)); height: calc(100dvh - 48px - var(--sheet-keyboard, 0px) - var(--sheet-top, 0px)); }
 @keyframes sheet-dim { from { background-color: rgba(4, 22, 31, 0); } }
 @keyframes sheet-dim-out { to { background-color: rgba(4, 22, 31, 0); } }
 @keyframes sheet-in { from { transform: translateY(100%); } }
@@ -498,9 +498,9 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage :is(.category-slide__machine, 
 /* Bề rộng hai nút tính theo cỡ chữ, không theo nhãn: "Áp dụng" đổi thành "Xem 933 sản phẩm" thì hai nút vẫn đứng yên. */
 .hn-shell.hn-theme.hn-stage .filter-sheet .hn-sheet__foot > .order-button { min-width: 0; padding-inline: 12px; &.filter-sheet__clear { flex: 2 1 calc(#{em(5.4)} + 27px); } &.filter-sheet__apply { flex: 3 1 calc(#{em(9.2)} + 27px); } }
 @media (min-width: 701px) {
-  .hn-shell.hn-theme.hn-stage .hn-sheet { align-items: center; padding: 32px 32px calc(32px + var(--sheet-keyboard, 0px)); &.is-closing .hn-sheet__panel { animation: sheet-pop-out .2s ease both; } }
-  .hn-shell.hn-theme.hn-stage .hn-sheet__panel { width: min(560px, 100%); max-height: min(760px, calc(100dvh - 64px - var(--sheet-keyboard, 0px))); border-radius: 28px; animation: sheet-pop .24s cubic-bezier(.2, .9, .3, 1) both; &::before { display: none; } }
-  .hn-shell.hn-theme.hn-stage .hn-sheet__panel--tall { height: min(760px, calc(100dvh - 64px - var(--sheet-keyboard, 0px))); }
+  .hn-shell.hn-theme.hn-stage .hn-sheet { align-items: center; padding: calc(32px + var(--sheet-top, 0px)) 32px calc(32px + var(--sheet-keyboard, 0px)); &.is-closing .hn-sheet__panel { animation: sheet-pop-out .2s ease both; } }
+  .hn-shell.hn-theme.hn-stage .hn-sheet__panel { width: min(560px, 100%); max-height: min(760px, calc(100dvh - 64px - var(--sheet-keyboard, 0px) - var(--sheet-top, 0px))); border-radius: 28px; animation: sheet-pop .24s cubic-bezier(.2, .9, .3, 1) both; &::before { display: none; } }
+  .hn-shell.hn-theme.hn-stage .hn-sheet__panel--tall { height: min(760px, calc(100dvh - 64px - var(--sheet-keyboard, 0px) - var(--sheet-top, 0px))); }
   .hn-shell.hn-theme.hn-stage .hn-sheet__head { padding: 18px 28px 10px; }
   .hn-shell.hn-theme.hn-stage .hn-sheet__top { padding-inline: 28px; }
   .hn-shell.hn-theme.hn-stage .hn-sheet__body { padding: 4px 28px 24px; }
@@ -976,7 +976,8 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
   .hn-shell.hn-theme.hn-stage .order-screen--cart { padding-bottom: calc(var(--hn-buybar-h, 72px) + 12px); .order-summary > :is(.order-place, .order-stop) { display: none; } }
 }
 @media (min-width: 701px) {
-  .hn-shell.hn-theme.hn-stage :is(.order-screen--cart, .order-screen--detail) .order-layout { grid-template-columns: minmax(0, 1fr) minmax(290px, 350px); gap: 32px; align-items: start; }
+  /* Cột hàng tối thiểu 328px: đủ cho ảnh, số tiền và bộ − số + trên một hàng ở máy bảng 768px. */
+  .hn-shell.hn-theme.hn-stage :is(.order-screen--cart, .order-screen--detail) .order-layout { grid-template-columns: minmax(328px, 1fr) minmax(270px, 350px); gap: 32px; align-items: start; }
   .hn-shell.hn-theme.hn-stage :is(.order-screen--cart, .order-screen--detail) .order-summary { padding: 22px; border-radius: 24px; background: var(--st-quiet); .order-freeship { padding: 0; background: none; } }
   .hn-shell.hn-theme.hn-stage .order-screen--cart { gap: 40px; .order-sticky-bar { display: none; } }
 }
@@ -1235,6 +1236,8 @@ html[data-tight-text] .hn-shell.hn-theme.hn-stage { .voucher-sheet__form { flex-
 /* --- Chi tiết sản phẩm trên máy bảng: ảnh là một khung bo góc đứng yên bên trái, thông tin chạy bên phải ------- */
 @media (min-width: 701px) {
   .hn-shell.hn-theme.hn-stage { --photo-h: clamp(260px, calc(100vh - var(--hn-header-h, 53px) - var(--hn-tabbar-h, 64px) - var(--hn-buybar-h, 72px) - 92px), 460px); }
+  /* Từ 1345px đầu trang và thanh mua gói trong 1280px: nội dung theo cùng lề. */
+  .hn-shell.hn-theme.hn-stage :is(.pd, .wait--detail) { padding-inline: calc(var(--st-edge) - var(--hn-gutter)); }
   .hn-shell.hn-theme.hn-stage .detail-template__layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 32px; margin: 0; padding-top: 8px; }
   .hn-shell.hn-theme.hn-stage .pd-stage { position: sticky; top: calc(var(--hn-header-h, 53px) + 8px); padding: 20px; overflow: hidden; border-radius: 28px; }
   .hn-shell.hn-theme.hn-stage .pd-photo.pd-photo--none { height: var(--photo-h); }

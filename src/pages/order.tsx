@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { formatLocalPhone, INPUT_LIMITS, keepNames, limitTyping, PHONE_EXAMPLE, typeName, typePhone } from "@/validation/text-input";
 import { FieldCount } from "@/components/field-count";
 import { useBackLayer } from "@/motion/back-guard";
@@ -22,13 +23,15 @@ import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartA
 import { StoreMapCard } from "@/components/store-map-card";
 import { OrderingUnavailable } from "@/components/ordering-unavailable";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
-import { CartLine, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, MAX_CART_QUANTITY, toOrderLines } from "@/order/cart-model";
-import { formatReceiveDate, formatTimeRange } from "@/order/order-history";
+import { CartLine, cartLineKey, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, MAX_CART_QUANTITY, toOrderLines } from "@/order/cart-model";
+import { formatReceiveDate, formatRecentTime, formatTimeRange } from "@/order/order-history";
+import { hashOrder, readOpenOrder, writeOpenOrder } from "@/order/open-order";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import {
   classifyOrderFailure,
   estimateOrderTotals,
   getLineErrors,
+  getOrderFingerprint,
   getTimeSlots,
   isPickupOpenOn,
   OrderDraft,
@@ -65,7 +68,7 @@ const OrderEmpty = () => {
   const recent = useLibraryProducts(api, recentIds.slice(0, MAX_EMPTY_SUGGESTIONS), reconcileMissing, catalogueGeneration);
   const best = useProductResults(api, { sort: "best_selling", limit: MAX_EMPTY_SUGGESTIONS }, !viewed, MAX_EMPTY_SUGGESTIONS, MAX_EMPTY_SUGGESTIONS, "cart-empty", catalogueGeneration);
   const products = viewed ? recent.products : best.products;
-  const title = viewed ? "Bạn vừa xem" : "Sản phẩm bán chạy";
+  const title = viewed ? "Sản phẩm đã xem" : "Sản phẩm bán chạy";
   const waiting = viewed ? recent.phase === "loading" : best.kind === "idle" || best.kind === "loading";
   return <>
     <section className="hn-empty" aria-labelledby="order-empty-title">
@@ -327,8 +330,10 @@ export const OrderCartPage = () => {
   const loadOptions = useCallback(async () => {
     setOptionsState((current) => current.phase === "ready" ? current : { phase: "loading" });
     const response = await api.getFulfillmentOptions();
-    if (isApiSuccess(response)) loadedOptions.set(api, response.data);
+    const fresh = isApiSuccess(response) ? response.data : null;
+    if (fresh) loadedOptions.set(api, fresh);
     setOptionsState((current) => isApiSuccess(response) ? { phase: "ready", options: response.data } : current.phase === "ready" ? current : { phase: "error" });
+    return fresh;
   }, [api]);
   useEffect(() => { if (hasLines) void loadOptions(); }, [hasLines, loadOptions]);
 
@@ -337,9 +342,14 @@ export const OrderCartPage = () => {
   useEffect(() => {
     if (options && currentDraft && setDraft) {
       const next = reconcileDraft(currentDraft, options, wanted.current);
-      if (JSON.stringify(next) !== JSON.stringify(currentDraft)) setDraft(next);
+      if (JSON.stringify(next) === JSON.stringify(currentDraft)) return;
+      setDraft(next);
+      // Giỏ để qua ngày: ngày đã chọn không còn nhận được nữa thì nói ra, không đổi lặng lẽ.
+      if (currentDraft.requested_date && next.requested_date && currentDraft.requested_date < options.date_from) {
+        openSnackbar({ text: `Ngày nhận cũ đã qua, đổi sang ${formatReceiveDate(next.requested_date)}`, type: "default", icon: false, duration: 5000 });
+      }
     }
-  }, [options, currentDraft, setDraft]);
+  }, [options, currentDraft, openSnackbar, setDraft]);
   useEffect(() => {
     if (!opening || optionsState.phase === "loading") return;
     setOpening(false);
@@ -359,6 +369,15 @@ export const OrderCartPage = () => {
     if (before && Object.keys(before).length) setPriceBefore((current) => ({ ...before, ...current }));
   }, [refreshCart]);
   useEffect(() => { void recheckCart(); }, [recheckCart]);
+  // Mở lại app sau một lúc: ngày nhận được và giá trong giỏ có thể đã khác.
+  const sending = useRef(false);
+  sending.current = pending;
+  useEffect(() => {
+    if (!hasLines) return undefined;
+    const onVisible = () => { if (document.visibilityState === "visible" && !sending.current) { void loadOptions(); void recheckCart(); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [hasLines, loadOptions, recheckCart]);
   const voucherItems = useMemo(() => (cart?.lines ?? []).filter((line) => !line.unavailable).map((line) => ({ product_id: line.skuId, quantity: line.quantity })), [cart?.lines]);
   const voucher = useVoucher(currentDraft?.voucher_code ?? "", voucherItems, currentDraft?.fulfillment_method ?? "DELIVERY");
 
@@ -371,8 +390,7 @@ export const OrderCartPage = () => {
 
   // Lives in the cart context, not this screen: leaving checkout after a
   // timeout must not give the same order a new Idempotency-Key.
-  const session = cart.getCheckoutSession();
-  const { submission, keys } = session;
+  const { submission, keys } = cart.getCheckoutSession();
   const draft = cart.draft;
   const update = <K extends keyof CheckoutDraft>(field: K, value: CheckoutDraft[K]) => {
     if (field === "requested_date") wanted.current = { ...wanted.current, date: String(value) };
@@ -466,7 +484,7 @@ export const OrderCartPage = () => {
     if (text) openSnackbar({ text, type: "default", icon: false, duration: 5000 });
   };
 
-  const handleResult = async (result: ApiEnvelope<PublicOrderAcceptedDto>, payload: PublicOrderInput) => {
+  const handleResult = async (result: ApiEnvelope<PublicOrderAcceptedDto>, payload: PublicOrderInput, wasOpen: boolean) => {
     if (result.success) {
       const place = payload.fulfillment_method === "PICKUP"
         ? options?.pickup_points.find((point) => point.id === payload.pickup_point_id)?.name ?? "Nhận tại cửa hàng"
@@ -477,23 +495,33 @@ export const OrderCartPage = () => {
         recipient: { full_name: payload.full_name, phone: payload.phone, place, slotLabel: options?.time_slots.find((slot) => slot.code === payload.time_slot)?.label ?? null },
       };
       cart.complete(receipt);
-      session.lastAttempt = null;
       navigate(`/orders/${encodeURIComponent(result.data.code)}?placed=1`, { animate: false, replace: true });
       return;
     }
     const action = classifyOrderFailure(result);
     setFailure(action);
+    // Máy chủ trả lời rõ là chưa nhận thì hết treo. Bị chặn từ ngoài (gửi nhanh, tạm dừng) thì chưa nói gì về lần gửi trước.
+    if (!["network", "unknown"].includes(action.kind) && !(wasOpen && ["rate-limited", "disabled"].includes(action.kind))) writeOpenOrder(null);
     // A voucher that stopped applying is re-checked so the box explains why.
     if (action.fieldErrors.voucher_code) voucher.recheck();
     if (action.kind === "fields") {
       const fields = Object.keys(action.fieldErrors);
+      if (fields.length && fields.every((field) => field === "requested_date" || field === "time_slot")) {
+        // Giỏ mở qua 0 giờ: ngày trên màn đã cũ. Lấy lịch mới, tự dời và nói ra, khách chỉ cần bấm lại.
+        const fresh = await loadOptions();
+        const next = fresh ? reconcileDraft(draft, fresh, wanted.current) : draft;
+        if (next.requested_date !== draft.requested_date || next.time_slot !== draft.time_slot) {
+          cart.setDraft(next);
+          setFailure({ ...action, message: `Thời gian nhận đã đổi sang ${formatReceiveDate(next.requested_date)}. Vui lòng xem lại rồi đặt hàng.` });
+          return;
+        }
+      }
       const target = fields.some((field) => RECIPIENT_FIELDS.includes(field)) ? "recipient" as const : fields.some((field) => TIME_FIELDS.includes(field)) ? "time" as const : null;
       if (target) { setRejected({ sheet: target, errors: action.fieldErrors }); openSheet(target, action.fieldErrors); }
       else setErrors(action.fieldErrors);
-      session.lastAttempt = null;
       const aboutLines = result.error_code.startsWith("PRODUCT") || fields.some((field) => field.startsWith("items."));
       if (aboutLines) {
-        setLineErrors(getLineErrors(action.fieldErrors, cart.lines.map((line) => line.key)));
+        setLineErrors(getLineErrors(action.fieldErrors, payload.items.map((item) => cartLineKey(item.product_id))));
         await recheckCart();
         // Nút đặt hàng ở cuối trang, dòng hỏng ở trên: đưa khách tới đúng dòng đó.
         window.setTimeout(() => showProblem(document.querySelector(BROKEN_LINE) ? BROKEN_LINE : ".cart-lines"), 60);
@@ -502,14 +530,12 @@ export const OrderCartPage = () => {
       else if (!target && !action.fieldErrors.voucher_code) setFailure({ ...action, message: Object.values(action.fieldErrors)[0]?.[0] ?? "Không gửi được đơn hàng lúc này. Vui lòng thử lại hoặc gọi hotline." });
     } else if (action.kind === "consent") {
       cart.setDraft({ ...draft, consent: false });
-      session.lastAttempt = null;
       await loadOptions();
       window.setTimeout(() => showProblem(".order-acknowledge"), 60);
     } else if (action.kind === "conflict") {
       keys.forget(payload);
-      session.lastAttempt = null;
     }
-    // network / unknown / rate-limited keep lastAttempt: sending the same order again reuses the same key.
+    // network / unknown / rate-limited: sending the same order again reuses the same key.
   };
 
   const placeOrder = async () => {
@@ -525,10 +551,17 @@ export const OrderCartPage = () => {
       else setErrors(result.errors);
       return;
     }
-    const attempt = { payload: result.value, key: keys.getKey(result.value) };
-    session.lastAttempt = attempt;
+    const attempt = keys.getAttempt(result.value);
+    const open = readOpenOrder();
+    // Đơn trước chưa rõ kết quả mà đơn này đã khác: gửi luôn có thể thành hai đơn, nên hỏi khách một lần.
+    if (open && open.key !== attempt.key && failure?.kind !== "unsure") {
+      setFailure({ kind: "unsure", fieldErrors: {}, retryAfterSeconds: null, message: `Đơn gửi lúc ${formatRecentTime(new Date(open.sent_at).toISOString())} có thể đã tới Hoa\u00a0Nam. Gọi hotline để kiểm tra, hoặc bấm “Vẫn đặt đơn này” để gửi thêm đơn mới.` });
+      return;
+    }
+    // Ghi trước khi gửi: app bị tắt giữa chừng thì lần mở sau vẫn biết có một đơn đang treo.
+    writeOpenOrder({ key: attempt.key, hash: hashOrder(getOrderFingerprint(attempt.payload)), items: attempt.payload.items.map((item) => item.product_id), sent_at: open?.key === attempt.key ? open.sent_at : Date.now() });
     setPending(true); setFailure(null); setRejected(null);
-    try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload); }
+    try { await handleResult(await submission.retry(api, attempt.payload, attempt.key), attempt.payload, open?.key === attempt.key); }
     finally { setPending(false); }
   };
 
@@ -618,7 +651,7 @@ export const OrderCartPage = () => {
       : optionsFailed ? "Thử lại"
         : rejected ? rejected.sheet === "time" ? "Sửa thời gian nhận" : "Sửa thông tin nhận hàng"
           : asksRecipient ? opening ? "Đang mở…" : "Điền thông tin nhận hàng"
-            : canRetry || voucherUnchecked ? "Thử lại" : "Đặt hàng";
+            : canRetry || voucherUnchecked ? "Thử lại" : failure?.kind === "unsure" ? "Vẫn đặt đơn này" : "Đặt hàng";
   const placeButton = <button type="button" className="order-button order-place" aria-disabled={pending || opening || waiting || (stopped && !paused)} aria-busy={pending || opening} onClick={pressPlaceOrder}>
     <span>{placeLabel}</span>
     {placeLabel === "Đặt hàng" && !quoteOnly && sellableLines.length ? <b><AnimatedNumber value={estimate.total} format={formatOrderMoney} /></b> : null}
@@ -702,7 +735,11 @@ export const OrderCartPage = () => {
             {recipientReady ? <div className="recipient-card">
               <span className="recipient-card__icon"><UiIcon name="user" size={24} /></span>
               <span className="recipient-card__copy"><b>{draft.full_name}</b><small>{formatLocalPhone(draft.phone)}</small></span>
-              <button type="button" className="stage-link" aria-label="Sửa người nhận" onClick={() => { setEditRecipient(true); requestAnimationFrame(() => document.getElementById("order-full_name")?.focus()); }}>Sửa</button>
+              <button type="button" className="stage-link" aria-label="Sửa người nhận" onClick={() => {
+                // iPhone chỉ bật bàn phím khi ô được chọn ngay trong cú chạm: dựng ô xong là chọn luôn.
+                flushSync(() => setEditRecipient(true));
+                document.getElementById("order-full_name")?.focus();
+              }}>Sửa</button>
             </div> : <h3>Người nhận</h3>}
             {savedRecipient ? null
               : <ZaloAutofill needsFill={!draft.full_name.trim() || !draft.phone.trim()} current={{ full_name: draft.full_name, phone: draft.phone }} onFill={(values, onlyEmpty) => {

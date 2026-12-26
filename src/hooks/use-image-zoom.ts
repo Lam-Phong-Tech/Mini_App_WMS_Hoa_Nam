@@ -71,6 +71,14 @@ export const useImageZoom = (frameRef: RefObject<HTMLElement>, resetKey: string,
   };
 
   useEffect(() => { pointers.current.clear(); reset(); }, [reset, resetKey]);
+  // Xoay máy lúc đang phóng to: giữ mức phóng, kẹp lại vị trí theo khung mới để không hở mép.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => { if (!pointers.current.size) show(view.current, false); });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [frameRef, show]);
 
   const toLocal = (point: Point): Point => {
     const box = frameRef.current!.getBoundingClientRect();
@@ -107,7 +115,7 @@ export const useImageZoom = (frameRef: RefObject<HTMLElement>, resetKey: string,
       const zoomed = zoomAround(from.view, Math.max(1, (from.view.scale * spread) / from.spread), toLocal(from.middle));
       show({ ...zoomed, x: zoomed.x + dx, y: zoomed.y + dy }, false);
     } else if (from.view.scale > 1) show({ ...from.view, x: from.view.x + dx, y: from.view.y + dy }, false);
-    else if (from.moved && onClose && dy > Math.abs(dx)) paint(dy, false);
+    else if (from.moved && from.alone && onClose && dy > Math.abs(dx)) paint(dy, false);
   };
   const onPointerEnd = (event: PointerEvent<HTMLElement>) => {
     if (!pointers.current.has(event.pointerId)) return;
@@ -125,7 +133,9 @@ export const useImageZoom = (frameRef: RefObject<HTMLElement>, resetKey: string,
       else show(zoomAround(view.current, DOUBLE_TAP_ZOOM, toLocal(middle)), true);
       return;
     }
-    if (!from.alone || view.current.scale > 1) return;
+    if (view.current.scale > 1) return;
+    // Vừa chụm hai ngón: không phải vuốt hay đóng, đưa ảnh về giữa.
+    if (!from.alone) { paint(0, true); return; }
     const dx = middle.x - from.middle.x;
     const dy = middle.y - from.middle.y;
     if (onClose && dy > CLOSE_PX && dy > Math.abs(dx)) { onClose(); return; }

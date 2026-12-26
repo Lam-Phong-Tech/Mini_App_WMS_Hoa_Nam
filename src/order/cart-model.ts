@@ -1,6 +1,6 @@
 import { toListPrice, toPackSize, toPriceTiers } from "@/services/backend-public-mappers";
 import { DEFAULT_ORDER_LIMITS, getOrderUnit, getPurchaseMode, OrderLineDraft } from "@/services/order-service";
-import { PriceTierDto, ProductCardDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
+import { PriceTierDto, ProductCardDto, ProductDetailDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
 import { getTierPrice } from "./pricing";
 
 export const MAX_CART_LINES = DEFAULT_ORDER_LIMITS.maxItems;
@@ -151,11 +151,12 @@ export interface CartRefreshResult {
 /**
  * Applies the latest public records (D13 lookup by product id). Lines for a
  * product without variants take the fresh price and availability; a product
- * that is missing or no longer IN_STOCK is marked unavailable. Variant lines
- * keep their price (the lookup returns cards without variants) unless the
- * whole product disappeared.
+ * that is missing or no longer IN_STOCK is marked unavailable. The lookup returns
+ * cards without variants, so variant lines need the product `details`; a line whose
+ * detail could not be read keeps its price.
  */
-export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto): CartRefreshResult => {
+export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto, details: ProductDetailDto[] = []): CartRefreshResult => {
+  const detailById = new Map(details.map((detail) => [detail.product_id.toLowerCase(), detail]));
   const byId = new Map(lookup.items.map((item) => [item.product_id.toLowerCase(), item]));
   const missing = new Set(lookup.missing_ids.map((id) => id.toLowerCase()));
   const priceChanged: string[] = [];
@@ -165,11 +166,14 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto):
     if (missing.has(id)) return { ...line, unavailable: true };
     const fresh = byId.get(id);
     if (!fresh) return line;
+    const detail = line.variantId ? detailById.get(id) : undefined;
+    const variant = detail?.variants?.find((item) => item.variant_id === line.variantId);
+    if (detail && !variant) return { ...line, unavailable: true };
     // The product is back: a variant line flagged earlier can be ordered again.
-    if (line.variantId) return { ...line, product: { ...line.product, ...fresh }, unavailable: undefined };
-    const sellable = getSellable(fresh);
+    if (line.variantId && !variant) return { ...line, product: { ...line.product, ...fresh }, unavailable: getPurchaseMode(fresh.availability) !== "order" || undefined };
+    const sellable = getSellable(fresh, variant);
     if (sellable.unitPrice !== getLineBasePrice(line)) priceChanged.push(line.key);
-    const updated = priceCartLine({ ...line, product: fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });
+    const updated = priceCartLine({ ...line, product: variant ? { ...line.product, ...fresh, availability: sellable.availability } : fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });
     if (updated.unitPrice !== null && updated.unitPrice !== line.unitPrice) priceBefore[line.key] = line.unitPrice;
     return updated;
   });

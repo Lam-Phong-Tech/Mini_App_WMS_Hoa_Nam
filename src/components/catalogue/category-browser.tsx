@@ -9,13 +9,20 @@ import { ProductGrid } from "@/components/catalogue/product-grid";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { UiIcon } from "@/components/ui-icon";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useProductResults } from "@/hooks/use-product-results";
 import { useNavigate } from "@/motion/nav";
 import { useAppContext } from "@/state/app-context";
 import { CategoryDto, DomainCode, MediaDto } from "@/types/public-api";
 
 /** Hai hàng thẻ đầy: 2 cột trên điện thoại, 3 cột trên máy bảng dọc, 4 cột khi nằm ngang (cùng mốc với lưới sản phẩm). */
-const getPicks = () => (typeof window === "undefined" || window.innerWidth < 600 ? 4 : window.innerWidth < 1000 ? 6 : 8);
+const usePicks = (): number => {
+  const tablet = useMediaQuery("(min-width: 600px)");
+  const wide = useMediaQuery("(min-width: 1000px)");
+  return wide ? MAX_PICKS : tablet ? 6 : 4;
+};
+/** Luôn hỏi máy chủ đủ cho màn rộng nhất: xoay máy chỉ hiện thêm bớt, không gọi lại. */
+const MAX_PICKS = 8;
 /** Vuốt lướt qua nhiều danh mục thì chỉ tải sản phẩm của danh mục dừng lại. */
 const SETTLE_MS = 240;
 /** Danh mục đang xem của từng nhóm, để quay lại từ trang sản phẩm thì vẫn ở đúng chỗ. */
@@ -27,11 +34,11 @@ const listPath = (category: CategoryDto) => `/products${serializeProductQuery({ 
 const CategoryPicks = ({ category, swap, onCover }: { category: CategoryDto; swap: boolean; onCover: (code: string, media: MediaDto) => void }) => {
   const navigate = useNavigate();
   const { api, phase, catalogueGeneration } = useAppContext();
-  const [limit] = useState(getPicks);
+  const picks = usePicks();
   // Danh mục biết chắc chưa có hàng thì không cần hỏi máy chủ.
   const vacant = category.product_count === 0;
-  const results = useProductResults(api, { domain: category.domain, category: category.code, limit }, phase === "ready" && !vacant, limit, limit, "category-picks", catalogueGeneration);
-  const products = getPublicProducts(results.loadedProducts).slice(0, limit);
+  const results = useProductResults(api, { domain: category.domain, category: category.code, limit: MAX_PICKS }, phase === "ready" && !vacant, MAX_PICKS, MAX_PICKS, "category-picks", catalogueGeneration);
+  const products = getPublicProducts(results.loadedProducts).slice(0, picks);
   const name = visibleText(category.display_name) ?? "Danh mục này";
   const cover = products.find((product) => product.cover_media?.type === "IMAGE")?.cover_media;
   useEffect(() => { if (cover) onCover(category.code, cover); }, [category.code, cover, onCover]);
@@ -39,7 +46,7 @@ const CategoryPicks = ({ category, swap, onCover }: { category: CategoryDto; swa
   // Đã hiện hết thì không mời "Xem cả 3 sản phẩm" để rồi mở ra đúng 3 sản phẩm đó.
   const more = results.failure || !category.product_count || category.product_count > products.length;
   return <section className={`category-picks${swap ? " category-picks--swap" : ""}`} aria-label={`Sản phẩm: ${name}`} aria-busy={loading}>
-    {loading && !products.length ? <CatalogueSkeleton cards={limit / 2} /> : null}
+    {loading && !products.length ? <CatalogueSkeleton cards={picks / 2} /> : null}
     {products.length ? <ProductGrid products={products} returnPath={`/categories?domain=${category.domain}`} label={`Sản phẩm: ${name}`} loadedCount={products.length} /> : null}
     {!loading && !products.length ? <div className="category-picks__empty">
       <p>{results.failure ? "Chưa tải được sản phẩm của danh mục này." : "Danh mục này chưa có hàng trên app. Cho Hoa\u00a0Nam biết bạn cần gì, nhân viên sẽ tìm giúp."}</p>

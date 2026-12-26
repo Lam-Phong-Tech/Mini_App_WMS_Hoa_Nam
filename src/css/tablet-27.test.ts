@@ -38,7 +38,7 @@ describe("Máy tính bảng", () => {
   });
 
   it("giỏ và chi tiết đơn chia hai cột, tóm tắt dính ngay dưới đầu trang khi màn đủ cao", () => {
-    expect(tablet).toMatch(/:is\(\.order-screen--cart, \.order-screen--detail\) \.order-layout \{ grid-template-columns: minmax\(0, 1fr\) minmax\(290px, 350px\)/);
+    expect(tablet).toMatch(/:is\(\.order-screen--cart, \.order-screen--detail\) \.order-layout \{ grid-template-columns: minmax\(328px, 1fr\) minmax\(270px, 350px\)/);
     expect(css).toMatch(/@media \(min-width: 701px\) and \(min-height: 821px\) \{[^}]*\.order-summary \{ position: sticky; top: calc\(var\(--hn-header-h, 60px\) \+ 16px\)/);
     // Gợi ý thêm đứng ngoài khung hai cột, chiếm trọn hàng ở mọi cỡ máy.
     expect(page("order")).toMatch(/<\/aside>\s*<\/div>[^<]*<CartSuggestions/);

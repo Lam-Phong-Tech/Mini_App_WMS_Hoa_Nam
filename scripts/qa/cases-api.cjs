@@ -64,8 +64,8 @@ module.exports = [
   },
   {
     id: "TC_API_003", layer: L, kind: "Edge", env: "http", name: "Sửa đơn sau lần gửi lỗi thì dùng Idempotency-Key mới",
-    pre: "Lần gửi đầu bị rớt mạng.", steps: "1. Đặt hàng (rớt mạng)<br>2. Mở lại Thời gian nhận, đổi ghi chú<br>3. Đặt lại",
-    expected: "Nội dung khác nên khóa khác (không bị máy chủ trả 409 do trùng khóa khác nội dung).",
+    pre: "Lần gửi đầu bị rớt mạng.", steps: "1. Đặt hàng (rớt mạng)<br>2. Mở lại Thời gian nhận, đổi ghi chú<br>3. Đặt lại, xác nhận “Vẫn đặt đơn này”",
+    expected: "App nói đơn trước có thể đã tới; khách xác nhận mới gửi. Nội dung khác nên khóa khác (không bị máy chủ trả 409 do trùng khóa khác nội dung).",
     run: async (t) => {
       const session = await t.open({ fakeApi: true });
       let offline = true;
@@ -78,7 +78,12 @@ module.exports = [
       await session.page.fill("#order-note", "Đổi ghi chú sau lần lỗi");
       expect(await session.page.inputValue("#order-note") === "Đổi ghi chú sau lần lỗi", "Không sửa được ghi chú");
       await flows.review(session);
-      await flows.placeOrder(session);
+      // Đơn trước có thể đã tới nơi: app hỏi một lần rồi mới gửi bản mới.
+      const sent = orderPosts(session).length;
+      await flows.placeOrder(session, { expectSuccess: false });
+      expect(/có thể đã tới/.test(await flows.failure(session.page)) && orderPosts(session).length === sent, "Đơn đã sửa được gửi mà chưa hỏi khách");
+      await session.page.locator(".order-sticky-bar .order-place", { hasText: "Vẫn đặt đơn này" }).click();
+      await flows.orderCode(session.page);
       const posts = orderPosts(session);
       const [first, last] = [posts[0], posts.at(-1)];
       expect(first.headers["idempotency-key"] !== last.headers["idempotency-key"], "Nội dung đổi nhưng vẫn dùng khóa cũ");

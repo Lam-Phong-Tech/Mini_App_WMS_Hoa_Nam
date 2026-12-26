@@ -9,7 +9,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useHeldResults, useProductResults } from "@/hooks/use-product-results";
 import { useAppContext } from "@/state/app-context";
 import { DomainCode, ProductCardDto } from "@/types/public-api";
-import { INPUT_LIMITS, limitTyping, SEARCH_PLACEHOLDER } from "@/validation/text-input";
+import { INPUT_LIMITS, limitTyping, SEARCH_FIELD_PROPS, SEARCH_PLACEHOLDER } from "@/validation/text-input";
 
 const PICK_PAGE = 50;
 /** Danh mục có từng này máy trở lên thì mới cần ô tìm. */
@@ -28,7 +28,7 @@ export const ModelSearchField = ({ value, onChange }: { value: string; onChange:
   return <label className="sheet-search">
     <UiIcon name="search" size={20} />
     <input ref={inputRef} type="search" enterKeyHint="search" value={value} placeholder={SEARCH_PLACEHOLDER} aria-label="Tìm model trong danh mục"
-      maxLength={INPUT_LIMITS.search} autoComplete="off" onChange={(event) => onChange(limitTyping(event.target.value, INPUT_LIMITS.search))}
+      maxLength={INPUT_LIMITS.search} {...SEARCH_FIELD_PROPS} onChange={(event) => onChange(limitTyping(event.target.value, INPUT_LIMITS.search))}
       onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur(); }} />
     {value ? <button type="button" aria-label="Xóa chữ đã gõ" onClick={() => { onChange(""); inputRef.current?.focus(); }}><UiIcon name="x" size={18} /></button> : null}
   </label>;

@@ -26,6 +26,10 @@ interface ProductGalleryProps {
 
 const ZOOM_STEP = 0.5;
 
+/** Vuốt ngang rõ ràng mới sang ảnh khác; cuộn trang hơi chéo thì không. */
+export const getPhotoStep = (dx: number, dy: number): 1 | -1 | 0 =>
+  Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? 1 : -1) : 0;
+
 const openMedia = (media: MediaDto): void => {
   if (!isPublicMediaUrl(media.url)) return;
   void loadNativeZaloSdk().then((sdk) => sdk?.openWebview({ url: media.url, config: { style: "normal" } })).catch(() => {
@@ -106,7 +110,7 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, a
   const [ownIndex, setOwnIndex] = useState(0);
   const setActiveIndex = onIndexChange ?? setOwnIndex;
   const activeIndex = Math.min(index ?? ownIndex, Math.max(media.length - 1, 0));
-  const swipeStart = useRef<number | null>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const activeMedia = media[activeIndex] ?? null;
@@ -127,12 +131,17 @@ export const ProductGallery = ({ product, galleryMode = false, variant = null, a
       className={`pd-photo${broken ? " pd-photo--broken" : ""}`}
       // Khách hay chạm thẳng vào ảnh; bàn phím và trình đọc màn hình dùng nút "Xem ảnh lớn" bên cạnh.
       onClick={isImage && !broken ? onOpen : undefined}
-      onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientX ?? null; }}
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        swipeStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+      }}
+      onTouchCancel={() => { swipeStart.current = null; }}
       onTouchEnd={(event) => {
         const from = swipeStart.current;
-        const to = event.changedTouches[0]?.clientX;
+        const to = event.changedTouches[0];
         swipeStart.current = null;
-        if (from !== null && to !== undefined && Math.abs(to - from) >= 40 && media.length >= 2) step(to < from ? 1 : -1);
+        const by = from && to && !event.touches.length && media.length >= 2 ? getPhotoStep(to.clientX - from.x, to.clientY - from.y) : 0;
+        if (by) step(by);
       }}
     >
       {broken ? <button type="button" onClick={retry}><UiIcon name="imageOff" size={48} strokeWidth={1.4} />Chưa tải được ảnh<b>Chạm để thử lại</b></button>

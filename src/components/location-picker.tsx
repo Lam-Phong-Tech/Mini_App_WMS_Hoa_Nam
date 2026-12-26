@@ -1,4 +1,4 @@
-import { INPUT_LIMITS, keepNames, limitTyping } from "@/validation/text-input";
+import { INPUT_LIMITS, keepNames, limitTyping, SEARCH_FIELD_PROPS } from "@/validation/text-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
@@ -97,7 +97,7 @@ export const LocationPicker = ({ id, label, placeholder, items, value, disabled,
         {context ? <p className="location-sheet__context"><span>Thuộc <b>{keepNames(context.name)}</b></span><button type="button" className="stage-link" onClick={() => { setOpen(false); window.setTimeout(context.onChange, 0); }}>Đổi tỉnh</button></p> : null}
         <label className="sheet-search">
           <UiIcon name="search" size={20} />
-          <input ref={searchRef} type="search" enterKeyHint="search" value={query} placeholder={`Tìm ${total ?? "nhanh"}`} aria-label={`Tìm ${label.toLocaleLowerCase("vi")}`} maxLength={INPUT_LIMITS.search} autoComplete="off" onChange={(event) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))} />
+          <input ref={searchRef} type="search" enterKeyHint="search" value={query} placeholder={`Tìm ${total ?? "nhanh"}`} aria-label={`Tìm ${label.toLocaleLowerCase("vi")}`} maxLength={INPUT_LIMITS.search} {...SEARCH_FIELD_PROPS} onChange={(event) => setQuery(limitTyping(event.target.value, INPUT_LIMITS.search))} />
           {query ? <button type="button" aria-label="Xóa chữ đã gõ" onClick={() => { setQuery(""); searchRef.current?.focus(); }}><UiIcon name="x" size={18} /></button> : null}
         </label>
       </>}>

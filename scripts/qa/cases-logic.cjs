@@ -454,7 +454,7 @@ module.exports = [
   {
     id: "TC_BL_026", layer: L, kind: "Edge", env: "mock", name: "Đơn chỉ có hàng chờ báo giá: không hiện 0 ₫, đặt được, mọi màn ghi \"Chờ báo giá\"",
     pre: "Giỏ chỉ có Bàn cắt gạch D211508 (chưa có giá).", steps: "1. Mở giỏ<br>2. Điền người nhận, đặt hàng<br>3. Xem màn thành công và chi tiết đơn",
-    expected: "Tổng tiền ghi \"Chờ báo giá\" ở giỏ, màn thành công và chi tiết đơn; không đâu có \"0 ₫\"; không hiện dòng còn thiếu bao nhiêu để miễn phí giao hàng.",
+    expected: "Tổng tiền ghi \"Chờ báo giá\" ở giỏ, màn thành công, chi tiết đơn và danh sách đơn (kể cả đơn giao tận nơi có phí); không đâu có \"0 ₫\"; không hiện dòng còn thiếu bao nhiêu để miễn phí giao hàng.",
     run: async (t) => {
       const session = await t.open({ width: 384, height: 785 });
       const zero = async (where) => { const text = (await session.text(".hn-content")).replace(/\u00a0/g, " "); expect(!/(^|[^\d.])0 ₫/.test(text), `${where} hiện 0 ₫: ${text.match(/.{0,40}[^\d.]0 ₫/)?.[0]}`); expect(/Chờ báo giá/.test(text), `${where} không ghi Chờ báo giá`); return text; };
@@ -469,6 +469,16 @@ module.exports = [
       await zero("Màn thành công");
       await flows.openOrder(session, code);
       await zero("Chi tiết đơn");
+      // Giao tận nơi có phí giao nên tổng khác 0: danh sách đơn vẫn phải ghi Chờ báo giá.
+      await flows.addBySlug(session, "dev-preview-d211508");
+      await flows.openCheckout(session);
+      await flows.fillRecipient(session, { method: "DELIVERY" });
+      await flows.fillDelivery(session);
+      await flows.saveSheet(session.page);
+      const delivered = await flows.placeOrder(session);
+      await session.go("/orders", 900);
+      const money = (await session.page.locator(".order-peek", { hasText: delivered }).locator(".order-peek__foot strong").innerText()).trim();
+      expect(money === "Chờ báo giá", `Danh sách đơn ghi ${money}`);
       return `đơn ${code}: Chờ báo giá ở giỏ, màn thành công và chi tiết đơn`;
     },
   },

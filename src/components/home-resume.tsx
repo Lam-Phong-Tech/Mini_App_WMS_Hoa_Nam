@@ -1,4 +1,3 @@
-import { RailSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { useReorder } from "@/components/order-controls";
 import { UiIcon } from "@/components/ui-icon";
@@ -12,25 +11,26 @@ import { useOrderCart } from "@/state/order-context";
 import { useProductLibrary } from "@/state/product-library-context";
 
 const RECENT_LIMIT = 8;
+const NO_IDS: string[] = [];
 
 /**
  * "Tiếp tục của bạn" ở trang chủ: mua lại đơn gần nhất (khi giỏ trống; giỏ còn hàng đã
  * có thanh giỏ thu nhỏ), và xem tiếp các sản phẩm vừa mở. Chỉ dùng dữ liệu
- * thật đã lưu trên máy; chưa có gì thì không hiện.
+ * thật đã lưu trên máy; chưa có gì thì không hiện. `booting`: app đang mở, giữ đúng chỗ mà chưa gọi máy chủ.
  */
-export const HomeResume = () => {
+export const HomeResume = ({ booting = false }: { booting?: boolean }) => {
   const navigate = useNavigate();
   const cart = useOrderCart();
   const { api, catalogueGeneration } = useAppContext();
   const { recentIds, reconcileMissing } = useProductLibrary();
-  const recent = useLibraryProducts(api, recentIds.slice(0, RECENT_LIMIT), reconcileMissing, catalogueGeneration);
+  const recent = useLibraryProducts(api, booting ? NO_IDS : recentIds.slice(0, RECENT_LIMIT), reconcileMissing, catalogueGeneration);
   const { reorder, pending } = useReorder();
   const railRef = useRailMemory("Sản phẩm đã xem");
 
   const lines = cart?.lines ?? [];
   const lastOrder = !lines.length ? cart?.history.find((entry) => entry.lines?.length) : undefined;
   // Có sản phẩm đã xem thì giữ sẵn chỗ trong lúc tải, để hàng bên dưới không bị đẩy xuống.
-  const waiting = recentIds.length > 0 && recent.phase === "loading" && !recent.products.length;
+  const waiting = recentIds.length > 0 && (booting || recent.phase === "loading") && !recent.products.length;
   if (!lastOrder && !recent.products.length && !waiting) return null;
 
   return <section className="home-resume" aria-label="Tiếp tục của bạn">
@@ -46,7 +46,10 @@ export const HomeResume = () => {
 
     {waiting ? <div className="home-resume__recent" aria-busy="true" aria-label="Đang tải sản phẩm đã xem">
       <div className="order-section-heading"><h2>Sản phẩm đã xem</h2></div>
-      <RailSkeleton />
+      {/* Đúng khung của thẻ thật (ảnh, hai dòng tên, giá) nên sản phẩm về không làm hàng dưới nhảy. */}
+      <ul aria-hidden="true">{recentIds.slice(0, 3).map((id) => <li key={id}><button type="button" tabIndex={-1} disabled>
+        <span className="public-image is-loading" /><span>{"\u00a0"}<br />{"\u00a0"}</span>{cart ? <b>{"\u00a0"}</b> : null}
+      </button></li>)}</ul>
     </div> : null}
     {recent.products.length ? <div className="home-resume__recent">
       <div className="order-section-heading">

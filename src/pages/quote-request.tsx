@@ -20,7 +20,7 @@ import { useProductDetail, useRelatedProducts } from "@/hooks/use-product-detail
 import { useLibraryProducts } from "@/hooks/use-library-products";
 import { expectsOrdering } from "@/config/ordering";
 import { getFoundationRoute } from "@/routes";
-import { createQuoteIdempotencyKeyTracker, createQuoteSubmissionGuard, getShortRequestId, getVietnamesePhoneValidationError, QuoteDraftInput, validateQuoteDraft } from "@/services/quote-service";
+import { createQuoteSubmissionGuard, getShortRequestId, getVietnamesePhoneValidationError, QuoteDraftInput, validateQuoteDraft } from "@/services/quote-service";
 import { useAppContext } from "@/state/app-context";
 import { useOrderCart } from "@/state/order-context";
 import { QuoteRamDraft, useQuoteWorkflow } from "@/state/quote-workflow-context";
@@ -88,6 +88,7 @@ const QuoteRequestPage = () => {
     addReceipt,
     maxItems,
     maxQuantity,
+    idempotencyKeys,
   } = useQuoteWorkflow();
   const [form, setForm] = useState<QuoteRamDraft>(savedDraft);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -100,7 +101,6 @@ const QuoteRequestPage = () => {
   const successRef = useRef<HTMLHeadingElement>(null);
   const [privacyInfoOpen, setPrivacyInfoOpen] = useState(false);
   const [privacyShown, privacyClosing] = useLingering(privacyInfoOpen || null);
-  const idempotencyKeys = useRef(createQuoteIdempotencyKeyTracker());
   const guard = useRef(createQuoteSubmissionGuard());
   const retryAttempt = useRef<{ payload: QuoteRequestInput; idempotencyKey: string } | null>(null);
   const query = new URLSearchParams(location.search);
@@ -224,6 +224,8 @@ const QuoteRequestPage = () => {
     setSubmitting(false);
     if (isApiSuccess(response) && response.data.status === "RECEIVED" && response.data.request_id) {
       retryAttempt.current = null;
+      // Đã nhận xong: khách chủ ý gửi thêm một yêu cầu giống vậy thì vẫn được.
+      idempotencyKeys.forget(attempt.payload);
       addReceipt({
         request_id: response.data.request_id,
         status: response.data.status,
@@ -252,7 +254,7 @@ const QuoteRequestPage = () => {
     }
     if (!isApiSuccess(response)) {
       if (response.errors) setFieldErrors(response.errors);
-      if (response.error_code === "IDEMPOTENCY_CONFLICT") idempotencyKeys.current.forget(attempt.payload);
+      if (response.error_code === "IDEMPOTENCY_CONFLICT") idempotencyKeys.forget(attempt.payload);
       setResponseFailure(response);
     }
   };
@@ -290,7 +292,7 @@ const QuoteRequestPage = () => {
     }
     const payload = { ...validation.value, privacy_version: privacyVersion };
     // Cùng nội dung thì cùng khóa chống trùng, nên "Gửi lại" không tạo thêm yêu cầu.
-    const attempt = { payload, idempotencyKey: idempotencyKeys.current.getKey(payload) };
+    const attempt = { payload, idempotencyKey: idempotencyKeys.getKey(payload) };
     const again = retryAttempt.current?.idempotencyKey === attempt.idempotencyKey;
     retryAttempt.current = attempt;
     await submitAttempt(attempt, again ? "retry" : "new");
@@ -360,7 +362,7 @@ const QuoteRequestPage = () => {
           {photoOf(row)}
           <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}
             {row.gone ? stoppedOf(row) : <>
-              {ordering && row.price ? <small>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</small> : null}
+              {ordering && (row.product || row.price !== undefined) ? <small>{typeof row.price === "number" ? <>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</> : "Liên hệ báo giá"}</small> : null}
               {counted ? quantityOf(row) : null}
             </>}</span>
           {quoteItems.length > 1 && !row.gone ? <button type="button" disabled={submitting} onClick={() => removeSelectedItem(row.id)} aria-label={`Bỏ ${row.name}`}><UiIcon name="x" size={18} /></button> : null}

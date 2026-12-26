@@ -1,6 +1,6 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "zmp-ui";
-import { INPUT_LIMITS, limitTyping, SEARCH_PLACEHOLDER } from "@/validation/text-input";
+import { INPUT_LIMITS, limitTyping, SEARCH_FIELD_PROPS, SEARCH_PLACEHOLDER } from "@/validation/text-input";
 import { isReturningFromBack, useBack, useNavigate, useReplaceSearch } from "@/motion/nav";
 
 import {
@@ -160,7 +160,7 @@ const SearchPage = () => {
         onKeyDown={handleSearchKeyDown}
         placeholder={SEARCH_PLACEHOLDER}
         enterKeyHint="search"
-        autoComplete="off"
+        {...SEARCH_FIELD_PROPS}
         maxLength={INPUT_LIMITS.search}
       />
       {searchInput

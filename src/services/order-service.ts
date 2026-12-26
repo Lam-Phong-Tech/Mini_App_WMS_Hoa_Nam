@@ -49,22 +49,32 @@ export const getOrderFingerprint = (input: PublicOrderInput): string => JSON.str
   items: [...input.items].sort((first, second) => first.product_id.localeCompare(second.product_id)),
 });
 
-/** One key per identical order for the life of the app session, so the same
- * order sent twice (double tap, retry after timeout) is created only once. */
-export const createOrderIdempotencyKeyTracker = (createKey: () => string = generateOrderIdempotencyKey) => {
-  const keysByFingerprint = new Map<string, string>();
+export interface OrderAttempt { payload: PublicOrderInput; key: string }
+
+/** One key per identical order, so the same order sent twice (double tap, retry
+ * after timeout, app reopened) is created only once. The payload is kept with its
+ * key: the server refuses a known key with a different body, even a reordered one.
+ * `recall` finds the key of an order sent before the app was closed. */
+export const createOrderIdempotencyKeyTracker = (
+  createKey: () => string = generateOrderIdempotencyKey,
+  recall: (fingerprint: string) => { key: string; items: string[] } | null = () => null,
+) => {
+  const attempts = new Map<string, OrderAttempt>();
   return {
-    getKey(input: PublicOrderInput): string {
+    getAttempt(input: PublicOrderInput): OrderAttempt {
       const fingerprint = getOrderFingerprint(input);
-      const existing = keysByFingerprint.get(fingerprint);
+      const existing = attempts.get(fingerprint);
       if (existing) return existing;
-      const key = createKey();
-      keysByFingerprint.set(fingerprint, key);
-      return key;
+      const sent = recall(fingerprint);
+      const attempt = sent
+        ? { key: sent.key, payload: { ...input, items: [...input.items].sort((first, second) => sent.items.indexOf(first.product_id) - sent.items.indexOf(second.product_id)) } }
+        : { key: createKey(), payload: input };
+      attempts.set(fingerprint, attempt);
+      return attempt;
     },
     /** After IDEMPOTENCY_CONFLICT the payload must get a fresh key. */
     forget(input: PublicOrderInput): void {
-      keysByFingerprint.delete(getOrderFingerprint(input));
+      attempts.delete(getOrderFingerprint(input));
     },
   };
 };
@@ -380,7 +390,9 @@ export type OrderFailureKind =
   | "rate-limited"
   /** No reliable answer: the order may exist. Retry with the SAME key. */
   | "network"
-  | "unknown";
+  | "unknown"
+  /** Đơn trước có thể đã tới nơi mà đơn này khác nội dung: hỏi khách trước khi gửi thêm. */
+  | "unsure";
 
 export interface OrderFailureAction {
   kind: OrderFailureKind;
