@@ -65,13 +65,16 @@ const waitHttp = async (url, timeoutMs = 90_000) => {
   throw new Error(`Máy chủ không lên: ${url}`);
 };
 
+// Gọi thẳng Vite bằng Node: chạy được trên cả Linux lẫn Windows, và tắt đúng tiến trình mình mở.
+const VITE = path.join(ROOT, "node_modules", "vite", "bin", "vite.js");
+
 const startVite = async (mode, port, env = {}) => {
-  const child = spawn("npx", ["vite", "--mode", mode, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], {
-    cwd: ROOT, env: { ...process.env, ...env }, stdio: "ignore", detached: true,
+  const child = spawn(process.execPath, [VITE, "--mode", mode, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], {
+    cwd: ROOT, env: { ...process.env, ...env }, stdio: "ignore",
   });
   const origin = `http://127.0.0.1:${port}`;
   await waitHttp(`${origin}/home`);
-  return { origin, stop: () => { try { process.kill(-child.pid, "SIGTERM"); } catch { /* đã tắt */ } } };
+  return { origin, stop: () => { child.kill(); } };
 };
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".ico": "image/x-icon" };
@@ -84,7 +87,7 @@ const DIST_FILES = "/zadn/zapps/qa/1";
 /** Build bản thật (máy chủ mẫu, không trễ giả) rồi phục vụ tĩnh có gzip như CDN/Zalo. */
 const startDist = async (port) => {
   const outDir = path.join(TMP, "dist");
-  execFileSync("npx", ["vite", "build", "--mode", "order-preview", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error"], {
+  execFileSync(process.execPath, [VITE, "build", "--mode", "order-preview", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error"], {
     cwd: ROOT, env: { ...process.env, VITE_DEV_MOCK_LATENCY_MS: "0" }, stdio: "ignore",
   });
   const server = http.createServer((request, response) => {

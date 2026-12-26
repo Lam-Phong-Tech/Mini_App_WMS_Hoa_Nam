@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 
 const native = readFileSync(new URL("./uat-native-safe-area.scss", import.meta.url), "utf8");
 const entry = readFileSync(new URL("../app.ts", import.meta.url), "utf8");
+const runtime = readFileSync(new URL("../services/zalo-runtime.ts", import.meta.url), "utf8");
 const legacy = readFileSync(new URL("./hoa-nam-theme.scss", import.meta.url), "utf8");
 
 describe("native capsule clearance regression guards", () => {
   it("keeps native Zalo status and iOS bottom safe areas managed by the SDK", () => {
-    expect(entry).toContain('sdk?.configAppView({');
-    expect(entry).toContain('statusBarType: "normal"');
-    expect(entry).toContain("hideIOSSafeAreaBottom: false");
+    expect(entry).toContain("startNativeChrome()");
+    expect(runtime).toContain('statusBarType: "normal"');
+    expect(runtime).toContain("hideIOSSafeAreaBottom: false");
     expect(legacy).toContain("--hn-zalo-capsule-clearance: clamp(88px, 23vw, 104px)");
   });
   it("scopes every new declaration to the native host so browser parity is unaffected", () => {

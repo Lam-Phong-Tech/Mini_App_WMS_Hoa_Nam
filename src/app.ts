@@ -55,7 +55,7 @@ import { createRoot } from "react-dom/client";
 // Mount the app
 import Layout from "@/components/layout";
 import { watchTextScale } from "@/config/text-scale";
-import { isZaloNativeHost, loadNativeZaloSdk } from "@/services/zalo-runtime";
+import { isZaloNativeHost, startNativeChrome } from "@/services/zalo-runtime";
 
 // Expose app configuration
 import appConfig from "../app-config.json";
@@ -80,22 +80,7 @@ document.documentElement.dataset.previewFrame = import.meta.env.DEV && window.pa
 // particular iPhone or Android status/navigation bar in CSS. CSS consumes the
 // resulting `env(safe-area-inset-*)` values when the WebView exposes them.
 // This API is native-only; a browser preview keeps the zero-inset baseline.
-if (isZaloHost) {
-  void loadNativeZaloSdk().then((sdk) => sdk?.configAppView({
-    // Android Zalo WebViews do not consistently expose CSS safe-area env()
-    // values. A normal native status bar reserves its own viewport space so
-    // the app header cannot render underneath system icons.
-    statusBarType: "normal",
-    headerColor: "#062C3D",
-    headerTextColor: "white",
-    actionBar: { hide: true },
-    hideIOSSafeAreaBottom: false,
-    hideAndroidBottomNavigationBar: false,
-  })).catch(() => {
-    // Older Zalo versions still honor the static app config. The layout keeps
-    // using official CSS safe-area insets without a device-specific fallback.
-  });
-}
+startNativeChrome();
 
 watchTextScale();
 const root = createRoot(document.getElementById("app")!);

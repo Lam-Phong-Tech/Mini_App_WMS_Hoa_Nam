@@ -25,7 +25,7 @@ export const HomeResume = () => {
   const { recentIds, reconcileMissing } = useProductLibrary();
   const recent = useLibraryProducts(api, recentIds.slice(0, RECENT_LIMIT), reconcileMissing, catalogueGeneration);
   const { reorder, pending } = useReorder();
-  const railRef = useRailMemory("Xem tiếp");
+  const railRef = useRailMemory("Sản phẩm đã xem");
 
   const lines = cart?.lines ?? [];
   const lastOrder = !lines.length ? cart?.history.find((entry) => entry.lines?.length) : undefined;
@@ -45,23 +45,23 @@ export const HomeResume = () => {
     </div> : null}
 
     {waiting ? <div className="home-resume__recent" aria-busy="true" aria-label="Đang tải sản phẩm đã xem">
-      <div className="order-section-heading"><h2>Xem tiếp</h2></div>
+      <div className="order-section-heading"><h2>Sản phẩm đã xem</h2></div>
       <RailSkeleton />
     </div> : null}
     {recent.products.length ? <div className="home-resume__recent">
       <div className="order-section-heading">
-        <h2>Xem tiếp</h2>
+        <h2>Sản phẩm đã xem</h2>
         <button type="button" className="stage-link" aria-label="Tất cả sản phẩm đã xem" onClick={() => navigate("/recent", { animate: false })}>Tất cả<UiIcon name="chevronRight" size={18} /></button>
       </div>
       <ul ref={railRef}>{recent.products.map((product) => <li key={product.product_id}>
         <button type="button" onClick={(event) => {
           const image = event.currentTarget.querySelector<HTMLImageElement>("img");
           const name = getProductDisplayName(product) ?? product.name;
-          navigate.hero(createProductDetailPath(product.slug, "/home"), image, { slug: product.slug, src: image?.currentSrc ?? "", name });
+          navigate.hero(createProductDetailPath(product.slug, "/home"), image, { slug: product.slug, src: image?.getAttribute("src") ?? "", name });
         }}>
           <PublicImage media={product.cover_media} alt="" className="home-resume__photo" />
           <span>{getProductDisplayName(product) ?? product.name}</span>
-          {cart && typeof product.price === "number" ? <b>{formatOrderMoney(product.price)}</b> : null}
+          {cart ? <b>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</b> : null}
         </button>
       </li>)}</ul>
     </div> : null}

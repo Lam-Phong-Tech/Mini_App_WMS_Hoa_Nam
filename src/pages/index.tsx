@@ -22,7 +22,7 @@ import { AppShell } from "@/components/app-shell";
 import { BrandLogo, BrandMark } from "@/components/brand-logo";
 import { useOrderCart } from "@/state/order-context";
 import { PromotionStrip } from "@/components/promotion-strip";
-import { HeroSkeleton, HomeHeroCarousel } from "@/components/home-hero-carousel";
+import { HomeHero } from "@/components/home-hero-carousel";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
 import { HomeResume } from "@/components/home-resume";
@@ -216,11 +216,10 @@ const HomePage = () => {
     .filter((product) => product.availability === "IN_STOCK")
     .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price))), HERO_PRODUCT_LIMIT);
   return (
-    <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} onContentTouchEnd={pullToRefresh.onTouchEnd}>
-      {heroSlides.length || !catalogueLoading ? <HomeHeroCarousel slides={heroSlides} ordering={ordering} /> : <HeroSkeleton />}
-
-      {/* Kéo để làm mới: huy hiệu logo bám theo tay kéo, đập nhịp trong lúc tải lại. */}
-      <div ref={pullToRefresh.indicatorRef} className={`pull-refresh-badge${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><BrandMark decorative /></div>
+    <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart}>
+      {/* Kéo để làm mới: một dải riêng dưới đầu trang mở ra theo tay kéo, đẩy banner xuống nên không đè lên gì. */}
+      <div ref={pullToRefresh.indicatorRef} className={`pull-refresh${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><span className="pull-refresh__badge"><BrandMark decorative /></span></div>
+      <HomeHero slides={heroSlides} loading={catalogueLoading} ordering={ordering} />
       {pullToRefresh.pulling ? <p className="order-visually-hidden" role="status">Đang tải lại…</p> : null}
 
       <div className="stage-sheet">

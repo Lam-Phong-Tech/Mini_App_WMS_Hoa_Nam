@@ -47,7 +47,7 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
           if (onOpen) { onOpen(product); return; }
           // Ảnh thẻ "bay" thành ảnh lớn của trang chi tiết.
           const image = event.currentTarget.querySelector<HTMLImageElement>(".product-card__media img");
-          navigate.hero(createProductDetailPath(product.slug, returnPath), image, { slug: product.slug, src: image?.currentSrc ?? "", name: getProductDisplayName(product) ?? product.name });
+          navigate.hero(createProductDetailPath(product.slug, returnPath), image, { slug: product.slug, src: image?.getAttribute("src") ?? "", name: getProductDisplayName(product) ?? product.name });
         }}
         aria-label={`Xem ${product.name}`}
       >

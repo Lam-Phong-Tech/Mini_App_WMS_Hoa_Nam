@@ -9,6 +9,7 @@ import { getProductDisplayName, isPreorderAvailability, keepUnits } from "@/cata
 import { createProductSelectionSnapshot } from "@/catalogue/product-identity";
 import { AppShell } from "@/components/app-shell";
 import { BottomSheet, useLingering } from "@/components/bottom-sheet";
+import { PrivacySheet } from "@/components/privacy-sheet";
 import { ChipChoice } from "@/components/chip-choice";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { ProductRail } from "@/components/catalogue/product-rail";
@@ -36,7 +37,6 @@ import {
   validateOrderDraft,
 } from "@/services/order-service";
 import { openDeviceDialer } from "@/services/phone-dialer";
-import { openExternal } from "@/services/floating-support-actions";
 import { loadProvinces, loadWards } from "@/services/address-kit";
 import { LocationPicker, matchLocation } from "@/components/location-picker";
 import { PublicApiAdapter } from "@/services/public-api";
@@ -271,6 +271,7 @@ export const OrderCartPage = () => {
   const [errors, setErrors] = useState<OrderFieldErrors>({});
   const [failure, setFailure] = useState<OrderFailureAction | null>(null);
   const [pending, setPending] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
   /** Thông tin máy chủ vừa từ chối: dòng của nó đỏ và nút chính mở lại đúng tấm đó, tới khi khách sửa. */
   const [rejected, setRejected] = useState<{ sheet: OrderSheetKey; errors: OrderFieldErrors } | null>(null);
   /** Khách đã bấm "Điền thông tin nhận hàng" khi cách nhận còn đang tải: tải xong thì mở tấm luôn. */
@@ -551,7 +552,6 @@ export const OrderCartPage = () => {
 
   const hotline = getPublicHotline(config);
   const { hotlineHref } = getContactTargets(config);
-  const policyUrl = config?.privacy_policy_url;
   // Mở đúng phiên bản của dòng này: giá và dải "Đang có … trong giỏ" khớp với giỏ.
   const openProduct = (line: CartLine) => navigate(`/products/${encodeURIComponent(line.product.slug)}${line.variantId ? `?variant_id=${encodeURIComponent(line.variantId)}` : ""}`, { animate: false });
   const sellableLines = cart.lines.filter((line) => !line.unavailable);
@@ -670,7 +670,7 @@ export const OrderCartPage = () => {
           <label className="order-acknowledge"><input type="checkbox" checked={draft.consent} disabled={pending} aria-invalid={invalid("consent")} aria-describedby={describedBy("consent")} onChange={(event) => update("consent", event.target.checked)} /><span>{delivery ? "Tôi đồng ý để Hoa\u00a0Nam dùng họ tên, số điện thoại và địa chỉ để xử lý và giao đơn hàng này." : "Tôi đồng ý để Hoa\u00a0Nam dùng họ tên và số điện thoại để xử lý đơn hàng này."}</span></label>
           <FieldError id="consent" errors={errors} />
           {/* Đứng ngoài ô đồng ý: chạm lệch vào chữ không tự tích đồng ý. */}
-          {policyUrl ? <button type="button" className="stage-link order-policy" onClick={() => void openExternal(policyUrl).catch(() => actions?.notify("Chưa mở được chính sách. Vui lòng thử lại", false))}>Xem chính sách dữ liệu</button> : null}
+          <button type="button" className="stage-link order-policy" onClick={() => setPolicyOpen(true)}>Xem chính sách dữ liệu</button>
           {stopNote}
           {placeButton}
           <OrderHelpLine hotline={hotline} hotlineHref={hotlineHref} />
@@ -685,6 +685,7 @@ export const OrderCartPage = () => {
       </div>
     </section>
 
+    <PrivacySheet open={policyOpen} policyUrl={config?.privacy_policy_url} onClose={() => setPolicyOpen(false)} />
     {shownSheet === "recipient" && options ? <BottomSheet className="order-form-sheet" title="Thông tin nhận hàng" closing={sheetClosing} formRef={formRef} onSubmit={submitSheet} onClose={cancelSheet}
       foot={<button type="submit" className="order-button">Xong</button>}>
           <fieldset className="method-switch" aria-invalid={invalid("fulfillment_method")}><legend className="sr-only">Cách nhận hàng</legend>

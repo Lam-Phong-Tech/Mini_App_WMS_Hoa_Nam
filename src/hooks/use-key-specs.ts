@@ -6,8 +6,10 @@ import { isApiSuccess } from "@/types/public-api";
 
 type KeySpecs = ReturnType<typeof getKeySpecs>;
 
-/** Đọc trước máy kế tiếp sau chừng này, để lúc mở app chỉ gọi thêm đúng một lần. */
-const PREFETCH_DELAY_MS = 2000;
+/** Đọc trước máy kế tiếp sau chừng này: xong lượt gọi lúc mở app, và kịp trước khi khách vuốt sang. */
+const PREFETCH_DELAY_MS = 700;
+/** Máy chủ chậm thì banner vẫn hiện sau chừng này, không để cả màn đầu chờ hai dòng thông số. */
+const READY_DEADLINE_MS = 1500;
 
 /** Banner và các carousel thường hiện cùng một máy: đọc một lần, dùng chung cho cả lần mở app. */
 const shared = new WeakMap<object, Map<string, Promise<KeySpecs>>>();
@@ -34,18 +36,34 @@ const readKeySpecs = (api: ReturnType<typeof useAppContext>["api"], slug: string
 
 /**
  * Thông số nổi bật của một máy trên banner. Danh sách sản phẩm không kèm thông số nên đọc từ API chi tiết;
- * `eager` cho máy đang xem, máy kề bên đọc trễ hơn một nhịp để không tranh mạng lúc mở app.
+ * `near`: chỉ khi đó mới gọi mạng (thông số đã đọc rồi thì luôn có ngay từ lượt vẽ đầu); `eager` cho máy đang xem, máy kề bên đọc trễ hơn một nhịp để không tranh mạng lúc mở app.
+ * `null`: chưa đọc xong (nơi gọi vẽ chỗ chờ); mảng rỗng: máy này không có thông số để nêu.
  */
-export const useKeySpecs = (slug: string | undefined, eager: boolean): KeySpecs => {
+export const useKeySpecs = (slug: string, near: boolean, eager: boolean): KeySpecs | null => {
   const { api } = useAppContext();
-  const [specs, setSpecs] = useState<KeySpecs>(() => (slug && settled.get(api)?.get(slug)) || []);
+  const [specs, setSpecs] = useState<KeySpecs | null>(() => settled.get(api)?.get(slug) ?? null);
   useEffect(() => {
-    if (!slug) return undefined;
+    if (!near) return undefined;
     let mounted = true;
     const timer = window.setTimeout(() => {
-      void readKeySpecs(api, slug).then((value) => { if (mounted) setSpecs(value); }, () => undefined);
+      void readKeySpecs(api, slug).then((value) => { if (mounted) setSpecs(value); }, () => { if (mounted) setSpecs([]); });
     }, eager ? 0 : PREFETCH_DELAY_MS);
     return () => { mounted = false; window.clearTimeout(timer); };
-  }, [api, slug, eager]);
+  }, [api, slug, near, eager]);
   return specs;
+};
+
+/** Thông số của banner đầu đã đọc xong (hoặc đã chờ đủ lâu). Đúng một lần rồi thì giữ, làm mới trang không quay lại khung chờ. */
+export const useKeySpecsReady = (slug: string | undefined): boolean => {
+  const { api } = useAppContext();
+  const [ready, setReady] = useState(() => Boolean(slug && settled.get(api)?.has(slug)));
+  useEffect(() => {
+    if (!slug || ready) return undefined;
+    const done = () => setReady(true);
+    const timer = window.setTimeout(done, READY_DEADLINE_MS);
+    let mounted = true;
+    void readKeySpecs(api, slug).then(() => { if (mounted) done(); }, () => { if (mounted) done(); });
+    return () => { mounted = false; window.clearTimeout(timer); };
+  }, [api, ready, slug]);
+  return ready;
 };

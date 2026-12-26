@@ -5,10 +5,11 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const out = mkdtempSync(join(tmpdir(), "web-preview-"));
-execFileSync("npx", ["vite", "build", "--mode", "order-preview", "--outDir", out, "--emptyOutDir"], {
+execFileSync(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), "build", "--mode", "order-preview", "--outDir", out, "--emptyOutDir"], {
   cwd: root, stdio: "inherit", env: { ...process.env, VITE_MEMORY_ROUTER: "true" },
 });
 

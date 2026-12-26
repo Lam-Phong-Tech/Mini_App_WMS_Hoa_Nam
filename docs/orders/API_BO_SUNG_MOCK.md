@@ -445,7 +445,7 @@ Chạy: `npx vite --mode order-preview`. Dữ liệu mẫu nằm ở `src/servic
 | `FREESHIP` | Giao tận nơi, tiền hàng từ 500.000 ₫, đơn còn phí giao | Miễn phí giao |
 | `THANG8` | — | Đã hết hạn, dùng để thử báo lỗi |
 
-Giá sỉ mẫu: các sản phẩm có `pack_size` (D020501, D130109, D053808, DJZ03-6) giảm 3% từ 1 thùng và 6% từ 5 thùng. Giá niêm yết mẫu có ở DCPL2045, DCZC02-26, DDF07-100 và DCPR16351.
+Giá sỉ mẫu: các sản phẩm có `pack_size` (D020501, D130109, D051612B, DJZ03-6) giảm 3% từ 1 thùng và 6% từ 5 thùng. Giá niêm yết mẫu có ở DCPL2045, DCZC02-26, DDF07-100 và DCPR16351.
 
 "Điền nhanh từ Zalo" ở chế độ DEV trả về **Nguyễn Văn An · 0901234567**, với token dạng `DEV-ZALO-…` dùng được 1 lần.
 

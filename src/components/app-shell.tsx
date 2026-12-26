@@ -98,7 +98,6 @@ interface AppShellProps {
   /** Màn không cần dữ liệu từ máy chủ (Hỗ trợ, Hướng dẫn): mất mạng vẫn hiện đủ, chỉ báo một dòng trên thanh menu. */
   worksOffline?: boolean;
   onContentTouchStart?: TouchEventHandler<HTMLElement>;
-  onContentTouchEnd?: TouchEventHandler<HTMLElement>;
 }
 
 // Tải riêng: giỏ trống thì không cần, gói khởi động nhẹ hơn.
@@ -131,7 +130,6 @@ export const AppShell = ({
   activeTab,
   worksOffline = false,
   onContentTouchStart,
-  onContentTouchEnd,
 }: AppShellProps) => {
   const location = useLocation();
   setNavPath(location.pathname, location.key);
@@ -228,7 +226,6 @@ export const AppShell = ({
           // Chuyển trang: mờ dần vào bằng CSS (chỉ opacity để thanh dính cố định không bị lệch).
           className={`hn-content${fadeIn ? " hn-content--fade" : ""}`}
           onTouchStart={onContentTouchStart}
-          onTouchEnd={onContentTouchEnd}
         >
           {hasHead ? <>
             {head ?? <header className="stage-head">

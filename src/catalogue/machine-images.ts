@@ -22,7 +22,7 @@ const packaged = {
   DCPR16351: `${import.meta.env.BASE_URL}machines/DCPR16351.webp`,
   "DJZ03-6": `${import.meta.env.BASE_URL}machines/DJZ03-6.webp`,
   "DZC05-26B": `${import.meta.env.BASE_URL}machines/DZC05-26B.webp`,
-  D053808: `${import.meta.env.BASE_URL}machines/D053808.webp`,
+  D051612B: `${import.meta.env.BASE_URL}machines/D051612B.webp`,
   D020501: `${import.meta.env.BASE_URL}machines/D020501.webp`,
   D130109: `${import.meta.env.BASE_URL}machines/D130109.webp`,
   D211508: `${import.meta.env.BASE_URL}machines/D211508.webp`,

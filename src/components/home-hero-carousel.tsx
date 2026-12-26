@@ -8,7 +8,7 @@ import { AutoCarousel } from "@/components/auto-carousel";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { SpecValue } from "@/components/catalogue/spec-value";
 import { UiIcon } from "@/components/ui-icon";
-import { useKeySpecs } from "@/hooks/use-key-specs";
+import { useKeySpecs, useKeySpecsReady } from "@/hooks/use-key-specs";
 import { formatOrderMoney } from "@/order/cart-model";
 import { getDiscountPercent } from "@/order/pricing";
 import { ProductCardDto } from "@/types/public-api";
@@ -16,6 +16,8 @@ import { ProductCardDto } from "@/types/public-api";
 interface HomeHeroCarouselProps {
   /** Sản phẩm nổi bật thật từ catalogue (không bịa nhãn "bán chạy"). */
   slides: ReturnType<typeof getHeroSlides>;
+  /** Danh sách sản phẩm chưa về. */
+  loading: boolean;
   ordering: boolean;
 }
 
@@ -33,17 +35,21 @@ const markWide = (event: SyntheticEvent<HTMLElement>) => {
 
 const ProductSlide = ({ product, headline, ordering, first, active, near }: { product: ProductCardDto; headline: readonly string[]; ordering: boolean; first: boolean; active: boolean; near: boolean }) => {
   const navigate = useNavigate();
-  const specs = useKeySpecs(near ? product.slug : undefined, active);
+  const specs = useKeySpecs(product.slug, near, active);
   const name = getProductDisplayName(product) ?? product.name;
   const code = visibleText(product.primary_code) ?? visibleText(product.model) ?? name;
+  const summary = visibleText(product.summary);
   const percent = getDiscountPercent(product.price, product.list_price);
   // Cả trang banner là một lối vào, không chỉ nút: ảnh máy lớn là thứ khách chạm trước. Vuốt thì carousel đã chặn cú chạm.
   return <article className="hero-slide" onClick={() => navigate(createProductDetailPath(product.slug, "/home"), { animate: false })}>
     <Headline first={first} lines={headline} />
     <div className="hero-slide__media" onLoadCapture={markWide}><PublicImage media={product.cover_media} alt={product.name} eager={first} /></div>
     <div className="hero-slide__copy">
-      {/* Hai thông số quan trọng nhất; đủ bộ nằm ở trang chi tiết. Chỗ của chúng luôn chừa sẵn nên thông số về sau không đẩy banner cao lên. */}
-      <dl className="hero-slide__specs">{specs.slice(0, 2).map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}</dl>
+      {/* Hai thông số quan trọng nhất; đủ bộ nằm ở trang chi tiết. Mọi banner cùng một khuôn: chưa đọc xong thì có vạch chờ, máy không có thông số thì là câu mô tả. */}
+      {specs && !specs.length && summary ? <p className="hero-slide__specs hero-slide__summary">{summary}</p>
+        : <dl className="hero-slide__specs" aria-busy={!specs || undefined}>{specs
+          ? specs.slice(0, 2).map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)
+          : [0, 1].map((row) => <div key={row} aria-hidden="true"><i /><i /></div>)}</dl>}
       <p className="hero-slide__product">
         <span className="hero-slide__code">{code}</span>
         {ordering ? <span className="hero-slide__price"><strong>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</strong>
@@ -78,7 +84,7 @@ const BrandSlide = ({ ordering }: { ordering: boolean }) => {
  * chuyển không bao giờ chồng lên nhau, trang đi theo đúng ngón tay. Nền xanh đứng yên phía sau; chữ và máy
  * lệch lớp nhẹ theo biến `--p`.
  */
-export const HomeHeroCarousel = ({ slides, ordering }: HomeHeroCarouselProps) => <section className="home-stage" aria-label="Nổi bật">
+const HeroCarousel = ({ slides, ordering }: Omit<HomeHeroCarouselProps, "loading">) => <section className="home-stage" aria-label="Nổi bật">
   <AutoCarousel className="home-stage__carousel" label="Nổi bật" gap={0} interval={4800} slides={slides.length
     ? slides.map(({ product, headline }, index) => ({
       key: product.product_id,
@@ -87,3 +93,9 @@ export const HomeHeroCarousel = ({ slides, ordering }: HomeHeroCarouselProps) =>
     }))
     : [{ key: "brand", render: () => <BrandSlide ordering={ordering} /> }]} />
 </section>;
+
+/** Banner đầu hiện ra là đủ thông số như các banner sau, không hiện thiếu rồi mới thêm vào. */
+export const HomeHero = ({ slides, loading, ordering }: HomeHeroCarouselProps) => {
+  const ready = useKeySpecsReady(slides[0]?.product.slug);
+  return (slides.length ? ready : !loading) ? <HeroCarousel slides={slides} ordering={ordering} /> : <HeroSkeleton />;
+};

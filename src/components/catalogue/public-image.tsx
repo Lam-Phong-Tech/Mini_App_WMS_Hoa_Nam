@@ -18,11 +18,12 @@ interface PublicImageProps {
   onFail?: () => void;
 }
 
-/** Ảnh gốc hẹp hơn mức này mà kéo đầy khung thì nhòe: để nguyên cỡ, chừa lề (xem `.pd-photo`). */
+/** Cạnh dài của ảnh gốc dưới mức này mà kéo đầy khung thì nhòe: để nguyên cỡ, chừa lề (xem `.pd-photo`). Đo cạnh dài: máy dáng đứng ảnh hẹp nhưng vẫn nét. */
 const SMALL_IMAGE_PX = 600;
 
-/** Ảnh đã tải trong lần mở app này: gặp lại thì hiện ngay, không mờ dần thêm lần nữa. */
-const seenUrls = new Set<string>();
+/** Ảnh đã tải trong lần mở app này kèm cạnh dài: gặp lại thì hiện ngay, đúng cỡ từ khung hình đầu. */
+const seenUrls = new Map<string, number>();
+const isSmallImage = (url: string | null): boolean => (url ? seenUrls.get(url) ?? SMALL_IMAGE_PX : SMALL_IMAGE_PX) < SMALL_IMAGE_PX;
 
 export const PublicImage = ({
   media,
@@ -39,7 +40,7 @@ export const PublicImage = ({
   const [loadRevision, setLoadRevision] = useState(0);
   const seen = url !== null && seenUrls.has(url);
   const [loaded, setLoaded] = useState(seen);
-  const [small, setSmall] = useState(false);
+  const [small, setSmall] = useState(() => isSmallImage(url));
   const [measuredFit, setMeasuredFit] = useState<{ url: string; fit: ImageContentFit } | null>(null);
 
   useEffect(() => {
@@ -120,8 +121,8 @@ export const PublicImage = ({
       loading={eager ? "eager" : "lazy"}
       decoding={seen ? "sync" : "async"}
       onLoad={(event) => {
-        seenUrls.add(url);
-        setSmall(event.currentTarget.naturalWidth < SMALL_IMAGE_PX);
+        seenUrls.set(url, Math.max(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight));
+        setSmall(isSmallImage(url));
         setLoaded(true);
         if (trimWhitespace) setLoadRevision((value) => value + 1);
       }}

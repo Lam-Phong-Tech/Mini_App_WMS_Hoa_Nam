@@ -109,11 +109,11 @@ interface DevProductContent {
 const DEV_PREVIEW_PRICES: Record<string, number | null> = {
   DCPL2045: 1290000, "DCZC02-26": 2490000, "DCSM03-100": 1590000, DCMY125: 1890000,
   "DDF07-100": 790000, DCPR16351: 1390000, "DJZ03-6": 590000, "DZC05-26B": 1690000,
-  D053808: 290000, D020501: 190000, D130109: 90000, D211508: null,
+  D051612B: 290000, D020501: 190000, D130109: 90000, D211508: null,
 };
 
 /** Sample pieces-per-carton so the DEV preview shows the carton conversion. */
-const DEV_PREVIEW_PACK_SIZES: Record<string, number> = { D020501: 20, D130109: 24, D053808: 10, "DJZ03-6": 6 };
+const DEV_PREVIEW_PACK_SIZES: Record<string, number> = { D020501: 20, D130109: 24, D051612B: 10, "DJZ03-6": 6 };
 
 /** DEV list prices (struck through) — only where above the selling price. */
 const DEV_PREVIEW_LIST_PRICES: Record<string, number> = { DCPL2045: 1490000, "DCZC02-26": 2790000, "DDF07-100": 890000, DCPR16351: 1550000 };
@@ -186,7 +186,7 @@ const devPreviewProductDetails: ProductDetailDto[] = [
   devPreviewProduct(6, "DEV_GARDEN", { name: "Cắt cành không dây không chổi than", model: "DCPR16351", description: "Kéo cắt cành dùng pin, lưỡi thép SK5 và thân máy nhỏ gọn cho công việc làm vườn.", features: ["Không chổi than", "Lưỡi SK5", "Công tắc an toàn"], specs: [{ code: "power", label: "Nguồn điện", value: "16V MAX" }, { code: "power_output", label: "Công suất tối đa", value: "500W" }, { code: "hard_branch", label: "Cành cứng", value: "Ø20 mm" }, { code: "soft_branch", label: "Cành mềm", value: "Ø35 mm" }], mediaFile: "dcpr16351.png" }),
   devPreviewProduct(7, "DEV_DRILL_FASTEN", { name: "Máy khoan điện", model: "DJZ03-6", description: "Máy khoan điện nhỏ gọn, tốc độ biến đổi và công tắc đảo chiều cho các công việc khoan cơ bản.", features: ["Tốc độ biến đổi", "Đảo chiều", "Đầu kẹp 6,5 mm"], specs: [{ code: "power", label: "Nguồn điện", value: "Điện AC" }, { code: "power_output", label: "Công suất", value: "420W" }, { code: "speed", label: "Tốc độ không tải", value: "0-4.200/phút" }, { code: "steel", label: "Khả năng khoan thép", value: "Ø6,5 mm" }], mediaFile: "djz03-6.png" }),
   devPreviewProduct(8, "DEV_CONCRETE", { name: "Máy khoan búa", model: "DZC05-26B", description: "Máy khoan búa điện với ba chế độ khoan, búa-khoan và phá dỡ cho công việc xây dựng.", features: ["3 chế độ", "Khớp an toàn", "SDS-Plus"], specs: [{ code: "power", label: "Nguồn điện", value: "Điện AC" }, { code: "power_output", label: "Công suất", value: "800W" }, { code: "speed", label: "Tốc độ không tải", value: "0-1.200/phút" }, { code: "concrete", label: "Bê tông", value: "Ø26 mm" }], mediaFile: "dzc05-26b.png" }),
-  devPreviewProduct(9, "DEV_WRENCH", { name: "Bộ cờ lê kết hợp 8 chi tiết", model: "D053808", description: "Bộ cờ lê kết hợp nhiều kích thước, bố trí trên giá giữ gọn cho bảo quản và mang theo.", features: ["8 chi tiết", "Thép dụng cụ", "Giá giữ đi kèm"], specs: [{ code: "set", label: "Quy cách", value: "Bộ 8 chi tiết" }, { code: "package", label: "Đóng gói", value: "1/5/20" }], mediaFile: "d053808.jpg" }),
+  devPreviewProduct(9, "DEV_WRENCH", { name: "Bộ cờ lê kết hợp 12 chi tiết", model: "D051612B", description: "Bộ cờ lê thép dụng cụ mạ crôm mờ chống gỉ, xếp trong túi vải dễ cất giữ và mang theo.", features: ["12 chi tiết", "Thép dụng cụ", "Túi đựng đi kèm"], specs: [{ code: "set", label: "Quy cách", value: "Bộ 12 chi tiết" }, { code: "size", label: "Cỡ cờ lê", value: "6-32 mm" }], mediaFile: "d051612b.jpg" }),
   devPreviewProduct(10, "DEV_FASTENING", { name: "Bộ đầu vít 26 chi tiết", model: "D020501", description: "Bộ đầu vít nhiều quy cách được sắp xếp trong hộp, phù hợp sửa chữa và bảo trì thông dụng.", features: ["26 chi tiết", "Hộp phân loại", "Nhiều chuẩn đầu vít"], specs: [{ code: "set", label: "Quy cách", value: "26 chi tiết" }, { code: "package", label: "Kiểu đóng gói", value: "Hộp" }, { code: "group", label: "Nhóm", value: "Dụng cụ siết vặn" }], mediaFile: "d020501.jpg" }),
   devPreviewProduct(11, "DEV_HAND_MEASURING", { name: "Thước cuộn thép", model: "D130109", description: "Thước cuộn thép có bề mặt sơn mờ giảm phản chiếu và vỏ ABS chịu va đập.", features: ["Vỏ ABS", "Móc chống trượt", "Bề mặt sơn mờ"], specs: [{ code: "size", label: "Quy cách", value: "5 m x 25 mm" }, { code: "width", label: "Bề rộng", value: "25 mm" }], mediaFile: "d130109.jpg" }),
   devPreviewProduct(12, "DEV_WALL_FINISHING", { name: "Bàn cắt gạch", model: "D211508", description: "Bàn cắt gạch dùng lưỡi hợp kim, hỗ trợ đường cắt thẳng và cơ cấu dẫn hướng ổn định.", features: ["Lưỡi hợp kim", "Dẫn hướng ổn định", "Khung thép"], specs: [{ code: "tile_thickness", label: "Độ dày gạch", value: "6-15 mm" }, { code: "tile_width", label: "Chiều rộng gạch", value: "35-800 mm" }], mediaFile: "d211508.jpg" }),
@@ -205,7 +205,8 @@ const devPreviewFixture: DevFixture = {
       { days: ["SAT"], opens_at: "08:00", closes_at: "12:00" },
     ], note: "Chủ nhật và ngày lễ nghỉ." },
     // DEV placeholders so quote/preorder requests can be submitted to the mock.
-    privacy_policy_url: "https://hoanam.example/chinh-sach-du-lieu-dev",
+    // Chưa có trang chính sách thật: để trống, app hiện phần giải thích có sẵn thay vì mở một địa chỉ không tồn tại.
+    privacy_policy_url: null,
     privacy_version: "DEV-1",
     quote_request: { max_items: 20, max_quantity: null },
     maintenance: {

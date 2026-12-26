@@ -25,7 +25,7 @@ export const HOME_JOBS: readonly HomeJob[] = [
   { label: "Mài, đánh\u00a0bóng", categoryCodes: ["PT_GRINDING", "DEV_GRINDING"], image: "DCSM03-100", headline: ["Mài phẳng", "mọi mối hàn."] },
   { label: "Đo đạc", categoryCodes: ["PT_MEASURE_LIGHT", "DEV_MEASURING"], image: "DDF07-100", tall: true, headline: ["Đo chuẩn", "trong một chạm."] },
   { label: "Làm vườn", categoryCodes: ["PT_GARDEN", "DEV_GARDEN"], image: "DCPR16351", headline: ["Tỉa cành", "nhẹ tay hơn."] },
-  { label: "Vặn cờ\u00a0lê", categoryCodes: ["WRENCHES", "DEV_WRENCH"], image: "D053808", headline: ["Đủ cỡ cờ lê", "trong một bộ."] },
+  { label: "Vặn cờ\u00a0lê", categoryCodes: ["WRENCHES", "DEV_WRENCH"], image: "D051612B", headline: ["Đủ cỡ cờ lê", "trong một bộ."] },
 ];
 
 const DEFAULT_HEADLINE: readonly [string, string] = ["Đúng dụng cụ,", "tốt công việc."];

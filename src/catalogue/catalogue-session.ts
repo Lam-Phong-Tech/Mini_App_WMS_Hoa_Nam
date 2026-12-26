@@ -76,7 +76,7 @@ export const rememberScrollAnchor = (key: string, anchor: ScrollAnchor | null, p
 };
 
 /**
- * Phần phía trên có thể đã dài thêm trong lúc khách xem sản phẩm (khối "Xem tiếp" vừa có món đầu tiên), nên số px đã nhớ
+ * Phần phía trên có thể đã dài thêm trong lúc khách xem sản phẩm (khối "Sản phẩm đã xem" vừa có món đầu tiên), nên số px đã nhớ
  * không còn đúng; vị trí của chính thẻ vừa chạm thì luôn đúng.
  */
 export const getScrollAnchor = (key: string): ScrollAnchor | null => {

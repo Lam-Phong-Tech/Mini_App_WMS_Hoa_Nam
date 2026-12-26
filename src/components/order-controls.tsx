@@ -208,8 +208,8 @@ export const OrderQuantity = ({ quantity, onChange, label, max = MAX_CART_QUANTI
   }, [overMax]);
   const type = (raw: string) => {
     const value = typeQuantity(raw);
-    // Gõ quá mức tối đa: về ngay mức tối đa và nói rõ, để số trong ô luôn khớp số tiền bên cạnh.
-    if (Number(value) > max) { setOverMax(true); setText(String(max)); onChange(max); return; }
+    // Gõ quá mức tối đa: bỏ chữ số vừa gõ, giữ nguyên số đang có và nói rõ. Không tự nhảy lên mức tối đa: khách gõ nhầm một phím không thể thành đơn 9.999 chiếc.
+    if (Number(value) > max) { setOverMax(true); return; }
     setText(value);
     setOverMax(false);
     if (value.trim() && validCartQuantity(Number(value))) onChange(Number(value));

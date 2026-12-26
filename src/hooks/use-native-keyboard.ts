@@ -80,6 +80,8 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
       if (!open) return;
       const focused = document.activeElement;
       if (!isEditable(focused) || !shell.contains(focused)) return;
+      // Ô nằm ngay trong thanh bám đáy (số lượng ở trang chi tiết) đi theo màn hình: cuộn trang không đưa nó tới đâu, mà mỗi phím lại trôi thêm một đoạn.
+      if (focused.closest(KEYBOARD_BARS)) return;
       const viewportTop = viewport?.offsetTop ?? 0;
       const viewportBottom = Math.min(window.innerHeight, viewportTop + (viewport?.height ?? window.innerHeight));
       const topbar = shell.querySelector<HTMLElement>(".app-bar");
@@ -143,7 +145,8 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
     document.addEventListener("focusin", schedule);
     document.addEventListener("focusout", schedule);
     // Ô ghi chú tự cao lên trong lúc gõ: dòng đang gõ không được chui xuống sau thanh nút.
-    document.addEventListener("input", schedule);
+    const onInput = (event: Event) => { if (event.target instanceof HTMLTextAreaElement) schedule(); };
+    document.addEventListener("input", onInput);
     return () => {
       window.cancelAnimationFrame(updateFrame);
       window.cancelAnimationFrame(revealFrame);
@@ -153,7 +156,7 @@ export const useNativeKeyboard = (shellRef: RefObject<HTMLElement>): boolean => 
       viewport?.removeEventListener("scroll", schedule);
       document.removeEventListener("focusin", schedule);
       document.removeEventListener("focusout", schedule);
-      document.removeEventListener("input", schedule);
+      document.removeEventListener("input", onInput);
     };
   }, [shellRef]);
 

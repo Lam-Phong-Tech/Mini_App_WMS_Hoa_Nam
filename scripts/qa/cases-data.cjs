@@ -294,7 +294,7 @@ module.exports = [
     expected: "Lưu đúng 8 từ, từ vừa tìm đứng đầu, không có hai dòng trùng nhau.",
     run: async (t) => {
       const session = await t.open();
-      const terms = ["DCPL2045", "DCZC02-26", "DCSM03-100", "DCMY125", "DDF07-100", "DCPR16351", "DJZ03-6", "DZC05-26B", "D053808", "D020501", "dcsm03-100"];
+      const terms = ["DCPL2045", "DCZC02-26", "DCSM03-100", "DCMY125", "DDF07-100", "DCPR16351", "DJZ03-6", "DZC05-26B", "D051612B", "D020501", "dcsm03-100"];
       await session.go("/search", 300);
       const input = session.page.locator('input[type="search"]:visible').first();
       for (const term of terms) {

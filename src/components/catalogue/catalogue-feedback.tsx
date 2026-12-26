@@ -8,6 +8,8 @@ import { getHeroPreview } from "@/motion/nav";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 
+import { PublicImage } from "./public-image";
+
 const Wait = ({ className, label, children }: { className: string; label: string; children: ReactNode }) =>
   <div className={`wait ${className}`} role="status" aria-label={label} aria-busy="true">{children}</div>;
 const waitRows = (count: number, render: (index: number) => ReactNode) => Array.from({ length: count }, (_, index) => render(index));
@@ -47,7 +49,8 @@ export const RowSkeleton = ({ rows = 3, label = "Đang tải" }: { rows?: number
 export const DetailSkeleton = ({ slug }: { slug?: string }) => {
   const preview = getHeroPreview(slug);
   return <Wait className="wait--detail" label="Đang tải sản phẩm">
-    <div className="wait__stage">{preview?.src ? <img src={preview.src} alt="" /> : null}</div>
+    {/* Cùng khung ảnh với trang thật: ảnh thật thay vào thì đứng yên, không co lại. */}
+    <div className="wait__stage pd-stage"><div className="pd-photo">{preview?.src ? <PublicImage media={{ media_id: "preview", type: "IMAGE", url: preview.src, alt: "", sort_order: 0 }} alt={preview.name} eager trimWhitespace /> : null}</div></div>
     <div className="stage-sheet"><i />{preview ? <strong>{preview.name}</strong> : <i />}<i /><i /><b /></div>
     <div className="wait__bar"><b /><b /></div>
   </Wait>;
