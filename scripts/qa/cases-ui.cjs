@@ -1,7 +1,7 @@
 /* Lớp 1: UI/UX & Frontend. */
 "use strict";
 
-const { expect, flows, measure, Blocked } = require("./lib.cjs");
+const { eachScreen, expect, flows, measure, Blocked } = require("./lib.cjs");
 const { textZoom } = require("./text-zoom.cjs");
 
 const L = "UI";
@@ -920,7 +920,7 @@ module.exports = [
     run: async (t) => {
       const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
       let fields = 0;
-      await Promise.all([[375, 647], [393, 759], [820, 1136], [1180, 776], [1280, 748]].map(async ([width, height]) => {
+      await eachScreen([[375, 647], [393, 759], [820, 1136], [1180, 776], [1280, 748]], async ([width, height]) => {
         const session = await t.open({ width, height, ...(width === 1280 ? {} : { userAgent: ios }) });
         const { page } = session;
         const check = async (label) => {
@@ -949,7 +949,7 @@ module.exports = [
         }
         await flows.openCheckout(session); await check("thanh toán");
         await session.close();
-      }));
+      });
       return `${fields} lượt ô nhập đều từ 16px; giỏ hàng máy tính bảng không đè nhau ở 820, 1180 và 1280px.`;
     },
   },
@@ -959,7 +959,7 @@ module.exports = [
     expected: "Mỗi màn có đúng một logo ở đầu trang, nhìn thấy trọn, không bị che.",
     run: async (t) => {
       const routes = ["/home", "/categories", "/products", DETAIL, "/search?q=may", "/cart", "/checkout", "/orders", "/compare", "/saved", "/quote", "/selection", "/contact"];
-      await Promise.all([[360, 716], [800, 1228]].map(async ([width, height]) => {
+      await eachScreen([[360, 716], [800, 1228]], async ([width, height]) => {
         const session = await t.open({ width, height });
         await flows.addFirstInStock(session);
         for (const route of routes) {
@@ -972,7 +972,7 @@ module.exports = [
           expect(logo.length === 1 && logo[0].width >= 80 && logo[0].top >= 0 && logo[0].seen, `${width}px ${route}: logo ${JSON.stringify(logo)}`);
         }
         await session.close();
-      }));
+      });
       return `${routes.length} màn × 2 cỡ máy đều có logo`;
     },
   },
@@ -1016,17 +1016,17 @@ module.exports = [
   },
   {
     id: "TC_UI_034", layer: L, kind: "Edge", env: "mock", name: "Không nút hay chữ nào nằm dưới viên nút ⋯ ✕ của Zalo, ở mọi màn và mọi hộp thoại",
-    pre: "Giả lập Zalo (data-host=zalo) ở 320, 390, 820px. Vùng viên nút: 106px mép phải, cao 48px (Zalo vẽ cách mép 16px, rộng ~89px, cao 32px).", steps: "1. Mở từng màn, đầu trang và sau khi cuộn<br>2. Mở menu, bộ lọc, ảnh lớn, chọn model, quyền riêng tư, xóa lịch sử, mã giảm giá, hủy đơn<br>3. Dò mọi nút và chữ trong vùng viên nút",
+    pre: "Giả lập Zalo (data-host=zalo) ở 320, 390, 820px. Vùng viên nút: 106px mép phải, cao 44px bằng đầu trang (đo trên máy thật: viên nút rộng 87px, từ 3 tới 36px).", steps: "1. Mở từng màn, đầu trang và sau khi cuộn<br>2. Mở menu, bộ lọc, ảnh lớn, chọn model, quyền riêng tư, xóa lịch sử, mã giảm giá, hủy đơn<br>3. Dò mọi nút và chữ trong vùng viên nút",
     expected: "Vùng viên nút trống (trừ nền mờ sau hộp thoại); nút đóng của app không nằm sát nút đóng của Zalo.",
     run: async (t) => {
       let checks = 0;
-      await Promise.all([[320, 568], [390, 760], [820, 1180]].map(async ([width, height]) => {
+      await eachScreen([[320, 568], [390, 760], [820, 1180]], async ([width, height]) => {
         const session = await t.open({ width, height, reducedMotion: "reduce" });
         const { page } = session;
         const check = async (label) => {
           const bad = await page.evaluate(() => {
             document.documentElement.dataset.host = "zalo";
-            const left = innerWidth - 106, bottom = 48, found = new Set();
+            const left = innerWidth - 106, bottom = 44, found = new Set();
             for (const node of document.querySelectorAll("button, a, input, h1, h2, h3, p, span, strong, img, svg")) {
               if (/backdrop/.test(node.getAttribute("class") ?? "")) continue;
               const control = node.matches("button, a, input");
@@ -1070,7 +1070,7 @@ module.exports = [
         await page.waitForTimeout(500);
         await check("hủy đơn");
         await session.close();
-      }));
+      });
       return `${checks} lượt đo, vùng viên nút luôn trống`;
     },
   },

@@ -16,7 +16,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Hai số liên hệ dự phòng trong `config/floating-support.ts` (hotline 098 636 6675, `zalo.me/0983154255`) người dùng đã xác nhận. **Địa chỉ cửa hàng trong mock là địa chỉ mẫu (Chợ Bến Thành)**, phải thay bằng địa chỉ thật trước khi gửi Zalo duyệt.
 
 ## Máy thật trong Zalo (đo từ ảnh chụp máy của người dùng)
-- Vùng app **384 × 785**, cỡ chữ hệ thống **115%**, viên nút "⋯ ✕" của Zalo 87 × 33px cách trên 3px, phải 6px, tâm ở 20px. Không đặt gì trong 106 × 48px góc trên phải.
+- Vùng app **384 × 785**, cỡ chữ hệ thống **115%**, viên nút "⋯ ✕" của Zalo 87 × 33px cách trên 3px, phải 6px, tâm ở 20px. Không đặt gì trong 106 × 44px góc trên phải (đúng bằng đầu trang).
 - **Android phóng mọi font-size theo cỡ chữ của máy nhưng KHÔNG phóng px và cũng KHÔNG phóng `em` của khung.** Khung phải nở theo chữ thì viết `#{em(6)}` (hàm ở đầu `order-preview.scss`, nhân với `--em-fit` do `src/config/text-scale.ts` đo lúc mở app), không viết `6em`; giãn dòng viết số không đơn vị. `text-scale.test.ts` khóa luật này. Máy để chữ rất to thì `<html data-tight-text>`.
 - Giả lập đúng như máy thật: `scripts/qa/text-zoom.cjs` (`textZoom(1.15)` chạy trong trang). Màn mới phải thử 100, 115, 130, 150, 200%, bề ngang 320 / 360 / 384 và máy bảng 820 / 1280.
 - Zalo **không dùng `index.html` của app**; tệp trong `public/` tính theo vị trí tệp mã (`resolvePackagedAsset`). Nút bánh răng xám trên bản Testing do Zalo chèn. Màn chờ của Zalo lấy từ hồ sơ Mini App (tệp để tải lên: `docs/brand/hoanam-icon-512.png`).
@@ -43,6 +43,17 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Lỗi đặt hàng: `getLineErrors` đưa lỗi máy chủ về đúng dòng hàng, `classifyOrderFailure` chọn câu và nút. `formatRetryWait` cho lỗi 429.
 - Thông báo ngắn: `useAppSnackbar` (tự đứng trên thanh đáy đang hiện), `type: "default", icon: false`.
 
+## Vòng 40 (2026-12-27): lỗi tester trên iPhone và đợt tự rà soát
+Chi tiết ở `docs/qa/BAO_CAO_KIEM_THU.md` mục 4, lỗi 45 đến 60; ca hồi quy: `scripts/qa/cases-tester.cjs`, `cases-sweep.cjs`.
+- **Đầu trang 44px**, tâm logo ở 20px, trùng viên nút Zalo. Màu thanh trạng thái gửi qua `startNativeChrome` (gửi lại nhiều lần vì iOS bỏ qua lệnh quá sớm).
+- **Kéo để tải lại** có dải riêng giữa đầu trang và banner, chỉ nhận kéo dọc (`getPullAxis`).
+- **iPhone mở bàn phím thì đẩy khung nhìn, không co trang**: tấm trượt dùng `--sheet-top` và `--sheet-keyboard`. Ô nằm trong thanh dính đáy thì không tự cuộn. Muốn bật bàn phím từ mã phải chọn ô ngay trong cú chạm.
+- **Ô tìm mới** phải trải `SEARCH_FIELD_PROPS` (test khóa).
+- **Đơn chưa rõ kết quả**: `order/open-order.ts` giữ khóa chống trùng 24 giờ, không giữ thông tin cá nhân. Gửi đơn đi qua `keys.getAttempt`, không tự dựng payload khác cho cùng khóa.
+- **Dữ liệu mẫu trong Zalo**: không điền tên, số mẫu; việc nào không làm được thì ẩn, không báo thành công.
+- **Hàng thẻ** (`auto-carousel`): chỉ bớt lượt lặp khi khung đổi bề rộng thật. Bớt trong `resize` lúc Swiper vừa dựng là vòng lặp vô tận, treo trang.
+- Tên mục thống nhất “Sản phẩm đã xem”. Ảnh mẫu bộ cờ lê là `D051612B`.
+
 ## Vòng 39: những thứ mới, đọc trước khi sửa (bản thử Zalo 83, 2026-12-25)
 Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được rà lại bằng ảnh chụp, bộ dò và chạy thử từng luồng trên năm cỡ máy, sửa tận gốc. Danh sách lỗi: `docs/qa/BAO_CAO_KIEM_THU.md` mục 4 (từ lỗi 32); ca hồi quy: `scripts/qa/cases-flow.cjs`.
 - **Chừa đáy trang** chỉ bằng `--content-end` trên `.hn-content`, không đặt `padding-bottom`.
@@ -55,7 +66,7 @@ Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được r�
 - **Trang chủ, Danh mục**: `getHeroSlides` không cho hai banner trùng câu; sân khấu cao cố định bằng `--stage-h`, khung chờ dùng cùng biến; ảnh chưa tách nền nằm trong khung trắng, chữ không chạy xuống dưới khung. Ảnh thiếu dùng một luật `.public-image--fallback`.
 - **So sánh**: chọn máy bằng `ModelPicker` (có tìm, tải thêm). `catalogue/product-highlights.ts` tách mô tả dài thành gạch đầu dòng.
 - **Bẫy**: lưới có `min-width: min-content` bỏ qua con `min-width: 0`, dùng `display: block`.
-- **Dữ liệu cần DEV sửa**: máy dùng pin ghi "Tiết kiệm nhiên liệu"; ảnh gốc quá nhỏ ở DCPB298S, DCPL16-162S, DCPB356. Ảnh mẫu mờ: `D053808.webp`, `DJZ03-6.webp`.
+- **Dữ liệu cần DEV sửa**: máy dùng pin ghi "Tiết kiệm nhiên liệu"; ảnh gốc quá nhỏ ở DCPB298S, DCPL16-162S, DCPB356. Ảnh mẫu mờ: `DJZ03-6.webp` (máy chủ không có ảnh nét hơn).
 
 ## Quy ước CSS
 - Mọi CSS của app ở `src/css/order-preview.scss`, chia mục, **mỗi thành phần một lớp, viết ở một chỗ**; sửa đúng chỗ đó, không chồng thêm luật ở cuối tệp. Không thêm tệp CSS (có test khóa danh sách), không sửa `uat-*.scss`, `app.scss`, `hoa-nam-theme.scss`.
@@ -74,7 +85,7 @@ Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được r�
 ## Lệnh
 - Kiểm tra: `npm run typecheck`, `npm run lint`, `npm test`.
 - Xem trên trình duyệt: `npm run start:order-preview` (cổng 3153).
-- Kiểm thử hệ thống: `npm run qa:system` (Playwright + axe-core qua `NODE_PATH`; `--only=UI,BL`, `--id=TC_…`, `--pool=2`, `QA_PORT_BASE=4200` để chạy hai lượt cùng lúc). Bốn môi trường `mock`, `http`, `dist`, `catalogue`. Chỉ lần chạy đầy đủ mới ghi lại bảng trong `docs/qa/BAO_CAO_KIEM_THU.md`; mục 1 và 4 của báo cáo sửa tay. Sửa vùng nào thì chạy lại ca hồi quy ghi ở mục 4. Máy chủ DEV thật chỉ được đọc và ghi cố ý sai, không tạo đơn, không thử tải.
+- Kiểm thử hệ thống: `npm run qa:system` (Playwright + axe-core qua `NODE_PATH`, chạy được trên Windows; `--only=UI,BL`, `--id=TC_…`, `--pool=2`, `QA_PORT_BASE=4200` để chạy hai lượt cùng lúc; máy bận: `--pool=1 --min-free=1000 --slow=2`, bị tắt ngang: thêm `--resume`). Bốn môi trường `mock`, `http`, `dist`, `catalogue`. Chỉ lần chạy đầy đủ mới ghi lại bảng trong `docs/qa/BAO_CAO_KIEM_THU.md`; mục 1 và 4 của báo cáo sửa tay. Sửa vùng nào thì chạy lại ca hồi quy ghi ở mục 4. Máy chủ DEV thật chỉ được đọc và ghi cố ý sai, không tạo đơn, không thử tải.
 - Bản xem thử một trang: `npm run build:web-preview` → `web-preview/frame/index.html` + `app.html` (không commit).
 - **Đưa bản thử lên Zalo** (App ID `1760850009175431684`): `.env` cục bộ giữ `APP_ID`, `ZMP_TOKEN` (hết hạn sau khoảng hai ngày, báo "Permission denied" thì chạy `npx zmp-cli login`, người dùng quét QR trong 60 giây), không commit; `npx zmp-cli deploy --testing --passive --mode order-preview --desc "…"`. Hạn mức 60 bản Testing / 30 ngày. Chỉ Admin/Developer của Mini App mở được.
 

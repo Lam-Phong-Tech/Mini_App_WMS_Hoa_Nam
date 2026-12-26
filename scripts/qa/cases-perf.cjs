@@ -189,20 +189,21 @@ module.exports = [
   {
     id: "TC_PERF_007", layer: L, kind: "Edge", env: "http", name: "Tiết kiệm yêu cầu: không gọi trùng, ô tìm kiếm có debounce",
     pre: "Bộ nối HTTP thật của app, máy chủ giả lập ghi lại mọi lần gọi.", steps: "1. Mở trang chủ, đếm lần gọi API và lần gọi trùng URL<br>2. Gõ nhanh 11 ký tự vào ô tìm kiếm",
-    expected: "Trang chủ gọi ≤ 10 API, không URL nào bị gọi quá 1 lần; 11 ký tự gõ liền chỉ sinh ≤ 2 lần tìm.",
+    expected: "Trang chủ gọi ≤ 9 API, cộng thông số của từng banner (≤ 4, đọc trước để banner nào cũng đủ thông số khi vuốt tới); không URL nào bị gọi quá 1 lần; 11 ký tự gõ liền chỉ sinh ≤ 2 lần tìm.",
     run: async (t) => {
       const session = await t.open({ fakeApi: true });
       await session.go("/home", 1500);
       const urls = session.api.calls.map((call) => `${call.method} ${call.route}?${call.query.toString()}`);
       const duplicated = urls.filter((url, index) => urls.indexOf(url) !== index);
-      expect(urls.length <= 10 && !duplicated.length, `${urls.length} lần gọi: ${urls.map((url) => url.split("?")[0].replace("GET ", "")).join(", ")}; trùng: ${duplicated.join(", ")}`);
+      const banners = urls.filter((url) => url.startsWith("GET /products/")).length;
+      expect(urls.length - banners <= 9 && banners <= 4 && !duplicated.length, `${urls.length} lần gọi, ${banners} là thông số banner: ${urls.map((url) => url.split("?")[0].replace("GET ", "")).join(", ")}; trùng: ${duplicated.join(", ")}`);
       await session.go("/search", 800);
       const before = session.api.calls.length;
       await session.page.locator('input[type="search"]:visible').first().pressSequentially("may khoan p", { delay: 45 });
       await session.page.waitForTimeout(1800);
       const searches = session.api.calls.slice(before).filter((call) => call.route === "/products" && call.query.get("q"));
       expect(searches.length >= 1 && searches.length <= 2, `${searches.length} lần tìm cho 11 ký tự: ${searches.map((call) => call.query.get("q")).join(" | ")}`);
-      return `trang chủ ${urls.length} lần gọi, 0 trùng; gõ 11 ký tự → ${searches.length} lần tìm`;
+      return `trang chủ ${urls.length} lần gọi (${banners} là thông số banner), 0 trùng; gõ 11 ký tự → ${searches.length} lần tìm`;
     },
   },
   {

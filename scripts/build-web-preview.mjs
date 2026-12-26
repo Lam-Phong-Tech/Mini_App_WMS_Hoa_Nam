@@ -34,6 +34,7 @@ const css = read(style[1]).toString().replace(/@font-face\{[^}]*ZMPIcons[^}]*\}/
 html = html
   .replace(/\s*<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, "")
   .replace(/<link rel="(?:preconnect|dns-prefetch)"[^>]*>\s*/g, "")
+  .replace("</title>", () => `</title>\n    <meta name="claude:search" content="Bản xem thử ứng dụng bán dụng cụ Hoa Nam: trang chủ, danh mục máy công cụ, chi tiết sản phẩm, giỏ hàng và đặt hàng thử bằng dữ liệu mẫu. Mở bằng Chrome DevTools để xem ở khổ điện thoại và máy tính bảng. Nền trắng, banner xanh navy có ảnh máy DongCheng. Shop app preview, tool store.">`)
   .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${read("brand/hoanam-icon.svg").toString("base64")}">`)
   .replace(style[0], () => `<style>${css}</style>`)
   .replace(script[0], "")

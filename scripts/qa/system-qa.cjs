@@ -1,6 +1,7 @@
 /* Bộ chạy kiểm thử hệ thống. Xem hướng dẫn ở đầu scripts/qa/lib.cjs. */
 "use strict";
 
+const os = require("node:os");
 const lib = require("./lib.cjs");
 const { fs, path } = lib;
 
@@ -11,7 +12,30 @@ const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
 const onlyLayers = args.only ? args.only.split(",").map((item) => item.toUpperCase()) : null;
 const onlyIds = args.id ? args.id.split(",") : null;
 const POOL = Number(args.pool ?? 4);
+/** `--min-free=1000`: chờ máy còn trống chừng này MB rồi mới chạy ca kế tiếp (tối đa ba phút), dùng khi máy đang bận việc khác. */
+const MIN_FREE_BYTES = Number(args["min-free"] ?? 0) * 1024 * 1024;
+const waitForMemory = async () => {
+  for (let left = 60; left && os.freemem() < MIN_FREE_BYTES; left -= 1) await lib.sleep(3000);
+};
+/** `--slow=2`: máy đang bận, cho mỗi ca gấp đôi thời gian. */
+const SLOW = Number(args.slow ?? 1);
 const CASE_TIMEOUT_MS = 120_000;
+
+/**
+ * `--resume`: lần chạy trước bị tắt ngang (máy hết bộ nhớ) thì chạy tiếp, giữ các ca đã ĐẠT.
+ * Dấu vân tay là lần sửa gần nhất của mã app và mã ca: sửa bất cứ tệp nào thì chạy lại từ đầu.
+ */
+const PROGRESS_FILE = path.join(lib.ROOT, ".tmp", "qa-dang-chay.json");
+const newestEdit = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((latest, entry) => {
+  const target = path.join(dir, entry.name);
+  return Math.max(latest, entry.isDirectory() ? newestEdit(target) : fs.statSync(target).mtimeMs);
+}, 0);
+const fingerprint = Math.max(...["src", "public", "scripts/qa"].map((dir) => newestEdit(path.join(lib.ROOT, dir))));
+const readProgress = () => {
+  if (!args.resume || !fs.existsSync(PROGRESS_FILE)) return {};
+  const saved = JSON.parse(fs.readFileSync(PROGRESS_FILE, "utf8"));
+  return saved.fingerprint === fingerprint ? saved.passed : {};
+};
 
 const LAYERS = [
   ["UI", "1. UI/UX & Frontend"],
@@ -38,42 +62,82 @@ const selected = allCases.filter((item) => {
   return !onlyLayers || onlyLayers.includes(String(layer).toUpperCase());
 });
 
+const CRASHED = /has been closed|Page crashed|Target closed|ERR_INSUFFICIENT_RESOURCES|ERR_CONNECTION_(REFUSED|RESET)|Máy chủ .* không sẵn sàng/;
+
 const withTimeout = (promise, ms, label) => Promise.race([
   promise,
   new Promise((_, reject) => setTimeout(() => reject(new Error(`Quá ${ms / 1000}s: ${label}`)), ms)),
 ]);
 
 const main = async () => {
-  // `alsoEnv`: ca cần thêm một máy chủ nữa ngoài `env` (ví dụ đối chiếu bản bật và chưa bật đặt hàng).
-  const needs = new Set(selected.filter((item) => item.run).flatMap((item) => [item.env, ...(item.alsoEnv ?? [])]));
-  const servers = {};
   const started = Date.now();
-  const boot = [];
-  if (needs.has("mock")) boot.push(lib.startVite("order-preview", lib.PORTS.mock, { VITE_DEV_MOCK_LATENCY_MS: String(lib.MOCK_LATENCY_MS) }).then((server) => { servers.mock = server; }));
-  if (needs.has("http")) boot.push(lib.startVite("backend-preview", lib.PORTS.http, { VITE_USE_DEV_MOCK: "false", VITE_ENABLE_ORDERS: "true" }).then((server) => { servers.http = server; }));
-  if (needs.has("dist")) boot.push(lib.startDist(lib.PORTS.dist).then((server) => { servers.dist = server; }));
-  if (needs.has("catalogue")) boot.push(lib.startVite("dev-preview", lib.PORTS.catalogue, {}).then((server) => { servers.catalogue = server; }));
-  await Promise.all(boot);
-  const browser = await lib.chromium.launch();
-  console.log(`Máy chủ sẵn sàng sau ${Math.round((Date.now() - started) / 1000)}s. Chạy ${selected.length} test case…`);
+  const passed = readProgress();
+  const kept = new Set(Object.keys(passed));
+  // Máy chủ chỉ mở khi có ca cần, tắt khi không còn ca nào cần, và mở lại nếu bị hệ điều hành tắt vì hết bộ nhớ:
+  // bốn máy chủ cùng mở với Chromium là quá sức máy 8 GB.
+  const START = {
+    mock: () => lib.startVite("order-preview", lib.PORTS.mock, { VITE_DEV_MOCK_LATENCY_MS: String(lib.MOCK_LATENCY_MS) }),
+    http: () => lib.startVite("backend-preview", lib.PORTS.http, { VITE_USE_DEV_MOCK: "false", VITE_ENABLE_ORDERS: "true" }),
+    dist: () => lib.startDist(lib.PORTS.dist),
+    catalogue: () => lib.startVite("dev-preview", lib.PORTS.catalogue, {}),
+  };
+  const servers = {};
+  const starting = {};
+  // Vite dịch mã ở lần mở đầu: mở trước một lượt để ca đầu tiên không bị tính cả thời gian đó.
+  const warmUp = async (server) => {
+    const session = await lib.openSession(await getBrowser(), server, {});
+    try {
+      await session.page.goto(session.url("/home"), { timeout: 60_000 });
+      await session.page.waitForSelector(".hn-shell", { timeout: 60_000 });
+    } catch { /* ca chạy sau sẽ báo lỗi thật */ } finally { await session.close().catch(() => undefined); }
+  };
+  // `alsoEnv`: ca cần thêm một máy chủ nữa ngoài `env` (ví dụ đối chiếu bản bật và chưa bật đặt hàng).
+  const envsOf = (item) => (item.run && !kept.has(item.id) ? [item.env, ...(item.alsoEnv ?? [])].filter((env) => env in START) : []);
+  const ensureServer = async (env) => {
+    if (servers[env]?.alive()) return;
+    starting[env] ??= START[env]().then(async (server) => { await warmUp(server); servers[env] = server; }).finally(() => { delete starting[env]; });
+    await starting[env];
+  };
+  const waiting = {};
+  selected.forEach((item) => envsOf(item).forEach((env) => { waiting[env] = (waiting[env] ?? 0) + 1; }));
+  const releaseServers = (item) => envsOf(item).forEach((env) => {
+    waiting[env] -= 1;
+    if (waiting[env] === 0) { servers[env]?.stop(); delete servers[env]; }
+  });
+  // Các ca dùng chung máy chủ chạy liền nhau; ca cần hai máy chủ đứng ở chỗ giao nhau.
+  const rank = (item) => ({ catalogue: 0, mock: item.alsoEnv?.length ? 2 : 1, http: 3, dist: 4 })[item.env] ?? 5;
+  // Máy hết bộ nhớ thì Chromium sập: mở lại cho ca sau, không để một lần sập kéo mọi ca còn lại trượt theo.
+  let opening = null;
+  let browser = null;
+  const getBrowser = async () => {
+    if (browser?.isConnected()) return browser;
+    opening ??= lib.chromium.launch().then((next) => { browser = next; return next; }).finally(() => { opening = null; });
+    return opening;
+  };
+  await getBrowser();
+  console.log(`Chạy ${selected.length} test case…`);
 
   const results = new Map();
   const runCase = async (item) => {
+    if (kept.has(item.id)) return passed[item.id];
     if (item.na) return { status: "N/A", evidence: item.na };
     if (item.blocked) return { status: "BLOCKED", evidence: item.blocked };
     const sessions = [];
     const t = {
-      lib, servers, browser,
+      lib, servers,
       open: async (options = {}) => {
         const server = servers[options.env ?? item.env];
-        const session = await lib.openSession(browser, server, options);
+        const session = await lib.openSession(await getBrowser(), server, options);
         sessions.push(session);
         return session;
       },
     };
-    const begun = Date.now();
+    let begun = Date.now();
     try {
-      const outcome = await withTimeout(item.run(t), item.timeoutMs ?? CASE_TIMEOUT_MS, item.id);
+      await waitForMemory();
+      await Promise.all(envsOf(item).map(ensureServer));
+      begun = Date.now();
+      const outcome = await withTimeout(item.run(t), (item.timeoutMs ?? CASE_TIMEOUT_MS) * SLOW, item.id);
       // Ca có thể trả { evidence, waived }: đạt nhưng dựa trên ngoại lệ đã ghi nhận, phải hiện rõ trong báo cáo.
       const detailed = outcome !== null && typeof outcome === "object";
       const evidence = detailed ? outcome.evidence : outcome;
@@ -89,32 +153,45 @@ const main = async () => {
 
   const report = (item, result) => {
     results.set(item.id, result);
+    // Chạy lẻ vài ca (không có --resume) thì không đụng tới tiến độ của lần chạy đầy đủ.
+    if (result.status === "PASS" && (args.resume || (!onlyIds && !onlyLayers))) {
+      passed[item.id] = result;
+      fs.mkdirSync(path.dirname(PROGRESS_FILE), { recursive: true });
+      fs.writeFileSync(PROGRESS_FILE, JSON.stringify({ fingerprint, passed }));
+    }
     const mark = { PASS: "✔", FAIL: "✘", BLOCKED: "■", "N/A": "·" }[result.status];
     console.log(`${mark} ${item.id} ${result.status}${result.ms ? ` (${result.ms}ms)` : ""} ${result.status === "PASS" ? (result.waived ? `(có ${result.waived})` : "") : `— ${result.evidence}`}`.trimEnd());
   };
 
-  const parallel = selected.filter((item) => !item.serial);
-  const serial = selected.filter((item) => item.serial);
+  const parallel = selected.filter((item) => !item.serial).sort((a, b) => rank(a) - rank(b));
+  const serial = selected.filter((item) => item.serial).sort((a, b) => rank(a) - rank(b));
   let cursor = 0;
+  if (kept.size) console.log(`Chạy tiếp: giữ ${kept.size} ca đã đạt.`);
   await Promise.all(Array.from({ length: POOL }, async () => {
     while (cursor < parallel.length) {
       const item = parallel[cursor];
       cursor += 1;
       report(item, await runCase(item));
+      releaseServers(item);
     }
   }));
-  for (const item of serial) report(item, await runCase(item));
+  for (const item of serial) {
+    report(item, await runCase(item));
+    releaseServers(item);
+  }
 
   // Ca trượt được chạy lại một lần, lần lượt từng ca (loại nhiễu do chạy song song). Ca đạt ở lần hai được ghi rõ.
   for (const item of selected.filter((entry) => results.get(entry.id)?.status === "FAIL" && !entry.owner)) {
     const first = results.get(item.id);
-    const again = await runCase(item);
+    let again = await runCase(item);
+    // Trình duyệt sập không phải kết quả của ca: thử tiếp, tối đa hai lần nữa.
+    for (let left = 2; left && again.status === "FAIL" && CRASHED.test(again.evidence); left -= 1) again = await runCase(item);
     if (again.status === "PASS") again.evidence = `${again.evidence} [đạt ở lần chạy lại; lần đầu trượt: ${first.evidence.slice(0, 160)}]`;
     console.log("↻ chạy lại:");
     report(item, again);
   }
 
-  await browser.close();
+  await browser?.close();
   Object.values(servers).forEach((server) => server.stop());
 
   const count = (status, layer) => selected.filter((item) => (!layer || item.id.split("_")[1] === layer) && results.get(item.id)?.status === status).length;

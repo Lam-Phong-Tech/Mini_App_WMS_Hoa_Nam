@@ -74,7 +74,7 @@ const startVite = async (mode, port, env = {}) => {
   });
   const origin = `http://127.0.0.1:${port}`;
   await waitHttp(`${origin}/home`);
-  return { origin, stop: () => { child.kill(); } };
+  return { origin, alive: () => child.exitCode === null && child.signalCode === null, stop: () => { child.kill(); } };
 };
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".ico": "image/x-icon" };
@@ -87,8 +87,13 @@ const DIST_FILES = "/zadn/zapps/qa/1";
 /** Build bản thật (máy chủ mẫu, không trễ giả) rồi phục vụ tĩnh có gzip như CDN/Zalo. */
 const startDist = async (port) => {
   const outDir = path.join(TMP, "dist");
-  execFileSync(process.execPath, [VITE, "build", "--mode", "order-preview", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error"], {
-    cwd: ROOT, env: { ...process.env, VITE_DEV_MOCK_LATENCY_MS: "0" }, stdio: "ignore",
+  // Không dùng bản đồng bộ: build giữa chừng sẽ làm đứng các ca đang chạy song song.
+  await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [VITE, "build", "--mode", "order-preview", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error"], {
+      cwd: ROOT, env: { ...process.env, VITE_DEV_MOCK_LATENCY_MS: "0" }, stdio: "ignore",
+    });
+    child.on("error", reject);
+    child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`vite build thoát với mã ${code}`))));
   });
   const server = http.createServer((request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname);
@@ -104,7 +109,7 @@ const startDist = async (port) => {
     response.end(compress ? zlib.gzipSync(body) : body);
   });
   await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
-  return { origin: `http://127.0.0.1:${port}`, base: DIST_BASE, appId: DIST_BASE.split("/").pop(), outDir, stop: () => server.close() };
+  return { origin: `http://127.0.0.1:${port}`, base: DIST_BASE, appId: DIST_BASE.split("/").pop(), outDir, alive: () => server.listening, stop: () => server.close() };
 };
 
 /* Máy chủ DEV thật: chỉ đọc --------------------------------------------------- */
@@ -116,7 +121,8 @@ const curlArgs = (pathAndQuery, { method = "GET", headers = {}, body = null, tim
   const args = ["-s", "-m", String(timeout), "-X", method, "-D", headerFile, "-w", "\n%{http_code} %{time_starttransfer}", "--compressed", "-H", "Accept: application/json"];
   Object.entries(headers).forEach(([key, value]) => args.push("-H", `${key}: ${value}`));
   if (body !== null) args.push("--data-binary", "@-"); // thân đi qua stdin: không vướng giới hạn độ dài dòng lệnh
-  args.push(`${BACKEND_API}${pathAndQuery}`);
+  // curl trên Windows gửi chữ có dấu bằng bảng mã của máy, không phải UTF-8: mã hóa sẵn phần đó, phần còn lại giữ nguyên văn.
+  args.push(`${BACKEND_API}${pathAndQuery.replace(/[^\x00-\x7f]+/g, encodeURIComponent)}`);
   return { args, headerFile };
 };
 
@@ -280,6 +286,15 @@ const installFakeApi = async (context, { orders = true, handlers = [] } = {}) =>
   return { calls, state, fixtures, on: (test, reply) => state.handlers.unshift({ test, reply }), envelope, failure };
 };
 
+/** Máy đang bận (`--slow=2`): chỉ nới thời gian CHỜ, không nới ngưỡng đo của ca hiệu năng. */
+const SLOW = Number(process.argv.find((arg) => arg.startsWith("--slow="))?.split("=")[1] ?? 1);
+
+/** Chạy một ca trên nhiều khổ màn: cùng lúc cho nhanh, hoặc lần lượt khi máy đang bận (mỗi cửa sổ tốn vài trăm MB). */
+const eachScreen = async (screens, check) => {
+  if (SLOW <= 1) { await Promise.all(screens.map(check)); return; }
+  for (const screen of screens) await check(screen);
+};
+
 /** Mở một phiên trình duyệt sạch (bộ nhớ riêng) trên máy chủ `server`. */
 const openSession = async (browser, server, options = {}) => {
   const width = options.width ?? 390;
@@ -305,6 +320,7 @@ const openSession = async (browser, server, options = {}) => {
   if (options.initScript) await context.addInitScript(options.initScript);
   const api = options.fakeApi ? await installFakeApi(context, options.fakeApi === true ? {} : options.fakeApi) : null;
   const page = await context.newPage();
+  page.setDefaultTimeout(30_000 * SLOW);
   const pageErrors = [];
   const consoleMessages = [];
   page.on("pageerror", (error) => pageErrors.push(String(error.message)));
@@ -322,8 +338,12 @@ const openSession = async (browser, server, options = {}) => {
       if (waitMs) await page.waitForTimeout(waitMs);
     },
     /** Chờ app dựng xong và hết khung chờ tải. */
-    async settle(timeout = 15_000) {
-      await page.waitForSelector(".hn-shell, .hn-page, .route-loading", { timeout });
+    async settle(timeout = 15_000 * SLOW) {
+      await page.waitForSelector(".hn-shell, .hn-page, .route-loading", { timeout }).catch((error) => {
+        // Trang trắng: nói luôn trình duyệt báo gì, để phân biệt lỗi app với máy hết tài nguyên.
+        const seen = [...pageErrors, ...consoleMessages.filter((message) => message.type === "error").map((message) => message.text)].slice(-4).join(" | ");
+        throw new Error(`Trang trắng ở ${page.url()}: ${seen || "không có lỗi nào"} (${error.message.split("\n")[0]})`);
+      });
       await page.waitForFunction(() => !document.querySelector('.route-loading, .wait, .home-stage__skeleton, [aria-busy="true"]:not(button)'), null, { timeout }).catch(() => undefined);
       await page.waitForTimeout(250);
     },
@@ -573,4 +593,4 @@ const measure = {
   }, selector),
 };
 
-module.exports = { ROOT, TMP, PORTS, MOCK_LATENCY_MS, BACKEND_ORIGIN, BACKEND_API, chromium, sleep, expect, Blocked, startVite, startDist, backend, loadFixtures, openSession, installFakeApi, flows, measure, money, envelope, failure, fs, path, zlib, execFileSync };
+module.exports = { eachScreen, ROOT, TMP, PORTS, MOCK_LATENCY_MS, BACKEND_ORIGIN, BACKEND_API, chromium, sleep, expect, Blocked, startVite, startDist, backend, loadFixtures, openSession, installFakeApi, flows, measure, money, envelope, failure, fs, path, zlib, execFileSync };

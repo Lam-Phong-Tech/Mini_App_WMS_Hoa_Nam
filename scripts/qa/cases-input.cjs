@@ -182,8 +182,8 @@ module.exports = [
   },
   {
     id: "TC_BL_025", layer: "Logic", kind: "Negative", env: "mock", name: "Ô chuyên dụng chỉ nhận đúng loại ký tự (họ tên, SĐT, số lượng, mã giảm giá, mã đơn)",
-    pre: "Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng.", steps: "1. Dán \"Trần-Lê @Ánh* 2 🔧\" vào họ tên ở form đặt hàng và form tư vấn; dán \"0901abc<b>234 567\" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0, 99999 vào số lượng<br>3. Dán \"hoanam5';--<x>\" vào mã giảm giá, \"pv-000123<x>\" vào mã đơn",
-    expected: "Ký tự lạ bị loại ngay khi gõ; họ tên chỉ còn chữ, số, dấu cách; số lượng luôn là số nguyên từ 1 đến 9.999.",
+    pre: "Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng.", steps: "1. Dán \"Trần-Lê @Ánh* 2 🔧\" vào họ tên ở form đặt hàng và form tư vấn; dán \"0901abc<b>234 567\" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0 vào số lượng; dán 99999; gõ từng phím 99999<br>3. Dán \"hoanam5';--<x>\" vào mã giảm giá, \"pv-000123<x>\" vào mã đơn",
+    expected: "Ký tự lạ bị loại ngay khi gõ; họ tên chỉ còn chữ, số, dấu cách; số lượng luôn là số nguyên từ 1 đến 9.999, quá mức thì giữ số hợp lệ đang có và báo Tối đa 9.999.",
     run: async (t) => {
       const session = await t.open();
       const { page } = session;
@@ -191,10 +191,12 @@ module.exports = [
       await session.go("/cart", 500);
       const quantity = page.locator(".cart-lines .order-quantity input").first();
       const seen = [];
-      for (const [typed, want] of [["-5", 5], ["1e3", 13], ["0", 13], ["99999", 9999], ["", 9999]]) {
+      for (const [typed, want] of [["-5", 5], ["1e3", 13], ["0", 13], ["99999", 13], ["9 9 9 9 9", 9999], ["", 9999]]) {
         await quantity.click();
         await page.keyboard.press("Control+A");
-        if (typed) await page.keyboard.insertText(typed); else await page.keyboard.press("Delete");
+        if (typed.includes(" ")) for (const key of typed.split(" ")) await page.keyboard.press(key);
+        else if (typed) await page.keyboard.insertText(typed); else await page.keyboard.press("Delete");
+        if (typed.replace(/ /g, "") === "99999") await page.getByText("Tối đa 9.999 mỗi sản phẩm").first().waitFor({ timeout: 2000 });
         await quantity.evaluate((input) => input.blur());
         await page.waitForTimeout(200);
         const line = (await session.cartLines())[0].quantity;

@@ -6,6 +6,10 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { ROOT, expect, flows, backend, Blocked } = require("./lib.cjs");
 
+/** npm trên Windows là npm.cmd, Node không chạy thẳng được: gọi tệp npm-cli.js đi kèm Node. */
+const NPM_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+const runNpm = (npmArgs, options) => (process.platform === "win32" ? execFileSync(process.execPath, [NPM_CLI, ...npmArgs], options) : execFileSync("npm", npmArgs, options));
+
 const L = "Security";
 const XSS = ["<img src=x onerror=\"window.__xss=1\">", "<script>window.__xss=1</script>", "\"><svg onload=window.__xss=1>", "javascript:window.__xss=1"];
 const xssFired = (session) => session.page.evaluate(() => Boolean(window.__xss) || Boolean(document.querySelector(".hn-shell img[onerror], .hn-shell svg[onload], .hn-shell script")));
@@ -242,7 +246,7 @@ module.exports = [
     expected: "0 lỗ hổng mức high/critical.",
     run: async () => {
       let raw;
-      try { raw = execFileSync("npm", ["audit", "--omit=dev", "--json"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000 }); }
+      try { raw = runNpm(["audit", "--omit=dev", "--json"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000 }); }
       catch (error) { raw = error.stdout; }
       let report;
       try { report = JSON.parse(raw); } catch { throw new Blocked("Không gọi được kho npm để tra lỗ hổng từ môi trường này."); }
@@ -259,7 +263,7 @@ module.exports = [
     expected: "Không còn lỗ hổng high/critical nào ngoài ngoại lệ đã ghi nhận; ngoại lệ tự hết hiệu lực khi gói gốc có bản mới.",
     run: async () => {
       let raw;
-      try { raw = execFileSync("npm", ["audit", "--json"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }); }
+      try { raw = runNpm(["audit", "--json"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }); }
       catch (error) { raw = error.stdout; }
       let report;
       try { report = JSON.parse(raw); } catch { throw new Blocked("Không gọi được kho npm để tra lỗ hổng từ môi trường này."); }
@@ -277,7 +281,7 @@ module.exports = [
       const exceptions = JSON.parse(fs.readFileSync(path.join(__dirname, "audit-exceptions.json"), "utf8")).exceptions ?? [];
       const rank = { low: 1, moderate: 2, high: 3, critical: 4 };
       const versionOf = (name) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", name, "package.json"), "utf8")).version; } catch { return null; } };
-      const latestOf = (name) => { try { return execFileSync("npm", ["view", name, "version"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 60_000 }).trim(); } catch { return null; } };
+      const latestOf = (name) => { try { return runNpm(["view", name, "version"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 60_000 }).trim(); } catch { return null; } };
       const notes = [];
       const covered = new Set();
       exceptions.forEach((item) => {
