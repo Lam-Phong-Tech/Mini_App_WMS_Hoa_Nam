@@ -8,4 +8,4 @@ sach() { python3 -I -c "import re,sys;t=open(sys.argv[1],'rb').read().decode('ut
 V=$(sach | grep -oE 'Version: [0-9]+' | tail -1 | grep -oE '[0-9]+')
 [ -n "$V" ] || { echo "Chưa lên được (mã $rc):"; sach | grep -v '^ *$' | grep -vi token | tail -8; exit 1; }
 K=$(grep -oP '^ZMP_TOKEN=\K.*' .env | tr -d '"'); if [ -n "$K" ] && grep -rqF "$K" www; then echo "DỪNG: gói www có chứa mã đăng nhập"; exit 1; fi
-echo "Đã lên bản $V"; node scripts/zalo/kiem-ban-thu.cjs "$V"; python3 scripts/zalo/tao-qr.py "$V" "$T/qr-ban-thu-$V.png"; echo "QR: .tmp/zalo/qr-ban-thu-$V.png"
+echo "Đã lên bản $V"; node scripts/zalo/kiem-ban-thu.cjs "$V"; python3 scripts/zalo/tao-qr.py "$V" "$T/qr-ban-thu-$V.png"; echo "Tester dùng QR cố định docs/tester/qr-zalo.png, chỉ cần mở lại app. QR riêng của bản này (dự phòng): .tmp/zalo/qr-ban-thu-$V.png"

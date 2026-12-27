@@ -16,14 +16,20 @@ Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 2. Không phải lỗi app: nút bánh răng xám (Zalo chèn vào bản thử), viên nút "⋯ ✕", giá và địa chỉ mẫu.
 3. Sửa một lượt, thêm ca kiểm thử cho từng lỗi. Mã ca trống tiếp theo: `TC_UI_078`, `TC_BL_043`, `TC_SEC_020`.
 4. Chạy lại toàn bộ: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run qa:system` (khoảng 10 phút, không sửa `src` trong lúc chạy).
-5. Đưa bản mới lên Zalo, gửi QR mới.
+5. Cập nhật link web và bản Zalo **ở đúng địa chỉ cũ** (mục dưới), rồi soạn sẵn một tin ngắn để chủ dự án nhắn tester tải lại.
+
+## QR và link cố định cho tester (chủ dự án yêu cầu 27/12/2026)
+Chủ dự án **không gửi QR hay link mới nữa**, chỉ nhắn tester tải lại. Thẻ để gửi một lần: `docs/tester/the-tester.png` (mã rời: `qr-zalo.png`, `qr-web.png`).
+- **Máy bảng, Chrome:** https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ. Mỗi đợt sửa xong và kiểm thử đạt thì dựng lại và đăng đè vào đúng link này, không tạo link mới.
+- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/`, không ghi số bản. Theo tài liệu Zalo ("Chạy thử nghiệm trên Zalo"), bản Testing mới nhất tự trả về cho nhóm thử nghiệm. **Chưa thử trên điện thoại thật**: nếu không mở đúng bản mới nhất thì chuyển sang bản Development (mỗi lần đưa lên ghi đè bản trước).
+- Tin nhắn cho tester phải có: số vòng, đã sửa gì, cần kiểm gì, cách tải lại (Zalo: đóng hẳn app rồi mở lại; Chrome: tải lại trang).
 
 ## Đưa bản mới lên Zalo
 Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến bản 83 đã dùng 14. Chỉ tài khoản Admin hoặc Developer mở được bản thử.
 
 1. Cài một lần: `python3 -m pip install qrcode opencv-python-headless pillow`.
 2. **Đăng nhập** (phiên mới chưa có; mã đăng nhập hết hạn sau khoảng hai ngày, khi đó báo "Permission denied"). Mã QR chỉ sống khoảng 60 giây, nên hỏi chủ dự án sẵn sàng rồi mới chạy: chạy nền `python3 scripts/zalo/dang-nhap.py`, chờ có `.tmp/zalo/qr.png` thì gửi ngay, theo dõi `.tmp/zalo/state` tới khi là `success`.
-3. `bash scripts/zalo/dua-len.sh "mô tả ngắn"`: dựng, đưa lên, kiểm gói không chứa mã đăng nhập, mở thử 6 màn của đúng bản trên Zalo, tạo QR ở `.tmp/zalo`.
+3. `bash scripts/zalo/dua-len.sh "mô tả ngắn"`: dựng, đưa lên, kiểm gói không chứa mã đăng nhập, mở thử 6 màn của đúng bản trên Zalo, tạo QR riêng của bản ở `.tmp/zalo` (chỉ để dự phòng, tester dùng QR cố định).
 4. Sửa số bản trong `CLAUDE.md` và tệp này, commit, push.
 
 `.env` giữ mã đăng nhập, không bao giờ commit hay in ra. Không hỏi mật khẩu hay mã trong chat.
