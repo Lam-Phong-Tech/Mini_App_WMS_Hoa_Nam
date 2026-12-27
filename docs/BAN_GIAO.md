@@ -46,6 +46,6 @@ Khi DEV xong API: chuyển sang `VITE_USE_DEV_MOCK=false`, `VITE_ENABLE_ORDERS=t
 - Không hiện chữ "DEV" trong giao diện. Không tạo Pull Request nếu chưa được yêu cầu.
 
 ## Nơi khác
-- **Link công khai cho tester kiểm máy bảng** bằng Chrome DevTools: https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ (đăng `web-preview/index.html`, không khung máy; cập nhật thì mọi tester đang mở sẽ bị tải lại trang).
+- **Link công khai cho tester kiểm máy bảng** bằng Chrome DevTools: https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ (đăng `web-preview/index.html`, không khung máy. Đang là vòng 41, mã `851d272`, đăng 27/12/2026; cập nhật thì mọi tester đang mở sẽ bị tải lại trang).
 - Bản xem thử trên trình duyệt (Bản 44, chỉ chủ dự án mở được): https://claude.ai/artifact/MhheupPLL6r3oagtG5oHCy. Dựng lại bằng `npm run build:web-preview`.
 - Lịch sử các vòng làm giao diện: `docs/LICH_SU_GIAO_DIEN.md`. Bộ rà giao diện: `scripts/audit/README.md`.
