@@ -205,7 +205,7 @@ module.exports = [
     pre: "Giỏ đang có 5.555 chiếc.", steps: "1. Ở trang chi tiết chọn 5.555, thêm vào giỏ<br>2. Bấm thêm lần nữa",
     expected: "Giỏ vẫn 5.555; thông báo ghi thêm được tối đa 4.444 chiếc nữa; nút không ghi “Đã thêm”.",
     run: async (t) => {
-      const session = await t.open(PHONE);
+      const session = await t.open({ ...PHONE, stockUnknown: true });
       const { page } = session;
       await flows.addBySlug(session, "dev-preview-dcsm03-100", 5555);
       await page.waitForTimeout(2200);

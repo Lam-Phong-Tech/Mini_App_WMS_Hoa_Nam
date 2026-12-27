@@ -7,13 +7,14 @@ Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 - Mã trên nhánh `mini_product` **mới hơn** bản 83. Chưa đưa bản mới lên Zalo, nên tester chưa kiểm lại được trên iPhone.
 - Báo cáo của tester: Google Sheet `TC_MiniApp_N_HN` (3 tab Trang chủ, Danh mục, Giỏ hàng), đọc bằng `/export?format=csv&gid=…`. Cột Status ghi "Fixed" từ trước khi mã được sửa, đừng dựa vào cột này.
 - Bản 83 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
-- Kiểm thử gần nhất: 596 ca đơn vị đạt; toàn hệ thống 181 ca: 169 đạt, 1 trượt (`TC_SEC_011`, máy chủ DEV để lộ phiên bản nginx), 8 bị chặn, 3 không áp dụng. Chi tiết: `docs/qa/BAO_CAO_KIEM_THU.md`.
+- **Khách chốt 27/12/2026** (đã làm, vòng 41): hiện số lượng còn cộng cả hai kho, hết thì "Đặt trước"; giá công khai; đặt theo chiếc; làm lại hiệu ứng rơi vào giỏ (chờ khách xem lại). Bản mẫu đang dùng **số tồn mẫu**.
+- Kiểm thử gần nhất: 610 ca đơn vị đạt; toàn hệ thống 187 ca: 174 đạt, 2 trượt (`TC_SEC_011`, máy chủ DEV để lộ phiên bản nginx; `TC_UI_045`, đo độ mượt, vượt ngưỡng 250 ms trên máy đang chậm, bản cũ đo cùng lúc còn chậm hơn), 8 bị chặn, 3 không áp dụng. Chi tiết: `docs/qa/BAO_CAO_KIEM_THU.md`.
 - Chưa kiểm lại trên iPhone thật sau khi sửa: màu thanh trạng thái, cảm giác kéo tải lại, bàn phím trong tấm trượt mới chỉ giả lập. Ô tìm trên iPhone có thể phải chạm lần hai mới bật bàn phím (chưa sửa, cần máy thật).
 
 ## Việc kế tiếp: khi có báo cáo của tester
 1. Gom mọi lỗi thành một danh sách, bỏ trùng, tái hiện từng lỗi bằng `scripts/audit` ở đúng cỡ máy và cỡ chữ của tester.
 2. Không phải lỗi app: nút bánh răng xám (Zalo chèn vào bản thử), viên nút "⋯ ✕", giá và địa chỉ mẫu.
-3. Sửa một lượt, thêm ca kiểm thử cho từng lỗi. Mã ca trống tiếp theo: `TC_UI_075`, `TC_BL_040`, `TC_SEC_020`.
+3. Sửa một lượt, thêm ca kiểm thử cho từng lỗi. Mã ca trống tiếp theo: `TC_UI_078`, `TC_BL_043`, `TC_SEC_020`.
 4. Chạy lại toàn bộ: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run qa:system` (khoảng 10 phút, không sửa `src` trong lúc chạy).
 5. Đưa bản mới lên Zalo, gửi QR mới.
 
@@ -32,7 +33,7 @@ Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến
 
 **DEV:**
 - 7 API đặt hàng còn thiếu: `docs/orders/API_BO_SUNG_MOCK.md`, hợp đồng ở `docs/orders/API_CONTRACT_PV_ORDERS.md`. Máy chủ phải kiểm tra lại dữ liệu nhập theo `docs/orders/LUAT_NHAP_LIEU.md`.
-- Giá cho 933 sản phẩm thật (hiện chưa có giá).
+- Giá và **số lượng còn** (`stock_quantity`, cộng cả hai kho) cho 933 sản phẩm thật: hiện API chưa trả cả hai, nên app nối máy chủ thật sẽ ghi "Liên hệ báo giá" và "Sẵn hàng".
 - Tên và logo trong hồ sơ Mini App trên trang quản lý của Zalo (`docs/brand/hoanam-icon-512.png`).
 - `server_tokens off;` cho nginx.
 - Dữ liệu sai: "Tiết kiệm nhiên liệu" ở máy dùng pin; ảnh quá nhỏ ở DCPB298S, DCPL16-162S, DCPB356.

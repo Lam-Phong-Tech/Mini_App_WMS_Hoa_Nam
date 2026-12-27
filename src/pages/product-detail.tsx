@@ -89,10 +89,17 @@ const ProductDetailPage = () => {
 
   const product = detail.product;
   const variants = getVisibleVariants(product.variants);
-  const selectVariant = (id: string) => {
+  const selectVariant = (id: string, quantity: number) => {
+    setPhoto(0);
+    // Mỗi mã cùng dòng là một sản phẩm riêng: mở đúng trang của mã đó để tên, ảnh, giá và số lượng còn đều là của nó.
+    const target = variants.find((variant) => variant.variant_id === id)?.slug;
+    if (target && target !== product.slug) {
+      const from = getSafeReturnPath(location.search);
+      navigate(`/products/${encodeURIComponent(target)}${from ? `?from=${encodeURIComponent(from)}` : ""}`, { animate: false, replace: true, state: { quantity } });
+      return;
+    }
     const search = new URLSearchParams(location.search);
     search.set("variant_id", id);
-    setPhoto(0);
     replaceSearch(`${location.pathname}?${search.toString()}`);
   };
   /** Tên, giá, đơn vị của đúng phiên bản khách đang chọn, để form và màn xong ghi lại y như trên trang này. */
@@ -133,6 +140,7 @@ const ProductDetailPage = () => {
         config={config}
         relatedProducts={related.products}
         variantId={variantId}
+        startQuantity={(location.state as { quantity?: number } | null)?.quantity}
         onSelectVariant={selectVariant}
         photo={photo}
         onPhoto={setPhoto}

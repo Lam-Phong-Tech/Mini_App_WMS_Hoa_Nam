@@ -1,6 +1,6 @@
 import { RefObject, useEffect, useRef, useState } from "react";
 
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 import { smoothScrollTo } from "@/motion/smooth-scroll";
 
 interface DetailTab { key: string; label: string; selector: string }

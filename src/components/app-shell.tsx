@@ -13,6 +13,8 @@ import { CountBadge } from "@/components/count-badge";
 import { BrandLogo } from "@/components/brand-logo";
 import { lazyPart, PartBoundary } from "@/components/lazy-part";
 import { SheetHostContext } from "@/components/sheet-portal";
+import { getCartUnit } from "@/order/cart-model";
+import { useLandedCount } from "@/motion/fly-to-cart";
 import { isNavTransitionActive, takeQuietEntry, setNavPath, useNavigate, useOpenSearch } from "@/motion/nav";
 
 import { expectsOrdering } from "@/config/ordering";
@@ -98,6 +100,8 @@ interface AppShellProps {
   /** Màn không cần dữ liệu từ máy chủ (Hỗ trợ, Hướng dẫn): mất mạng vẫn hiện đủ, chỉ báo một dòng trên thanh menu. */
   worksOffline?: boolean;
   onContentTouchStart?: TouchEventHandler<HTMLElement>;
+  /** Dải chờ khi kéo để tải lại, nằm trên cùng, phía trên đầu trang. */
+  topStrip?: ReactNode;
 }
 
 // Tải riêng: giỏ trống thì không cần, gói khởi động nhẹ hơn.
@@ -130,6 +134,7 @@ export const AppShell = ({
   activeTab,
   worksOffline = false,
   onContentTouchStart,
+  topStrip,
 }: AppShellProps) => {
   const location = useLocation();
   setNavPath(location.pathname, location.key);
@@ -153,6 +158,7 @@ export const AppShell = ({
     lastTab = activeKey;
   }, [activeKey, location.key]);
   const bottomNavigation = getBottomNavigation(ordering);
+  const cartCount = useLandedCount(orderCart?.count ?? 0);
   const [menuOpen, setMenuOpen] = useState(false);
   // Trang mới mờ dần vào, trừ khi trình duyệt đang tự chạy hiệu ứng chuyển trang (View Transitions).
   const [fadeIn] = useState(() => !takeQuietEntry() && !isNavTransitionActive());
@@ -164,7 +170,7 @@ export const AppShell = ({
   // Nền tối chỉ ở khu ảnh máy (trang chủ, chi tiết); cuộn qua khu ảnh hoặc ở màn khác thì đầu trang sáng.
   const tone = useHeaderTone(shellRef, startsOnStage(route.key));
   // Giỏ thu nhỏ ở các màn chọn hàng: khách thấy ngay tổng tiền và vào giỏ bằng một chạm.
-  const showsMiniCart = MINI_CART_ROUTES.has(route.key) && !keyboardOpen && Boolean(orderCart?.lines.length);
+  const showsMiniCart = MINI_CART_ROUTES.has(route.key) && !keyboardOpen && Boolean(orderCart?.lines.length) && cartCount > 0;
   // Danh mục có sẵn ô tìm ngay dưới tiêu đề nên nút trái mở menu tiện ích.
   const showsMenu = !onBack && route.key === "categories";
   const navRef = useTabBarHeight(showNavigation && !keyboardOpen);
@@ -202,6 +208,7 @@ export const AppShell = ({
       hideScrollbar
     >
       <div className={`hn-shell hn-theme${ordering ? " order-preview-host" : ""} hn-stage`} data-tone={tone} ref={shellRef}>
+        {topStrip}
         <div className="app-bar">
           <header className="app-bar__row" aria-label="Điều hướng Hoa Nam Tools">
             {showsMenu ? <button
@@ -241,7 +248,7 @@ export const AppShell = ({
       {showNavigation && !keyboardOpen ? (
         <nav ref={navRef} className="tab-bar" aria-label="Điều hướng chính">
           {strip ? <OfflineStrip key={strip} notice={strip} onRetry={refresh} /> : null}
-          {showsMiniCart ? <PartBoundary fallback={() => null}><Suspense fallback={null}><MiniCart /></Suspense></PartBoundary> : null}
+          {showsMiniCart ? <PartBoundary fallback={() => null}><Suspense fallback={null}><MiniCart count={cartCount} /></Suspense></PartBoundary> : null}
           <div className="tab-bar__items">{bottomNavigation.map((item) => (
             <button
               key={item.key}
@@ -261,7 +268,7 @@ export const AppShell = ({
             >
               <BottomNavigationIcon itemKey={item.key} />
               <span>{item.label}</span>
-              {item.key === "cart" ? <CountBadge count={orderCart?.count ?? 0} label="chiếc trong giỏ" className="tab-bar__badge" /> : null}
+              {item.key === "cart" ? <CountBadge count={cartCount} label={`${getCartUnit(orderCart?.lines ?? [])} trong giỏ`} className="tab-bar__badge" /> : null}
             </button>
           ))}</div>
         </nav>

@@ -19,6 +19,7 @@ Giao diện mới đã được làm xong trên **mock bám nghiệp vụ**. Moc
 | P1+ | `limits` trong `GET /fulfillment-options` | Bổ sung trường | Giỏ hàng, thanh toán | Trung bình | App không giới hạn trước, chờ BE báo lỗi lúc gửi |
 | P2+ | `ward_name` trong `POST /orders` | Bổ sung trường | Thanh toán | Trung bình | Phường/xã chỉ nằm trong chuỗi `address` |
 | SP | `pack_size`, `availability` (bắt buộc), `price` | Bổ sung trường | Thẻ SP, chi tiết, giỏ | **Cao** | Không quy đổi thùng; trạng thái hàng chưa xác nhận thì **khóa đặt hàng** |
+| SP | `stock_quantity` (tổng hai kho), cho sản phẩm và từng `variants[]` | Bổ sung trường | Thẻ SP, tìm kiếm, chi tiết, so sánh, giỏ | **Cao** (khách chốt 27/12/2026) | Chỉ ghi "Sẵn hàng", không biết còn bao nhiêu, không chặn được đặt quá số trong kho |
 | P3+ | Nhận diện yêu cầu **đặt trước** | Quy ước | Đặt trước khi hết hàng | Thấp | Sale đọc thẻ `[ĐẶT TRƯỚC: …]` ở đầu ghi chú |
 | P8 | `POST /zalo/phone` | **Mới** | Thanh toán → "Điền nhanh từ Zalo" | Trung bình | Chỉ điền được họ tên, khách tự gõ SĐT |
 | P9 | Gửi ZNS / tin OA khi đơn đổi trạng thái | **Mới (BE nội bộ)** | Không có màn hình riêng | Trung bình | Khách phải tự mở app để xem trạng thái |

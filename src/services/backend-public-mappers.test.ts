@@ -1,3 +1,6 @@
+import { getVariantLabels, pickVariant } from "@/catalogue/variant-choice";
+import { getSellable } from "@/order/cart-model";
+import { applyVariantCards } from "@/services/backend-public-mappers";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -114,17 +117,58 @@ describe("public storefront backend mappers", () => {
     });
   });
 
-  it("maps only the approved public PREORDER availability", () => {
+  it("turns out-of-stock products into PREORDER instead of hiding them", () => {
     const preorder = mapBackendProductPage({
       items: [
         { ...backendProduct, id: "preorder", availability: "PREORDER" },
-        { ...backendProduct, id: "private-stock", availability: "OUT_OF_STOCK" },
+        { ...backendProduct, id: "sold-out", availability: "OUT_OF_STOCK" },
+        { ...backendProduct, id: "zero", availability: "IN_STOCK", stock_quantity: 0 },
+        { ...backendProduct, id: "unknown", availability: "HIDDEN" },
       ],
       page_info: { limit: 20, has_more: false, next_cursor: null },
     });
 
-    expect(preorder.items).toHaveLength(1);
-    expect(preorder.items[0]).toMatchObject({ product_id: "preorder", availability: "PREORDER" });
+    expect(preorder.items.map((item) => [item.product_id, item.availability, item.stock_quantity])).toEqual([
+      ["preorder", "PREORDER", undefined], ["sold-out", "PREORDER", undefined], ["zero", "PREORDER", undefined],
+    ]);
+  });
+
+  it("publishes the stock of both warehouses, and never guesses it", () => {
+    const stockOf = (stock_quantity: unknown, availability: unknown = "IN_STOCK") => {
+      const item = mapBackendProductPage({ items: [{ ...backendProduct, availability, stock_quantity }], page_info: {} }).items[0];
+      return [item.availability, item.stock_quantity, item.availability_confirmed];
+    };
+    expect(stockOf(48)).toEqual(["IN_STOCK", 48, undefined]);
+    // Có số lượng mà không ghi trạng thái: số lượng là câu trả lời.
+    expect(stockOf(48, undefined)).toEqual(["IN_STOCK", 48, undefined]);
+    // Máy chủ chủ ý để đặt trước thì giữ, không đổi thành còn hàng.
+    expect(stockOf(48, "PREORDER")).toEqual(["PREORDER", undefined, undefined]);
+    [null, -1, 2.5, "48", undefined].forEach((bad) => expect(stockOf(bad)).toEqual(["IN_STOCK", undefined, undefined]));
+  });
+
+  it("finds the SKU of the opened product among its siblings, whatever the order", () => {
+    const siblings = [
+      { id: "id-78", code: "DCKIT78", name: "Bộ kit 78", variant_label: "AM" },
+      { id: backendProduct.id, code: "DCKIT10", name: "Bộ kit 10", variant_label: "BK", is_default: true },
+      { id: "id-11", code: "DCKIT11", name: "Bộ kit 11", variant_label: "BK" },
+    ];
+    const detail = mapBackendProductDetail({ ...backendProduct, availability: "IN_STOCK", stock_quantity: 12, variants: siblings })!;
+    const own = pickVariant(detail.variants!, detail.product_id);
+    expect(own).toMatchObject({ sure: true, variant: { primary_code: "DCKIT10", availability: "IN_STOCK", stock_quantity: 12 } });
+    expect(own.variant?.availability_confirmed).toBeUndefined();
+    // Mã khác cùng dòng: chưa biết tình trạng cho tới khi tra được sản phẩm của nó.
+    expect(detail.variants?.[0]).toMatchObject({ availability_confirmed: false });
+    expect(getSellable(detail, detail.variants![0]).stock).toBeNull();
+    expect(detail.variants?.map((variant) => variant.is_sibling)).toEqual([true, undefined, true]);
+    const card = mapBackendProductPage({ items: [{ ...backendProduct, id: "id-78", slug: "dckit78", availability: "OUT_OF_STOCK", price: 900000 }], page_info: {} }).items;
+    const filled = applyVariantCards(detail, card);
+    expect(filled.variants?.[0]).toMatchObject({ slug: "dckit78", availability: "PREORDER", price: 900000 });
+    expect(filled.variants?.[0].availability_confirmed).toBeUndefined();
+    expect(filled.variants?.[2]).toMatchObject({ availability_confirmed: false });
+    // Trùng nhãn "BK": mọi nút ghi kèm mã.
+    expect(getVariantLabels(detail.variants!)).toEqual(["DCKIT78, AM", "DCKIT10, BK", "DCKIT11, BK"]);
+    expect(pickVariant(detail.variants!, "khác").sure).toBe(true);
+    expect(pickVariant(detail.variants!.map((variant) => ({ ...variant, is_default: undefined })), "khác").sure).toBe(false);
   });
 
   it("treats a missing cursor as the end even if an invalid page says it has more", () => {

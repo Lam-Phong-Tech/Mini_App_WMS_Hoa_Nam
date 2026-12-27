@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { OrderDetailPurchase, OrderPrice, OrderStickyBuy } from "@/components/order-controls";
-import { canOrderSellable, getSellable } from "@/order/cart-model";
+import { canOrderSellable, getMaxQuantity, getSellable, validCartQuantity } from "@/order/cart-model";
+import { getVariantLabels, pickVariant } from "@/catalogue/variant-choice";
 import { getProductTraits, splitHighlights } from "@/catalogue/product-highlights";
 import { useOrderCart } from "@/state/order-context";
 
@@ -31,7 +32,9 @@ interface ProductDetailTemplateProps {
   relatedProducts: ProductCardDto[];
   /** Phiên bản đang chọn nằm trên địa chỉ trang, nên quay lại từ giỏ hay từ form vẫn còn nguyên. */
   variantId?: string | null;
-  onSelectVariant?: (variantId: string) => void;
+  /** Số lượng mang theo khi khách vừa đổi sang mã khác cùng dòng. */
+  startQuantity?: number;
+  onSelectVariant?: (variantId: string, quantity: number) => void;
   /** Tấm ảnh đang xem, dùng chung với khung ảnh lớn. */
   photo?: number;
   onPhoto?: (index: number) => void;
@@ -65,6 +68,7 @@ export const ProductDetailTemplate = ({
   config,
   relatedProducts,
   variantId = null,
+  startQuantity,
   onSelectVariant,
   photo,
   onPhoto,
@@ -78,13 +82,17 @@ export const ProductDetailTemplate = ({
   onToggleCompare,
 }: ProductDetailTemplateProps) => {
   const orderCart = useOrderCart();
-  const [orderQuantity, setOrderQuantity] = useState(1);
+  const firstQuantity = startQuantity && validCartQuantity(startQuantity) ? startQuantity : 1;
+  const [orderQuantity, setOrderQuantity] = useState(firstQuantity);
   const variants = useMemo(() => getVisibleVariants(product.variants), [product.variants]);
-  const selectedVariant = variants.find((variant) => variant.variant_id === variantId) ?? variants[0] ?? null;
+  const selectedVariant = pickVariant(variants, product.product_id, variantId).variant;
   const sellable = getSellable(product, selectedVariant);
   const canAddToCart = orderCart !== null && canOrderSellable(sellable);
   // Đổi phiên bản thì giữ số lượng khách vừa chọn; chỉ sang sản phẩm khác mới về 1.
-  useEffect(() => setOrderQuantity(1), [product.product_id]);
+  useEffect(() => setOrderQuantity(firstQuantity), [firstQuantity, product.product_id]);
+  // Phiên bản này còn ít hơn số đang chọn thì hạ xuống bằng số còn; số còn ghi ngay trên trang.
+  const maxQuantity = getMaxQuantity(sellable.stock);
+  useEffect(() => setOrderQuantity((current) => Math.min(current, maxQuantity)), [maxQuantity]);
   const specGroups = product.spec_groups
     ?.map((group) => ({
       ...group,
@@ -109,9 +117,9 @@ export const ProductDetailTemplate = ({
   // stale/default IN_STOCK value (see `getSellable`); otherwise entering from the
   // `Đặt trước` filter silently changes both the badge and CTA to `Sẵn hàng`.
   const isPreorder = isPreorderAvailability(sellable.availability);
-  /** Đã bật đặt hàng mà máy chủ chưa nói còn hàng hay không: không ghi "Sẵn hàng" rồi lại mời hỏi tình trạng hàng. */
-  const isUnconfirmed = orderCart !== null && !isPreorder && !sellable.confirmed;
-  const availabilityLabel = isUnconfirmed ? "Hỏi tình trạng hàng" : getAvailabilityLabel(sellable.availability);
+  /** Máy chủ chưa nói còn hàng hay không: không ghi "Sẵn hàng" rồi lại mời hỏi tình trạng hàng. */
+  const isUnconfirmed = !isPreorder && !sellable.confirmed;
+  const availabilityLabel = isUnconfirmed ? "Hỏi tình trạng hàng" : getAvailabilityLabel(sellable.availability, sellable.stock, sellable.unit);
   const hasGalleryMedia = getProductMedia(product, selectedVariant).length > 0;
   const visibleBundleItems = product.bundle_items?.filter((item) => visibleText(item.label)) ?? [];
   const visibleCompatibility = product.compatibility?.filter((item) => visibleText(item.label)) ?? [];
@@ -170,9 +178,9 @@ export const ProductDetailTemplate = ({
         {category ? <p className="detail-template__model">{category}</p> : null}
         <OrderPrice product={product} variant={selectedVariant} />
         {/* Hàng chưa về: giá trên app là giá tham khảo, nói rõ ngay dưới giá để không trái với bước "xác nhận giá". */}
-        {orderCart && isPreorder && sellable.unitPrice !== null ? <p className="pd-price-note">Giá dự kiến, Hoa&nbsp;Nam xác nhận khi có hàng</p> : null}
+        {isPreorder && sellable.unitPrice !== null ? <p className="pd-price-note">Giá dự kiến, Hoa&nbsp;Nam xác nhận khi có hàng</p> : null}
         {variants.length > 1 && selectedVariant ? <ChipChoice name="detail-variant" legend="Phiên bản" wrap value={selectedVariant.variant_id}
-          options={variants.map((variant, index) => ({ value: variant.variant_id, label: visibleText(variant.variant_name) ?? visibleText(variant.primary_code) ?? `Phiên bản ${index + 1}` }))} onChange={(id) => onSelectVariant?.(id)} /> : null}
+          options={getVariantLabels(variants).map((label, index) => ({ value: variants[index].variant_id, label }))} onChange={(id) => onSelectVariant?.(id, orderQuantity)} /> : null}
         {canAddToCart ? purchase : null}
         {keySpecs.length ? <dl className="pd-specs">
           {keySpecs.map((spec) => <div key={spec.code}><dt>{spec.label}</dt><dd><SpecValue value={spec.value} /></dd></div>)}

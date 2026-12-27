@@ -73,7 +73,7 @@ module.exports = [
     pre: "Giỏ có 1 dòng, giới hạn 1–9.999 chiếc.", steps: "1. Ở giỏ, lần lượt gõ 0, -5, 1.5, 9999, 10000 vào ô số lượng rồi Enter<br>2. Đọc số lượng lưu sau mỗi lần",
     expected: "Số lượng luôn là số nguyên trong 1–9.999: giá trị sai bị từ chối hoặc đưa về biên gần nhất, không bao giờ lưu 0/âm/thập phân/quá 9.999.",
     run: async (t) => {
-      const session = await t.open();
+      const session = await t.open({ stockUnknown: true });
       await flows.addFirstInStock(session);
       await session.go("/cart");
       const seen = [];

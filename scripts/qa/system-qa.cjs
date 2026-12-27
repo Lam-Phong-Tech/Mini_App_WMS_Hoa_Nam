@@ -49,7 +49,7 @@ const LAYERS = [
   ["HA", "9. Load Balancing & HA"],
 ];
 
-const allCases = ["ui", "input", "flow", "tester", "sweep", "logic", "data", "api", "security", "perf", "server"].flatMap((name) => {
+const allCases = ["ui", "input", "flow", "tester", "sweep", "request", "logic", "data", "api", "security", "perf", "server"].flatMap((name) => {
   const file = path.join(__dirname, `cases-${name}.cjs`);
   return fs.existsSync(file) ? require(file) : [];
 });

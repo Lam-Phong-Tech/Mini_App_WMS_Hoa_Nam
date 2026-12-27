@@ -10,9 +10,8 @@ export type PowerSource = string;
 /** `best_selling`: xếp theo số chiếc đã bán 30 ngày gần nhất (API bổ sung P12). */
 export type ProductSort = "featured" | "updated_desc" | "name_asc" | "best_selling";
 /**
- * The only availability states deliberately exposed by the public catalogue.
- * `PREORDER` means the published product may receive a minimal consultation
- * request; it never exposes warehouse stock, a back-order date or quantity.
+ * Availability as the customer sees it. `IN_STOCK`: còn hàng ở ít nhất một trong hai kho;
+ * `PREORDER`: hết hàng, khách để lại thông tin đặt trước. Số lượng còn nằm ở `stock_quantity`.
  */
 export type PublicAvailability = "IN_STOCK" | "PREORDER";
 export type ApiErrorCode =
@@ -156,6 +155,12 @@ export interface VariantDto {
   attributes: VariantAttributeDto[];
   availability: PublicAvailability;
   media?: MediaDto[];
+  /** Trang riêng của mã này: trên máy chủ mỗi phiên bản cũng là một sản phẩm trong danh mục. */
+  slug?: string | null;
+  /** Máy chủ đánh dấu đây chính là mã của trang đang mở. */
+  is_default?: boolean;
+  /** Số lượng còn, cộng cả hai kho; vắng hoặc `null`: máy chủ chưa công bố. */
+  stock_quantity?: number | null;
   /** Selling unit published for this SKU, e.g. "Chiếc" or "Thùng 10 chiếc". */
   unit?: string | null;
   /** App PV price for this SKU in whole VND; `null` = "Liên hệ". */
@@ -168,6 +173,8 @@ export interface VariantDto {
   price_tiers?: PriceTierDto[];
   /** `false` when the backend sent no stock status (display default only). */
   availability_confirmed?: boolean;
+  /** Mã khác cùng dòng, là một sản phẩm riêng: giá, tồn, tình trạng của trang đang mở không phải của nó. */
+  is_sibling?: true;
 }
 
 export interface LinkableItemDto {
@@ -193,6 +200,8 @@ export interface ProductCardDto {
   summary?: string | null;
   cover_media?: MediaDto | null;
   availability: PublicAvailability;
+  /** Số lượng còn, cộng cả hai kho; vắng hoặc `null`: máy chủ chưa công bố, app chỉ ghi "Sẵn hàng". */
+  stock_quantity?: number | null;
   updated_at: string;
   /**
    * Public App PV price in whole VND (`app_price`). `null` means the price is

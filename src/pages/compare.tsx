@@ -12,7 +12,7 @@ import { PublicImage } from "@/components/catalogue/public-image";
 import { SearchResultRow } from "@/components/catalogue/search-result-list";
 import { breakable, formatSpecText } from "@/components/catalogue/spec-value";
 import { ChipChoice } from "@/components/chip-choice";
-import { OrderAddButton, OrderPrice } from "@/components/order-controls";
+import { OrderAddButton, OrderPrice, OrderStock } from "@/components/order-controls";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
@@ -30,6 +30,8 @@ const route = getFoundationRoute("compare");
 type CompareUsage = {
   productId: string;
   modelLabel: string;
+  /** Câu "dùng để làm gì" của sản phẩm. */
+  summary: string | null;
   /** Mô tả một câu; mô tả nhiều ý thì nằm trong `points`. */
   usage: string | null;
   points: string[];
@@ -53,12 +55,16 @@ const getComparisonUsages = (products: ProductDetailDto[]): CompareUsage[] =>
     // a safe fallback for catalogues which have not populated it yet.
     const text = visibleText(product.usage) ?? visibleText(product.description);
     const highlights = splitHighlights(text);
+    const summary = visibleText(product.summary);
+    const usage = highlights.length > 1 ? null : text;
 
     return {
       productId: product.product_id,
       modelLabel: getProductModelLabel(product),
-      usage: highlights.length > 1 ? null : text,
-      points: highlights.length > 1 ? highlights : getProductTraits(product),
+      // Câu "dùng để làm gì" đứng đầu; trùng với mô tả thì không lặp lại.
+      summary: summary !== text ? summary : null,
+      usage,
+      points: Array.from(new Set([...(highlights.length > 1 ? highlights : []), ...getProductTraits(product)])),
     };
   });
 
@@ -188,7 +194,7 @@ const ComparePage = () => {
   );
   const comparisonUsages = useMemo(() => getComparisonUsages(products), [products]);
   const comparisonSpecGroups = useMemo(() => getComparisonSpecGroups(products), [products]);
-  const hasComparisonUsage = comparisonUsages.some((item) => item.usage || item.points.length);
+  const hasComparisonUsage = comparisonUsages.some((item) => item.summary || item.usage || item.points.length);
   const bulkOrder = useBulkOrder(products);
   const requestConsultation = (chosenProducts: ProductDetailDto[]) => {
     setSelectedItems(chosenProducts.map((product) => ({ product_id: product.product_id, variant_id: null, quantity: null })));
@@ -247,7 +253,7 @@ const ComparePage = () => {
                   <strong className="product-card__name">{getProductDisplayName(product) ?? product.name}</strong>
                   <span className="product-card__identity">{modelLabel}</span>
                 </span>
-                <OrderPrice product={product} />
+                <span className="product-card__sale"><OrderPrice product={product} /><OrderStock product={product} /></span>
               </button>
               <footer className="product-card__actions">
                 <button type="button" className="product-card__save" aria-label={`Bỏ ${modelLabel} khỏi so sánh`} onClick={() => toggle(product)}><UiIcon name="x" size={18} strokeWidth={2.2} /></button>
@@ -279,8 +285,9 @@ const ComparePage = () => {
             </section>
             {hasComparisonUsage ? <section aria-labelledby="compare-use-heading">
               <h2 id="compare-use-heading">Công dụng và đặc điểm</h2>
-              {comparisonUsages.filter((item) => item.usage || item.points.length).map((item) => <article className="versus__usage" key={item.productId}>
+              {comparisonUsages.filter((item) => item.summary || item.usage || item.points.length).map((item) => <article className="versus__usage" key={item.productId}>
                 <h3>{item.modelLabel}</h3>
+                {item.summary ? <p>{item.summary}</p> : null}
                 {item.usage ? <p>{item.usage}</p> : null}
                 {item.points.length ? <ul>{item.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
               </article>)}

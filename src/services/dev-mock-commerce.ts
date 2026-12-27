@@ -321,6 +321,11 @@ export class DevCommerceServer {
         errors[`items.${index}.quantity`] = [`Số lượng từ 1 đến ${limits.max_quantity.toLocaleString("vi-VN")}.`];
         return;
       }
+      const stock = variant ? variant.entry.stock_quantity : sellable.stock_quantity;
+      if (typeof stock === "number" && item.quantity > stock) {
+        errors[`items.${index}.quantity`] = [`Kho chỉ còn ${stock.toLocaleString("vi-VN")} ${(variant?.entry.unit ?? sellable.unit ?? "Chiếc").toLocaleLowerCase("vi")}.`];
+        return;
+      }
       const pricing = linePricing(sellable, variant?.entry);
       const price = getTierPrice(pricing.price, pricing.tiers, item.quantity);
       items.push({

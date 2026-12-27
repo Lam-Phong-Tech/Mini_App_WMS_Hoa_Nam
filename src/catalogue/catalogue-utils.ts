@@ -64,11 +64,11 @@ export const isEligiblePublicProduct = (
 export const isPreorderAvailability = (availability: PublicAvailability): boolean =>
   availability === "PREORDER";
 
-/** Public catalogue exposes availability as a customer-facing promise, never
- * an internal stock-count state.  PREORDER must therefore not be described as
- * "Hết hàng" (out of stock) in any card, detail page, or selected-product UI. */
-export const getAvailabilityLabel = (availability: PublicAvailability): "Sẵn hàng" | "Đặt trước" =>
-  AVAILABILITY_PRESENTATION[availability].label;
+/** Khách đã chốt: còn hàng thì hiện số lượng còn, hết hàng thì ghi "Đặt trước" (không ghi "Hết hàng").
+ * Máy chủ chưa công bố số lượng thì chỉ ghi "Sẵn hàng", không đoán số. */
+export const getAvailabilityLabel = (availability: PublicAvailability, stock?: number | null, unit = "chiếc"): string =>
+  availability === "IN_STOCK" && typeof stock === "number" && stock > 0
+    ? `Còn ${stock.toLocaleString("vi-VN")}\u00a0${unit.toLocaleLowerCase("vi")}` : AVAILABILITY_PRESENTATION[availability].label;
 
 
 /** "8 chi tiết", "13 mm", "1 thùng", "1 triệu": số không đứng cuối dòng một mình, tách khỏi đơn vị của nó. */

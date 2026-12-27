@@ -54,6 +54,7 @@ import { createRoot } from "react-dom/client";
 
 // Mount the app
 import Layout from "@/components/layout";
+import { watchStableViewport } from "@/config/stable-viewport";
 import { watchTextScale } from "@/config/text-scale";
 import { isZaloNativeHost, startNativeChrome } from "@/services/zalo-runtime";
 
@@ -82,6 +83,7 @@ document.documentElement.dataset.previewFrame = import.meta.env.DEV && window.pa
 // This API is native-only; a browser preview keeps the zero-inset baseline.
 startNativeChrome();
 
+watchStableViewport();
 watchTextScale();
 const root = createRoot(document.getElementById("app")!);
 root.render(React.createElement(Layout));

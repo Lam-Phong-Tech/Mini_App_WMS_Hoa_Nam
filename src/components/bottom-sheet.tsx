@@ -5,7 +5,7 @@ import { SheetPortal } from "@/components/sheet-portal";
 import { UiIcon } from "@/components/ui-icon";
 import { getFocusedFieldScrollDelta } from "@/hooks/use-native-keyboard";
 import { useBackLayer } from "@/motion/back-guard";
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 import { useSheetDrag } from "@/motion/sheet-drag";
 import { keepWords } from "@/validation/text-input";
 

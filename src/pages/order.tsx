@@ -23,7 +23,7 @@ import { FreeShippingBar, OrderPackHint, OrderQuantity, OrderTierNudge, useCartA
 import { StoreMapCard } from "@/components/store-map-card";
 import { OrderingUnavailable } from "@/components/ordering-unavailable";
 import { UiIcon, UiIconName } from "@/components/ui-icon";
-import { CartLine, cartLineKey, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, MAX_CART_QUANTITY, toOrderLines } from "@/order/cart-model";
+import { CartLine, cartLineKey, formatOrderMoney, formatUnitPrice, getLineBasePrice, getLineTierSaving, getMaxQuantity, isOverStock, MAX_CART_QUANTITY, toOrderLines } from "@/order/cart-model";
 import { formatReceiveDate, formatRecentTime, formatTimeRange } from "@/order/order-history";
 import { hashOrder, readOpenOrder, writeOpenOrder } from "@/order/open-order";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
@@ -210,7 +210,11 @@ const CartRow = ({ line, error, priceBefore, max, onOpen, onQuantity, onRemove }
   const name = getProductDisplayName(line.product) ?? line.product.name;
   const label = lineLabel(line);
   const priced = line.unitPrice !== null;
-  return <li className={`cart-line${line.unavailable ? " is-unavailable" : error ? " has-error" : ""}`}>
+  const piece = line.unit.toLocaleLowerCase("vi");
+  const limit = getMaxQuantity(line.stock, max);
+  // Kho vừa bớt hàng: báo ngay tại dòng, khách tự chọn lấy số còn lại hay bỏ, app không tự đổi số.
+  const over = isOverStock(line);
+  return <li className={`cart-line${line.unavailable ? " is-unavailable" : error || over ? " has-error" : ""}`}>
     <button type="button" className="cart-line__photo" aria-label={`Xem ${name}`} onClick={onOpen}><PublicImage media={line.product.cover_media} alt="" className="cart-line__image" /></button>
     <div className="cart-line__copy">
       <h3><button type="button" onClick={onOpen}>{name}</button></h3>
@@ -222,12 +226,13 @@ const CartRow = ({ line, error, priceBefore, max, onOpen, onQuantity, onRemove }
           <div className="cart-line__buy">
             <span className="cart-line__sum"><strong>{priced ? formatOrderMoney(line.unitPrice! * line.quantity) : "Chờ báo giá"}</strong>
               {priced && line.quantity > 1 ? <small>{formatUnitPrice(line.unitPrice, line.unit)}</small> : null}</span>
-            <OrderQuantity quantity={line.quantity} label={label} max={max} onChange={onQuantity} />
+            <OrderQuantity quantity={line.quantity} label={label} max={limit} unit={limit < max ? line.unit : undefined} onChange={onQuantity} />
           </div>
-          {error ? <p className="cart-line__stop" role="alert">{keepUnits(error)}</p> : <div className="cart-line__hints">
+          {over ? <p className="cart-line__stop" role="alert">{`Kho chỉ còn ${line.stock!.toLocaleString("vi-VN")}\u00a0${piece}. `}<button type="button" className="stage-link" onClick={() => onQuantity(line.stock!)}>Lấy {line.stock!.toLocaleString("vi-VN")} {piece}</button></p> : error ? <p className="cart-line__stop" role="alert">{keepUnits(error)}</p> : <div className="cart-line__hints">
             {priced && priceBefore !== undefined ? <p className="cart-line__was">{priceBefore === null ? "Vừa có giá" : `Giá vừa đổi, trước là ${formatOrderMoney(priceBefore)}`}</p> : null}
-            <OrderPackHint quantity={line.quantity} packSize={line.packSize} unit={line.unit} tiers={line.priceTiers} basePrice={getLineBasePrice(line)} max={max} onChange={onQuantity} />
-            <OrderTierNudge basePrice={getLineBasePrice(line)} unitPrice={line.unitPrice} tiers={line.priceTiers} unit={line.unit} quantity={line.quantity} max={max} onChange={onQuantity} />
+            {limit < max && line.quantity === limit ? <p className="cart-line__was">Đã lấy hết {limit.toLocaleString("vi-VN")}{"\u00a0"}{piece} còn trong kho</p> : null}
+            <OrderPackHint quantity={line.quantity} packSize={line.packSize} unit={line.unit} tiers={line.priceTiers} basePrice={getLineBasePrice(line)} max={limit} onChange={onQuantity} />
+            <OrderTierNudge basePrice={getLineBasePrice(line)} unitPrice={line.unitPrice} tiers={line.priceTiers} unit={line.unit} quantity={line.quantity} max={limit} onChange={onQuantity} />
           </div>}
         </>}
     </div>

@@ -80,7 +80,7 @@ const LONG_NOTE = "GiaoHàngKhôngCóDấuCách".repeat(80);
 
 /** Đi qua các màn có dữ liệu khách nhập với giá trị dài hết mức, trả về lỗi bố cục của từng màn. */
 const runLongData = async (t, { width, height, factor = 1, font }) => {
-  const session = await t.open({ width, height, reducedMotion: "reduce" });
+  const session = await t.open({ width, height, reducedMotion: "reduce", stockUnknown: true });
   if (factor !== 1) await session.context.addInitScript(textZoom, factor);
   if (font) await session.context.addInitScript(phoneFont, font);
   const { page } = session;
@@ -185,7 +185,7 @@ module.exports = [
     pre: "Chuỗi lẫn chữ, ký hiệu, chữ số toàn chiều rộng.", steps: "1. Dán \"Trần-Lê @Ánh* 2 🔧\" vào họ tên ở form đặt hàng và form tư vấn; dán \"0901abc<b>234 567\" và số toàn chiều rộng vào SĐT<br>2. Gõ -5, 1e3, 0 vào số lượng; dán 99999; gõ từng phím 99999<br>3. Dán \"hoanam5';--<x>\" vào mã giảm giá, \"pv-000123<x>\" vào mã đơn",
     expected: "Ký tự lạ bị loại ngay khi gõ; họ tên chỉ còn chữ, số, dấu cách; số lượng luôn là số nguyên từ 1 đến 9.999, quá mức thì giữ số hợp lệ đang có và báo Tối đa 9.999.",
     run: async (t) => {
-      const session = await t.open();
+      const session = await t.open({ stockUnknown: true });
       const { page } = session;
       await flows.addFirstInStock(session);
       await session.go("/cart", 500);
@@ -307,7 +307,7 @@ module.exports = [
     run: async (t) => {
       const got = [];
       for (const factor of [1, 1.5]) {
-        const session = await t.open({ width: 360, height: 716, reducedMotion: "reduce" });
+        const session = await t.open({ width: 360, height: 716, reducedMotion: "reduce", stockUnknown: true });
         if (factor !== 1) await session.context.addInitScript(textZoom, factor);
         await flows.addFirstInStock(session);
         let base = null;

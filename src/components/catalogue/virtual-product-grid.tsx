@@ -22,7 +22,7 @@ export const gridScope = (columns: number): string => `luoi-${columns}`;
 const GRID_ROW_ESTIMATE = 340;
 
 /**
- * Virtual rows are owned solely by TanStack; neither GSAP nor route motion is
+ * Virtual rows are owned solely by TanStack; no route motion is
  * allowed to transform them. The ZaUI Page element stays the scroll owner.
  */
 export const VirtualProductGrid = ({ products, returnPath, label, loadedCount }: VirtualProductGridProps) => {

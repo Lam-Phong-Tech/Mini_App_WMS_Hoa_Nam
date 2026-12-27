@@ -1,3 +1,12 @@
+## STOCK AND PRICE DISPLAY — CUSTOMER DECISION 2026-12-27
+
+Supersedes every line below that forbids showing stock quantity or limits prices to ordering builds:
+- The app shows the remaining quantity ("Còn 48 chiếc"). One Mini App serves both warehouses, so the
+  number is the **sum of the two**; the app never shows a per-warehouse split, a location or an internal stock state.
+- Nothing left (quantity 0) means `PREORDER`: the product stays visible and shows "Đặt trước", without a number.
+- App PV prices are public everywhere, also while ordering is switched off. `null` stays "Liên hệ báo giá".
+- No quantity from the server: the app says "Sẵn hàng" and never invents a number.
+
 ## PV ORDERING SCOPE CHANGE — CUSTOMER REQUEST 2026-12-17
 
 The customer added three requirements to the Product Viewer: order directly in
@@ -26,7 +35,7 @@ Gating: build flag `VITE_ENABLE_ORDERS=true` (or `VITE_ENABLE_ORDER_PREVIEW=true
 on DEV with the mock), and at runtime `config.feature_flags.orders === true`.
 With either off, the app is the Product Viewer below with quote requests only.
 
-Still out of scope: online payment; stock quantities or warehouse/location
+Still out of scope: online payment; per-warehouse stock or warehouse/location
 data in the app; customer order history, tracking or cancellation (until the
 backend provides a lookup API); Zalo profile permission requests; direct WMS
 access from the Mini App.
@@ -35,7 +44,7 @@ access from the Mini App.
 
 - Public Zalo Mini App Product Viewer: no Hoa Nam login, registration, profile, account guard, or profile-permission request.
 - Home; the three canonical domains `POWER_TOOLS`, `HAND_TOOLS`, and `ACCESSORIES`; category navigation; product listing; search; dynamic filter/sort; product detail; and system states.
-- Public, approved product content only. A record is eligible for every public read response only when its internal state is `PUBLISHED` and its approved public availability is `IN_STOCK` or `PREORDER`. The UI may show only the non-numeric labels “Còn hàng” or “Đặt trước”; it must never show stock quantity or an internal stock state.
+- Public, approved product content only. A record is eligible for every public read response only when its internal state is `PUBLISHED` and its approved public availability is `IN_STOCK` or `PREORDER`. The UI shows the public total quantity or “Đặt trước” (decision of 2026-12-27 above); it must never show an internal stock state.
 - Variant, media, document/video, bundle, compatibility, and related-product presentation only when an approved public DTO supplies them. Missing optional content is hidden.
 - Share/deep link, hotline, and Zalo OA using values returned by public config; no operational values are hard-coded into the Mini App.
 - Minimal quote/pre-order request only: Mini App -> `POST /api/v1/public/quote-requests` -> server-side validation of an eligible `IN_STOCK` or `PREORDER` product -> minimal durable record -> response `{ request_id, status: "RECEIVED" }` -> stop. `PREORDER` changes customer-facing wording only; the quote persistence schema is unchanged and limited to the fields stated in `docs/g0/PUBLIC_DTO_ERROR_CONFIG_MATRIX.md`.
@@ -43,7 +52,7 @@ access from the Mini App.
 
 ## OUT OF SCOPE
 
-- Any inventory quantity or warehouse/location data; online payment; order history/tracking; direct WMS access. (Prices, cart, checkout, orders and delivery/pickup moved in scope with ordering, see above.)
+- Per-warehouse inventory or warehouse/location data; online payment; order history/tracking; direct WMS access. (Prices, cart, checkout, orders and delivery/pickup moved in scope with ordering, see above.)
 - QR/NFC scanning or generated QR functionality, offline catalogue, native Android/iOS apps, user account/profile/authentication, or Mini App catalogue editing.
 - CRM, ERP, Lead Management, CRM credentials, sales assignment, lead lifecycle, outbox, queue, retry worker, dead-letter queue, notifications/email/SMS, dashboard, export, or lifecycle synchronization.
 - Direct Mini App access to a catalogue database, internal source references, supplier data, internal notes, raw logs, or secrets.

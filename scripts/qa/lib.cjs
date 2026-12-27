@@ -318,6 +318,14 @@ const openSession = async (browser, server, options = {}) => {
   }
   if (server.appId) await context.addInitScript((appId) => { window.APP_ID = appId; }, server.appId);
   if (options.initScript) await context.addInitScript(options.initScript);
+  // Máy chủ chưa công bố số lượng còn (đúng như máy chủ thật hiện nay): giới hạn chỉ còn là mức 9.999 của app.
+  if (options.stockUnknown) await context.route(/\/src\/services\/public-api\.ts/, async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    const next = code.replace(/stock_quantity: DEV_PREVIEW_STOCK\[content\.model\]/g, "stock_quantity: undefined");
+    if (next === code) throw new Error("Không gỡ được số lượng mẫu khỏi public-api.ts");
+    await route.fulfill({ response, body: next });
+  });
   const api = options.fakeApi ? await installFakeApi(context, options.fakeApi === true ? {} : options.fakeApi) : null;
   const page = await context.newPage();
   page.setDefaultTimeout(30_000 * SLOW);

@@ -66,7 +66,8 @@ Ví dụ: [`product-card-with-price.json`](examples/product-card-with-price.json
 | `price` | number \| null | Giá App PV (`app_price`). `null` nghĩa là chưa công bố, app hiện "Liên hệ". **Không bao giờ** trả `warehouse_price` hay `sale_price1`. |
 | `unit` | string \| null | Đơn vị đặt hàng (đơn vị nhỏ nhất, như lúc nhập kho), ví dụ `"Chiếc"`. Thiếu thì app hiện "Chiếc". |
 | `pack_size` | integer \| null | **Số `unit` trong 1 thùng** (đơn vị xuất kho), ví dụ `24`. Số nguyên ≥ 2; `null` hoặc thiếu = chưa có quy cách thùng, app không hiện quy đổi. |
-| `availability` | `"IN_STOCK"` \| `"PREORDER"` | **Bắt buộc, chỉ 2 giá trị này.** Hàng hết phải trả `PREORDER`. Mọi giá trị khác (vd. `OUT_OF_STOCK`) làm app **ẩn hẳn sản phẩm**. **Thiếu trường** thì app vẫn hiện nhãn "Sẵn hàng" như trước nhưng **không cho đặt hàng** (chỉ cho gửi yêu cầu). |
+| `availability` | `"IN_STOCK"` \| `"PREORDER"` | **Bắt buộc, chỉ 2 giá trị này.** Hàng hết phải trả `PREORDER` (app cũng hiểu `OUT_OF_STOCK` là đặt trước). Mọi giá trị khác làm app **ẩn hẳn sản phẩm**. **Thiếu trường** thì app vẫn hiện nhãn "Sẵn hàng" như trước nhưng **không cho đặt hàng** (chỉ cho gửi yêu cầu). |
+| `stock_quantity` | integer \| null | **Khách chốt 27/12/2026.** Số `unit` còn bán được, **cộng cả hai kho** (đã trừ phần giữ cho đơn khác). App hiện "Còn 48 chiếc" và không cho đặt quá số này. `0` = đặt trước. `null` hoặc thiếu = chưa công bố, app chỉ ghi "Sẵn hàng". Không trả số từng kho. |
 | `variants[]` | mảng | Mỗi phần tử là **một SKU bán được**. |
 | `variants[].id` | string | ID SKU. Đây là giá trị app gửi trong `items[].product_id` của P2. |
 | `variants[].variant_label` | string | Tên quy cách, vd. `"4,6 x 300 mm (túi 100 sợi)"`. |
@@ -75,6 +76,9 @@ Ví dụ: [`product-card-with-price.json`](examples/product-card-with-price.json
 | `variants[].pack_size` | integer \| null | Số `unit` trong 1 thùng của SKU. |
 | `variants[].price` | number \| null | Giá App PV của SKU. |
 | `variants[].availability` | `"IN_STOCK"` \| `"PREORDER"` | Tình trạng **theo SKU**. |
+| `variants[].stock_quantity` | integer \| null | Số còn lại **theo SKU**, cộng cả hai kho. |
+
+**Máy chủ DEV đang trả `variants[]` là các mã khác cùng dòng máy** (mỗi phần tử là một sản phẩm riêng, `is_default` là sản phẩm đang mở) và không kèm giá hay tình trạng của từng mã. App hỏi thêm `GET /products?ids[]=…` để lấy các thông tin này, chờ tối đa 1,5 giây. BE trả đủ `price`, `availability`, `stock_quantity`, `slug` trong từng phần tử thì trang mở nhanh hơn và bớt một lượt gọi.
 
 **Đơn vị chiếc/thùng (đã chốt 17/12/2026):** nhập kho theo **chiếc**, xuất kho theo **thùng**. Tạm thời:
 - Khách **đặt theo chiếc**: `items[].quantity` của P2 luôn là số `unit` (chiếc), `app_price` là giá **1 chiếc**. P2 không đổi.
@@ -183,6 +187,7 @@ App **luôn hiển thị tiền theo phản hồi này**, không dùng số tạ
 ### 4.5 Tồn kho
 
 - SKU đang `PREORDER` **không được nhận** qua P2. Trả **422 `VALIDATION_FAILED`** với `errors["items.N.product_id"]`. App đưa hàng đặt trước qua yêu cầu tư vấn (P3), nên đây chỉ là lưới an toàn.
+- Đặt nhiều hơn số còn lại: trả **422** với `errors["items.N.quantity"] = ["Kho chỉ còn 7 chiếc."]`. App ghi câu này ngay tại dòng hàng kèm nút lấy đúng số còn lại.
 - SKU hết hàng thật tại thời điểm đặt cũng trả **422** như trên. Không trả 409, vì 409 dành riêng cho idempotency.
 
 ---

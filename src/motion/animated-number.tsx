@@ -1,7 +1,7 @@
 import { animate } from "framer-motion";
 import { useEffect, useRef } from "react";
 
-import { prefersReducedMotion } from "./gsap";
+import { prefersReducedMotion } from "./reduced-motion";
 
 /**
  * Số chạy mượt khi giá trị đổi (kiểu "number flow" của SmoothUI, dựng bằng

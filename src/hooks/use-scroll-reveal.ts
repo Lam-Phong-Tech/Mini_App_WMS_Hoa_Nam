@@ -1,6 +1,6 @@
 import { RefObject, useEffect } from "react";
 
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 import { isReturningFromBack, markNavBack } from "@/motion/nav";
 
 /** Khối nội dung được làm hiện dần (trượt lên nhẹ) khi lướt tới. */

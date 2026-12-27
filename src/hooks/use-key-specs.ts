@@ -53,17 +53,18 @@ export const useKeySpecs = (slug: string, near: boolean, eager: boolean): KeySpe
   return specs;
 };
 
-/** Thông số của banner đầu đã đọc xong (hoặc đã chờ đủ lâu). Đúng một lần rồi thì giữ, làm mới trang không quay lại khung chờ. */
-export const useKeySpecsReady = (slug: string | undefined): boolean => {
+/** Thông số của mọi banner đã đọc xong (hoặc đã chờ đủ lâu): vuốt sang banner nào cũng đủ ngay, không hiện vạch chờ. Đúng một lần rồi thì giữ, làm mới trang không quay lại khung chờ. */
+export const useKeySpecsReady = (slugs: string[]): boolean => {
   const { api } = useAppContext();
-  const [ready, setReady] = useState(() => Boolean(slug && settled.get(api)?.has(slug)));
+  const [ready, setReady] = useState(() => slugs.length > 0 && slugs.every((slug) => settled.get(api)?.has(slug)));
+  const wanted = slugs.join("|");
   useEffect(() => {
-    if (!slug || ready) return undefined;
+    if (!wanted || ready) return undefined;
     const done = () => setReady(true);
     const timer = window.setTimeout(done, READY_DEADLINE_MS);
     let mounted = true;
-    void readKeySpecs(api, slug).then(() => { if (mounted) done(); }, () => { if (mounted) done(); });
+    void Promise.all(wanted.split("|").map((slug) => readKeySpecs(api, slug).catch(() => null))).then(() => { if (mounted) done(); });
     return () => { mounted = false; window.clearTimeout(timer); };
-  }, [api, ready, slug]);
+  }, [api, ready, wanted]);
   return ready;
 };

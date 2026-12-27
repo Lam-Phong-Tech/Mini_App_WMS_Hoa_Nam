@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { useNavigate as useZmpNavigate } from "zmp-ui";
 
 import { runNavigation } from "./back-guard";
-import { prefersReducedMotion } from "./gsap";
+import { prefersReducedMotion } from "./reduced-motion";
 import { DOUBLE_TAP_MS } from "./tap-guard";
 
 export type NavDirection = "forward" | "back" | "fade";

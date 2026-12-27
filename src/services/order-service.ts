@@ -27,7 +27,11 @@ export const getPurchaseMode = (availability: PublicAvailability): PurchaseMode 
 
 /** Default selling unit until the customer confirms "chiếc"/"thùng" per SKU. */
 export const DEFAULT_ORDER_UNIT = "Chiếc";
-export const getOrderUnit = (unit: string | null | undefined): string => unit?.trim() || DEFAULT_ORDER_UNIT;
+/** Biên bản 11/12 chốt đơn vị chính là "Chiếc"; máy chủ đang ghi "cái" cho cùng nghĩa. "Bộ" thì giữ nguyên. */
+export const getOrderUnit = (unit: string | null | undefined): string => {
+  const text = unit?.trim();
+  return !text || text.toLocaleLowerCase("vi") === "cái" ? DEFAULT_ORDER_UNIT : text;
+};
 
 /* Idempotency -------------------------------------------------------------- */
 
@@ -87,6 +91,9 @@ export interface OrderLineDraft {
   quantity: number;
   /** Public App PV price at the time it was shown, or null ("Liên hệ"). */
   unit_price: number | null;
+  /** Số còn trong kho ở lần đọc gần nhất, để chặn trước khi gửi; máy chủ vẫn là nơi kiểm cuối cùng. */
+  stock?: number | null;
+  unit?: string;
 }
 
 export interface OrderDraft {
@@ -199,6 +206,8 @@ export const validateOrderDraft = (
     seen.add(line.product_id);
     if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > limits.maxQuantity) {
       add(`items.${index}.quantity`, line.quantity > limits.maxQuantity ? `Số lượng tối đa là ${limits.maxQuantity.toLocaleString("vi-VN")}.` : "Số lượng phải từ 1 trở lên.");
+    } else if (typeof line.stock === "number" && line.stock > 0 && line.quantity > line.stock) {
+      add(`items.${index}.quantity`, `Kho chỉ còn ${line.stock.toLocaleString("vi-VN")} ${getOrderUnit(line.unit).toLocaleLowerCase("vi")}.`);
     }
   });
 

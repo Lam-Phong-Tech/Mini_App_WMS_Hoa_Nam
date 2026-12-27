@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 
 /**
  * Một luật cho mọi số đếm trên giao diện:

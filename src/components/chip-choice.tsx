@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 
 interface ChipChoiceProps<T extends string> {
   name: string;

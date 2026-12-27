@@ -12,9 +12,9 @@ export const REQUEST_QUESTIONS: readonly HelpQuestion[] = [
 ];
 
 export const ORDER_QUESTIONS: readonly HelpQuestion[] = [
-  ["Sản phẩm nào đặt hàng được trên app?", "Sản phẩm đang có hàng. Sản phẩm tạm hết hàng có nút “Đặt trước” để Hoa\u00a0Nam gọi khi có hàng."],
+  ["Sản phẩm nào đặt hàng được trên app?", "Sản phẩm còn hàng, app ghi rõ số lượng còn. Sản phẩm hết hàng có nút “Đặt trước” để Hoa\u00a0Nam gọi khi có hàng."],
   ["Giá trên app đã là giá cuối cùng chưa?", "Hoa\u00a0Nam gọi xác nhận số tiền trước khi giao. Sản phẩm “Liên hệ báo giá” sẽ được báo giá trong cuộc gọi đó."],
-  ["Một đơn đặt được bao nhiêu sản phẩm?", "Tối đa 20 sản phẩm khác nhau, mỗi sản phẩm tối đa 9.999 chiếc."],
+  ["Một đơn đặt được bao nhiêu sản phẩm?", "Tối đa 20 sản phẩm khác nhau, mỗi sản phẩm tối đa 9.999 chiếc và không quá số còn trong kho."],
   ["Thông tin nhận hàng được lưu ở đâu?", "Họ tên, số điện thoại và địa chỉ được gửi kèm đơn tới Hoa\u00a0Nam. Điện thoại chỉ giữ lại khi bạn chọn “Lưu thông tin cho lần đặt sau”. Bỏ chọn là thông tin được xóa ngay."],
   ["Có thanh toán trực tuyến không?", "Chưa. Bạn thanh toán khi nhận hàng hoặc tại cửa hàng."],
 ];

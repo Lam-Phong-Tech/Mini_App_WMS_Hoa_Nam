@@ -1,5 +1,6 @@
-import { toListPrice, toPackSize, toPriceTiers } from "@/services/backend-public-mappers";
-import { DEFAULT_ORDER_LIMITS, getOrderUnit, getPurchaseMode, OrderLineDraft } from "@/services/order-service";
+import { toListPrice, toPackSize, toPriceTiers, toStockQuantity } from "@/services/backend-public-mappers";
+import { getAvailabilityLabel } from "@/catalogue/catalogue-utils";
+import { DEFAULT_ORDER_LIMITS, DEFAULT_ORDER_UNIT, getOrderUnit, getPurchaseMode, OrderLineDraft } from "@/services/order-service";
 import { PriceTierDto, ProductCardDto, ProductDetailDto, ProductIdLookupDto, PublicAvailability, VariantDto } from "@/types/public-api";
 import { getTierPrice } from "./pricing";
 
@@ -28,6 +29,8 @@ export interface CartLine {
   quantity: number;
   /** Pieces per carton, only for showing the conversion. Orders stay in `unit`. */
   packSize?: number | null;
+  /** Số lượng còn trong kho ở lần đọc gần nhất; vắng: máy chủ chưa công bố. */
+  stock?: number | null;
   /** Set when the latest refresh says the SKU can no longer be ordered. */
   unavailable?: boolean;
 }
@@ -41,10 +44,15 @@ export interface Sellable {
   listPrice: number | null;
   priceTiers: PriceTierDto[];
   packSize: number | null;
+  /** Số lượng còn, cộng cả hai kho; `null`: máy chủ chưa công bố. */
+  stock: number | null;
   availability: PublicAvailability;
   /** Stock status explicitly stated by the backend. */
   confirmed: boolean;
 }
+
+/** Phần phiên bản không tự ghi thì theo sản phẩm; mã khác cùng dòng là sản phẩm riêng nên không theo gì cả. */
+const inherited = (product: ProductCardDto, variant: VariantDto): ProductCardDto | null => variant.is_sibling ? null : product;
 
 /** Resolves what a customer actually buys: the selected SKU variant, or the
  * product itself when it has no variants (see API contract §2). */
@@ -53,13 +61,14 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   variantId: variant.variant_id,
   variantName: variant.variant_name,
   unit: getOrderUnit(variant.unit ?? product.unit),
-  unitPrice: variant.price !== undefined ? variant.price : product.price ?? null,
-  listPrice: variant.price !== undefined ? variant.list_price ?? null : product.list_price ?? null,
-  priceTiers: variant.price !== undefined ? variant.price_tiers ?? [] : product.price_tiers ?? [],
-  packSize: variant.pack_size !== undefined ? variant.pack_size : product.pack_size ?? null,
-  // Sản phẩm đang là hàng đặt trước thì mọi phiên bản cũng vậy: nhãn, giá, nút mua và thẻ cùng nói một điều.
-  availability: product.availability === "PREORDER" ? "PREORDER" : variant.availability,
-  confirmed: variant.availability_confirmed !== false && product.availability_confirmed !== false,
+  unitPrice: variant.price !== undefined ? variant.price : inherited(product, variant)?.price ?? null,
+  listPrice: variant.price !== undefined ? variant.list_price ?? null : inherited(product, variant)?.list_price ?? null,
+  priceTiers: variant.price !== undefined ? variant.price_tiers ?? [] : inherited(product, variant)?.price_tiers ?? [],
+  packSize: variant.pack_size !== undefined ? variant.pack_size : inherited(product, variant)?.pack_size ?? null,
+  stock: (variant.stock_quantity !== undefined || variant.variant_id.toLowerCase() !== product.product_id.toLowerCase() ? variant.stock_quantity : product.stock_quantity) ?? null,
+  // Sản phẩm đang là hàng đặt trước thì phiên bản của nó cũng vậy: nhãn, giá, nút mua và thẻ cùng nói một điều.
+  availability: inherited(product, variant)?.availability === "PREORDER" ? "PREORDER" : variant.availability,
+  confirmed: variant.availability_confirmed !== false && inherited(product, variant)?.availability_confirmed !== false,
 } : {
   skuId: product.product_id,
   variantId: null,
@@ -69,6 +78,7 @@ export const getSellable = (product: ProductCardDto, variant?: VariantDto | null
   listPrice: product.list_price ?? null,
   priceTiers: product.price_tiers ?? [],
   packSize: product.pack_size ?? null,
+  stock: product.stock_quantity ?? null,
   availability: product.availability,
   confirmed: product.availability_confirmed !== false,
 };
@@ -78,6 +88,13 @@ export const canOrderSellable = (sellable: Sellable): boolean =>
 
 export const validCartQuantity = (quantity: number): boolean =>
   Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_CART_QUANTITY;
+
+/** Đặt được nhiều nhất bao nhiêu: không quá mức của app và không quá số đang còn trong kho. */
+export const getMaxQuantity = (stock: number | null | undefined, limit = MAX_CART_QUANTITY): number =>
+  typeof stock === "number" && stock > 0 ? Math.min(limit, stock) : limit;
+
+/** Kho vừa bớt hàng nên dòng này đang nhiều hơn số còn lại: khách phải giảm rồi mới đặt được. */
+export const isOverStock = (line: Pick<CartLine, "quantity" | "stock">): boolean => typeof line.stock === "number" && line.stock > 0 && line.quantity > line.stock;
 
 export const cartLineKey = (skuId: string): string => skuId.toLowerCase();
 
@@ -111,15 +128,15 @@ export const addCartLine = (lines: CartLine[], product: ProductCardDto, quantity
   const existing = lines.find((line) => line.key === key);
   if (existing) {
     return lines.map((line) => line.key === key ? priceCartLine({
-      ...line, product, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: undefined,
-      quantity: Math.min(MAX_CART_QUANTITY, line.quantity + quantity),
+      ...line, product, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, stock: sellable.stock ?? undefined, unavailable: undefined,
+      quantity: Math.max(line.quantity, Math.min(getMaxQuantity(sellable.stock), line.quantity + quantity)),
     }) : line);
   }
   if (lines.length >= MAX_CART_LINES) return lines;
   return [...lines, priceCartLine({
-    key, product, quantity,
+    key, product, quantity: Math.min(quantity, getMaxQuantity(sellable.stock)),
     skuId: sellable.skuId, variantId: sellable.variantId, variantName: sellable.variantName,
-    unit: sellable.unit, unitPrice: sellable.unitPrice, ...sellablePricing(sellable), packSize: sellable.packSize,
+    unit: sellable.unit, unitPrice: sellable.unitPrice, ...sellablePricing(sellable), packSize: sellable.packSize, stock: sellable.stock ?? undefined,
   })];
 };
 
@@ -134,11 +151,20 @@ export const restoreCartLine = (lines: CartLine[], line: CartLine, index: number
 
 export const getCartCount = (lines: CartLine[]): number => lines.reduce((sum, line) => sum + line.quantity, 0);
 
+/** Đơn vị ghi cạnh tổng số trong giỏ: các món cùng đơn vị thì ghi đúng đơn vị đó, lẫn "chiếc" với "bộ" thì ghi chung là sản phẩm. */
+export const getCartUnit = (lines: Pick<CartLine, "unit">[]): string => {
+  const units = new Set(lines.map((line) => getOrderUnit(line.unit).toLocaleLowerCase("vi")));
+  return units.size > 1 ? "sản phẩm" : [...units][0] ?? DEFAULT_ORDER_UNIT.toLocaleLowerCase("vi");
+};
+
 export const isCartFull = (lines: CartLine[], skuId: string): boolean =>
   lines.length >= MAX_CART_LINES && !lines.some((line) => line.key === cartLineKey(skuId));
 
 export const toOrderLines = (lines: CartLine[]): OrderLineDraft[] =>
-  lines.map((line) => ({ product_id: line.skuId, quantity: line.quantity, unit_price: line.unitPrice }));
+  lines.map((line) => ({ product_id: line.skuId, quantity: line.quantity, unit_price: line.unitPrice, ...(typeof line.stock === "number" ? { stock: line.stock, unit: line.unit } : {}) }));
+
+/** Dòng của chính mã đó (không phải mã khác cùng dòng máy): tra theo id sản phẩm là đủ, không cần đọc trang chi tiết. */
+export const isOwnSkuLine = (line: CartLine): boolean => !line.variantId || line.variantId.toLowerCase() === line.product.product_id.toLowerCase();
 
 export interface CartRefreshResult {
   lines: CartLine[];
@@ -153,7 +179,8 @@ export interface CartRefreshResult {
  * product without variants take the fresh price and availability; a product
  * that is missing or no longer IN_STOCK is marked unavailable. The lookup returns
  * cards without variants, so variant lines need the product `details`; a line whose
- * detail could not be read keeps its price.
+ * detail could not be read keeps its price. A sibling SKU is a catalogue product of its
+ * own: when the lookup returned its card, the line follows that card.
  */
 export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto, details: ProductDetailDto[] = []): CartRefreshResult => {
   const detailById = new Map(details.map((detail) => [detail.product_id.toLowerCase(), detail]));
@@ -163,17 +190,20 @@ export const refreshCartLines = (lines: CartLine[], lookup: ProductIdLookupDto, 
   const priceBefore: CartRefreshResult["priceBefore"] = {};
   const next = lines.map((line) => {
     const id = line.product.product_id.toLowerCase();
-    if (missing.has(id)) return { ...line, unavailable: true };
-    const fresh = byId.get(id);
+    const own = byId.get(line.skuId.toLowerCase());
+    if (!own && missing.has(id)) return { ...line, unavailable: true };
+    const fresh = own ?? byId.get(id);
     if (!fresh) return line;
-    const detail = line.variantId ? detailById.get(id) : undefined;
+    const detail = own ? undefined : detailById.get(id);
     const variant = detail?.variants?.find((item) => item.variant_id === line.variantId);
     if (detail && !variant) return { ...line, unavailable: true };
+    // Chưa hỏi được tình trạng của mã này (mạng lỗi) thì giữ nguyên dòng, không báo nhầm là ngừng bán.
+    if (variant?.is_sibling && variant.availability_confirmed === false) return line;
     // The product is back: a variant line flagged earlier can be ordered again.
-    if (line.variantId && !variant) return { ...line, product: { ...line.product, ...fresh }, unavailable: getPurchaseMode(fresh.availability) !== "order" || undefined };
+    if (!own && !variant) return { ...line, product: { ...line.product, ...fresh }, unavailable: getPurchaseMode(fresh.availability) !== "order" || undefined };
     const sellable = getSellable(fresh, variant);
     if (sellable.unitPrice !== getLineBasePrice(line)) priceChanged.push(line.key);
-    const updated = priceCartLine({ ...line, product: variant ? { ...line.product, ...fresh, availability: sellable.availability } : fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, unavailable: !canOrderSellable(sellable) });
+    const updated = priceCartLine({ ...line, product: variant ? { ...line.product, ...fresh, availability: sellable.availability } : fresh, unit: sellable.unit, ...sellablePricing(sellable), packSize: sellable.packSize, stock: sellable.stock ?? undefined, unavailable: !canOrderSellable(sellable) });
     if (updated.unitPrice !== null && updated.unitPrice !== line.unitPrice) priceBefore[line.key] = line.unitPrice;
     return updated;
   });
@@ -199,7 +229,7 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
     const seen = new Set<string>();
     return parsed.lines.reduce<CartLine[]>((lines, candidate) => {
       if (!isRecord(candidate) || !isRecord(candidate.product)) return lines;
-      const { skuId, quantity, unitPrice, unit, variantId, variantName, product, packSize, basePrice, listPrice, priceTiers } = candidate;
+      const { skuId, quantity, unitPrice, unit, variantId, variantName, product, packSize, basePrice, listPrice, priceTiers, stock } = candidate;
       if (typeof skuId !== "string" || !skuId || seen.has(cartLineKey(skuId))) return lines;
       if (typeof quantity !== "number" || !validCartQuantity(quantity)) return lines;
       if (unitPrice !== null && (typeof unitPrice !== "number" || !Number.isSafeInteger(unitPrice) || unitPrice < 0)) return lines;
@@ -222,6 +252,7 @@ export const parseStoredCart = (raw: string | null): CartLine[] => {
         quantity,
         packSize: toPackSize(packSize),
         basePrice: base,
+        ...(toStockQuantity(stock) !== null ? { stock: toStockQuantity(stock) } : {}),
         ...(list !== null ? { listPrice: list } : {}),
         ...(tiers.length ? { priceTiers: tiers } : {}),
       }));
@@ -239,6 +270,10 @@ export const formatOrderMoney = (amount: number) => MONEY_FORMAT.format(amount);
 /** "190.000 ₫/chiếc", viết liền: một kiểu cho mọi nơi. */
 export const formatUnitPrice = (price: number | null, unit: string): string =>
   price === null ? "Liên hệ báo giá" : `${formatOrderMoney(price)}/${unit.toLocaleLowerCase("vi")}`;
+
+/** Nhãn tình trạng của một sản phẩm trong danh sách: "Còn 48 chiếc", "Sẵn hàng", "Đặt trước", hoặc mời hỏi khi máy chủ chưa nói. */
+export const getStockLabel = (product: Pick<ProductCardDto, "availability" | "availability_confirmed" | "stock_quantity" | "unit">): string =>
+  product.availability === "IN_STOCK" && product.availability_confirmed === false ? "Hỏi tình trạng hàng" : getAvailabilityLabel(product.availability, product.stock_quantity, getOrderUnit(product.unit));
 
 /* Carton conversion: customers order pieces, the warehouse ships cartons. -- */
 

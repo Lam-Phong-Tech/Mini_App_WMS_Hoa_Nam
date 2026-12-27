@@ -33,7 +33,7 @@ const markWide = (event: SyntheticEvent<HTMLElement>) => {
   event.currentTarget.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight * 1.6);
 };
 
-const ProductSlide = ({ product, headline, ordering, first, active, near }: { product: ProductCardDto; headline: readonly string[]; ordering: boolean; first: boolean; active: boolean; near: boolean }) => {
+const ProductSlide = ({ product, headline, first, active, near }: { product: ProductCardDto; headline: readonly string[]; first: boolean; active: boolean; near: boolean }) => {
   const navigate = useNavigate();
   const specs = useKeySpecs(product.slug, near, active);
   const name = getProductDisplayName(product) ?? product.name;
@@ -52,9 +52,9 @@ const ProductSlide = ({ product, headline, ordering, first, active, near }: { pr
           : [0, 1].map((row) => <div key={row} aria-hidden="true"><i /><i /></div>)}</dl>}
       <p className="hero-slide__product">
         <span className="hero-slide__code">{code}</span>
-        {ordering ? <span className="hero-slide__price"><strong>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</strong>
+        <span className="hero-slide__price"><strong>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</strong>
           {percent && product.list_price ? <span className="hero-slide__sale"><s aria-label={`Giá niêm yết ${formatOrderMoney(product.list_price)}`}>{formatOrderMoney(product.list_price)}</s><em>−{percent}%</em></span> : null}
-        </span> : null}
+        </span>
       </p>
       <button type="button" className="hero-slide__cta" tabIndex={active ? undefined : -1} aria-label={`Xem máy ${name}`}>
         <span>Xem máy <UiIcon name="arrowRight" size={16} /></span>
@@ -89,13 +89,13 @@ const HeroCarousel = ({ slides, ordering }: Omit<HomeHeroCarouselProps, "loading
     ? slides.map(({ product, headline }, index) => ({
       key: product.product_id,
       label: getProductDisplayName(product) ?? product.name,
-      render: ({ active, near }) => <ProductSlide product={product} headline={headline} ordering={ordering} first={index === 0} active={active} near={near} />,
+      render: ({ active, near }) => <ProductSlide product={product} headline={headline} first={index === 0} active={active} near={near} />,
     }))
     : [{ key: "brand", render: () => <BrandSlide ordering={ordering} /> }]} />
 </section>;
 
-/** Banner đầu hiện ra là đủ thông số như các banner sau, không hiện thiếu rồi mới thêm vào. */
+/** Khung chờ chỉ tắt khi cả bốn banner đã có thông số, nên không banner nào hiện thiếu rồi mới thêm vào. */
 export const HomeHero = ({ slides, loading, ordering }: HomeHeroCarouselProps) => {
-  const ready = useKeySpecsReady(slides[0]?.product.slug);
+  const ready = useKeySpecsReady(slides.map(({ product }) => product.slug));
   return (slides.length ? ready : !loading) ? <HeroCarousel slides={slides} ordering={ordering} /> : <HeroSkeleton />;
 };

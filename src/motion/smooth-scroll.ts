@@ -1,7 +1,7 @@
 import type Lenis from "lenis";
 import { RefObject, useEffect } from "react";
 
-import { prefersReducedMotion } from "./gsap";
+import { prefersReducedMotion } from "./reduced-motion";
 
 const instances: Lenis[] = [];
 const easeOutExpo = (t: number) => (t === 1 ? 1 : 1 - 2 ** (-10 * t));

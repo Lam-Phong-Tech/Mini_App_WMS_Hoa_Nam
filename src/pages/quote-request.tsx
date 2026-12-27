@@ -7,11 +7,11 @@ import { useBack, useNavigate } from "@/motion/nav";
 
 import { getProductDisplayName, getVisibleVariants, isEligiblePublicProduct, isPreorderAvailability, visibleText } from "@/catalogue/catalogue-utils";
 import { PREORDER_PROMISE } from "@/catalogue/preorder-promise";
+import { pickVariant } from "@/catalogue/variant-choice";
 import { createProductSelectionSnapshot, getProductModelLabel } from "@/catalogue/product-identity";
 import { CatalogueSkeleton, RowSkeleton } from "@/components/catalogue/catalogue-feedback";
 import { PublicImage } from "@/components/catalogue/public-image";
 import { AppShell } from "@/components/app-shell";
-import { BottomSheet, useLingering } from "@/components/bottom-sheet";
 import { SystemStatePanel } from "@/components/system-state-panel";
 import { UiIcon } from "@/components/ui-icon";
 import { OrderPrice, OrderQuantity } from "@/components/order-controls";
@@ -29,6 +29,9 @@ import { createSafeFailure, formatRetryWait } from "@/services/api-client";
 import { toTelHref } from "@/services/contact-config";
 import { getSupportHotline } from "@/services/floating-support-config";
 import { openDeviceDialer } from "@/services/phone-dialer";
+import { DemoNote } from "@/components/demo-note";
+import { PrivacySheet } from "@/components/privacy-sheet";
+import { getOrderUnit } from "@/services/order-service";
 import { formatUnitPrice } from "@/order/cart-model";
 import { ApiFailure, ProductCardDto, QuoteRequestInput, VariantDto, isApiSuccess } from "@/types/public-api";
 
@@ -100,7 +103,6 @@ const QuoteRequestPage = () => {
   const [accepted, setAccepted] = useState<AcceptedQuote | null>(() => (lastAccepted?.visit === location.key ? lastAccepted : null));
   const successRef = useRef<HTMLHeadingElement>(null);
   const [privacyInfoOpen, setPrivacyInfoOpen] = useState(false);
-  const [privacyShown, privacyClosing] = useLingering(privacyInfoOpen || null);
   const guard = useRef(createQuoteSubmissionGuard());
   const retryAttempt = useRef<{ payload: QuoteRequestInput; idempotencyKey: string } | null>(null);
   const query = new URLSearchParams(location.search);
@@ -117,7 +119,9 @@ const QuoteRequestPage = () => {
   const startsClean = isDirectContactQuote && cleanVisit !== location.key;
   const quoteItems = startsClean ? [] : selectedItems;
   const variants = useMemo(() => getVisibleVariants(detail.product?.variants), [detail.product?.variants]);
-  const selectedVariant: VariantDto | null = variants.find((variant) => variant.variant_id === selectedVariantId) ?? variants[0] ?? null;
+  // Không biết chắc phiên bản nào thì để trống, không gửi nhầm mã của máy khác.
+  const picked = pickVariant(variants, detail.product?.product_id ?? "", selectedVariantId);
+  const selectedVariant: VariantDto | null = picked.sure ? picked.variant : null;
   // Quote selection is RAM-only. A successful missing_ids result must not
   // mutate it silently; the customer explicitly removes an unavailable item.
   const ignoreMissingSelectionIds = useCallback(() => undefined, []);
@@ -178,7 +182,7 @@ const QuoteRequestPage = () => {
   const consultFlow = !preorderFlow && (ordering || isDirectContactQuote || adviceOnly);
   const submitLabel = bulkQuote && !preorderFlow ? "Gửi yêu cầu báo giá" : consultFlow ? "Gửi yêu cầu tư vấn" : "Gửi yêu cầu đặt hàng";
   // Có bộ − số + thì gửi đúng con số đang hiện, kể cả khi khách để nguyên 1.
-  const counted = bulkQuote || (preorderFlow && ordering);
+  const counted = bulkQuote || preorderFlow;
   // Đang hết hàng thì gợi ý vài máy cùng loại đang có sẵn.
   const related = useRelatedProducts(api, preorderFlow ? selectedProducts.products[0]?.slug : undefined);
   const alternatives = related.products.filter((product) => product.availability === "IN_STOCK").slice(0, 3);
@@ -208,7 +212,7 @@ const QuoteRequestPage = () => {
       id: item.product_id, product, name, quantity: item.quantity ?? 1, gone: isGone(item.product_id),
       detail: [code === name ? null : code, variant?.variant_name].filter(Boolean).join(", "),
       title: variant ? `${name}, ${variant.variant_name}` : name,
-      price: variant ? variant.price : product?.price, unit: (variant ? variant.unit : product?.unit) ?? "chiếc",
+      price: variant ? variant.price : product?.price, unit: getOrderUnit((variant ? variant.unit : null) ?? product?.unit),
     };
   });
 
@@ -339,6 +343,7 @@ const QuoteRequestPage = () => {
           <span className="pick-row__copy"><strong>{item.name}</strong>{item.detail ? <small>{item.detail}</small> : null}</span>
           {item.quantity ? <b>× {item.quantity.toLocaleString("vi-VN")}</b> : null}
         </li>)}</ul> : null}
+        <DemoNote />
         <CopyCode label="Mã yêu cầu" code={accepted.requestId} short={getShortRequestId(accepted.requestId)} />
         <p className="versus__note">Hãy lưu mã này. Đóng app thì danh sách “Yêu cầu đã gửi” sẽ trống.</p>
         <button type="button" className="order-button" onClick={() => navigate("/products", { animate: false })}>{ordering ? "Tiếp tục mua sắm" : "Xem thêm sản phẩm"}</button>
@@ -362,7 +367,7 @@ const QuoteRequestPage = () => {
           {photoOf(row)}
           <span className="pick-row__copy"><strong>{row.name}</strong>{row.detail ? <small>{row.detail}</small> : null}
             {row.gone ? stoppedOf(row) : <>
-              {ordering && (row.product || row.price !== undefined) ? <small>{typeof row.price === "number" ? <>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</> : "Liên hệ báo giá"}</small> : null}
+              {row.product || row.price !== undefined ? <small>{typeof row.price === "number" ? <>Giá dự kiến {formatUnitPrice(row.price, row.unit)}</> : "Liên hệ báo giá"}</small> : null}
               {counted ? quantityOf(row) : null}
             </>}</span>
           {quoteItems.length > 1 && !row.gone ? <button type="button" disabled={submitting} onClick={() => removeSelectedItem(row.id)} aria-label={`Bỏ ${row.name}`}><UiIcon name="x" size={18} /></button> : null}
@@ -401,6 +406,7 @@ const QuoteRequestPage = () => {
       {preorderLabels.length && !preorderFlow ? <p className="versus__note" role="note">Yêu cầu được ghi nhận là <strong>đặt trước</strong> cho {preorderLabels.join(", ")}. {PREORDER_PROMISE}.</p> : null}
       <div className="st-field"><label htmlFor="quote-note">Ghi chú (không bắt buộc)</label><textarea id="quote-note" value={form.note} onChange={(event) => update("note", limitTyping(event.target.value, INPUT_LIMITS.note))} maxLength={INPUT_LIMITS.note} rows={3} disabled={submitting} placeholder="Nhu cầu sử dụng hoặc nội dung bạn muốn được tư vấn" /><FieldCount value={form.note} max={INPUT_LIMITS.note} /></div>{inputError(fieldErrors, "note") ? <p className="order-field-error" role="alert">{inputError(fieldErrors, "note")}</p> : null}
       <p className="versus__note">Hoa&nbsp;Nam chỉ dùng thông tin này để tiếp nhận yêu cầu và liên hệ tư vấn. <button className="quote-privacy" type="button" onClick={() => setPrivacyInfoOpen(true)}>Xem cách sử dụng thông tin</button></p>
+      <DemoNote />
       <div className="action-bar">
         {goneRows.length ? <p className="order-stop" role="alert">{goneRows.length === 1 ? `${goneRows[0].detail || goneRows[0].name} đã ngừng bán` : `${goneRows.length} sản phẩm đã ngừng bán`}. Bỏ khỏi danh sách để gửi yêu cầu.</p>
           : responseFailure ? <p className="order-stop" role="alert">{describeSendFailure(responseFailure)} <a className="stage-link" href={toTelHref(hotline.tel)} onClick={(event) => { event.preventDefault(); openDeviceDialer(hotline.tel, toTelHref(hotline.tel)); }}>Gọi hotline</a></p> : null}
@@ -417,13 +423,7 @@ const QuoteRequestPage = () => {
         </button></li>)}</ul>
     </section> : null}
     </section>
-    {privacyShown ? <BottomSheet title="Sử dụng thông tin liên hệ" closing={privacyClosing} onClose={() => setPrivacyInfoOpen(false)}
-      foot={<button className="order-button" type="button" onClick={() => setPrivacyInfoOpen(false)}>Đã hiểu</button>}>
-      <div className="sheet-text">
-        <p>Họ tên và số điện thoại giúp nhân viên tư vấn liên hệ với bạn. Sản phẩm và ghi chú giúp Hoa&nbsp;Nam hiểu nhu cầu và tư vấn phù hợp.</p>
-        <p>Vui lòng chỉ cung cấp thông tin cần thiết cho việc tư vấn sản phẩm.</p>
-      </div>
-    </BottomSheet> : null}
+    <PrivacySheet open={privacyInfoOpen} purpose="advice" policyUrl={config?.privacy_policy_url} onClose={() => setPrivacyInfoOpen(false)} />
   </AppShell>;
 };
 

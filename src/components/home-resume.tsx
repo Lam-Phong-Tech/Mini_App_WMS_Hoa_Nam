@@ -48,7 +48,7 @@ export const HomeResume = ({ booting = false }: { booting?: boolean }) => {
       <div className="order-section-heading"><h2>Sản phẩm đã xem</h2></div>
       {/* Đúng khung của thẻ thật (ảnh, hai dòng tên, giá) nên sản phẩm về không làm hàng dưới nhảy. */}
       <ul aria-hidden="true">{recentIds.slice(0, 3).map((id) => <li key={id}><button type="button" tabIndex={-1} disabled>
-        <span className="public-image is-loading" /><span>{"\u00a0"}<br />{"\u00a0"}</span>{cart ? <b>{"\u00a0"}</b> : null}
+        <span className="public-image is-loading" /><span>{"\u00a0"}<br />{"\u00a0"}</span><b>{"\u00a0"}</b>
       </button></li>)}</ul>
     </div> : null}
     {recent.products.length ? <div className="home-resume__recent">
@@ -64,7 +64,7 @@ export const HomeResume = ({ booting = false }: { booting?: boolean }) => {
         }}>
           <PublicImage media={product.cover_media} alt="" className="home-resume__photo" />
           <span>{getProductDisplayName(product) ?? product.name}</span>
-          {cart ? <b>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</b> : null}
+          <b>{typeof product.price === "number" ? formatOrderMoney(product.price) : "Liên hệ báo giá"}</b>
         </button>
       </li>)}</ul>
     </div> : null}

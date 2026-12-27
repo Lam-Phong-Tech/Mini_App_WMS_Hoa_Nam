@@ -71,7 +71,9 @@ module.exports = [
         expect(card, `${route}: không tìm được thẻ để chạm`);
         const where = () => page.evaluate((id) => Math.round([...document.querySelectorAll(`.product-grid [data-card="${id}"]`)].pop()?.getBoundingClientRect().top ?? -9999), card);
         const before = await where();
-        await page.locator(`.product-grid [data-card="${card}"] .product-card__link`).last().click();
+        // Chạm đúng toạ độ như ngón tay: `click()` của Playwright tự cuộn thẻ vào giữa màn trước khi bấm nên làm lệch phép đo.
+        const spot = await page.evaluate((id) => { const box = [...document.querySelectorAll(`.product-grid [data-card="${id}"] .product-card__link`)].pop().getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + 60 }; }, card);
+        await page.touchscreen.tap(spot.x, spot.y);
         await page.waitForSelector(".pd", { timeout: 8000 });
         await page.waitForTimeout(700);
         await page.goBack();

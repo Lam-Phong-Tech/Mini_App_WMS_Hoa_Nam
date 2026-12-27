@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from "./gsap";
+import { prefersReducedMotion } from "./reduced-motion";
 
 /** Thẻ khách vừa bấm "+" và lúc món đó vào giỏ. */
 let added: { card: Element; at: number } | null = null;

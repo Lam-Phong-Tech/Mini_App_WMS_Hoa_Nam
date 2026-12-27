@@ -1,6 +1,6 @@
 import { PointerEvent, RefObject, useCallback, useEffect, useRef, useState } from "react";
 
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 
 interface Point { x: number; y: number }
 interface View extends Point { scale: number }

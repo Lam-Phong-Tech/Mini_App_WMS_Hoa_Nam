@@ -25,24 +25,26 @@ const finger = async (session) => {
 };
 const strip = (page) => page.evaluate(() => {
   const box = (selector) => { const rect = document.querySelector(selector)?.getBoundingClientRect(); return rect ? { top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height) } : null; };
-  return { strip: box(".pull-refresh"), header: box(".app-bar"), logo: box(".app-bar__logo .brand-logo"), hero: box(".home-stage"), badge: box(".pull-refresh__badge"), busy: Boolean(document.querySelector(".pull-refresh.is-refreshing")) };
+  return { strip: box(".pull-refresh"), header: box(".app-bar"), logo: box(".app-bar__logo .brand-logo"), icon: box(".app-bar__button > svg"), hero: box(".home-stage"), badge: box(".pull-refresh__badge"), busy: Boolean(document.querySelector(".pull-refresh.is-refreshing")) };
 });
 
 module.exports = [
   {
     id: "TC_UI_065", layer: "UI", kind: "Positive", env: "mock", name: "Đầu trang cân trên dưới, thẳng hàng viên nút Zalo",
     pre: "iPhone 390px, máy bảng 820px.", steps: "1. Mở trang chủ, danh mục, chi tiết, giỏ<br>2. Đo khoảng trên và dưới logo",
-    expected: "Tâm logo ở 20px (tâm viên nút Zalo); khoảng trên và dưới lệch nhau không quá 6px.",
+    expected: "Tâm logo ở 20px (tâm viên nút Zalo); biểu tượng bên trái và logo cách mép trên, mép dưới bằng nhau, từ 8px trở lên.",
     run: async (t) => {
       const seen = [];
       for (const size of [IPHONE, { width: 820, height: 1180 }]) {
         const session = await t.open(size);
         for (const route of ["/home", "/categories", `${DETAIL}dcsm03-100`, "/cart"]) {
           await session.go(route, 400);
-          const { header, logo } = await strip(session.page);
+          const { header, logo, icon } = await strip(session.page);
           const above = logo.top - header.top; const below = header.bottom - logo.bottom;
           expect(Math.abs((logo.top + logo.bottom) / 2 - 20) <= 1, `${size.width}px ${route}: tâm logo ở ${(logo.top + logo.bottom) / 2}px`);
-          expect(Math.abs(above - below) <= 6, `${size.width}px ${route}: trên ${above}px, dưới ${below}px`);
+          expect(Math.abs(above - below) <= 1 && above >= 8, `${size.width}px ${route}: logo cách trên ${above}px, dưới ${below}px`);
+          const iconAbove = icon.top - header.top; const iconBelow = header.bottom - icon.bottom;
+          expect(Math.abs(iconAbove - iconBelow) <= 1 && iconAbove >= 8, `${size.width}px ${route}: biểu tượng cách trên ${iconAbove}px, dưới ${iconBelow}px`);
           seen.push(`${above}/${below}`);
         }
         await session.close();
@@ -53,7 +55,7 @@ module.exports = [
   {
     id: "TC_UI_066", layer: "UI", kind: "Edge", env: "mock", name: "Kéo để tải lại: chỉ khi kéo dọc, không đè logo và banner",
     pre: "Trang chủ ở đỉnh trang, ngón tay thật.", steps: "1. Vuốt ngang banner lệch xuống 70px<br>2. Kéo dọc 200px rồi thả<br>3. Kéo dọc rồi hệ thống hủy cú chạm",
-    expected: "Vuốt ngang không hiện huy hiệu; kéo dọc mở dải riêng nằm giữa đầu trang và banner; thả hay hủy thì dải thu về 0.",
+    expected: "Vuốt ngang không hiện huy hiệu; kéo dọc mở dải riêng phía trên đầu trang, đẩy đầu trang và banner xuống; thả hay hủy thì dải thu về 0.",
     run: async (t) => {
       const session = await t.open({ ...IPHONE, mobile: true });
       const { page } = session;
@@ -66,12 +68,12 @@ module.exports = [
       let peak = 0;
       await hand.down(195, 200); await hand.move([195, 200], [200, 400], async () => {
         const at = await strip(page); peak = Math.max(peak, at.strip.height);
-        expect(at.strip.top >= at.header.bottom - 1 && at.hero.top >= at.strip.bottom - 1, `Dải đè lên phần khác: ${JSON.stringify(at)}`);
+        expect(at.header.top >= at.strip.bottom - 1 && at.hero.top >= at.header.bottom - 1, `Dải đè lên phần khác: ${JSON.stringify(at)}`);
       }); await hand.up();
       expect(peak >= 50, `Kéo dọc chỉ mở ${peak}px`);
       await page.waitForTimeout(280);
       const during = await strip(page);
-      expect(during.busy && during.strip.height >= 50 && during.badge.top >= during.header.bottom, `Đang tải lại: ${JSON.stringify(during)}`);
+      expect(during.busy && during.strip.height >= 50 && during.badge.bottom <= during.header.top, `Đang tải lại: ${JSON.stringify(during)}`);
       await page.waitForFunction(() => !document.querySelector(".pull-refresh.is-refreshing"), null, { timeout: 8000 });
       await page.waitForTimeout(400);
       expect((await strip(page)).strip.height === 0, "Tải xong dải không thu lại");
@@ -173,7 +175,7 @@ module.exports = [
     pre: "Trong Zalo, bàn phím đang mở (vùng nhìn thấp đi 300px).", steps: "1. Gõ 5555 rồi thêm một số 5<br>2. Bấm xóa lùi<br>3. So vị trí cuộn sau mỗi phím",
     expected: "Ô giữ 5555 kèm câu “Tối đa 9.999 mỗi sản phẩm”; xóa lùi còn 555; trang đứng yên.",
     run: async (t) => {
-      const session = await t.open({ ...IPHONE, initScript: ZALO });
+      const session = await t.open({ ...IPHONE, initScript: ZALO, stockUnknown: true });
       const { page } = session;
       await session.go(`${DETAIL}dcsm03-100`, 900);
       await session.scrollTo(120); await page.waitForTimeout(300);

@@ -26,7 +26,7 @@ import { CANCEL_REASON_LABELS, formatOrderDateTime, formatReceiveDate, formatRec
 import { formatRetryWait } from "@/services/api-client";
 import { toTelHref } from "@/services/contact-config";
 import { getSupportHotline } from "@/services/floating-support-config";
-import { generateOrderIdempotencyKey, toOrderPhone } from "@/services/order-service";
+import { generateOrderIdempotencyKey, getOrderUnit, toOrderPhone } from "@/services/order-service";
 import { openDeviceDialer } from "@/services/phone-dialer";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
 import { FoundationRoute } from "@/routes";
@@ -435,12 +435,12 @@ export const OrderDetailPage = () => {
               <ul className="order-goods">{detail.items.map((item) => {
                 // Đơn đặt trên điện thoại này biết đường dẫn sản phẩm: chạm vào dòng để xem lại máy đã mua.
                 const slug = reorderLines?.find((line) => line.sku_id === item.product_id)?.slug;
-                const packs = formatPackConversion(item.quantity, item.pack_size, item.unit);
+                const packs = formatPackConversion(item.quantity, item.pack_size, getOrderUnit(item.unit));
                 const row = <>
                   <PublicImage media={thumbs.get(item.product_id)?.media ?? null} alt="" className="order-goods__image" />
                   <span className="order-goods__copy"><b>{getProductDisplayName({ name: item.name, primary_code: item.code ?? undefined, model: undefined }) ?? item.name}</b>
                     <small>{[item.code, item.variant_name].filter(Boolean).join(", ")}</small>
-                    <small>{item.quantity.toLocaleString("vi-VN")} {item.unit.toLocaleLowerCase("vi")}{item.quantity > 1 && item.unit_price !== null ? ` × ${formatOrderMoney(item.unit_price)}` : ""}{packs ? ` (${packs})` : ""}</small>
+                    <small>{item.quantity.toLocaleString("vi-VN")} {getOrderUnit(item.unit).toLocaleLowerCase("vi")}{item.quantity > 1 && item.unit_price !== null ? ` × ${formatOrderMoney(item.unit_price)}` : ""}{packs ? ` (${packs})` : ""}</small>
                     <strong>{item.line_total === null ? "Chờ báo giá" : formatOrderMoney(item.line_total)}</strong></span>
                 </>;
                 return <li key={item.product_id}>{slug

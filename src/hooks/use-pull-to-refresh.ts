@@ -32,7 +32,7 @@ export const usePullToRefresh = (
   onRefresh: () => Promise<void>,
 ): {
   pulling: boolean;
-  /** Gắn vào dải chờ nằm giữa đầu trang và banner: nó mở ra theo ngón tay, không đè lên logo hay banner. */
+  /** Gắn vào dải chờ nằm phía trên đầu trang: nó mở ra theo ngón tay, không đè lên logo hay banner. */
   indicatorRef: RefObject<HTMLDivElement>;
   onTouchStart: TouchEventHandler<HTMLElement>;
 } => {

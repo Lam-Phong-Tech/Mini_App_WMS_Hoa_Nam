@@ -2,7 +2,7 @@ import { CSSProperties, MutableRefObject, ReactNode, useCallback, useEffect, use
 import type { Swiper as SwiperInstance } from "swiper";
 
 import { UiIcon } from "@/components/ui-icon";
-import { prefersReducedMotion } from "@/motion/gsap";
+import { prefersReducedMotion } from "@/motion/reduced-motion";
 import { recallPlace, rememberPlace, usePlaceKey } from "@/motion/rail-memory";
 
 export interface CarouselSlide {

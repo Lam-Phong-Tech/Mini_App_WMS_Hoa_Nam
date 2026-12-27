@@ -1,7 +1,7 @@
 import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { isOrderingLive, rememberOrdering } from "@/config/ordering";
-import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getSellable, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
+import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getMaxQuantity, getSellable, isOwnSkuLine, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, ProductDetailDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
 import { CART_CHOICES_STORAGE_KEY, CartChoices, parseCartChoices, serializeCartChoices } from "@/order/cart-choices";
@@ -71,6 +71,8 @@ export interface ReorderResult {
   skipped: Array<{ label: string | null }>;
   /** Món chưa hỏi được máy chủ (mất mạng, máy chủ lỗi): thử lại là được, không phải hết hàng. */
   failed: number;
+  /** Món kho còn ít hơn số của đơn cũ: giỏ lấy hết số còn lại, và phải nói ra. */
+  limited?: string[];
 }
 
 interface OrderCartContextValue {
@@ -230,10 +232,11 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
   const remove = useCallback((key: string) => setLines((current) => current.filter((line) => line.key !== key)), []);
   const restore = useCallback((line: CartLine, index: number) => setLines((current) => restoreCartLine(current, line, index)), []);
   const refresh = useCallback(async () => {
-    const ids = Array.from(new Set(linesRef.current.map((line) => line.product.product_id)));
+    // Mã khác cùng dòng máy cũng là một sản phẩm: hỏi luôn theo id của mã đó.
+    const ids = Array.from(new Set(linesRef.current.flatMap((line) => isOwnSkuLine(line) ? [line.product.product_id] : [line.product.product_id, line.skuId])));
     if (!ids.length) return {};
     // Tra theo ID không trả phiên bản: dòng có phiên bản phải đọc thêm trang chi tiết mới biết giá và tình trạng.
-    const slugs = Array.from(new Set(linesRef.current.filter((line) => line.variantId).map((line) => line.product.slug)));
+    const slugs = Array.from(new Set(linesRef.current.filter((line) => !isOwnSkuLine(line)).map((line) => line.product.slug)));
     const [response, ...found] = await Promise.all([api.getProductsByIds(ids), ...slugs.map((slug) => api.getProduct(slug).catch(() => null))]);
     if (!isApiSuccess(response)) return {};
     const details = found.reduce<ProductDetailDto[]>((all, item) => item && isApiSuccess(item) ? [...all, item.data] : all, []);
@@ -335,6 +338,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     let kept = 0;
     let failed = 0;
     const skipped: ReorderResult["skipped"] = [];
+    const limited: string[] = [];
     orderLines.forEach((line) => {
       const response = details.get(line.slug);
       if (!response) return;
@@ -347,16 +351,21 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
       const product = response.data;
       const variant = line.variant_id ? product.variants?.find((item) => item.variant_id === line.variant_id) ?? null : null;
       const sellable = getSellable(product, variant);
+      // Chưa hỏi được tình trạng của mã này thì là chưa biết, không phải ngừng bán.
+      if (variant?.is_sibling && !sellable.confirmed) { failed += 1; return; }
       // A variant that disappeared must not silently become the parent product.
       if ((line.variant_id && !variant) || !canOrderSellable(sellable)) { skipped.push({ label: getProductModelLabel(product) }); return; }
       const inCart = next.find((item) => item.key === cartLineKey(sellable.skuId));
       if (inCart && inCart.quantity >= line.quantity) { kept += 1; return; }
+      const max = getMaxQuantity(sellable.stock);
+      if (line.quantity > max) limited.push(`${getProductModelLabel(product)} chỉ còn ${max.toLocaleString("vi-VN")} ${sellable.unit.toLocaleLowerCase("vi")}`);
+      if (inCart && inCart.quantity >= max) { kept += 1; return; }
       const updated = addCartLine(next, product, line.quantity - (inCart?.quantity ?? 0), variant);
       if (updated !== next) { next = updated; added += 1; }
     });
     linesRef.current = next;
     setLines(next);
-    return { added, kept, skipped, failed };
+    return { added, kept, skipped, failed, limited };
   }, [api]);
 
   const value = useMemo<OrderCartContextValue>(() => ({

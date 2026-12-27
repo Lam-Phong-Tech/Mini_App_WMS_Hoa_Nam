@@ -14,8 +14,8 @@ const Wait = ({ className, label, children }: { className: string; label: string
   <div className={`wait ${className}`} role="status" aria-label={label} aria-busy="true">{children}</div>;
 const waitRows = (count: number, render: (index: number) => ReactNode) => Array.from({ length: count }, (_, index) => render(index));
 
-/** Một thẻ chờ: ảnh, hai dòng tên, mã, giá, cao đúng bằng thẻ thật. */
-const waitCard = (index: number) => <div key={index}><b /><i /><i /><i /><i /></div>;
+/** Một thẻ chờ: ảnh, hai dòng tên, mã, giá, số còn, cao đúng bằng thẻ thật. */
+const waitCard = (index: number) => <div key={index}><b /><i /><i /><i /><i /><i /></div>;
 
 /** Khung chờ lưới sản phẩm: cùng lưới, cùng cỡ với thẻ thật nên dữ liệu tới không làm trang nhảy. Không ghi số thẻ thì đủ hai hàng ở mọi cỡ máy. */
 export const CatalogueSkeleton = ({ cards }: { cards?: number }) => (
@@ -34,7 +34,7 @@ export const RailSkeleton = () => (
 /** Khung chờ kết quả tìm kiếm. */
 export const ResultSkeleton = ({ rows = 5 }: { rows?: number }) => (
   <Wait className="wait--rows" label="Đang tìm sản phẩm">
-    {waitRows(rows, (index) => <div key={index}><b /><span><i /><i /><i /></span></div>)}
+    {waitRows(rows, (index) => <div key={index}><b /><span><i /><i /><i /><i /></span></div>)}
   </Wait>
 );
 

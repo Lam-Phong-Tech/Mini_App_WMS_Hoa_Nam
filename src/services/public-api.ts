@@ -31,6 +31,7 @@ import {
   PromotionDto,
   VoucherQuoteDto,
   VoucherQuoteInput,
+  isApiSuccess,
 } from "@/types/public-api";
 import { DevCommerceServer } from "./dev-mock-commerce";
 import { DEV_PROVINCES, DEV_WARDS } from "./dev-locations";
@@ -45,6 +46,7 @@ import {
   mapBackendHealth,
   mapBackendHome,
   mapBackendProductDetail,
+  applyVariantCards,
   mapBackendProductsByIds,
   mapBackendProductPage,
   mapBackendQuoteAccepted,
@@ -112,6 +114,12 @@ const DEV_PREVIEW_PRICES: Record<string, number | null> = {
   D051612B: 290000, D020501: 190000, D130109: 90000, D211508: null,
 };
 
+/** Số lượng còn của dữ liệu mẫu (cộng cả hai kho). DCMY125 hết hàng nên là hàng đặt trước. */
+const DEV_PREVIEW_STOCK: Record<string, number> = {
+  DCPL2045: 48, "DCZC02-26": 126, "DCSM03-100": 35, DCMY125: 0, "DDF07-100": 210, DCPR16351: 7,
+  "DJZ03-6": 64, "DZC05-26B": 18, D051612B: 340, D020501: 1250, D130109: 2480, D211508: 12,
+};
+
 /** Sample pieces-per-carton so the DEV preview shows the carton conversion. */
 const DEV_PREVIEW_PACK_SIZES: Record<string, number> = { D020501: 20, D130109: 24, D051612B: 10, "DJZ03-6": 6 };
 
@@ -129,9 +137,6 @@ const devCartonTiers = (model: string): PriceTierDto[] | undefined => {
 
 /** Thứ hạng bán chạy của dữ liệu mẫu (P12 `sort=best_selling`); BE thật xếp theo số chiếc đã bán 30 ngày. */
 const DEV_PREVIEW_SALES_RANK = ["DCPL2045", "DCZC02-26", "D020501", "DDF07-100", "DCSM03-100", "DCPR16351", "D130109", "DJZ03-6"];
-
-/** One out-of-stock sample so the DEV preview shows the preorder path. */
-const DEV_PREVIEW_PREORDER = new Set(["DCMY125"]);
 
 const devPreviewProduct = (index: number, categoryCode: string, content: DevProductContent): ProductDetailDto => {
   const category = devPreviewCategories.find((item) => item.code === categoryCode);
@@ -155,7 +160,8 @@ const devPreviewProduct = (index: number, categoryCode: string, content: DevProd
       alt: `${content.name} — ảnh mẫu wireframe DEV`,
       sort_order: 0,
     },
-    availability: DEV_PREVIEW_PREORDER.has(content.model) ? "PREORDER" : "IN_STOCK",
+    availability: DEV_PREVIEW_STOCK[content.model] ? "IN_STOCK" : "PREORDER",
+    ...(DEV_PREVIEW_STOCK[content.model] ? { stock_quantity: DEV_PREVIEW_STOCK[content.model] } : {}),
     price: DEV_PREVIEW_PRICES[content.model] ?? null,
     unit: "Chiếc",
     pack_size: DEV_PREVIEW_PACK_SIZES[content.model] ?? null,
@@ -442,7 +448,18 @@ export class HttpPublicApiAdapter implements PublicApiAdapter {
   async getProduct(slug: string): Promise<ApiEnvelope<ProductDetailDto>> {
     // ".." hay ký tự lạ trên đường dẫn không được trở thành một địa chỉ API khác.
     if (!isSafePathSegment(slug)) return createSafeFailure("RESOURCE_NOT_FOUND");
-    return this.mapResponse(this.get(`/products/${encodeURIComponent(slug)}`), mapBackendProductDetail);
+    const response = await this.mapResponse(this.get(`/products/${encodeURIComponent(slug)}`), mapBackendProductDetail);
+    if (!isApiSuccess(response)) return response;
+    // Máy chủ không ghi tình trạng của các mã cùng dòng: hỏi thêm một lượt theo id. Không hỏi được thì vẫn mở trang như thường.
+    const ids = (response.data.variants ?? []).filter((variant) => variant.availability_confirmed === false || variant.slug === undefined).map((variant) => variant.variant_id);
+    const lookupIds = response.data.variants && response.data.variants.length > 1 ? normalizeProductIdsLookup(ids.slice(0, 50)) : null;
+    if (!lookupIds) return response;
+    // Mạng yếu thì không bắt cả trang chờ lượt hỏi thêm này.
+    const cards = await Promise.race([
+      this.getProductsByIds(lookupIds).catch(() => null),
+      new Promise<null>((resolve) => { setTimeout(() => resolve(null), SIBLING_LOOKUP_MS); }),
+    ]);
+    return cards && isApiSuccess(cards) ? { ...response, data: applyVariantCards(response.data, cards.data.items) } : response;
   }
 
   getRelatedProducts(
@@ -654,6 +671,9 @@ const DEV_MOCK_LATENCY_MS = Math.max(0, Number(import.meta.env.VITE_DEV_MOCK_LAT
 const withDevLatency = <T>(value: T): Promise<T> => (DEV_MOCK_LATENCY_MS
   ? new Promise((resolve) => { setTimeout(() => resolve(value), DEV_MOCK_LATENCY_MS); })
   : Promise.resolve(value));
+
+/** Chờ tối đa chừng này để biết tình trạng các mã cùng dòng. */
+const SIBLING_LOOKUP_MS = 1500;
 
 export class DevMockPublicApiAdapter implements PublicApiAdapter {
   getConfig(): Promise<ApiEnvelope<PublicConfigDto>> {

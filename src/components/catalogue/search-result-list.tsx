@@ -3,7 +3,6 @@ import { useNavigate } from "@/motion/nav";
 
 import {
   createProductDetailPath,
-  getAvailabilityLabel,
   getProductDisplayName,
   isPreorderAvailability,
   VIRTUAL_PRODUCT_THRESHOLD,
@@ -12,7 +11,8 @@ import {
 import { rememberRowHeight } from "@/catalogue/row-heights";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { UiIcon } from "@/components/ui-icon";
-import { OrderAddButton, OrderPrice, OrderTierLabel } from "@/components/order-controls";
+import { OrderAddButton, OrderPrice, OrderStock, OrderTierLabel } from "@/components/order-controls";
+import { getStockLabel } from "@/order/cart-model";
 import { useOrderCart } from "@/state/order-context";
 import { ProductCardDto } from "@/types/public-api";
 
@@ -56,11 +56,12 @@ export const SearchResultRow = ({ product, returnPath, trailing }: { product: Pr
           <span className="result-row__facts">
             {model ? <small>{model}</small> : null}
             <OrderPrice product={product} brief />
+            {ordering ? <OrderStock product={product} /> : null}
           </span>
           {/* Bật đặt hàng: nút "+" hoặc "Đặt trước" bên phải đã nói tình trạng hàng. */}
           {ordering ? <OrderAddButton product={product} /> : <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}>
             <UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} strokeWidth={2} />
-            {getAvailabilityLabel(product.availability)}
+            {getStockLabel(product)}
           </span>}
           {/* Trọn một hàng ở cuối: "+" đổi thành "− 1 +" thì dòng vẫn cao như cũ. */}
           <OrderTierLabel product={product} />

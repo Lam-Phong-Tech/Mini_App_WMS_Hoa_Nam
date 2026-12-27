@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PublicApiAdapter } from "@/services/public-api";
 import { ApiFailure, ProductCardDto, ProductDetailDto, isApiSuccess } from "@/types/public-api";
@@ -17,13 +17,18 @@ export const useProductDetail = (
 ): DetailState & { reload: () => Promise<void> } => {
   const [state, setState] = useState<DetailState>(initialState);
 
+  // Đổi nhanh qua mấy mã liền: chỉ nhận câu trả lời của mã mở sau cùng.
+  const latest = useRef(0);
+
   const load = useCallback(async () => {
+    const turn = ++latest.current;
     if (!slug) {
       setState({ phase: "error", product: null, failure: { success: false, message: "", data: null, meta: {}, error_code: "PRODUCT_NOT_FOUND", errors: null } });
       return;
     }
     setState(initialState);
     const response = await api.getProduct(slug);
+    if (turn !== latest.current) return;
     if (isApiSuccess(response)) setState({ phase: "ready", product: response.data, failure: null });
     // Máy chủ báo "không có sản phẩm" hay báo chung "không có tài nguyên": với trang sản phẩm đều là đã ngừng bán.
     else setState({ phase: "error", product: null, failure: response.error_code === "RESOURCE_NOT_FOUND" ? { ...response, error_code: "PRODUCT_NOT_FOUND" } : response });

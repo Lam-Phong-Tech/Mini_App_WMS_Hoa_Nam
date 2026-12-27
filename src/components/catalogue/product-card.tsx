@@ -2,15 +2,13 @@ import { useNavigate } from "@/motion/nav";
 
 import {
   createProductDetailPath,
-  getAvailabilityLabel,
   getProductDisplayName,
   isEligiblePublicProduct,
   visibleText,
 } from "@/catalogue/catalogue-utils";
-import { AVAILABILITY_PRESENTATION } from "@/catalogue/availability-presentation";
 import { ProductCardDto } from "@/types/public-api";
 import { UiIcon } from "@/components/ui-icon";
-import { OrderAddButton, OrderPrice } from "@/components/order-controls";
+import { OrderAddButton, OrderPrice, OrderStock } from "@/components/order-controls";
 import { useProductLibrary } from "@/state/product-library-context";
 import { useCompare } from "@/state/compare-context";
 
@@ -30,8 +28,6 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
 
   const model = visibleText(product.model);
   const primaryCode = visibleText(product.primary_code);
-  const availability = AVAILABILITY_PRESENTATION[product.availability];
-  const isPreorder = availability.tone === "preorder";
   const isSaved = savedIds.includes(product.product_id.toLowerCase());
   const isCompared = compared.some((item) => item.product_id === product.product_id);
   const onCompare = () => {
@@ -53,16 +49,13 @@ export const ProductCard = ({ product, returnPath = "/products", onOpen }: Produ
       >
         <div className="product-card__media">
           <PublicImage media={product.cover_media} alt={product.name} className="product-card__image" />
-          <span className={`availability-chip ${isPreorder ? "availability-chip--preorder" : ""}`}>
-            <UiIcon name={isPreorder ? "clock" : "checkCircle"} size={14} strokeWidth={2} />
-            {getAvailabilityLabel(product.availability)}
-          </span>
         </div>
         <span className="product-card__title">
           <strong className="product-card__name">{getProductDisplayName(product)}</strong>
           {primaryCode || model ? <span className="product-card__identity">{primaryCode ?? model}</span> : null}
         </span>
-        <OrderPrice product={product} />
+        {/* Giá và số lượng còn chung một hàng của lưới, để các thẻ cạnh nhau vẫn thẳng hàng. */}
+        <span className="product-card__sale"><OrderPrice product={product} /><OrderStock product={product} /></span>
         <span className="product-card__cta">Xem chi tiết <UiIcon name="arrowRight" size={17} /></span>
       </button>
       <footer className="product-card__actions" aria-label={`Thao tác với ${product.name}`}>

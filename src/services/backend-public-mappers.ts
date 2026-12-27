@@ -196,16 +196,29 @@ const mapPricingExtras = (record: Record<string, unknown>): { list_price?: numbe
 const toDomainCode = (value: unknown): DomainCode | null =>
   DOMAIN_CODES.includes(value as DomainCode) ? value as DomainCode : null;
 
+/** Số lượng còn: số nguyên từ 0. Giá trị khác coi như máy chủ chưa công bố, không đoán. */
+export const toStockQuantity = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
 /**
- * Backend must translate its internal stock state to this narrow public enum.
- * Retain the legacy IN_STOCK fallback only while an older public endpoint
- * omits the field; never reinterpret OUT_OF_STOCK as a public product.
+ * Khách đã chốt: còn hàng thì hiện số lượng, hết thì cho đặt trước. Vì vậy số lượng bằng 0 hay trạng thái
+ * OUT_OF_STOCK đều thành PREORDER, không bao giờ làm sản phẩm biến mất. Máy chủ không ghi trạng thái
+ * thì theo số lượng; cũng không có số lượng thì giữ IN_STOCK như trước (chỉ để hiển thị).
  */
-const toPublicAvailability = (value: unknown): PublicAvailability | null => {
+const toPublicAvailability = (value: unknown, stock: number | null = null): PublicAvailability | null => {
   const availability = toText(value);
+  if (stock === 0 || availability === "OUT_OF_STOCK") return "PREORDER";
   if (!availability) return "IN_STOCK";
   return availability === "IN_STOCK" || availability === "PREORDER" ? availability : null;
 };
+
+/** Hàng đặt trước thì không kèm số lượng: nhãn, giỏ và nút mua cùng nói một điều. */
+const stockFields = (record: Record<string, unknown>, availability: PublicAvailability): { stock_quantity?: number } => {
+  const stock = toStockQuantity(record.stock_quantity);
+  return stock !== null && availability === "IN_STOCK" ? { stock_quantity: stock } : {};
+};
+const statesAvailability = (record: Record<string, unknown>): boolean =>
+  hasStatedAvailability(record.availability) || toStockQuantity(record.stock_quantity) !== null;
 
 const mapBrand = (value: unknown): ProductCardDto["brand"] | null => {
   const brand = toRecord(value);
@@ -293,14 +306,57 @@ const mapSpecItems = (value: unknown): SpecItemDto[] => {
 };
 
 /**
- * Sản phẩm chỉ có một phiên bản mặc định mà máy chủ không ghi tình trạng riêng: phiên bản đó chính là sản phẩm, nên theo
- * tình trạng của sản phẩm. Nhiều phiên bản thì vẫn phải chờ máy chủ nói rõ từng cái.
+ * Phiên bản chính là sản phẩm đang mở (chỉ có một phiên bản, cùng id, hoặc máy chủ đánh dấu mặc định) mà không ghi tình trạng
+ * riêng thì theo tình trạng của sản phẩm. Các mã khác cùng dòng phải chờ `applyVariantCards` hoặc máy chủ nói rõ.
  */
 const inheritAvailability = (variants: VariantDto[], card: ProductCardDto): VariantDto[] => {
-  if (variants.length !== 1 || variants[0].availability_confirmed !== false || card.availability_confirmed === false) return variants;
-  const only = { ...variants[0], availability: card.availability };
-  delete only.availability_confirmed;
-  return [only];
+  if (card.availability_confirmed === false) return variants;
+  const own = variants.length === 1 ? variants[0] : getOwnVariant(variants, card.product_id);
+  if (!own || own.availability_confirmed !== false) return variants;
+  return variants.map((variant) => variant === own ? withCard(variant, card) : variant);
+};
+
+/** Trong danh sách có mã của chính trang này thì các mã còn lại là sản phẩm khác, không được mượn giá hay tồn của nhau. */
+const markSiblings = (variants: VariantDto[], productId: string): VariantDto[] => {
+  const own = variants.length > 1 ? getOwnVariant(variants, productId) : undefined;
+  return own ? variants.map((variant) => variant === own ? variant : { ...variant, is_sibling: true as const }) : variants;
+};
+
+/** Tình trạng, số lượng và giá của phiên bản lấy từ chính sản phẩm của nó trong danh mục; phần phiên bản tự ghi thì giữ. */
+const withCard = (variant: VariantDto, card: ProductCardDto): VariantDto => {
+  const next: VariantDto = {
+    ...variant,
+    ...(variant.availability_confirmed === false ? { availability: card.availability } : {}),
+    ...(variant.availability_confirmed === false && card.stock_quantity !== undefined ? { stock_quantity: card.stock_quantity } : {}),
+  };
+  if (card.availability_confirmed !== false) delete next.availability_confirmed;
+  return next;
+};
+
+/** Mã của chính trang đang mở. Máy chủ xếp mã này ở vị trí bất kỳ, nên không được lấy phần tử đầu danh sách. */
+export const getOwnVariant = (variants: VariantDto[], productId: string): VariantDto | undefined =>
+  variants.find((variant) => variant.variant_id.toLowerCase() === productId.toLowerCase()) ?? variants.find((variant) => variant.is_default);
+
+/**
+ * Mỗi mã cùng dòng cũng là một sản phẩm trong danh mục: tra theo id thì biết tình trạng, giá, số lượng và trang riêng của nó.
+ * `cards`: kết quả tra; mã không tra được thì giữ nguyên (chưa xác nhận tình trạng).
+ */
+export const applyVariantCards = (detail: ProductDetailDto, cards: ProductCardDto[]): ProductDetailDto => {
+  const byId = new Map(cards.map((card) => [card.product_id.toLowerCase(), card]));
+  return {
+    ...detail,
+    variants: detail.variants?.map((variant) => {
+      const card = byId.get(variant.variant_id.toLowerCase());
+      if (!card) return variant;
+      return {
+        ...withCard(variant, card),
+        slug: card.slug,
+        ...(variant.price === undefined && card.price !== undefined
+          ? { price: card.price, ...(card.list_price !== undefined ? { list_price: card.list_price } : {}), ...(card.price_tiers ? { price_tiers: card.price_tiers } : {}) } : {}),
+        ...(variant.pack_size === undefined && card.pack_size !== undefined ? { pack_size: card.pack_size } : {}),
+      };
+    }),
+  };
 };
 
 const mapVariants = (value: unknown): VariantDto[] =>
@@ -311,7 +367,7 @@ const mapVariants = (value: unknown): VariantDto[] =>
     if (!variantId || !variantName) return null;
 
     const unit = toText(variant.unit);
-    const availability = toPublicAvailability(variant.availability);
+    const availability = toPublicAvailability(variant.availability, toStockQuantity(variant.stock_quantity));
     if (!availability) return null;
     return {
       variant_id: variantId,
@@ -319,11 +375,13 @@ const mapVariants = (value: unknown): VariantDto[] =>
       primary_code: toText(variant.code) ?? toText(variant.primary_code),
       attributes: unit ? [{ code: "unit", label: "Đơn vị", value: unit }] : [],
       availability,
+      ...stockFields(variant, availability),
+      ...(variant.is_default === true ? { is_default: true } : {}),
       ...(unit ? { unit } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "price") ? { price: toPublicPrice(variant.price) } : {}),
       ...(Object.prototype.hasOwnProperty.call(variant, "pack_size") ? { pack_size: toPackSize(variant.pack_size) } : {}),
       ...mapPricingExtras(variant),
-      ...(hasStatedAvailability(variant.availability) ? {} : { availability_confirmed: false }),
+      ...(statesAvailability(variant) ? {} : { availability_confirmed: false }),
     };
   });
 
@@ -338,7 +396,7 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
   const slug = toText(product.slug);
   const name = toText(product.name);
   const domain = toDomainCode(product.domain);
-  const availability = toPublicAvailability(product.availability);
+  const availability = toPublicAvailability(product.availability, toStockQuantity(product.stock_quantity));
   if (!productId || !slug || !name || !domain || !availability) return null;
 
   const brand = mapBrand(product.brand);
@@ -361,6 +419,7 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
     summary: sanitizePublicText(product.short_description) ?? sanitizePublicText(product.summary) ?? sanitizePublicText(product.description),
     cover_media: primaryMedia,
     availability,
+    ...stockFields(product, availability),
     updated_at: toText(product.updated_at) ?? "",
     // Only the App PV price is public. Keep the key absent for older
     // endpoints so the app can tell "not published" from "not supported".
@@ -370,7 +429,7 @@ export const mapBackendProduct = (value: unknown): ProductCardDto | null => {
     ...mapPricingExtras(product),
     // The catalogue keeps its historic IN_STOCK default for display, but a
     // status the backend never sent cannot open the cart.
-    ...(hasStatedAvailability(product.availability) ? {} : { availability_confirmed: false }),
+    ...(statesAvailability(product) ? {} : { availability_confirmed: false }),
   };
 };
 
@@ -393,7 +452,7 @@ export const mapBackendProductDetail = (value: unknown): ProductDetailDto | null
     package_contents: sanitizePackageContents(product.package_contents ?? product.package ?? product.accessories),
     features: mapFeatures(product.features),
     spec_groups: specItems.length ? [{ code: "specifications", label: "Thông số kỹ thuật", items: specItems }] : [],
-    variants: inheritAvailability(mapVariants(product.variants), card),
+    variants: markSiblings(inheritAvailability(mapVariants(product.variants), card), card.product_id),
     bundle_items: [],
     compatibility: [],
     media,

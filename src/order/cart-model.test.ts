@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { orderingBuildAllowed, isOrderingLive } from "@/config/ordering";
 import {
-  addCartLine, formatPackConversion, getPackConversion, CartLine, getCartCount, getSellable, isCartFull, MAX_CART_LINES, MAX_CART_QUANTITY,
+  addCartLine, formatPackConversion, getPackConversion, CartLine, getCartCount, getCartUnit, getMaxQuantity, getSellable, getStockLabel, isCartFull, isOverStock, MAX_CART_LINES, MAX_CART_QUANTITY,
   parseStoredCart, refreshCartLines, restoreCartLine, serializeCart, toOrderLines, updateCartQuantity,
 } from "@/order/cart-model";
+import { describeCartLimit } from "@/components/order-controls";
+import { validateOrderDraft } from "@/services/order-service";
 import { ProductCardDto, ProductDetailDto, PublicConfigDto, VariantDto } from "@/types/public-api";
 
 const product = (id: string, extra: Partial<ProductCardDto> = {}): ProductCardDto => ({
@@ -146,5 +148,70 @@ describe("restoreCartLine (Hoàn tác)", () => {
     const restored = restoreCartLine(rest, item("b"), 1);
     expect(restored.map((line) => line.key)).toEqual(["a", "b", "c"]);
     expect(restoreCartLine(restored, item("b"), 0)).toBe(restored);
+  });
+});
+
+describe("sibling SKUs (each one a catalogue product of its own)", () => {
+  const opened = product("a", { price: 1000000, pack_size: 10, availability: "PREORDER" });
+  const sibling = variant("b", { is_sibling: true, availability_confirmed: false, price: undefined });
+  it("never borrow the price, carton or status of the opened product", () => {
+    expect(getSellable(opened, sibling)).toMatchObject({ skuId: "b", unitPrice: null, packSize: null, stock: null, availability: "IN_STOCK", confirmed: false });
+    expect(getSellable(opened, variant("a", { price: undefined }))).toMatchObject({ unitPrice: 1000000, availability: "PREORDER" });
+  });
+  it("follow their own card, and stay as they were while the status is unknown", () => {
+    const lines = addCartLine([], product("a"), 2, variant("b", { is_sibling: true, price: 70000 }));
+    const detail = [{ ...product("a"), variants: [sibling] } as unknown as ProductDetailDto];
+    expect(refreshCartLines(lines, { items: [product("a")], missing_ids: ["b"] }, detail).lines[0]).toBe(lines[0]);
+    const own = refreshCartLines(lines, { items: [product("a"), product("b", { price: 80000, stock_quantity: 5 })], missing_ids: [] }, detail).lines[0];
+    expect(own).toMatchObject({ key: "b", unitPrice: 80000, stock: 5, unavailable: false, product: { product_id: "b" } });
+  });
+});
+
+describe("stock of both warehouses", () => {
+  const seven = product("p7", { stock_quantity: 7 });
+
+  it("shows the count, falls back to a plain promise, and says preorder when sold out", () => {
+    expect(getStockLabel(seven)).toBe("Còn 7\u00a0chiếc");
+    expect(getStockLabel(product("p", { stock_quantity: 1250, unit: "Bộ" }))).toBe("Còn 1.250\u00a0bộ");
+    expect(getStockLabel(product("p"))).toBe("Sẵn hàng");
+    expect(getStockLabel(product("p", { availability: "PREORDER" }))).toBe("Đặt trước");
+    expect(getStockLabel(product("p", { availability_confirmed: false }))).toBe("Hỏi tình trạng hàng");
+  });
+
+  it("treats the server's cái as chiếc, keeps bộ, and names a mixed cart by products", () => {
+    expect(getSellable(product("p", { unit: "cái" })).unit).toBe("Chiếc");
+    expect(getSellable(product("p", { unit: "bộ" })).unit).toBe("bộ");
+    expect(getCartUnit([{ unit: "Chiếc" }, { unit: "cái" }])).toBe("chiếc");
+    expect(getCartUnit([{ unit: "Bộ" }])).toBe("bộ");
+    expect(getCartUnit([{ unit: "Bộ" }, { unit: "Chiếc" }])).toBe("sản phẩm");
+    expect(getCartUnit([])).toBe("chiếc");
+  });
+
+  it("never lets the cart pass the stock, and explains why", () => {
+    expect(getMaxQuantity(7)).toBe(7);
+    expect(getMaxQuantity(undefined)).toBe(MAX_CART_QUANTITY);
+    expect(addCartLine(addCartLine([], seven, 5), seven, 5)[0].quantity).toBe(7);
+    expect(describeCartLimit(0, 7, "Chiếc", 7)).toBeNull();
+    expect(describeCartLimit(0, 8, "Chiếc", 7)).toBe("Kho chỉ còn 7 chiếc.");
+    expect(describeCartLimit(5, 3, "Chiếc", 7)).toBe("Kho còn 7 chiếc, giỏ đang có 5 chiếc, chỉ thêm được tối đa 2 chiếc nữa.");
+    expect(describeCartLimit(7, 1, "Chiếc", 7)).toBe("Kho còn 7 chiếc, giỏ của bạn đã có đủ.");
+    expect(describeCartLimit(MAX_CART_QUANTITY, 1, "Chiếc", null)).toBe("Giỏ đã đủ 9.999 chiếc cho sản phẩm này.");
+  });
+
+  it("keeps the customer's number when stock drops, flags the line and stops the order", () => {
+    const lines = addCartLine([], seven, 6);
+    const [line] = refreshCartLines(lines, { items: [product("p7", { stock_quantity: 4 })], missing_ids: [] }).lines;
+    expect(line).toMatchObject({ quantity: 6, stock: 4, unavailable: false });
+    expect(isOverStock(line)).toBe(true);
+    const checked = validateOrderDraft({ lines: toOrderLines([line]), full_name: "", phone: "", address: "", note: "", requested_date: "", fulfillment_method: "PICKUP" } as Parameters<typeof validateOrderDraft>[0], { methods: [], time_slots: [], pickup_points: [] } as unknown as Parameters<typeof validateOrderDraft>[1]);
+    expect(checked.errors["items.0.quantity"]).toEqual(["Kho chỉ còn 4 chiếc."]);
+    expect(parseStoredCart(serializeCart([line]))[0].stock).toBe(4);
+  });
+
+  it("refreshes a line of the product's own SKU without reading the detail page", () => {
+    const own = variant("p7", { stock_quantity: 7 });
+    const lines = addCartLine([], seven, 2, own);
+    expect(lines[0]).toMatchObject({ key: "p7", variantId: "p7", stock: 7 });
+    expect(refreshCartLines(lines, { items: [product("p7", { stock_quantity: 3, price: 90000 })], missing_ids: [] }).lines[0]).toMatchObject({ stock: 3, unitPrice: 90000, unavailable: false });
   });
 });

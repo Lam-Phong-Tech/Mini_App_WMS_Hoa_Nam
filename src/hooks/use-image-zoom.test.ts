@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/motion/gsap", () => ({ prefersReducedMotion: () => false }));
+vi.mock("@/motion/reduced-motion", () => ({ prefersReducedMotion: () => false }));
 
 import { getMaxZoom, zoomAround } from "@/hooks/use-image-zoom";
 

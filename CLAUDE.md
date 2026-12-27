@@ -11,12 +11,13 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 
 ## Nghiệp vụ đã chốt
 - Đặt hàng tính theo **chiếc**; **thùng** chỉ là quy đổi hiển thị (giá sỉ theo bậc thùng). Trong giỏ đếm "chiếc", trong đơn đếm "sản phẩm" (số loại).
+- **Khách chốt 27/12/2026, không hỏi lại**: hiện **số lượng còn** ("Còn 48 chiếc", cộng **cả hai kho**, một Mini App chung); hết thì ghi "Đặt trước"; **giá công khai** ở mọi nơi, kể cả khi chưa bật đặt hàng. Máy chủ chưa gửi `stock_quantity` thì chỉ ghi "Sẵn hàng", không đoán số. Gặp điều chưa rõ thì tra tài liệu trong `docs/orders` trước khi hỏi chủ dự án.
 - Hàng hết: cho **đặt trước** (đăng ký, chưa cần trả tiền). Hàng "Liên hệ báo giá" vẫn cho vào giỏ, mọi chỗ có tiền ghi "Chờ báo giá", không bao giờ hiện "0 ₫".
 - Backend chưa có API đặt hàng: app chạy trên **mock sát nghiệp vụ** (`src/services/dev-mock-commerce.ts`, lưu localStorage, không gửi về Hoa Nam). Tài liệu cho DEV backend: `docs/orders/API_CONTRACT_PV_ORDERS.md`, `API_BO_SUNG_MOCK.md`, `LUAT_NHAP_LIEU.md`; phân tích `PHAN_TICH_DAT_HANG_PV.md`.
 - Hai số liên hệ dự phòng trong `config/floating-support.ts` (hotline 098 636 6675, `zalo.me/0983154255`) người dùng đã xác nhận. **Địa chỉ cửa hàng trong mock là địa chỉ mẫu (Chợ Bến Thành)**, phải thay bằng địa chỉ thật trước khi gửi Zalo duyệt.
 
 ## Máy thật trong Zalo (đo từ ảnh chụp máy của người dùng)
-- Vùng app **384 × 785**, cỡ chữ hệ thống **115%**, viên nút "⋯ ✕" của Zalo 87 × 33px cách trên 3px, phải 6px, tâm ở 20px. Không đặt gì trong 106 × 44px góc trên phải (đúng bằng đầu trang).
+- Vùng app **384 × 785**, cỡ chữ hệ thống **115%**, viên nút "⋯ ✕" của Zalo 87 × 33px cách trên 3px, phải 6px, tâm ở 20px. Không đặt gì đứng yên trong 106 × 44px góc trên phải (nội dung cuộn qua chỉ cần dừng ở mép đầu trang 40px).
 - **Android phóng mọi font-size theo cỡ chữ của máy nhưng KHÔNG phóng px và cũng KHÔNG phóng `em` của khung.** Khung phải nở theo chữ thì viết `#{em(6)}` (hàm ở đầu `order-preview.scss`, nhân với `--em-fit` do `src/config/text-scale.ts` đo lúc mở app), không viết `6em`; giãn dòng viết số không đơn vị. `text-scale.test.ts` khóa luật này. Máy để chữ rất to thì `<html data-tight-text>`.
 - Giả lập đúng như máy thật: `scripts/qa/text-zoom.cjs` (`textZoom(1.15)` chạy trong trang). Màn mới phải thử 100, 115, 130, 150, 200%, bề ngang 320 / 360 / 384 và máy bảng 820 / 1280.
 - Zalo **không dùng `index.html` của app**; tệp trong `public/` tính theo vị trí tệp mã (`resolvePackagedAsset`). Nút bánh răng xám trên bản Testing do Zalo chèn. Màn chờ của Zalo lấy từ hồ sơ Mini App (tệp để tải lên: `docs/brand/hoanam-icon-512.png`).
@@ -38,15 +39,25 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - `components/auto-carousel.tsx`: **mọi** carousel (Swiper lõi, tải sau; tự chạy khi hiện từ nửa khung, có nút tạm dừng, dừng khi giảm chuyển động). `ProductRail` là hàng thẻ 2–3 sản phẩm.
 - `catalogue/product-card.tsx`, `order-controls.tsx` (nút thêm, bộ − số +, khối mua, thanh mua), `chip-choice.tsx`, `count-badge.tsx` (9+/99+), `system-state-panel.tsx` (mất mạng, bảo trì, lỗi; **không có** kiểu "đang tải"), `catalogue-feedback.tsx` và `home-waiting.tsx` (khung chờ đúng chỗ, đúng cỡ).
 - Khởi động: `/` chuyển thẳng sang `/home` (`useRedirect`), `HomeWaiting` là khung chờ; `expectsOrdering()` nhớ lần trước cửa hàng có mở đặt hàng để thanh menu đủ mục ngay từ khung đầu.
-- `motion/nav.ts`: mọi trang dùng `useNavigate` ở đây (View Transitions), `useBack(fallback)`, `useReplaceSearch`, `useRedirect`. Framer Motion chỉ `domAnimation` (không `drag`, `layout`, `layoutId`); GSAP chỉ cho ảnh bay vào giỏ; Lenis chỉ trên máy có chuột.
+- `motion/nav.ts`: mọi trang dùng `useNavigate` ở đây (View Transitions), `useBack(fallback)`, `useReplaceSearch`, `useRedirect`. Framer Motion chỉ `domAnimation` (không `drag`, `layout`, `layoutId`); ảnh bay vào giỏ dùng Web Animations (`motion/fly-to-cart.ts`), không còn GSAP; Lenis chỉ trên máy có chuột.
 - `validation/text-input.ts`: giới hạn và luật cho mọi ô nhập và mọi giá trị từ ngoài (URL, bộ nhớ máy, Zalo, mã quét). Ô mới phải có `maxLength` từ `INPUT_LIMITS`. Họ tên chỉ chữ, số, dấu cách.
 - Lỗi đặt hàng: `getLineErrors` đưa lỗi máy chủ về đúng dòng hàng, `classifyOrderFailure` chọn câu và nút. `formatRetryWait` cho lỗi 429.
 - Thông báo ngắn: `useAppSnackbar` (tự đứng trên thanh đáy đang hiện), `type: "default", icon: false`.
 
+## Vòng 41 (2026-12-27): số lượng còn, giá công khai, hiệu ứng giỏ, đợt tester thứ hai
+Ca hồi quy: `scripts/qa/cases-request.cjs`; lỗi 61 đến 69 trong báo cáo kiểm thử.
+- **Số còn**: `stock` nằm trong `Sellable` và `CartLine`; giới hạn đặt luôn lấy từ `getMaxQuantity(stock)`, câu giải thích từ `describeCartLimit`, nhãn từ `getStockLabel`. Kho bớt hàng thì không tự giảm số của khách: dòng báo "Kho chỉ còn X chiếc" kèm nút "Lấy X chiếc".
+- **Nhiều mã cùng dòng**: `variants[]` của máy chủ thật là các **sản phẩm khác**. Chọn mã qua `pickVariant` (không lấy phần tử đầu), đổi mã là mở trang của mã đó và giữ số lượng; mã `is_sibling` không mượn giá, tồn, tình trạng của trang đang mở.
+- **Hiệu ứng giỏ**: máy nhấc lên từ đúng ảnh, bay một đường cong rồi rơi vào giỏ trong 480–700 ms; số trên tab và giỏ thu nhỏ cùng đổi lúc chạm (`useLandedCount`). Đừng đọc số giỏ ngay sau cú bấm trong ca kiểm thử, phải chờ.
+- **Đầu trang 40px**, biểu tượng 22px không nền, tâm 20px; dải tải lại nằm **phía trên** đầu trang (`topStrip`).
+- **Trang chủ nhẹ hơn**: lưới “Tất cả sản phẩm” đi qua `GrowingProductGrid` (lượt đầu một hàng, các khung hình sau dựng dần). Thêm dòng vào thẻ sản phẩm thì đo lại TC_UI_045.
+- `--hn-vh` (`config/stable-viewport.ts`): 1% chiều cao màn không tính bàn phím; khối ảnh dùng biến này để không co khi bàn phím mở.
+- Ca kiểm thử cần máy chủ không công bố số còn thì mở phiên với `stockUnknown: true`.
+
 ## Vòng 40 (2026-12-27): lỗi tester trên iPhone và đợt tự rà soát
 Chi tiết ở `docs/qa/BAO_CAO_KIEM_THU.md` mục 4, lỗi 45 đến 60; ca hồi quy: `scripts/qa/cases-tester.cjs`, `cases-sweep.cjs`.
-- **Đầu trang 44px**, tâm logo ở 20px, trùng viên nút Zalo. Màu thanh trạng thái gửi qua `startNativeChrome` (gửi lại nhiều lần vì iOS bỏ qua lệnh quá sớm).
-- **Kéo để tải lại** có dải riêng giữa đầu trang và banner, chỉ nhận kéo dọc (`getPullAxis`).
+- Tâm logo ở 20px, trùng viên nút Zalo. Màu thanh trạng thái gửi qua `startNativeChrome` (gửi lại nhiều lần vì iOS bỏ qua lệnh quá sớm).
+- **Kéo để tải lại** có dải riêng, chỉ nhận kéo dọc (`getPullAxis`).
 - **iPhone mở bàn phím thì đẩy khung nhìn, không co trang**: tấm trượt dùng `--sheet-top` và `--sheet-keyboard`. Ô nằm trong thanh dính đáy thì không tự cuộn. Muốn bật bàn phím từ mã phải chọn ô ngay trong cú chạm.
 - **Ô tìm mới** phải trải `SEARCH_FIELD_PROPS` (test khóa).
 - **Đơn chưa rõ kết quả**: `order/open-order.ts` giữ khóa chống trùng 24 giờ, không giữ thông tin cá nhân. Gửi đơn đi qua `keys.getAttempt`, không tự dựng payload khác cho cùng khóa.

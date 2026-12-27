@@ -220,7 +220,9 @@ module.exports = [
       const button = session.page.locator(".order-add-button:not(.order-add-button--preorder)").first();
       await button.waitFor();
       await button.dblclick({ delay: 20 }).catch(() => undefined);
-      await session.page.waitForTimeout(900);
+      // Số trên giỏ đổi khi ảnh máy rơi tới nơi: chờ ảnh cuối cùng đáp xuống.
+      await session.page.waitForTimeout(700);
+      await session.page.waitForFunction(() => document.querySelector(".tab-bar__badge") && !document.querySelector(".fly-to-cart"), null, { timeout: 4000 }).catch(() => undefined);
       const lines = await session.cartLines();
       const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
       const badge = Number((await session.page.locator("[data-cart-target]").first().innerText().catch(() => "")).replace(/\D/g, "") || 0);
@@ -1016,7 +1018,7 @@ module.exports = [
   },
   {
     id: "TC_UI_034", layer: L, kind: "Edge", env: "mock", name: "Không nút hay chữ nào nằm dưới viên nút ⋯ ✕ của Zalo, ở mọi màn và mọi hộp thoại",
-    pre: "Giả lập Zalo (data-host=zalo) ở 320, 390, 820px. Vùng viên nút: 106px mép phải, cao 44px bằng đầu trang (đo trên máy thật: viên nút rộng 87px, từ 3 tới 36px).", steps: "1. Mở từng màn, đầu trang và sau khi cuộn<br>2. Mở menu, bộ lọc, ảnh lớn, chọn model, quyền riêng tư, xóa lịch sử, mã giảm giá, hủy đơn<br>3. Dò mọi nút và chữ trong vùng viên nút",
+    pre: "Giả lập Zalo (data-host=zalo) ở 320, 390, 820px. Vùng viên nút: 106px mép phải, cao 44px với mọi thứ đứng yên (đầu trang, hàng mục, hộp thoại); nội dung đang cuộn qua thì tới mép đầu trang 40px (đo trên máy thật: viên nút rộng 87px, từ 3 tới 36px).", steps: "1. Mở từng màn, đầu trang và sau khi cuộn<br>2. Mở menu, bộ lọc, ảnh lớn, chọn model, quyền riêng tư, xóa lịch sử, mã giảm giá, hủy đơn<br>3. Dò mọi nút và chữ trong vùng viên nút",
     expected: "Vùng viên nút trống (trừ nền mờ sau hộp thoại); nút đóng của app không nằm sát nút đóng của Zalo.",
     run: async (t) => {
       let checks = 0;
@@ -1026,12 +1028,16 @@ module.exports = [
         const check = async (label) => {
           const bad = await page.evaluate(() => {
             document.documentElement.dataset.host = "zalo";
-            const left = innerWidth - 106, bottom = 44, found = new Set();
+            const left = innerWidth - 106, found = new Set();
+            const scroller = document.querySelector(".hn-page");
+            const isPinned = (node) => { for (let at = node; at && at !== scroller; at = at.parentElement) if (/fixed|sticky/.test(getComputedStyle(at).position)) return true; return !scroller?.contains(node); };
             for (const node of document.querySelectorAll("button, a, input, h1, h2, h3, p, span, strong, img, svg")) {
               if (/backdrop/.test(node.getAttribute("class") ?? "")) continue;
               const control = node.matches("button, a, input");
               if (!control && !node.matches("img, svg") && ![...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim())) continue;
               const box = node.getBoundingClientRect();
+              if (box.top >= 44 || box.right <= left) continue;
+              const bottom = isPinned(node) ? 44 : 40;
               if (box.width < 3 || box.height < 3) continue;
               const x = (Math.max(box.left, left) + Math.min(box.right, innerWidth)) / 2, y = (Math.max(box.top, 0) + Math.min(box.bottom, bottom)) / 2;
               if (Math.min(box.right, innerWidth) - Math.max(box.left, left) < 3 || Math.min(box.bottom, bottom) - Math.max(box.top, 0) < 3) continue;

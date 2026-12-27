@@ -7,9 +7,10 @@ const card = readFileSync(new URL("../components/catalogue/product-card.tsx", im
 const style = readFileSync(new URL("./uat-retest-v9-tc-ui13.scss", import.meta.url), "utf8");
 
 describe("UAT_Retest_v9 TC_UI_13 availability status frames", () => {
-  it("uses the same public availability chip in search and catalogue cards", () => {
+  it("uses the same public availability line in search and catalogue cards", () => {
     expect(searchList).toContain('availability-chip ${isPreorder ? "availability-chip--preorder" : ""}');
-    expect(card).toContain('availability-chip ${isPreorder ? "availability-chip--preorder" : ""}');
+    expect(searchList).toContain("<OrderStock product={product} />");
+    expect(card).toContain("<OrderStock product={product} />");
   });
 
   it("renders compact rectangular chips with aligned icon and label", () => {

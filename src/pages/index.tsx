@@ -10,13 +10,14 @@ import {
   PRODUCT_PAGE_LIMIT,
   serializeProductQuery,
 } from "@/catalogue/catalogue-utils";
+import { getRememberedScrollPosition } from "@/catalogue/catalogue-session";
 import { parseAvailability, serializeCatalogueState } from "@/catalogue/catalogue-filter-utils";
 import { HomeCatalogueDomain, needsHomeDomainCandidates, selectHomeCatalogue } from "@/catalogue/home-catalogue";
 import { getHeroSlides, getVisibleHomeJobs } from "@/catalogue/home-stage";
 import { MACHINE_IMAGES } from "@/catalogue/machine-images";
 import { CatalogueSkeleton, EmptyCatalogue, RailSkeleton, StockEmpty } from "@/components/catalogue/catalogue-feedback";
 import { AvailabilityFilter } from "@/components/catalogue/availability-filter";
-import { ProductGrid } from "@/components/catalogue/product-grid";
+import { GrowingProductGrid } from "@/components/catalogue/growing-product-grid";
 import { ProductRail } from "@/components/catalogue/product-rail";
 import { AppShell } from "@/components/app-shell";
 import { BrandLogo, BrandMark } from "@/components/brand-logo";
@@ -72,6 +73,8 @@ const HomePage = () => {
   const catalogueAvailability = parseAvailability(location.search);
   const jobsRef = useRailMemory("Hôm nay bạn làm gì?");
   const linksRef = useRailMemory("Tiện ích của bạn");
+  /** Quay lại giữa trang thì lưới phải đủ ngay để về đúng chỗ; đã dựng đủ một lần thì đổi bộ lọc cũng không dựng dần nữa. */
+  const gridWhole = useRef(getRememberedScrollPosition(location.key) > 0);
   const [catalogueScanBudget, setCatalogueScanBudget] = useState(HOME_CATALOGUE_SCAN_PAGE_BUDGET);
   const catalogueScannedCursors = useRef<Record<HomeCatalogueDomain, Set<string>>>({
     POWER_TOOLS: new Set(),
@@ -216,9 +219,10 @@ const HomePage = () => {
     .filter((product) => product.availability === "IN_STOCK")
     .sort((first, second) => Number(Boolean(second.list_price)) - Number(Boolean(first.list_price))), HERO_PRODUCT_LIMIT);
   return (
-    <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart}>
-      {/* Kéo để làm mới: một dải riêng dưới đầu trang mở ra theo tay kéo, đẩy banner xuống nên không đè lên gì. */}
+    <AppShell route={homeRoute} onContentTouchStart={pullToRefresh.onTouchStart} topStrip={
+      /* Kéo để làm mới: một dải riêng phía trên đầu trang mở ra theo tay kéo, đẩy cả đầu trang và banner xuống nên không đè lên gì. */
       <div ref={pullToRefresh.indicatorRef} className={`pull-refresh${pullToRefresh.pulling ? " is-refreshing" : ""}`} aria-hidden="true"><span className="pull-refresh__badge"><BrandMark decorative /></span></div>
+    }>
       <HomeHero slides={heroSlides} loading={catalogueLoading} ordering={ordering} />
       {pullToRefresh.pulling ? <p className="order-visually-hidden" role="status">Đang tải lại…</p> : null}
 
@@ -276,7 +280,7 @@ const HomePage = () => {
           <p className="order-visually-hidden" role="status">{visibleFeaturedProducts.length ? `Đang hiện ${visibleFeaturedProducts.length} sản phẩm` : ""}</p>
         </div>
         {catalogueLoading && !visibleFeaturedProducts.length ? <CatalogueSkeleton /> : null}
-        {visibleFeaturedProducts.length ? <ProductGrid products={visibleFeaturedProducts} returnPath="/home" label="Tất cả sản phẩm" loadedCount={visibleFeaturedProducts.length} /> : null}
+        {visibleFeaturedProducts.length ? <GrowingProductGrid products={visibleFeaturedProducts} returnPath="/home" label="Tất cả sản phẩm" wholeRef={gridWhole} /> : null}
         {catalogueLoading && visibleFeaturedProducts.length ? <CatalogueSkeleton cards={2} /> : null}
         {catalogueAvailability !== "ALL" && !catalogueLoading && !catalogueFailure && !visibleFeaturedProducts.length
           ? <StockEmpty stock={catalogueAvailability} onClear={() => replaceSearch("/home")} /> : null}

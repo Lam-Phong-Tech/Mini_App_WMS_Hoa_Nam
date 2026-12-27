@@ -70,7 +70,7 @@ Mục tiêu giai đoạn này: **luồng đặt hàng thật chạy ổn định
 
 **Với khách hàng:**
 9. ~~**Đơn vị tính** (chiếc hay thùng)~~ – **đã chốt**: đặt theo chiếc, quy đổi theo thùng (mục 4).
-10. Có hiển thị **số lượng tồn** hay chỉ nhãn "Còn hàng/Đặt trước"? (Đề xuất: chỉ nhãn, tránh lộ dữ liệu kho và tránh sai lệch.)
+10. ~~Có hiển thị **số lượng tồn** không~~ – **đã chốt 27/12/2026**: hiện số còn lại, cộng cả hai kho; hết thì hiện "Đặt trước". Giá bán công khai trên app.
 11. Văn bản đồng ý xử lý dữ liệu cho đơn hàng (có địa chỉ) – phiên bản nào?
 
 ---
