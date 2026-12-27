@@ -21,7 +21,7 @@ Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 ## QR và link cố định cho tester (chủ dự án yêu cầu 27/12/2026)
 Chủ dự án **không gửi QR hay link mới nữa**, chỉ nhắn tester tải lại. Thẻ để gửi một lần: `docs/tester/the-tester.png` (mã rời: `qr-zalo.png`, `qr-web.png`).
 - **Máy bảng, Chrome:** https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ. Mỗi đợt sửa xong và kiểm thử đạt thì dựng lại và đăng đè vào đúng link này, không tạo link mới.
-- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/`, không ghi số bản. Theo tài liệu Zalo ("Chạy thử nghiệm trên Zalo"), bản Testing mới nhất tự trả về cho nhóm thử nghiệm. Chủ dự án đã quét thử, app mở được (lúc đó là bản 83). Chưa xác nhận mã này tự lên bản 84; nếu vẫn ra bản cũ dù đã đóng hẳn app thì chuyển sang bản Development (mỗi lần đưa lên ghi đè bản trước).
+- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/`, không ghi số bản. Theo tài liệu Zalo ("Chạy thử nghiệm trên Zalo"), bản Testing mới nhất tự trả về cho nhóm thử nghiệm. **Đã xác nhận trên điện thoại của chủ dự án 27/12/2026**: cùng một mã, đưa bản 84 lên xong đóng hẳn app rồi mở lại là ra bản mới.
 - Tin nhắn cho tester phải có: số vòng, đã sửa gì, cần kiểm gì, cách tải lại (Zalo: đóng hẳn app rồi mở lại; Chrome: tải lại trang).
 
 ## Đưa bản mới lên Zalo
