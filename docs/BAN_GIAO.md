@@ -4,9 +4,9 @@ Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 
 ## Đang ở đâu
 - **Chưa phải bản cuối.** Tester thử bản Zalo **83** trên iPhone và báo 9 lỗi. Đã sửa cả 9, kèm các lỗi tự rà soát (vòng 40, lỗi 45 đến 60 trong báo cáo kiểm thử).
-- Mã trên nhánh `mini_product` **mới hơn** bản 83. Chưa đưa bản mới lên Zalo, nên tester chưa kiểm lại được trên iPhone.
+- **Bản Zalo 84 (vòng 41, 27/12/2026) đã đưa lên**, trùng mã trên nhánh `mini_product`. Đang chờ tester kiểm lại, nhất là trên iPhone.
 - Báo cáo của tester: Google Sheet `TC_MiniApp_N_HN` (3 tab Trang chủ, Danh mục, Giỏ hàng), đọc bằng `/export?format=csv&gid=…`. Cột Status ghi "Fixed" từ trước khi mã được sửa, đừng dựa vào cột này.
-- Bản 83 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
+- Bản 84 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
 - **Khách chốt 27/12/2026** (đã làm, vòng 41): hiện số lượng còn cộng cả hai kho, hết thì "Đặt trước"; giá công khai; đặt theo chiếc; làm lại hiệu ứng rơi vào giỏ (chờ khách xem lại). Bản mẫu đang dùng **số tồn mẫu**.
 - Kiểm thử gần nhất: 610 ca đơn vị đạt; toàn hệ thống 187 ca: 174 đạt, 2 trượt (`TC_SEC_011`, máy chủ DEV để lộ phiên bản nginx; `TC_UI_045`, đo độ mượt, vượt ngưỡng 250 ms trên máy đang chậm, bản cũ đo cùng lúc còn chậm hơn), 8 bị chặn, 3 không áp dụng. Chi tiết: `docs/qa/BAO_CAO_KIEM_THU.md`.
 - Chưa kiểm lại trên iPhone thật sau khi sửa: màu thanh trạng thái, cảm giác kéo tải lại, bàn phím trong tấm trượt mới chỉ giả lập. Ô tìm trên iPhone có thể phải chạm lần hai mới bật bàn phím (chưa sửa, cần máy thật).
@@ -21,15 +21,15 @@ Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 ## QR và link cố định cho tester (chủ dự án yêu cầu 27/12/2026)
 Chủ dự án **không gửi QR hay link mới nữa**, chỉ nhắn tester tải lại. Thẻ để gửi một lần: `docs/tester/the-tester.png` (mã rời: `qr-zalo.png`, `qr-web.png`).
 - **Máy bảng, Chrome:** https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ. Mỗi đợt sửa xong và kiểm thử đạt thì dựng lại và đăng đè vào đúng link này, không tạo link mới.
-- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/`, không ghi số bản. Theo tài liệu Zalo ("Chạy thử nghiệm trên Zalo"), bản Testing mới nhất tự trả về cho nhóm thử nghiệm. **Chưa thử trên điện thoại thật**: nếu không mở đúng bản mới nhất thì chuyển sang bản Development (mỗi lần đưa lên ghi đè bản trước).
+- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/`, không ghi số bản. Theo tài liệu Zalo ("Chạy thử nghiệm trên Zalo"), bản Testing mới nhất tự trả về cho nhóm thử nghiệm. Chủ dự án đã quét thử, app mở được (lúc đó là bản 83). Chưa xác nhận mã này tự lên bản 84; nếu vẫn ra bản cũ dù đã đóng hẳn app thì chuyển sang bản Development (mỗi lần đưa lên ghi đè bản trước).
 - Tin nhắn cho tester phải có: số vòng, đã sửa gì, cần kiểm gì, cách tải lại (Zalo: đóng hẳn app rồi mở lại; Chrome: tải lại trang).
 
 ## Đưa bản mới lên Zalo
-Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến bản 83 đã dùng 14. Chỉ tài khoản Admin hoặc Developer mở được bản thử.
+Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến bản 84 đã dùng 15. Chỉ tài khoản Admin hoặc Developer mở được bản thử.
 
 1. Cài một lần: `python3 -m pip install qrcode opencv-python-headless pillow`.
-2. **Đăng nhập** (phiên mới chưa có; mã đăng nhập hết hạn sau khoảng hai ngày, khi đó báo "Permission denied"). Mã QR chỉ sống khoảng 60 giây, nên hỏi chủ dự án sẵn sàng rồi mới chạy: chạy nền `python3 scripts/zalo/dang-nhap.py`, chờ có `.tmp/zalo/qr.png` thì gửi ngay, theo dõi `.tmp/zalo/state` tới khi là `success`.
-3. `bash scripts/zalo/dua-len.sh "mô tả ngắn"`: dựng, đưa lên, kiểm gói không chứa mã đăng nhập, mở thử 6 màn của đúng bản trên Zalo, tạo QR riêng của bản ở `.tmp/zalo` (chỉ để dự phòng, tester dùng QR cố định).
+2. **Đăng nhập** (mã đăng nhập hết hạn sau khoảng hai ngày, khi đó báo "Permission denied"): chạy nền `node scripts/zalo/dang-nhap.cjs 30`, mở http://localhost:3160 cho chủ dự án quét. Trang tự đổi mã mới sau mỗi 60 giây, chờ 30 phút.
+3. `node scripts/zalo/dua-len.cjs "mo ta ngan"` (cần `NODE_PATH` có Playwright): dựng, đưa lên, kiểm gói không chứa mã đăng nhập, mở thử 6 màn của đúng bản trên Zalo. Nối hai lệnh bằng `&&` thì quét xong là tự đưa lên. Hai tệp cũ `dang-nhap.py`, `dua-len.sh` chỉ chạy trên Linux.
 4. Sửa số bản trong `CLAUDE.md` và tệp này, commit, push.
 
 `.env` giữ mã đăng nhập, không bao giờ commit hay in ra. Không hỏi mật khẩu hay mã trong chat.

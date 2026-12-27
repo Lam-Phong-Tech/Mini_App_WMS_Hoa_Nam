@@ -44,7 +44,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - Lỗi đặt hàng: `getLineErrors` đưa lỗi máy chủ về đúng dòng hàng, `classifyOrderFailure` chọn câu và nút. `formatRetryWait` cho lỗi 429.
 - Thông báo ngắn: `useAppSnackbar` (tự đứng trên thanh đáy đang hiện), `type: "default", icon: false`.
 
-## Vòng 41 (2026-12-27): số lượng còn, giá công khai, hiệu ứng giỏ, đợt tester thứ hai
+## Vòng 41 (bản thử Zalo 84, 2026-12-27): số lượng còn, giá công khai, hiệu ứng giỏ, đợt tester thứ hai
 Ca hồi quy: `scripts/qa/cases-request.cjs`; lỗi 61 đến 69 trong báo cáo kiểm thử.
 - **Số còn**: `stock` nằm trong `Sellable` và `CartLine`; giới hạn đặt luôn lấy từ `getMaxQuantity(stock)`, câu giải thích từ `describeCartLimit`, nhãn từ `getStockLabel`. Kho bớt hàng thì không tự giảm số của khách: dòng báo "Kho chỉ còn X chiếc" kèm nút "Lấy X chiếc".
 - **Nhiều mã cùng dòng**: `variants[]` của máy chủ thật là các **sản phẩm khác**. Chọn mã qua `pickVariant` (không lấy phần tử đầu), đổi mã là mở trang của mã đó và giữ số lượng; mã `is_sibling` không mượn giá, tồn, tình trạng của trang đang mở.
