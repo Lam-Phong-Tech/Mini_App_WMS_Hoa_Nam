@@ -1,13 +1,13 @@
 /**
  * Tạo bộ QR CỐ ĐỊNH gửi tester một lần, in vào docs/tester. Chỉ chạy lại khi muốn đổi thiết kế thẻ.
- * QR Zalo không ghi số bản: Zalo tự trả bản Testing mới nhất cho tài khoản trong nhóm thử nghiệm.
+ * QR Zalo phải có "?env=TESTING": thiếu thì Zalo tìm bản phát hành và báo "đang trong giai đoạn phát triển". Không ghi số bản.
  * Chạy: NODE_PATH=<nơi có playwright> node scripts/zalo/qr-co-dinh.cjs
  */
 const fs = require("fs"), path = require("path"), QRCode = require("qrcode"), { chromium } = require("playwright");
 
 const OUT = path.join(__dirname, "../../docs/tester");
 const LINKS = {
-  zalo: "https://zalo.me/s/1760850009175431684/",
+  zalo: "https://zalo.me/s/1760850009175431684/?env=TESTING",
   web: "https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ",
 };
 const CELL = 20, QUIET = 4;

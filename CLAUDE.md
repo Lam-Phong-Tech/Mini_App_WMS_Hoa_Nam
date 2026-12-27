@@ -98,7 +98,7 @@ Người dùng báo "còn rất nhiều lỗi lặt vặt"; cả app được r�
 - Xem trên trình duyệt: `npm run start:order-preview` (cổng 3153).
 - Kiểm thử hệ thống: `npm run qa:system` (Playwright + axe-core qua `NODE_PATH`, chạy được trên Windows; `--only=UI,BL`, `--id=TC_…`, `--pool=2`, `QA_PORT_BASE=4200` để chạy hai lượt cùng lúc; máy bận: `--pool=1 --min-free=1000 --slow=2`, bị tắt ngang: thêm `--resume`). Bốn môi trường `mock`, `http`, `dist`, `catalogue`. Chỉ lần chạy đầy đủ mới ghi lại bảng trong `docs/qa/BAO_CAO_KIEM_THU.md`; mục 1 và 4 của báo cáo sửa tay. Sửa vùng nào thì chạy lại ca hồi quy ghi ở mục 4. Máy chủ DEV thật chỉ được đọc và ghi cố ý sai, không tạo đơn, không thử tải.
 - Bản xem thử một trang: `npm run build:web-preview` → `web-preview/frame/index.html` + `app.html` (không commit).
-- **Tester cần QR và link cố định**: link web đăng đè vào đúng địa chỉ cũ. QR Zalo cố định **chưa xong** (mã không tham số trong `docs/tester` quét báo "đang trong giai đoạn phát triển"), tạm dùng mã theo số bản; chi tiết ở `docs/BAN_GIAO.md`.
+- **QR và link cho tester là cố định** (`docs/tester/the-tester.png`): link web đăng đè vào đúng địa chỉ cũ; QR Zalo là đường dẫn có `?env=TESTING`, không số bản (thiếu tham số này thì không mở được). Chưa kiểm mã này có tự sang bản mới hơn 84, nên lần đưa bản kế tiếp phải thử trước khi báo tester; chi tiết ở `docs/BAN_GIAO.md`.
 - **Đưa bản thử lên Zalo** (App ID `1760850009175431684`): `.env` cục bộ giữ `APP_ID`, `ZMP_TOKEN` (hết hạn sau khoảng hai ngày, báo "Permission denied" thì chạy `npx zmp-cli login`, người dùng quét QR trong 60 giây), không commit; `npx zmp-cli deploy --testing --passive --mode order-preview --desc "…"`. Hạn mức 60 bản Testing / 30 ngày. Chỉ Admin/Developer của Mini App mở được.
 
 ## Việc còn mở
