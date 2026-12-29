@@ -12,6 +12,7 @@
     "shipping_fee": 0,
     "total": 2665000,
     "has_unpriced_items": false,
+    "payment_to_confirm": false,
     "created_at": "2026-12-17T10:15:00+07:00"
   },
   "meta": {

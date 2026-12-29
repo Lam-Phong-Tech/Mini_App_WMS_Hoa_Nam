@@ -743,6 +743,8 @@ export const mapBackendFulfillmentOptions = (value: unknown): FulfillmentOptions
     methods: methods.map((method) => method.code === "PICKUP" && !pickupPoints.length ? { ...method, enabled: false } : method),
     shipping_fee: shippingFee,
     free_shipping_from: toMoney(data.free_shipping_from),
+    // Thiếu hoặc sai kiểu thì để trống cho app dùng mức mặc định; chỉ `null` ghi rõ mới là không áp dụng.
+    confirm_payment_from: data.confirm_payment_from === null ? null : toMoney(data.confirm_payment_from) ?? undefined,
     date_from: dateFrom,
     date_to: dateTo,
     time_slots: timeSlots,
@@ -791,6 +793,7 @@ export const mapBackendOrderAccepted = (value: unknown): PublicOrderAcceptedDto 
     ...(voucherCode ? { voucher_code: voucherCode } : {}),
     total,
     has_unpriced_items: toBoolean(data.has_unpriced_items),
+    ...(typeof data.payment_to_confirm === "boolean" ? { payment_to_confirm: data.payment_to_confirm } : {}),
     created_at: toText(data.created_at) ?? "",
   };
 };

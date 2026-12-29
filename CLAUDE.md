@@ -12,6 +12,7 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 ## Nghiệp vụ đã chốt
 - Đặt hàng tính theo **chiếc**; **thùng** chỉ là quy đổi hiển thị (giá sỉ theo bậc thùng). Trong giỏ đếm "chiếc", trong đơn đếm "sản phẩm" (số loại).
 - **Khách chốt 27/12/2026, không hỏi lại**: hiện **số lượng còn** ("Còn 48 chiếc", cộng **cả hai kho**, một Mini App chung); hết thì ghi "Đặt trước"; **giá công khai** ở mọi nơi, kể cả khi chưa bật đặt hàng. Máy chủ chưa gửi `stock_quantity` thì chỉ ghi "Sẵn hàng", không đoán số. Gặp điều chưa rõ thì tra tài liệu trong `docs/orders` trước khi hỏi chủ dự án.
+- **Chủ dự án chọn 29/12/2026**: đơn từ **50.000.000 ₫** (tiền hàng sau giảm giá, chưa gồm phí giao; đúng 50 triệu cũng tính) **vẫn gửi được, không chặn**; mọi màn ghi Hoa Nam gọi chốt thanh toán, không ghi "Chưa cần trả trước" hay "khi nhận hàng". Mỗi đơn tối đa **50 loại**; yêu cầu tư vấn vẫn 20. Cả hai mức máy chủ gửi được trong P1.
 - Hàng hết: cho **đặt trước** (đăng ký, chưa cần trả tiền). Hàng "Liên hệ báo giá" vẫn cho vào giỏ, mọi chỗ có tiền ghi "Chờ báo giá", không bao giờ hiện "0 ₫".
 - Backend chưa có API đặt hàng: app chạy trên **mock sát nghiệp vụ** (`src/services/dev-mock-commerce.ts`, lưu localStorage, không gửi về Hoa Nam). Tài liệu cho DEV backend: `docs/orders/API_CONTRACT_PV_ORDERS.md`, `API_BO_SUNG_MOCK.md`, `LUAT_NHAP_LIEU.md`; phân tích `PHAN_TICH_DAT_HANG_PV.md`.
 - Hai số liên hệ dự phòng trong `config/floating-support.ts` (hotline 098 636 6675, `zalo.me/0983154255`) người dùng đã xác nhận. **Địa chỉ cửa hàng trong mock là địa chỉ mẫu (Chợ Bến Thành)**, phải thay bằng địa chỉ thật trước khi gửi Zalo duyệt.
@@ -43,6 +44,11 @@ Ngữ cảnh làm việc để phiên Claude Code mới tiếp tục được. T
 - `validation/text-input.ts`: giới hạn và luật cho mọi ô nhập và mọi giá trị từ ngoài (URL, bộ nhớ máy, Zalo, mã quét). Ô mới phải có `maxLength` từ `INPUT_LIMITS`. Họ tên chỉ chữ, số, dấu cách.
 - Lỗi đặt hàng: `getLineErrors` đưa lỗi máy chủ về đúng dòng hàng, `classifyOrderFailure` chọn câu và nút. `formatRetryWait` cho lỗi 429.
 - Thông báo ngắn: `useAppSnackbar` (tự đứng trên thanh đáy đang hiện), `type: "default", icon: false`.
+
+## Vòng 42 (2026-12-29): đơn từ 50 triệu và 50 loại mỗi đơn
+- Một luật duy nhất: `needsPaymentCall({ subtotal, discount }, from)` trong `order-service.ts`; mức từ P1 `confirm_payment_from` (thiếu là 50 triệu, `null` là không áp dụng). Sau khi đặt thì theo `payment_to_confirm` của đơn; câu ở chi tiết đơn là `describePayment`.
+- Tra nhiều sản phẩm đi qua `services/product-lookup.ts`: `lookupProducts` chia lượt 50 mã (máy chủ không nhận hơn), `mapInBatches` đọc chi tiết từng nhóm 10. Không gọi thẳng `getProductsByIds` với danh sách dài.
+- Ca hồi quy: TC_BL_005, TC_BL_043, TC_BL_044.
 
 ## Vòng 41 (bản thử Zalo 84, 2026-12-27): số lượng còn, giá công khai, hiệu ứng giỏ, đợt tester thứ hai
 Ca hồi quy: `scripts/qa/cases-request.cjs`; lỗi 61 đến 69 trong báo cáo kiểm thử.

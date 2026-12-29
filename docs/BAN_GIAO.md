@@ -1,6 +1,6 @@
 # Bàn giao để làm tiếp ở phiên khác
 
-Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Trả lời chủ dự án bằng tiếng Việt.
+Cập nhật 2026-12-29. Đọc `CLAUDE.md` trước, rồi tới tệp này. Trả lời chủ dự án bằng tiếng Việt.
 
 ## Đang ở đâu
 - **Chưa phải bản cuối.** Tester thử bản Zalo **83** trên iPhone và báo 9 lỗi. Đã sửa cả 9, kèm các lỗi tự rà soát (vòng 40, lỗi 45 đến 60 trong báo cáo kiểm thử).
@@ -8,14 +8,15 @@ Cập nhật 2026-12-27. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 - Báo cáo của tester: Google Sheet `TC_MiniApp_N_HN` (3 tab Trang chủ, Danh mục, Giỏ hàng), đọc bằng `/export?format=csv&gid=…`. Cột Status ghi "Fixed" từ trước khi mã được sửa, đừng dựa vào cột này.
 - Bản 84 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
 - **Khách chốt 27/12/2026** (đã làm, vòng 41): hiện số lượng còn cộng cả hai kho, hết thì "Đặt trước"; giá công khai; đặt theo chiếc; làm lại hiệu ứng rơi vào giỏ (chờ khách xem lại). Bản mẫu đang dùng **số tồn mẫu**.
-- Kiểm thử gần nhất: 610 ca đơn vị đạt; toàn hệ thống 187 ca: 174 đạt, 2 trượt (`TC_SEC_011`, máy chủ DEV để lộ phiên bản nginx; `TC_UI_045`, đo độ mượt, vượt ngưỡng 250 ms trên máy đang chậm, bản cũ đo cùng lúc còn chậm hơn), 8 bị chặn, 3 không áp dụng. Chi tiết: `docs/qa/BAO_CAO_KIEM_THU.md`.
+- **Vòng 42 (29/12/2026, chủ dự án chọn)**: đơn từ 50 triệu vẫn gửi được, Hoa Nam gọi chốt thanh toán; mỗi đơn tối đa 50 loại (lỗi 70 đến 72). Hoa Nam chưa xác nhận hai mức này.
+- Kiểm thử gần nhất (29/12/2026): 622 ca đơn vị đạt; toàn hệ thống 189 ca: 174 đạt, 4 trượt, 8 bị chặn, 3 không áp dụng. Bốn ca trượt: `TC_SEC_011` (máy chủ DEV để lộ phiên bản nginx), `TC_UI_045` và `TC_CS_001` (đo tốc độ trên máy đang chậm), `TC_UI_034` (quá giờ, chạy riêng thì đạt). Lý do từng ca: `docs/qa/BAO_CAO_KIEM_THU.md` mục 1.
 - Chưa kiểm lại trên iPhone thật sau khi sửa: màu thanh trạng thái, cảm giác kéo tải lại, bàn phím trong tấm trượt mới chỉ giả lập. Ô tìm trên iPhone có thể phải chạm lần hai mới bật bàn phím (chưa sửa, cần máy thật).
 
 ## Việc kế tiếp: khi có báo cáo của tester
 1. Gom mọi lỗi thành một danh sách, bỏ trùng, tái hiện từng lỗi bằng `scripts/audit` ở đúng cỡ máy và cỡ chữ của tester.
 2. Không phải lỗi app: nút bánh răng xám (Zalo chèn vào bản thử), viên nút "⋯ ✕", giá và địa chỉ mẫu.
-3. Sửa một lượt, thêm ca kiểm thử cho từng lỗi. Mã ca trống tiếp theo: `TC_UI_078`, `TC_BL_043`, `TC_SEC_020`.
-4. Chạy lại toàn bộ: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run qa:system` (khoảng 10 phút, không sửa `src` trong lúc chạy).
+3. Sửa một lượt, thêm ca kiểm thử cho từng lỗi. Mã ca trống tiếp theo: `TC_UI_078`, `TC_BL_045`, `TC_SEC_020`.
+4. Chạy lại toàn bộ: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run qa:system` (khoảng một giờ với `--pool=1` khi máy bận; không sửa `src`, `public`, `scripts/qa` hay `.env` trong lúc chạy).
 5. Cập nhật link web và bản Zalo **ở đúng địa chỉ cũ** (mục dưới), rồi soạn sẵn một tin ngắn để chủ dự án nhắn tester tải lại.
 
 ## QR và link cố định cho tester (chủ dự án yêu cầu 27/12/2026)

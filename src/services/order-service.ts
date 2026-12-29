@@ -129,8 +129,17 @@ export interface OrderLimits {
   maxQuantity: number;
 }
 
-/** Pending BE confirmation; mirrors the existing quote request limits. */
-export const DEFAULT_ORDER_LIMITS: OrderLimits = { maxItems: 20, maxQuantity: 9_999 };
+/** Used until P1 sends `limits`. 50 loại mỗi đơn: chủ dự án chọn ngày 29/12/2026. */
+export const DEFAULT_ORDER_LIMITS: OrderLimits = { maxItems: 50, maxQuantity: 9_999 };
+
+/** Đơn từ mức này vẫn gửi được, nhưng Hoa Nam gọi chốt thanh toán (chủ dự án chọn ngày 29/12/2026). Máy chủ gửi `confirm_payment_from` thì theo máy chủ. */
+export const DEFAULT_CONFIRM_PAYMENT_FROM = 50_000_000;
+
+/** Tính trên tiền hàng đã trừ giảm giá, chưa gồm phí giao. Món chờ báo giá chưa có tiền nên chưa được cộng. */
+export const needsPaymentCall = (
+  { subtotal, discount = 0 }: { subtotal: number; discount?: number },
+  from: number | null = DEFAULT_CONFIRM_PAYMENT_FROM,
+): boolean => from !== null && subtotal - discount >= from;
 
 /** Field keys match the P2 `errors` keys so server errors land on the same inputs. */
 export type OrderFieldErrors = Record<string, string[]>;

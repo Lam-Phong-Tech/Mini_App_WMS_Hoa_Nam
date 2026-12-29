@@ -141,7 +141,7 @@ Phía mini app làm ngay được, không phụ thuộc lựa chọn:
 Giả định tạm thời (đổi ở một chỗ khi BE trả lời mục 3):
 - SĐT gửi dạng `0xxxxxxxxx` (`toOrderPhone`).
 - `items[].product_id` là ID SKU; sản phẩm không có biến thể thì dùng ID sản phẩm.
-- Giới hạn 20 dòng × 9.999 (`DEFAULT_ORDER_LIMITS`).
+- Giới hạn 50 dòng × 9.999 (`DEFAULT_ORDER_LIMITS`; 50 dòng chốt ngày 29/12/2026).
 - Hàng `PREORDER` không vào giỏ, đi luồng yêu cầu tư vấn (`getPurchaseMode`).
 - Đơn vị mặc định "Chiếc" (`getOrderUnit`).
 
@@ -152,7 +152,7 @@ Giai đoạn 2 (mục 8) đã thay giỏ hàng mô phỏng.
 | Hạng mục | File | Ghi chú |
 |---|---|---|
 | Công tắc bật/tắt | `src/config/ordering.ts` | Build: `VITE_ENABLE_ORDERS=true` (mọi môi trường) hoặc `VITE_ENABLE_ORDER_PREVIEW=true` (chỉ DEV). Runtime: chỉ bật khi `config.feature_flags.orders === true`; thiếu config = tắt, app quay về luồng yêu cầu tư vấn |
-| Mô hình giỏ | `src/order/cart-model.ts` | Dòng giỏ theo SKU (biến thể hoặc sản phẩm), đơn vị, giá đã thấy; chỉ nhận hàng `IN_STOCK`; tối đa 20 dòng × 9.999; lưu `localStorage` (`hn-order-cart-v1`, chỉ dữ liệu sản phẩm, không PII), dữ liệu hỏng bị bỏ qua |
+| Mô hình giỏ | `src/order/cart-model.ts` | Dòng giỏ theo SKU (biến thể hoặc sản phẩm), đơn vị, giá đã thấy; chỉ nhận hàng `IN_STOCK`; tối đa 50 dòng × 9.999; lưu `localStorage` (`hn-order-cart-v1`, chỉ dữ liệu sản phẩm, không PII), dữ liệu hỏng bị bỏ qua |
 | State | `src/state/order-context.tsx` | Mở giỏ là làm mới giá/tồn qua tra cứu ID sản phẩm; báo khi giá đổi; dòng hết hàng bị chặn thanh toán. Thông tin người nhận + biên nhận chỉ giữ trong RAM |
 | Trang chi tiết | `order-controls.tsx`, `product-detail-template.tsx` | Còn hàng: chọn số lượng → "Thêm vào giỏ". Hết hàng: "Đăng ký đặt trước" → form yêu cầu tư vấn (đáp ứng yêu cầu "để lại thông tin đặt trước") |
 | Giỏ / Nhận hàng / Xác nhận / Kết quả | `src/pages/order.tsx` | P1 nạp cách nhận, điểm nhận, ngày (bỏ ngày điểm nhận đóng cửa), khung giờ, phí ship. Kiểm tra lỗi theo từng ô. Xác nhận cần tích đồng ý dữ liệu. Gửi P2 với khóa idempotency; mất mạng/timeout → "Thử lại" cùng khóa (không tạo đơn trùng). Kết quả hiển thị **tổng tiền do server tính**, không dùng tạm tính |

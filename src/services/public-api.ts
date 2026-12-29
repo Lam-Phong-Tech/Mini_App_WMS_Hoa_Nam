@@ -819,6 +819,7 @@ export const devFulfillmentOptions = (today = vietnamToday()): FulfillmentOption
   methods: [{ code: "DELIVERY", enabled: true }, { code: "PICKUP", enabled: true }],
   shipping_fee: 30000,
   free_shipping_from: 2000000,
+  confirm_payment_from: 50000000,
   date_from: addDays(today, 1),
   date_to: addDays(today, 14),
   time_slots: [{ code: "08-12", label: "08:00 - 12:00" }, { code: "13-17", label: "13:00 - 17:00" }],
@@ -837,7 +838,7 @@ export const devFulfillmentOptions = (today = vietnamToday()): FulfillmentOption
     maps_url: "https://www.google.com/maps/search/?api=1&query=Ch%E1%BB%A3%20B%E1%BA%BFn%20Th%C3%A0nh%2C%20Th%C3%A0nh%20ph%E1%BB%91%20H%E1%BB%93%20Ch%C3%AD%20Minh",
   }],
   privacy_version: "DEV-1",
-  limits: { max_items: 20, max_quantity: 9999 },
+  limits: { max_items: 50, max_quantity: 9999 },
 });
 
 export const createPublicApiAdapter = (

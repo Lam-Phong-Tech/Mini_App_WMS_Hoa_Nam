@@ -273,16 +273,18 @@ export const useStillHere = () => {
 };
 
 /** Lời báo sau "Mua lại". `null`: mọi món đã vào giỏ, mở giỏ ra là thấy, không cần nói thêm. */
-export const describeReorder = (code: string, { added, kept, skipped, failed, limited = [] }: ReorderResult): string | null => {
+export const describeReorder = (code: string, { added, kept, skipped, failed, limited = [], full = 0 }: ReorderResult): string | null => {
   const gone = skipped.length === 1 && skipped[0].label ? `${skipped[0].label} hiện hết hàng hoặc ngừng bán`
     : skipped.length ? `${skipped.length} sản phẩm hiện hết hàng hoặc ngừng bán` : null;
-  if (!added && !kept) return failed ? `Chưa tải được sản phẩm của đơn ${code}. Vui lòng thử lại` : gone && skipped.length === 1 ? gone : "Các sản phẩm trong đơn này hiện không còn nhận đặt hàng";
-  if (!kept && !gone && !failed && !limited.length) return null;
+  const over = full ? `Giỏ đã đủ ${MAX_CART_LINES} sản phẩm khác nhau nên ${added ? "" : "chưa thêm được "}${full} sản phẩm${added ? " chưa vào giỏ" : ""}` : null;
+  if (!added && !kept) return over ?? (failed ? `Chưa tải được sản phẩm của đơn ${code}. Vui lòng thử lại` : gone && skipped.length === 1 ? gone : "Các sản phẩm trong đơn này hiện không còn nhận đặt hàng");
+  if (!kept && !gone && !failed && !limited.length && !over) return null;
   return [
     added ? `Đã thêm ${added} sản phẩm vào giỏ` : "Các sản phẩm của đơn này đã có sẵn trong giỏ",
     added && kept ? `${kept} sản phẩm đã có sẵn trong giỏ` : null,
     ...limited,
     gone,
+    over,
     failed ? `${failed} sản phẩm chưa tải được, bạn bấm Mua lại lần nữa để thêm` : null,
   ].filter(Boolean).join(". ");
 };

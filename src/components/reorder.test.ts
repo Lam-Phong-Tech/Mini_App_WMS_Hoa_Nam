@@ -19,5 +19,10 @@ describe("lời báo sau Mua lại", () => {
     expect(say({ skipped: [{ label: "A" }, { label: "B" }] })).toBe("Các sản phẩm trong đơn này hiện không còn nhận đặt hàng");
   });
 
+  it("giỏ đủ 50 loại thì nói rõ, không bảo là hết hàng", () => {
+    expect(say({ full: 3 })).toBe("Giỏ đã đủ 50 sản phẩm khác nhau nên chưa thêm được 3 sản phẩm");
+    expect(say({ added: 40, full: 10 })).toBe("Đã thêm 40 sản phẩm vào giỏ. Giỏ đã đủ 50 sản phẩm khác nhau nên 10 sản phẩm chưa vào giỏ");
+  });
+
   it("món đã có sẵn trong giỏ", () => { expect(say({ kept: 1 })).toBe("Các sản phẩm của đơn này đã có sẵn trong giỏ"); });
 });

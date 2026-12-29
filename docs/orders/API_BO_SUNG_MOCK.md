@@ -16,7 +16,8 @@ Giao diện mới đã được làm xong trên **mock bám nghiệp vụ**. Moc
 | P5 | `POST /orders/{code}/cancel` | **Mới** | Chi tiết đơn → Hủy đơn | **Cao** | Phải ẩn nút hủy, khách gọi hotline |
 | P6 | `GET /locations/provinces` | **Mới** | Thanh toán → Tỉnh/Thành | Trung bình | App tự lùi về một ô địa chỉ tự do |
 | P7 | `GET /locations/provinces/{code}/wards` | **Mới** | Thanh toán → Phường/Xã (gợi ý) | Trung bình | Khách tự gõ tên phường/xã |
-| P1+ | `limits` trong `GET /fulfillment-options` | Bổ sung trường | Giỏ hàng, thanh toán | Trung bình | App không giới hạn trước, chờ BE báo lỗi lúc gửi |
+| P1+ | `limits` trong `GET /fulfillment-options` | Bổ sung trường | Giỏ hàng, thanh toán | Trung bình | App dùng mức mặc định 50 dòng × 9.999 chiếc; BE phải nhận đủ 50 dòng |
+| P1+, P2+, P4 | `confirm_payment_from` (P1), `payment_to_confirm` (P2, P4, P5), mục 5.1 | Bổ sung trường | Giỏ hàng, đặt xong, chi tiết đơn | **Cao** (chốt 29/12/2026) | App tự so với 50 triệu; không đổi được mức từ máy chủ |
 | P2+ | `ward_name` trong `POST /orders` | Bổ sung trường | Thanh toán | Trung bình | Phường/xã chỉ nằm trong chuỗi `address` |
 | SP | `pack_size`, `availability` (bắt buộc), `price` | Bổ sung trường | Thẻ SP, chi tiết, giỏ | **Cao** | Không quy đổi thùng; trạng thái hàng chưa xác nhận thì **khóa đặt hàng** |
 | SP | `stock_quantity` (tổng hai kho), cho sản phẩm và từng `variants[]` | Bổ sung trường | Thẻ SP, tìm kiếm, chi tiết, so sánh, giỏ | **Cao** (khách chốt 27/12/2026) | Chỉ ghi "Sẵn hàng", không biết còn bao nhiêu, không chặn được đặt quá số trong kho |
@@ -95,6 +96,7 @@ Dùng **POST** để số điện thoại nằm trong body, không lộ trong UR
   "created_at": "2026-12-17T08:00:00+07:00",
   "updated_at": "2026-12-17T08:02:00+07:00",
   "payment_method": "COD",
+  "payment_to_confirm": false,
   "recipient_name": "N. V. An",
   "recipient_phone": "0901***567",
   "address": "*** Phường Bến Thành, Thành phố Hồ Chí Minh",
@@ -119,6 +121,7 @@ Dùng **POST** để số điện thoại nằm trong body, không lộ trong UR
 |---|---|---|
 | Các trường của P2 (`order_id` … `created_at`) | có | Giống phản hồi 201 của P2 |
 | `payment_method` | có | `COD` khi giao tận nơi, `AT_STORE` khi nhận tại cửa hàng |
+| `payment_to_confirm` | nên có | `true` khi đơn từ mức phải gọi chốt thanh toán (mục 5.1) |
 | `recipient_name`, `recipient_phone` | có | **Phải che bớt**, ví dụ `N. V. An` và `0901***567`. Không trả nguyên văn |
 | `address` | không | Che số nhà và đường; chỉ giữ phường/xã và tỉnh/thành |
 | `pickup_point` | khi PICKUP | `{name, address, phone, open_time, close_time, maps_url}`. `maps_url` phải là `https://`; app dùng nó để mở Google Maps, bản đồ nhỏ dựng theo `address` |
@@ -217,12 +220,30 @@ App xử lý như sau:
 ### 5.1 P1 `GET /fulfillment-options` — thêm `limits`
 
 ```json
-"limits": { "max_items": 20, "max_quantity": 9999 }
+"limits": { "max_items": 50, "max_quantity": 9999 }
 ```
 
-- `max_items`: số dòng sản phẩm tối đa trong một đơn, từ 1 đến 200.
+- `max_items`: số dòng sản phẩm tối đa trong một đơn, từ 1 đến 200. **Chủ dự án chọn 50 ngày 29/12/2026** (trước là 20): P2, P11 và tra cứu P4 phải nhận đủ 50 dòng.
 - `max_quantity`: số lượng tối đa cho mỗi dòng, tính theo **chiếc**, từ 1 đến 1.000.000.
-- Thiếu `limits` hoặc giá trị sai thì app bỏ qua và chỉ dựa vào lỗi 422 của P2.
+- Thiếu `limits` hoặc giá trị sai thì app dùng mức mặc định 50 dòng × 9.999 chiếc; P2 vẫn là nơi chặn cuối.
+- `GET /products?ids[]=` nhận tối đa 50 mã mỗi lượt; giỏ có nhiều mã hơn thì app tự chia lượt.
+
+#### Đơn lớn: `confirm_payment_from` (P1) và `payment_to_confirm` (P2, P4, P5)
+
+Chủ dự án chọn ngày 29/12/2026: đơn từ 50 triệu **vẫn nhận**, Hoa Nam gọi khách để chốt thanh toán. Không trả lỗi, không chặn.
+
+```json
+"confirm_payment_from": 50000000
+```
+
+| Trường | Nơi trả | Kiểu | Ghi chú |
+|---|---|---|---|
+| `confirm_payment_from` | P1 | số nguyên VND hoặc `null` | Mức bắt đầu phải gọi chốt. `null` là không áp dụng. Không gửi thì app dùng 50.000.000 |
+| `payment_to_confirm` | P2, P4, P5 | boolean | Máy chủ tự tính lúc nhận đơn và **lưu theo đơn**: `subtotal − discount >= confirm_payment_from`. Đúng bằng mức cũng là `true`. Không tính phí giao; dòng chờ báo giá chưa có tiền nên chưa cộng |
+
+- App chỉ dùng số tự tính để báo trước ở giỏ. Sau khi đặt, app theo `payment_to_confirm` của máy chủ; thiếu trường này thì app so với 50.000.000, nên **đổi mức khác 50 triệu thì bắt buộc gửi `payment_to_confirm`**.
+- Khi `true`, app ghi "Hoa Nam gọi chốt thanh toán" thay cho "Thanh toán khi nhận hàng / Chưa cần trả trước". `payment_method` vẫn gửi như cũ.
+- WMS nên đánh dấu các đơn này để nhân viên gọi trước khi soạn hàng.
 
 ### 5.2 P2 `POST /orders` — thêm `ward_name`
 

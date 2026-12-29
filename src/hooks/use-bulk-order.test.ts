@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { cart, navigate, setSelectedItems, rememberSelectedProducts } = vi.hoisted(() => ({ cart: vi.fn(), navigate: vi.fn(), setSelectedItems: vi.fn(), rememberSelectedProducts: vi.fn() }));
+const { cart, navigate, openSnackbar, setSelectedItems, rememberSelectedProducts } = vi.hoisted(() => ({ cart: vi.fn(), openSnackbar: vi.fn(), navigate: vi.fn(), setSelectedItems: vi.fn(), rememberSelectedProducts: vi.fn() }));
 vi.mock("@/state/order-context", () => ({ useOrderCart: cart }));
+vi.mock("@/hooks/use-app-snackbar", () => ({ useAppSnackbar: () => ({ openSnackbar }) }));
 vi.mock("@/motion/nav", () => ({ useNavigate: () => navigate }));
 vi.mock("@/state/quote-workflow-context", () => ({ useQuoteWorkflow: () => ({ setSelectedItems, rememberSelectedProducts }) }));
 
@@ -40,6 +41,16 @@ describe("mua cả danh sách", () => {
     expect(useBulkOrder([drill, saw, nail])?.label).toBe("Thêm 2 món còn lại vào giỏ");
     cart.mockReturnValue({ lines: [], add: vi.fn() });
     expect(useBulkOrder([drill, saw, soldOut])?.label).toBe("Thêm 2 sản phẩm vào giỏ");
+  });
+
+  it("giỏ không đủ chỗ thì nói còn bao nhiêu món chưa vào", () => {
+    const many = Array.from({ length: 49 }, (_, index) => ({ product: product(`Z${index}`, "IN_STOCK") }));
+    cart.mockReturnValue({ lines: many.slice(1), add: vi.fn() });
+    useBulkOrder([drill, saw])?.run();
+    expect(openSnackbar).not.toHaveBeenCalled();
+    cart.mockReturnValue({ lines: many, add: vi.fn() });
+    useBulkOrder([drill, saw])?.run();
+    expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: "Giỏ đã đủ 50 sản phẩm khác nhau nên 1 sản phẩm chưa vào giỏ" }));
   });
 
   it("mọi máy đã có trong giỏ thì nút dẫn tới giỏ", () => {

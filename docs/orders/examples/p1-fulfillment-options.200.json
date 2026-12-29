@@ -14,6 +14,11 @@
     ],
     "shipping_fee": 30000,
     "free_shipping_from": 2000000,
+    "confirm_payment_from": 50000000,
+    "limits": {
+      "max_items": 50,
+      "max_quantity": 9999
+    },
     "date_from": "2026-12-18",
     "date_to": "2026-12-31",
     "time_slots": [

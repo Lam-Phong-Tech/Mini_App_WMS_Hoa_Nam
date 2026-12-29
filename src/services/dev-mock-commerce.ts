@@ -12,6 +12,7 @@
 import { CANCEL_REASON_LABELS } from "@/order/order-history";
 import { getTierPrice } from "@/order/pricing";
 import { createSafeFailure } from "@/services/api-client";
+import { needsPaymentCall } from "@/services/order-service";
 import {
   ApiEnvelope,
   ApiMeta,
@@ -303,7 +304,7 @@ export class DevCommerceServer {
     if (input.consent !== true) return fail("CONSENT_REQUIRED");
     if (input.privacy_version !== options.privacy_version) return fail("PRIVACY_VERSION_MISMATCH");
 
-    const limits = options.limits ?? { max_items: 20, max_quantity: 9999 };
+    const limits = options.limits ?? { max_items: 50, max_quantity: 9999 };
     const errors: Record<string, string[]> = {};
     const items: PublicOrderLineDto[] = [];
     if (!input.items.length || input.items.length > limits.max_items) errors.items = [`Đơn có từ 1 đến ${limits.max_items} dòng sản phẩm.`];
@@ -382,6 +383,7 @@ export class DevCommerceServer {
       ...(voucherCode ? { voucher_code: voucherCode } : {}),
       total: subtotal - discount + shippingFee,
       has_unpriced_items: items.some((line) => line.unit_price === null),
+      payment_to_confirm: needsPaymentCall({ subtotal, discount }, options.confirm_payment_from),
       created_at: this.now().toISOString(),
     };
     state.orders.push({

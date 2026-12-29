@@ -21,19 +21,19 @@ import { UiIcon } from "@/components/ui-icon";
 import { FollowOaCard } from "@/components/zalo-engage";
 import { useAppSnackbar } from "@/hooks/use-app-snackbar";
 import { useFreshOrders } from "@/hooks/use-fresh-orders";
-import { formatOrderMoney, formatPackConversion } from "@/order/cart-model";
+import { formatOrderMoney, formatPackConversion, MAX_CART_LINES } from "@/order/cart-model";
 import { CANCEL_REASON_LABELS, formatOrderDateTime, formatReceiveDate, formatRecentTime, formatTimeRange, getOrderSteps, isOrderOpen, ORDER_STATUS_META } from "@/order/order-history";
 import { formatRetryWait } from "@/services/api-client";
 import { toTelHref } from "@/services/contact-config";
 import { getSupportHotline } from "@/services/floating-support-config";
-import { generateOrderIdempotencyKey, getOrderUnit, toOrderPhone } from "@/services/order-service";
+import { generateOrderIdempotencyKey, getOrderUnit, needsPaymentCall, toOrderPhone } from "@/services/order-service";
 import { openDeviceDialer } from "@/services/phone-dialer";
 import { getVietnamesePhoneValidationError } from "@/services/quote-service";
 import { FoundationRoute } from "@/routes";
 import { useAppContext } from "@/state/app-context";
 import { OrderReceipt, useOrderCart } from "@/state/order-context";
 import { isConnectionFailure } from "@/state/system-state";
-import { ApiFailure, ContactPhoneDto, isApiSuccess, OrderCancelReason, ProductCardDto, PublicOrderDetailDto } from "@/types/public-api";
+import { ApiFailure, ContactPhoneDto, isApiSuccess, OrderCancelReason, ProductCardDto, PublicOrderAcceptedDto, PublicOrderDetailDto } from "@/types/public-api";
 
 const route: FoundationRoute = { key: "orders", path: "/orders", title: "Đơn hàng của tôi", eyebrow: "ĐƠN HÀNG" };
 
@@ -210,6 +210,13 @@ const OrderSuggestions = ({ receipt }: { receipt: OrderReceipt }) => {
 
 /* Order detail --------------------------------------------------------------- */
 
+/** Đơn lớn: cách thanh toán do Hoa Nam gọi chốt, không ghi "khi nhận hàng" như đơn thường. */
+const isPaymentToConfirm = (order: PublicOrderAcceptedDto) => order.payment_to_confirm ?? needsPaymentCall(order);
+/** Câu thanh toán ở chi tiết đơn; đơn lớn đã hủy thì không còn gì để chốt. */
+export const describePayment = (detail: PublicOrderDetailDto): string | null => isPaymentToConfirm(detail)
+  ? detail.status === "CANCELLED" ? null : detail.status === "NEW" ? "Hoa\u00a0Nam sẽ gọi để chốt thanh toán." : "Thanh toán theo thỏa thuận với Hoa\u00a0Nam."
+  : detail.payment_method === "COD" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng.";
+
 /** Before P4 exists on the backend, the receipt from P2 still shows the order. */
 export const receiptToDetail = (receipt: OrderReceipt): PublicOrderDetailDto => ({
   ...receipt.order,
@@ -332,7 +339,7 @@ export const OrderDetailPage = () => {
   const rememberLookup = cart?.rememberLookup;
   const { reorder, pending: reordering } = useReorder();
   const reorderLines = cart?.history.find((entry) => entry.code === code)?.lines ?? null;
-  const thumbs = useOrderThumbs(reorderLines, 20);
+  const thumbs = useOrderThumbs(reorderLines, MAX_CART_LINES);
 
   const load = useCallback(async (lookupPhone: string) => {
     // Mã trên đường dẫn có thể bị sửa tay: sai dạng thì báo không tìm thấy, không gọi API.
@@ -378,10 +385,11 @@ export const OrderDetailPage = () => {
   const hotlineHref = toTelHref(hotline.tel);
 
   if (justPlaced && receipt) {
+    const callPayment = isPaymentToConfirm(receipt.order);
     return <AppShell route={route} activeTab="cart" head={<header className="stage-head stage-head--success order-success" role="status">
       <span className="order-success__check"><UiIcon name="check" size={34} strokeWidth={2.6} /></span>
       <h1 id="order-success-title">Đã nhận đơn của bạn</h1>
-      <p>Hoa Nam sẽ gọi xác{"\u00a0"}nhận trong giờ làm việc.</p>
+      <p>{callPayment ? "Hoa\u00a0Nam sẽ gọi trong giờ làm việc để chốt thanh\u00a0toán." : <>Hoa Nam sẽ gọi xác{"\u00a0"}nhận trong giờ làm việc.</>}</p>
       <ul className="order-success__goods" aria-label="Sản phẩm đã đặt">{receipt.lines.slice(0, 3).map((line) =>
         <li key={line.key}><PublicImage media={line.product.cover_media} alt={line.product.name} /></li>)}
         {receipt.lines.length > 3 ? <li>+{formatCount(receipt.lines.length - 3, 9)}</li> : null}</ul>
@@ -392,7 +400,7 @@ export const OrderDetailPage = () => {
           <div><dt>Tổng tiền</dt><dd>{receipt.order.has_unpriced_items && !receipt.order.subtotal ? "Chờ báo giá" : <>{formatOrderMoney(receipt.order.total)}{receipt.order.has_unpriced_items ? " + báo giá" : ""}</>}</dd></div>
           <div><dt>Nhận hàng</dt><dd>{formatReceiveDate(receipt.order.requested_date)}{receipt.recipient.slotLabel ? `, ${formatTimeRange(receipt.recipient.slotLabel)}` : ""}
             <small>{receipt.order.fulfillment_method === "DELIVERY" ? "Giao tới " : ""}{keepNames(receipt.recipient.place)}</small></dd></div>
-          <div><dt>Thanh toán</dt><dd>{receipt.order.fulfillment_method === "DELIVERY" ? "Khi nhận hàng" : "Tại cửa hàng khi nhận"}</dd></div>
+          <div><dt>Thanh toán</dt><dd>{callPayment ? "Chốt khi Hoa\u00a0Nam gọi" : receipt.order.fulfillment_method === "DELIVERY" ? "Khi nhận hàng" : "Tại cửa hàng khi nhận"}</dd></div>
         </dl>
         <button type="button" className="order-button" onClick={() => { navigate(`/orders/${encodeURIComponent(code)}`, { animate: false, replace: true }); smoothScrollTo(0); }}>Xem lại đơn hàng</button>
         <button type="button" className="hn-empty__link" onClick={() => navigate("/home", { animate: false })}>Về trang chủ</button>
@@ -420,6 +428,7 @@ export const OrderDetailPage = () => {
     {state.phase === "ready" ? (() => {
       const detail = state.detail;
       const meta = ORDER_STATUS_META[detail.status];
+      const payment = describePayment(detail);
       return <>
         {state.fromReceipt ? <p className="order-muted-note" role="note">Chưa tra cứu được trạng thái mới nhất. Đang hiển thị thông tin lúc đặt hàng.</p> : null}
         <section className={`order-card order-status-card order-status-card--${meta.tone}`} aria-labelledby="order-status-title">
@@ -470,7 +479,7 @@ export const OrderDetailPage = () => {
               <div className="order-totals__total"><dt>Tổng tiền</dt><dd>{formatOrderMoney(detail.total)}{detail.has_unpriced_items ? " + báo giá" : ""}</dd></div>
             </>}</dl>
               {detail.has_unpriced_items ? <p>Chưa gồm sản phẩm chờ báo giá. Hoa&nbsp;Nam sẽ báo giá khi xác nhận đơn.</p> : null}
-              <p>{detail.payment_method === "COD" ? "Thanh toán khi nhận hàng." : "Thanh toán tại cửa hàng."}<br />Đặt lúc {formatOrderDateTime(detail.created_at)}</p>
+              <p>{payment ? <>{payment}<br /></> : null}Đặt lúc {formatOrderDateTime(detail.created_at)}</p>
             </div>
             {reorderLines ? <button type="button" className={`order-button${isOrderOpen(detail.status) ? " order-button--secondary" : ""}`} disabled={Boolean(reordering)} aria-busy={Boolean(reordering)} onClick={() => void reorder(code, reorderLines)}>Mua lại đơn này</button> : null}
             {detail.can_cancel && phone ? <button type="button" className="order-button order-button--quiet" onClick={() => setCancelOpen(true)}>Hủy đơn</button> : null}

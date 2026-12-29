@@ -102,6 +102,8 @@ Ví dụ: [`p1-fulfillment-options.200.json`](examples/p1-fulfillment-options.20
 | `methods[]` | `{ code: "DELIVERY"\|"PICKUP", enabled: boolean }` | ✔ | Ít nhất 1 phần tử. Mã khác 2 giá trị trên bị bỏ qua. |
 | `shipping_fee` | number | ✔ | Số nguyên ≥ 0. |
 | `free_shipping_from` | number \| null | ✔ | `null` nghĩa là không bao giờ miễn phí ship. |
+| `confirm_payment_from` | number \| null | | Từ mức này đơn vẫn nhận nhưng Hoa Nam gọi chốt thanh toán. Không gửi thì app dùng 50.000.000; `null` là không áp dụng. |
+| `limits` | `{ max_items, max_quantity }` | | Không gửi thì app dùng 50 dòng × 9.999 chiếc. |
 | `date_from`, `date_to` | `YYYY-MM-DD` | ✔ | `date_from` ≤ `date_to`, khoảng chọn có tính cả 2 đầu. |
 | `time_slots[]` | `{ code, label }` | ✔ (có thể rỗng) | `code` không trùng. Mảng rỗng nghĩa là không cần chọn khung giờ. |
 | `checkout_note` | string \| null | ✔ | Ghi chú hiển thị ở màn nhận hàng. |
@@ -145,7 +147,7 @@ Ví dụ request: [`p2-order.request.json`](examples/p2-order.request.json)
 
 | Trường | Kiểu | Quy tắc phía app (BE kiểm lại) |
 |---|---|---|
-| `items[]` | `{ product_id, quantity }` | 1–20 dòng, không trùng `product_id`. `quantity` là số nguyên 1–9.999. |
+| `items[]` | `{ product_id, quantity }` | 1–50 dòng (chốt 29/12/2026, trước là 20), không trùng `product_id`. `quantity` là số nguyên 1–9.999. |
 | `items[].product_id` | string | ID SKU (mục 2). |
 | `full_name` | string | 2–60 ký tự, đã làm sạch; luật ký tự ở [`LUAT_NHAP_LIEU.md`](LUAT_NHAP_LIEU.md). |
 | `phone` | string | Di động VN dạng **`0xxxxxxxxx`** (10 số, đầu 03/05/07/08/09). |
@@ -174,6 +176,7 @@ Ví dụ request: [`p2-order.request.json`](examples/p2-order.request.json)
 | `time_slot` | string \| null | |
 | `subtotal`, `shipping_fee`, `total` | number (nguyên VND) | ✔ |
 | `has_unpriced_items` | boolean | ✔ |
+| `payment_to_confirm` | boolean | |
 | `created_at` | ISO 8601 | ✔ |
 
 App **luôn hiển thị tiền theo phản hồi này**, không dùng số tạm tính của app.
@@ -183,6 +186,7 @@ App **luôn hiển thị tiền theo phản hồi này**, không dùng số tạ
 - `subtotal` = Σ `app_price × quantity` của các dòng **có giá**. Dòng `price = null` không cộng vào và bật `has_unpriced_items = true`.
 - `shipping_fee` = `shipping_fee` của P1 khi `DELIVERY` **và** (`free_shipping_from = null` **hoặc** `subtotal < free_shipping_from`). Các trường hợp khác bằng 0.
 - `total` = `subtotal + shipping_fee`.
+- Đơn từ 50 triệu tiền hàng (sau giảm giá, chưa gồm phí giao) **vẫn nhận**, kèm `payment_to_confirm: true` để Hoa Nam gọi chốt thanh toán: xem `API_BO_SUNG_MOCK.md` mục 5.1.
 
 ### 4.5 Tồn kho
 
@@ -237,7 +241,7 @@ Mọi phản hồi lỗi **phải là envelope JSON** theo mục 1.1. Trang HTML
 | 3 | Không nói giá trị `availability` khi hết hàng | Luôn `PREORDER`, không `OUT_OF_STOCK` | Yêu cầu khách: hết hàng cho đặt trước |
 | 4 | `district_name` | Tùy chọn. **Đề xuất thêm `ward_name`** (xã/phường) | Từ 01/07/2025 bỏ cấp huyện, còn 34 tỉnh |
 | 5 | `province_code` ví dụ `"HN"` | Tùy chọn. Cần BE gửi bảng mã chuẩn (34 tỉnh) | Khớp `province_warehouses` |
-| 6 | Không nêu giới hạn | 20 dòng × 9.999 | Cần BE chốt, nên trả trong P1 |
+| 6 | Không nêu giới hạn | 50 dòng × 9.999 | Chủ dự án chọn 50 dòng ngày 29/12/2026; trả trong P1 `limits` |
 | 7 | SĐT ví dụ `0912…` | Luôn `0xxxxxxxxx` | Chỉ mục mù SĐT phải nhất quán |
 | 8 | Không nêu replay trả gì | 200 + `meta.idempotent_replay: true` + đúng đơn cũ | App hiển thị lại kết quả, không tạo trùng |
 | 9 | Không nêu thời gian giữ khóa | ≥ 24 giờ, chống đồng thời | Khách thử lại sau khi mất mạng |

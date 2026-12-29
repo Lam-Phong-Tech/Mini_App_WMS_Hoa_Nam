@@ -402,6 +402,11 @@ export interface FulfillmentOptionsDto {
   shipping_fee: number;
   /** Whole VND; `null` means delivery is never free. */
   free_shipping_from: number | null;
+  /**
+   * Proposed P1 extension, whole VND: from this goods amount (after discount, before shipping) the order is still
+   * accepted but Hoa Nam calls to agree on payment. Missing = app default, `null` = no such rule.
+   */
+  confirm_payment_from?: number | null;
   /** Inclusive YYYY-MM-DD window for `requested_date`. */
   date_from: string;
   date_to: string;
@@ -409,7 +414,7 @@ export interface FulfillmentOptionsDto {
   checkout_note: string | null;
   pickup_points: PickupPointDto[];
   privacy_version: string;
-  /** Proposed P1 extension; `null` = app defaults (20 lines × 9.999). */
+  /** Proposed P1 extension; `null` = app defaults (50 lines × 9.999). */
   limits?: OrderLimitsDto | null;
 }
 
@@ -465,6 +470,8 @@ export interface PublicOrderAcceptedDto {
   voucher_code?: string | null;
   total: number;
   has_unpriced_items: boolean;
+  /** Proposed: payment is agreed on the phone, so `payment_method` is not final yet. Missing = the app applies its own rule. */
+  payment_to_confirm?: boolean;
   created_at: string;
 }
 

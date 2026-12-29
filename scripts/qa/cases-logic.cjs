@@ -91,25 +91,25 @@ module.exports = [
     },
   },
   {
-    id: "TC_BL_005", layer: L, kind: "Edge", env: "mock", name: "Giỏ tối đa 20 dòng sản phẩm",
-    pre: "Giỏ đã có đủ 20 dòng (nạp sẵn).", steps: "1. Mở danh sách<br>2. Thêm một sản phẩm chưa có trong giỏ",
-    expected: "Dòng thứ 21 bị từ chối kèm thông báo; giỏ vẫn 20 dòng.",
+    id: "TC_BL_005", layer: L, kind: "Edge", env: "mock", name: "Giỏ tối đa 50 dòng sản phẩm",
+    pre: "Giỏ đã có đủ 50 dòng (nạp sẵn).", steps: "1. Mở danh sách<br>2. Thêm một sản phẩm chưa có trong giỏ",
+    expected: "Dòng thứ 51 bị từ chối kèm thông báo; giỏ vẫn 50 dòng.",
     run: async (t) => {
       const session = await t.open();
       await flows.addBySlug(session, "dev-preview-dczc02-26");
       const [line] = await session.cartLines();
-      const lines = Array.from({ length: 20 }, (_, index) => ({ ...line, key: `qa-sku-${index}`, skuId: `qa-sku-${index}`, quantity: 1 }));
+      const lines = Array.from({ length: 50 }, (_, index) => ({ ...line, key: `qa-sku-${index}`, skuId: `qa-sku-${index}`, quantity: 1 }));
       await session.page.evaluate((value) => window.localStorage.setItem("hn-order-cart-v1", JSON.stringify({ version: 1, lines: value })), lines);
       await session.go("/products");
       const before = (await session.cartLines()).length;
-      expect(before === 20, `Nạp sẵn ${before} dòng (cần 20)`);
+      expect(before === 50, `Nạp sẵn ${before} dòng (cần 50)`);
       const add = session.page.locator(".order-add-button:not(.order-add-button--preorder)").first();
       const disabled = await add.isDisabled();
       if (!disabled) await add.click();
       await session.page.waitForTimeout(700);
       const after = (await session.cartLines()).length;
-      expect(after === 20, `Giỏ thành ${after} dòng`);
-      return `giỏ giữ 20 dòng; nút thêm ${disabled ? "bị khóa" : "báo giỏ đã đầy"}`;
+      expect(after === 50, `Giỏ thành ${after} dòng`);
+      return `giỏ giữ 50 dòng; nút thêm ${disabled ? "bị khóa" : "báo giỏ đã đầy"}`;
     },
   },
   {

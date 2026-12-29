@@ -314,7 +314,7 @@ module.exports = [
   },
   {
     id: "TC_API_014", layer: L, kind: "Edge", name: "Webhook cổng thanh toán / đối tác thứ ba (chữ ký, gửi lặp, sai thứ tự)",
-    pre: "Hệ thống hiện chỉ thanh toán khi nhận hàng (COD), không tích hợp cổng thanh toán hay Webhook.", steps: "—", expected: "—",
+    pre: "Hệ thống hiện chỉ thanh toán khi nhận hàng (COD); đơn từ 50 triệu Hoa Nam gọi chốt thanh toán. Không tích hợp cổng thanh toán hay Webhook.", steps: "—", expected: "—",
     na: "Không áp dụng ở phiên bản này: không có cổng thanh toán, không có Webhook. Khi bổ sung thanh toán online cần thêm bộ ca: xác thực chữ ký, Webhook gửi lặp (Idempotency), đến sai thứ tự, timeout đối soát.",
   },
 ];

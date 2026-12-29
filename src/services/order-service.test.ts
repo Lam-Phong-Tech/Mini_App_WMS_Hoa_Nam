@@ -7,12 +7,14 @@ import {
   getOrderFingerprint,
   createOrderIdempotencyKeyTracker,
   createOrderSubmission,
+  DEFAULT_ORDER_LIMITS,
   estimateOrderTotals,
   generateOrderIdempotencyKey,
   getOrderUnit,
   getPurchaseMode,
   getTimeSlots,
   isPickupOpenOn,
+  needsPaymentCall,
   ORDER_IDEMPOTENCY_KEY,
   OrderDraft,
   toOrderPhone,
@@ -144,6 +146,27 @@ describe("order draft validation", () => {
     const twoLines = [{ product_id: SKU, quantity: 1, unit_price: 1 }, { product_id: UNPRICED_SKU, quantity: 1, unit_price: null }];
     expect(validateOrderDraft(draft({ lines: twoLines }), options, limits).errors.items).toEqual(["Mỗi đơn có tối đa 1 sản phẩm. Vui lòng bỏ bớt 1 sản phẩm."]);
     expect(validateOrderDraft(draft({ lines: [{ product_id: SKU, quantity: 600, unit_price: 1 }] }), options, limits).errors).toEqual({ "items.0.quantity": ["Số lượng tối đa là 500."] });
+  });
+
+  it("takes fifty different products in one order and refuses the fifty-first", () => {
+    const many = (count: number) => Array.from({ length: count }, (_, index) => ({ product_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, quantity: 1, unit_price: 1000 }));
+    expect(DEFAULT_ORDER_LIMITS.maxItems).toBe(50);
+    expect(validateOrderDraft(draft({ lines: many(50) }), options).valid).toBe(true);
+    expect(validateOrderDraft(draft({ lines: many(51) }), options).errors.items).toEqual(["Mỗi đơn có tối đa 50 sản phẩm. Vui lòng bỏ bớt 1 sản phẩm."]);
+  });
+
+  it("asks for a payment call from fifty million of goods, after discount and before shipping", () => {
+    const total = (unit_price: number | null, quantity = 1, voucher?: { discount: number; shipping_discount: number }) =>
+      estimateOrderTotals([{ unit_price, quantity }, { unit_price: null, quantity: 3 }], "DELIVERY", { shipping_fee: 30_000, free_shipping_from: null }, voucher);
+    expect(needsPaymentCall(total(49_999_999))).toBe(false); // phí giao đẩy tổng qua 50 triệu cũng không tính
+    expect(needsPaymentCall(total(50_000_000))).toBe(true);
+    expect(needsPaymentCall(total(25_000_000, 3))).toBe(true);
+    expect(needsPaymentCall(total(50_000_000, 1, { discount: 1000, shipping_discount: 0 }))).toBe(false);
+    expect(needsPaymentCall(total(50_000_000, 1, { discount: 0, shipping_discount: 30_000 }))).toBe(true);
+    expect(needsPaymentCall(total(null, 9999))).toBe(false);
+    // Mức của máy chủ thay mức mặc định; `null` là không áp dụng.
+    expect(needsPaymentCall(total(20_000_000), 20_000_000)).toBe(true);
+    expect(needsPaymentCall(total(900_000_000), null)).toBe(false);
   });
 
   it("composes a structured delivery address and sends the ward separately", () => {

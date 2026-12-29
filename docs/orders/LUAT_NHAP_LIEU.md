@@ -17,7 +17,7 @@ Dùng cho cả app (đã áp dụng, `src/validation/text-input.ts`) và máy ch
 | `voucher_code` | P2, P11 | ≤ 20 | `^[A-Z0-9_-]+$` |
 | `code` (mã đơn) | P4, P5 | 4–32 | `^[A-Z0-9][A-Z0-9-]{3,31}$` |
 | `quantity` | P2, P3 | 1–9.999 | Số nguyên, không nhận chuỗi hay số lẻ |
-| `items` | P2, P3 | 1–20 | Không trùng `product_id` |
+| `items` | P2, P3 | P2: 1–50 dòng; P3: 1–20 dòng | Không trùng `product_id` |
 | `q` | P1 | ≤ 80 | Dùng tham số hóa trong truy vấn, không ghép chuỗi |
 | `category`, `feature`, `spec.*` | P1 | ≤ 100, tối đa 20 giá trị | Tên `spec` theo `^[a-z][a-z0-9_]{0,63}$` |
 

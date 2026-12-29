@@ -1,7 +1,7 @@
 /* Yêu cầu khách chốt ngày 27/12/2026: hiện số lượng còn, giá công khai, hiệu ứng thêm vào giỏ, đặt trước khi hết hàng. */
 "use strict";
 
-const { expect, flows } = require("./lib.cjs");
+const { eachScreen, expect, flows } = require("./lib.cjs");
 
 const PHONE = { width: 384, height: 785 };
 const ZALO = "window.ZJSBridge = { callCustomAction() {} };";
@@ -207,6 +207,93 @@ module.exports = [
         await session.close();
       }
       return out.join("; ");
+    },
+  },
+  {
+    id: "TC_BL_043", layer: "Logic", kind: "Edge", env: "mock", name: "Đơn từ 50 triệu: vẫn đặt được, Hoa Nam gọi chốt thanh toán",
+    pre: "Giỏ 19 × DCZC02-26, 8 × D020501, 12 rồi 13 × D130109 (49.910.000 ₫ và đúng 50.000.000 ₫); 384px và 820px.",
+    steps: "1. Xem giỏ ngay dưới mức, rồi thêm 1 chiếc cho đúng mức<br>2. Dùng mã HOANAM5 (giảm 200.000 ₫), rồi bỏ mã<br>3. Chọn giao tận nơi, đặt hàng<br>4. Mở lại chi tiết đơn",
+    expected: "Dưới mức: “Thanh toán khi nhận hàng / Chưa cần trả trước”. Từ mức trở lên: “Hoa Nam gọi chốt thanh toán”, không còn “Chưa cần trả trước”, nút vẫn là Đặt hàng; mã kéo tiền hàng xuống dưới mức thì về như đơn thường; màn đặt xong và chi tiết đơn cùng ghi chờ gọi.",
+    run: async (t) => {
+      const out = [];
+      await eachScreen([PHONE, { width: 820, height: 1180 }], async (size) => {
+        const session = await t.open(size);
+        const { page } = session;
+        for (const [slug, quantity] of [["dczc02-26", 19], ["d020501", 8], ["d130109", 12]]) await flows.addBySlug(session, `dev-preview-${slug}`, quantity);
+        await flows.openCheckout(session);
+        await flows.fillRecipient(session, { method: "DELIVERY" });
+        await flows.fillDelivery(session);
+        await flows.review(session);
+        const read = async () => plain(await page.locator(".order-row--payment").innerText()).replace(/\n/g, " / ");
+        const subtotal = async () => plain(await page.locator(".order-totals dd").first().innerText());
+        const normal = "Thanh toán khi nhận hàng / Chưa cần trả trước";
+        const call = "Hoa Nam gọi chốt thanh toán / Áp dụng cho đơn từ 50.000.000 ₫";
+        expect(await subtotal() === "49.910.000 ₫" && await read() === normal, `Dưới mức: ${await subtotal()}, ${await read()}`);
+        await page.locator(".cart-line", { hasText: "D130109" }).locator('button[aria-label^="Tăng số lượng"]').click();
+        await page.waitForTimeout(900);
+        expect(await subtotal() === "50.000.000 ₫" && await read() === call, `Đúng mức: ${await subtotal()}, ${await read()}`);
+        expect(!/Chưa cần trả trước/.test(await page.locator(".order-screen").innerText()), "Đơn lớn vẫn ghi Chưa cần trả trước");
+        expect(await flows.applyVoucher(page, "HOANAM5") === null, "Không dùng được mã HOANAM5");
+        await page.waitForTimeout(700);
+        expect(await read() === normal, `Mã giảm kéo xuống 49.800.000 ₫: ${await read()}`);
+        await page.locator(".voucher-row").first().click();
+        await page.waitForSelector('.voucher-sheet__list[aria-busy="false"]'); await page.waitForTimeout(500);
+        await page.locator(".voucher-sheet [role=radiogroup] button", { hasText: "HOANAM5" }).first().click();
+        await page.locator(".voucher-sheet__apply", { hasText: "Không dùng mã" }).click(); await page.waitForTimeout(900);
+        expect(await read() === call, `Bỏ mã: ${await read()}`);
+        if (size === PHONE) {
+          const note = plain(await page.locator(".order-sticky-bar").innerText());
+          expect(/Hoa Nam sẽ gọi để chốt thanh toán\./.test(note) && /Đặt hàng/.test(note), `Thanh đáy: ${note}`);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0, "Giỏ tràn ngang");
+        const code = await flows.placeOrder(session);
+        const done = plain(`${await page.locator(".order-success").last().innerText()} ${await page.locator(".order-success__meta").last().innerText()}`);
+        expect(/Hoa Nam sẽ gọi trong giờ làm việc để chốt thanh toán\./.test(done) && /Chốt khi Hoa Nam gọi/.test(done) && !/Khi nhận hàng/.test(done), `Màn đặt xong: ${done.slice(0, 400)}`);
+        await flows.openOrder(session, code);
+        const detail = plain(await page.locator(".order-summary").innerText());
+        expect(/Hoa Nam sẽ gọi để chốt thanh toán\./.test(detail) && !/Thanh toán khi nhận hàng/.test(detail), `Chi tiết: ${detail}`);
+        out.push(`${size.width}px: 49.910.000 thường, 50.000.000 chờ gọi, đơn ${code}`);
+        await session.close();
+      });
+      return out.join("; ");
+    },
+  },
+  {
+    id: "TC_BL_044", layer: "Logic", kind: "Edge", env: "http", name: "Giỏ 50 loại: tra giá theo lô, gửi đủ 50 dòng, tải ảnh đơn bằng một lượt",
+    pre: "Máy chủ giả có 50 sản phẩm, trong đó 10 dòng là phiên bản của máy khác (60 mã phải tra).", steps: "1. Nạp giỏ 50 dòng, mở giỏ<br>2. Đặt hàng<br>3. Đếm yêu cầu tra sản phẩm và dòng hàng đã gửi",
+    expected: "Mỗi lượt tra không quá 50 mã, không dòng nào bị báo ngừng bán; POST /orders có đúng 50 dòng; giỏ không giật, không tràn ngang.",
+    run: async (t) => {
+      const session = await t.open({ ...PHONE, fakeApi: true });
+      const { page, api } = session;
+      const uid = (group, index) => `00000000-0000-4000-${group}-${String(index).padStart(12, "0")}`;
+      const base = api.fixtures.products.data.items[0];
+      const make = (group, index) => ({ ...base, id: uid(group, index), sku_id: uid(group, index), slug: `qa-loai-${group}-${index}`, code: `QA${group}${index}`, name: `Máy thử số ${index}`, price: 100_000, unit: "Chiếc", availability: "IN_STOCK", stock_quantity: 90 });
+      const own = Array.from({ length: 50 }, (_, index) => make("9300", index)); const parents = Array.from({ length: 10 }, (_, index) => make("9400", index));
+      const all = new Map([...own, ...parents].map((item) => [item.id, item]));
+      api.on((call) => call.route === "/products" && call.query.has("ids[]"), (call) => {
+        const ids = call.query.getAll("ids[]");
+        return ids.length > 50 ? { status: 422, json: api.failure("INVALID_QUERY") } : { json: api.envelope({ items: ids.flatMap((id) => all.get(id) ?? []), missing_ids: ids.filter((id) => !all.has(id)) }) };
+      });
+      await flows.addFirstInStock(session);
+      const [line] = await session.cartLines();
+      const lines = own.map((item, index) => ({ ...line, key: item.id, skuId: item.id, quantity: 1, unitPrice: 100_000, basePrice: 100_000, listPrice: null, priceTiers: [], variantId: index < 10 ? item.id : null, variantName: index < 10 ? "Bộ đủ" : null,
+        product: { ...line.product, product_id: index < 10 ? parents[index].id : item.id, slug: index < 10 ? parents[index].slug : item.slug, name: item.name, primary_code: item.code } }));
+      await page.evaluate((value) => window.localStorage.setItem("hn-order-cart-v1", JSON.stringify({ version: 1, lines: value })), lines);
+      api.calls.length = 0;
+      await flows.openCheckout(session);
+      const lookups = () => api.calls.filter((call) => call.route === "/products" && call.query.has("ids[]")).map((call) => call.query.getAll("ids[]").length);
+      expect(lookups().length >= 2 && lookups().every((count) => count <= 50), `Lượt tra: ${lookups().join(", ")}`);
+      await flows.fillRecipient(session);
+      await flows.review(session);
+      expect(await page.locator(".cart-line").count() === 50, `Giỏ hiện ${await page.locator(".cart-line").count()} dòng`);
+      expect(await page.locator(".cart-line__stop").count() === 0, "Có dòng bị báo ngừng bán nhầm");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0, "Giỏ tràn ngang");
+      const code = await flows.placeOrder(session);
+      const post = api.calls.find((call) => call.method === "POST" && call.route === "/orders");
+      expect(JSON.parse(post.body).items.length === 50, `Gửi ${JSON.parse(post.body).items.length} dòng`);
+      const saved = (await session.history()).find((entry) => entry.code === code);
+      expect(saved?.lines?.length === 50, `Lịch sử giữ ${saved?.lines?.length} dòng để mua lại`);
+      return `${lookups().length} lượt tra, nhiều nhất ${Math.max(...lookups())} mã; đơn ${code} đủ 50 dòng`;
     },
   },
 ];

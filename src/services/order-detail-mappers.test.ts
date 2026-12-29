@@ -64,6 +64,16 @@ describe("proposed P4/P5/P6/P7 mappers", () => {
     expect(broken?.limits ?? null).toBeNull();
   });
 
+  it("reads the payment-call amount: a number, an explicit null for none, anything else means the app default", () => {
+    const base = { methods: [{ code: "DELIVERY", enabled: true }], pickup_points: [], time_slots: [], shipping_fee: 0, free_shipping_from: null, date_from: "2026-12-18", date_to: "2026-12-25", privacy_version: "1" };
+    const read = (extra: object) => mapBackendFulfillmentOptions({ ...base, ...extra })?.confirm_payment_from;
+    expect(read({ confirm_payment_from: 80_000_000 })).toBe(80_000_000);
+    expect(read({ confirm_payment_from: null })).toBeNull();
+    expect([read({}), read({ confirm_payment_from: "50000000" }), read({ confirm_payment_from: -1 })]).toEqual([undefined, undefined, undefined]);
+    expect(mapBackendOrderDetail({ ...detail, payment_to_confirm: true })?.payment_to_confirm).toBe(true);
+    expect(mapBackendOrderDetail({ ...detail, payment_to_confirm: "yes" })).not.toHaveProperty("payment_to_confirm");
+  });
+
   it("P8 accepts only a local 10-digit phone", () => {
     expect(mapBackendZaloPhone({ phone: "0901234567" })).toEqual({ phone: "0901234567" });
     expect(mapBackendZaloPhone({ phone: "+84901234567" })).toBeNull();

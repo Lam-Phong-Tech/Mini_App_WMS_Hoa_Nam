@@ -1,7 +1,7 @@
 import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { isOrderingLive, rememberOrdering } from "@/config/ordering";
-import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getMaxQuantity, getSellable, isOwnSkuLine, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
+import { addCartLine, canOrderSellable, CART_STORAGE_KEY, CartLine, cartLineKey, getCartCount, getMaxQuantity, getSellable, isCartFull, isOwnSkuLine, parseStoredCart, refreshCartLines, serializeCart, restoreCartLine, updateCartQuantity } from "@/order/cart-model";
 import { MAX_ORDER_HISTORY, ORDER_HISTORY_STORAGE_KEY, OrderHistoryEntry, OrderHistoryLine, parseOrderHistory, serializeOrderHistory, upsertOrderHistory } from "@/order/order-history";
 import { FulfillmentMethodCode, isApiSuccess, ProductCardDto, PublicOrderAcceptedDto, ProductDetailDto, PublicOrderDetailDto, VariantDto } from "@/types/public-api";
 import { CART_CHOICES_STORAGE_KEY, CartChoices, parseCartChoices, serializeCartChoices } from "@/order/cart-choices";
@@ -10,6 +10,7 @@ import { parseSavedRecipient, SAVED_RECIPIENT_STORAGE_KEY, SavedRecipient, seria
 import { useAppContext } from "@/state/app-context";
 import { createOrderIdempotencyKeyTracker, createOrderSubmission } from "@/services/order-service";
 import { createSafeFailure } from "@/services/api-client";
+import { lookupProducts, mapInBatches } from "@/services/product-lookup";
 import { getProductDisplayName } from "@/catalogue/catalogue-utils";
 import { getProductModelLabel } from "@/catalogue/product-identity";
 
@@ -73,6 +74,8 @@ export interface ReorderResult {
   failed: number;
   /** Món kho còn ít hơn số của đơn cũ: giỏ lấy hết số còn lại, và phải nói ra. */
   limited?: string[];
+  /** Món còn bán nhưng giỏ đã đủ số loại cho một đơn. */
+  full?: number;
 }
 
 interface OrderCartContextValue {
@@ -237,10 +240,10 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     if (!ids.length) return {};
     // Tra theo ID không trả phiên bản: dòng có phiên bản phải đọc thêm trang chi tiết mới biết giá và tình trạng.
     const slugs = Array.from(new Set(linesRef.current.filter((line) => !isOwnSkuLine(line)).map((line) => line.product.slug)));
-    const [response, ...found] = await Promise.all([api.getProductsByIds(ids), ...slugs.map((slug) => api.getProduct(slug).catch(() => null))]);
-    if (!isApiSuccess(response)) return {};
+    const [lookup, found] = await Promise.all([lookupProducts(api, ids), mapInBatches(slugs, (slug) => api.getProduct(slug).catch(() => null))]);
+    if (!lookup) return {};
     const details = found.reduce<ProductDetailDto[]>((all, item) => item && isApiSuccess(item) ? [...all, item.data] : all, []);
-    const result = refreshCartLines(linesRef.current, response.data, details);
+    const result = refreshCartLines(linesRef.current, lookup, details);
     linesRef.current = result.lines;
     setLines(result.lines);
     return result.priceBefore;
@@ -331,12 +334,13 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
 
   const reorder = useCallback(async (orderLines: OrderHistoryLine[]) => {
     const slugs = Array.from(new Set(orderLines.map((line) => line.slug)));
-    const details = new Map(await Promise.all(slugs.map(async (slug) =>
-      [slug, await api.getProduct(slug).catch(() => createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true }))] as const)));
+    const details = new Map(await mapInBatches(slugs, async (slug) =>
+      [slug, await api.getProduct(slug).catch(() => createSafeFailure("UPSTREAM_UNAVAILABLE", { transport_error: true }))] as const));
     let next = linesRef.current;
     let added = 0;
     let kept = 0;
     let failed = 0;
+    let full = 0;
     const skipped: ReorderResult["skipped"] = [];
     const limited: string[] = [];
     orderLines.forEach((line) => {
@@ -357,6 +361,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
       if ((line.variant_id && !variant) || !canOrderSellable(sellable)) { skipped.push({ label: getProductModelLabel(product) }); return; }
       const inCart = next.find((item) => item.key === cartLineKey(sellable.skuId));
       if (inCart && inCart.quantity >= line.quantity) { kept += 1; return; }
+      if (isCartFull(next, sellable.skuId)) { full += 1; return; }
       const max = getMaxQuantity(sellable.stock);
       if (line.quantity > max) limited.push(`${getProductModelLabel(product)} chỉ còn ${max.toLocaleString("vi-VN")} ${sellable.unit.toLocaleLowerCase("vi")}`);
       if (inCart && inCart.quantity >= max) { kept += 1; return; }
@@ -365,7 +370,7 @@ export const OrderCartProvider = ({ children }: { children: ReactNode }) => {
     });
     linesRef.current = next;
     setLines(next);
-    return { added, kept, skipped, failed, limited };
+    return { added, kept, skipped, failed, limited, full };
   }, [api]);
 
   const value = useMemo<OrderCartContextValue>(() => ({

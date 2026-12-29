@@ -88,6 +88,17 @@ describe("DEV commerce mock", () => {
     expect(late.success && server.cancelOrder(late.data.code, input, "cancel-key-00000002").error_code).toBe("ORDER_NOT_CANCELLABLE");
   });
 
+  it("still accepts an order of fifty million, marked for a payment call", () => {
+    const { server } = setup();
+    // 48 × 1.290.000 = 61.920.000 ₫, hết số còn trong kho mẫu.
+    const big = server.createOrder(order({ items: [{ product_id: SKU, quantity: 48 }] }), "key-big-aaaaaaaaaaaaa");
+    expect(big.success && big.data).toMatchObject({ subtotal: 61_920_000, payment_to_confirm: true, status: "NEW" });
+    const small = server.createOrder(order(), "key-big-bbbbbbbbbbbbb");
+    expect(small.success && small.data.payment_to_confirm).toBe(false);
+    const tooMany = server.createOrder(order({ items: Array.from({ length: 51 }, () => ({ product_id: SKU, quantity: 1 })) }), "key-big-ccccccccccccc");
+    expect(tooMany.errors?.items).toEqual(["Đơn có từ 1 đến 50 dòng sản phẩm."]);
+  });
+
   it("rate-limits repeated failed lookups", () => {
     const { server } = setup();
     for (let index = 0; index < 5; index += 1) server.lookupOrder({ code: "PV-NONE-0001", phone: "0912345678" });

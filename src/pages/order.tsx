@@ -29,11 +29,13 @@ import { hashOrder, readOpenOrder, writeOpenOrder } from "@/order/open-order";
 import { getContactTargets, getPublicHotline } from "@/services/contact-config";
 import {
   classifyOrderFailure,
+  DEFAULT_CONFIRM_PAYMENT_FROM,
   estimateOrderTotals,
   getLineErrors,
   getOrderFingerprint,
   getTimeSlots,
   isPickupOpenOn,
+  needsPaymentCall,
   OrderDraft,
   OrderFailureAction,
   OrderFieldErrors,
@@ -266,7 +268,7 @@ export const OrderCartPage = () => {
   const cart = useOrderCart();
   const actions = useCartActions();
   const { api, config, systemState } = useAppContext();
-  const { setSelectedItems, rememberSelectedProducts, draft: quoteDraft, setDraft: setQuoteDraft } = useQuoteWorkflow();
+  const { setSelectedItems, rememberSelectedProducts, draft: quoteDraft, setDraft: setQuoteDraft, maxItems: quoteMax } = useQuoteWorkflow();
   const navigate = useNavigate();
   const goBack = useBack("/products");
   const { openSnackbar } = useAppSnackbar();
@@ -495,7 +497,7 @@ export const OrderCartPage = () => {
         ? options?.pickup_points.find((point) => point.id === payload.pickup_point_id)?.name ?? "Nhận tại cửa hàng"
         : payload.address ?? "";
       const receipt: OrderReceipt = {
-        order: result.data,
+        order: { ...result.data, payment_to_confirm: result.data.payment_to_confirm ?? needsPaymentCall(result.data, options?.confirm_payment_from) },
         lines: cart.lines,
         recipient: { full_name: payload.full_name, phone: payload.phone, place, slotLabel: options?.time_slots.find((slot) => slot.code === payload.time_slot)?.label ?? null },
       };
@@ -577,6 +579,9 @@ export const OrderCartPage = () => {
     })));
     // Khách đã điền ở giỏ thì không bắt gõ lại ở form tư vấn.
     setQuoteDraft({ ...quoteDraft, full_name: quoteDraft.full_name.trim() || draft.full_name, phone: quoteDraft.phone.trim() || draft.phone, note: quoteDraft.note.trim() || draft.note });
+    // Yêu cầu tư vấn nhận ít loại hơn giỏ: nói ra phần chưa gửi, không bỏ bớt lặng lẽ.
+    const left = new Set(cart.lines.map((line) => line.product.product_id)).size - quoteMax;
+    if (left > 0) openSnackbar({ text: `Mỗi yêu cầu gồm tối đa ${quoteMax} sản phẩm, ${left} sản phẩm còn lại vẫn ở trong giỏ`, type: "default", icon: false, duration: 5000 });
     navigate("/quote", { animate: false });
   };
 
@@ -599,6 +604,8 @@ export const OrderCartPage = () => {
   const estimate = estimateOrderTotals(toOrderLines(sellableLines), options ? draft.fulfillment_method : "PICKUP", fees, appliedQuote);
   /** Phí nếu giao tận nơi, đã trừ mã đang dùng: để ghi đúng trên nút chọn cách nhận. */
   const deliveryFee = estimateOrderTotals(toOrderLines(sellableLines), "DELIVERY", fees, appliedQuote).shippingFee;
+  /** Đơn lớn vẫn đặt được, nhưng không hứa trả khi nhận: Hoa Nam gọi chốt thanh toán. */
+  const callPayment = needsPaymentCall(estimate, options?.confirm_payment_from);
   const quoteOnly = sellableLines.length > 0 && sellableLines.every((line) => line.unitPrice === null);
   const tierSaving = sellableLines.reduce((sum, line) => sum + getLineTierSaving(line), 0);
   const voucherChecking = Boolean(draft.voucher_code) && voucher.state.phase === "checking";
@@ -696,7 +703,8 @@ export const OrderCartPage = () => {
                 extra={draft.note.trim() ? `Ghi chú: ${draft.note.trim()}` : undefined} />
               <VoucherRow state={voucher.state} code={draft.voucher_code ?? ""} items={voucherItems} method={draft.fulfillment_method} disabled={pending} needless={voucherNeedless} onRetry={voucher.recheck} onChange={(code) => { cart.setDraft((current) => ({ ...current, voucher_code: code })); setFailure(null); }} />
               <div className="order-row order-row--payment"><UiIcon name="banknote" size={22} />
-                <span className="order-row__copy"><b>{delivery ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</b><small>Chưa cần trả trước</small></span></div>
+                <span className="order-row__copy" aria-live="polite"><b>{callPayment ? "Hoa\u00a0Nam gọi chốt thanh toán" : delivery ? "Thanh toán khi nhận hàng" : "Thanh toán tại cửa hàng"}</b>
+                  <small>{callPayment ? `Áp dụng cho đơn từ ${formatOrderMoney(options.confirm_payment_from ?? DEFAULT_CONFIRM_PAYMENT_FROM)}` : "Chưa cần trả trước"}</small></span></div>
             </section>}
         </div>
 
@@ -718,7 +726,7 @@ export const OrderCartPage = () => {
       <CartSuggestions lines={cart.lines} locked={pending} />
       {/* Điện thoại dùng thanh này, máy tính bảng dùng nút trong Tóm tắt: CSS chỉ hiện một nút. */}
       <div className="order-sticky-bar order-sticky-bar--single">
-        {stopNote ?? (estimate.hasUnpricedItems && placeLabel === "Đặt hàng" ? <p className="order-stop order-stop--info">{quoteOnly ? "Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn." : "Chưa gồm sản phẩm chờ báo giá."}</p> : null)}
+        {stopNote ?? (placeLabel === "Đặt hàng" && (estimate.hasUnpricedItems || callPayment) ? <p className="order-stop order-stop--info">{callPayment ? `Hoa\u00a0Nam sẽ gọi để ${estimate.hasUnpricedItems ? "báo giá và " : ""}chốt thanh toán.` : quoteOnly ? "Hoa\u00a0Nam sẽ báo giá khi xác nhận đơn." : "Chưa gồm sản phẩm chờ báo giá."}</p> : null)}
         {placeButton}
       </div>
     </section>
