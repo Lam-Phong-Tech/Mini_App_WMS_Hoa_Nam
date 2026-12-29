@@ -4,9 +4,9 @@ Cập nhật 2026-12-29. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 
 ## Đang ở đâu
 - **Chưa phải bản cuối.** Tester thử bản Zalo **83** trên iPhone và báo 9 lỗi. Đã sửa cả 9, kèm các lỗi tự rà soát (vòng 40, lỗi 45 đến 60 trong báo cáo kiểm thử).
-- **Bản Zalo 84 (vòng 41, 27/12/2026) đã đưa lên**, trùng mã trên nhánh `mini_product`. Đang chờ tester kiểm lại, nhất là trên iPhone.
+- **Bản Zalo 85 (vòng 42, 29/12/2026) đã đưa lên**, mã `6121b48` trên nhánh `mini_product`. Bản trước là 84 (vòng 41). Đang chờ tester kiểm lại, nhất là trên iPhone.
 - Báo cáo của tester: Google Sheet `TC_MiniApp_N_HN` (3 tab Trang chủ, Danh mục, Giỏ hàng), đọc bằng `/export?format=csv&gid=…`. Cột Status ghi "Fixed" từ trước khi mã được sửa, đừng dựa vào cột này.
-- Bản 84 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
+- Bản 85 chạy **dữ liệu mẫu**: giá, mã giảm giá, địa chỉ cửa hàng đều là mẫu; đơn chỉ nằm trên máy người đặt.
 - **Khách chốt 27/12/2026** (đã làm, vòng 41): hiện số lượng còn cộng cả hai kho, hết thì "Đặt trước"; giá công khai; đặt theo chiếc; làm lại hiệu ứng rơi vào giỏ (chờ khách xem lại). Bản mẫu đang dùng **số tồn mẫu**.
 - **Vòng 42 (29/12/2026, chủ dự án chọn)**: đơn từ 50 triệu vẫn gửi được, Hoa Nam gọi chốt thanh toán; mỗi đơn tối đa 50 loại (lỗi 70 đến 72). Hoa Nam chưa xác nhận hai mức này.
 - Kiểm thử gần nhất (29/12/2026): 622 ca đơn vị đạt; toàn hệ thống 189 ca: 174 đạt, 4 trượt, 8 bị chặn, 3 không áp dụng. Bốn ca trượt: `TC_SEC_011` (máy chủ DEV để lộ phiên bản nginx), `TC_UI_045` và `TC_CS_001` (đo tốc độ trên máy đang chậm), `TC_UI_034` (quá giờ, chạy riêng thì đạt). Lý do từng ca: `docs/qa/BAO_CAO_KIEM_THU.md` mục 1.
@@ -22,11 +22,11 @@ Cập nhật 2026-12-29. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 ## QR và link cố định cho tester (chủ dự án yêu cầu 27/12/2026)
 Chủ dự án **không gửi QR hay link mới nữa**, chỉ nhắn tester tải lại. Thẻ để gửi một lần: `docs/tester/the-tester.png` (mã rời: `qr-zalo.png`, `qr-web.png`).
 - **Máy bảng, Chrome:** https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ. Mỗi đợt sửa xong và kiểm thử đạt thì dựng lại và đăng đè vào đúng link này, không tạo link mới.
-- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/?env=TESTING`, không ghi số bản. Chủ dự án quét mở được và chọn làm mã cố định ngày 27/12/2026 (đang là bản 84). **Chưa kiểm: có tự sang bản mới hơn hay không**, vì lúc thử đã quét mã bản 84 trước đó. Lần đưa bản kế tiếp, nhờ chủ dự án quét mã này xem ra đúng bản mới **trước khi** báo tester; nếu còn bản cũ thì tạm dùng `…/?env=TESTING&version=<số bản>` và làm trang web cố định có nút mở bản mới nhất. Bỏ `?env=TESTING` thì Zalo báo "đang trong giai đoạn phát triển" (tìm bản phát hành, app chưa có). Bản Development không cố định được: mỗi lần đưa lên đổi `version=zdev-…`.
+- **Điện thoại, Zalo:** `https://zalo.me/s/1760850009175431684/?env=TESTING`, không ghi số bản. Chủ dự án quét mở được và chọn làm mã cố định ngày 27/12/2026 (lúc đó là bản 84). **Chưa kiểm: có tự sang bản mới hơn hay không.** Bản 85 đã lên, đang chờ chủ dự án quét mã này xem ra đúng bản 85 **trước khi** báo tester; nếu còn bản cũ thì tạm dùng `…/?env=TESTING&version=<số bản>` và làm trang web cố định có nút mở bản mới nhất. Bỏ `?env=TESTING` thì Zalo báo "đang trong giai đoạn phát triển" (tìm bản phát hành, app chưa có). Bản Development không cố định được: mỗi lần đưa lên đổi `version=zdev-…`.
 - Tin nhắn cho tester phải có: số vòng, đã sửa gì, cần kiểm gì, cách tải lại (Zalo: đóng hẳn app rồi mở lại; Chrome: tải lại trang).
 
 ## Đưa bản mới lên Zalo
-Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến bản 84 đã dùng 15. Chỉ tài khoản Admin hoặc Developer mở được bản thử.
+Mini App ID `1760850009175431684`. Mỗi tháng tối đa 60 bản thử, đến bản 85 đã dùng 16. Chỉ tài khoản Admin hoặc Developer mở được bản thử.
 
 1. Cài một lần: `python3 -m pip install qrcode opencv-python-headless pillow`.
 2. **Đăng nhập** (mã đăng nhập hết hạn sau khoảng hai ngày, khi đó báo "Permission denied"): chạy nền `node scripts/zalo/dang-nhap.cjs 30`, mở http://localhost:3160 cho chủ dự án quét. Trang tự đổi mã mới sau mỗi 60 giây, chờ 30 phút.
@@ -53,6 +53,6 @@ Khi DEV xong API: chuyển sang `VITE_USE_DEV_MOCK=false`, `VITE_ENABLE_ORDERS=t
 - Không hiện chữ "DEV" trong giao diện. Không tạo Pull Request nếu chưa được yêu cầu.
 
 ## Nơi khác
-- **Link công khai cho tester kiểm máy bảng** bằng Chrome DevTools: https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ (đăng `web-preview/index.html`, không khung máy. Đang là vòng 41, mã `851d272`, đăng 27/12/2026; cập nhật thì mọi tester đang mở sẽ bị tải lại trang).
+- **Link công khai cho tester kiểm máy bảng** bằng Chrome DevTools: https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ (đăng `web-preview/index.html`, không khung máy. Đang là vòng 42, mã `6121b48`, đăng 29/12/2026; cập nhật thì mọi tester đang mở sẽ bị tải lại trang).
 - Bản xem thử trên trình duyệt (Bản 44, chỉ chủ dự án mở được): https://claude.ai/artifact/MhheupPLL6r3oagtG5oHCy. Dựng lại bằng `npm run build:web-preview`.
 - Lịch sử các vòng làm giao diện: `docs/LICH_SU_GIAO_DIEN.md`. Bộ rà giao diện: `scripts/audit/README.md`.
