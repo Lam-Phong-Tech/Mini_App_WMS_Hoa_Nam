@@ -12,6 +12,8 @@ Cập nhật 2026-12-29. Đọc `CLAUDE.md` trước, rồi tới tệp này. Tr
 - Kiểm thử gần nhất (29/12/2026): 622 ca đơn vị đạt; toàn hệ thống 189 ca: 174 đạt, 4 trượt, 8 bị chặn, 3 không áp dụng. Bốn ca trượt: `TC_SEC_011` (máy chủ DEV để lộ phiên bản nginx), `TC_UI_045` và `TC_CS_001` (đo tốc độ trên máy đang chậm), `TC_UI_034` (quá giờ, chạy riêng thì đạt). Lý do từng ca: `docs/qa/BAO_CAO_KIEM_THU.md` mục 1.
 - Chưa kiểm lại trên iPhone thật sau khi sửa: màu thanh trạng thái, cảm giác kéo tải lại, bàn phím trong tấm trượt mới chỉ giả lập. Ô tìm trên iPhone có thể phải chạm lần hai mới bật bàn phím (chưa sửa, cần máy thật).
 
+- **Agent theo dõi file test** (từ 29/12/2026): tác vụ định kỳ `hoa-nam-theo-doi-file-test` trên máy chủ dự án, 2 tiếng một lần, tự sửa lỗi mới và báo cáo. Muốn tự sửa lỗi trong file test thì chạy `node E:/Hoa-nam-final/.qa-tools/theo-doi/quet.cjs khoa` trước và `mo-khoa` sau, để hai bên không sửa đè nhau.
+
 ## Việc kế tiếp: khi có báo cáo của tester
 1. Gom mọi lỗi thành một danh sách, bỏ trùng, tái hiện từng lỗi bằng `scripts/audit` ở đúng cỡ máy và cỡ chữ của tester.
 2. Không phải lỗi app: nút bánh răng xám (Zalo chèn vào bản thử), viên nút "⋯ ✕", giá và địa chỉ mẫu.
@@ -53,6 +55,6 @@ Khi DEV xong API: chuyển sang `VITE_USE_DEV_MOCK=false`, `VITE_ENABLE_ORDERS=t
 - Không hiện chữ "DEV" trong giao diện. Không tạo Pull Request nếu chưa được yêu cầu.
 
 ## Nơi khác
-- **Link công khai cho tester kiểm máy bảng** bằng Chrome DevTools: https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ (đăng `web-preview/index.html`, không khung máy. Đang là vòng 42, mã `6121b48`, đăng 29/12/2026; cập nhật thì mọi tester đang mở sẽ bị tải lại trang).
+- **Link công khai cho tester kiểm máy bảng** bằng Chrome DevTools: https://claude.ai/artifact/TadFm5YyPsypYZ2kNmPfhZ (đăng `web-preview/index.html`, không khung máy. Đang là vòng 42, mã `6121b48`, đăng 29/12/2026, phiên bản artifact `1798555573-4094`; cập nhật thì mọi tester đang mở sẽ bị tải lại trang).
 - Bản xem thử trên trình duyệt (Bản 44, chỉ chủ dự án mở được): https://claude.ai/artifact/MhheupPLL6r3oagtG5oHCy. Dựng lại bằng `npm run build:web-preview`.
 - Lịch sử các vòng làm giao diện: `docs/LICH_SU_GIAO_DIEN.md`. Bộ rà giao diện: `scripts/audit/README.md`.
